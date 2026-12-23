@@ -1,0 +1,330 @@
+{
+  "schemaVersion": "spine-local-inference-model-manifest-1",
+  "adapterVersion": "spine-cutout-local-inference-1",
+  "python": "3.11",
+  "dependencyLock": {
+    "path": "requirements.lock",
+    "sha256": "c7a33b5fd8210ed93ae5cc802bc15b46d3aaf9c43b1cd77acef5ca09b891eedf"
+  },
+  "runtimeSources": {
+    "adapters.py": {
+      "path": "adapters.py",
+      "bytes": 24690,
+      "sha256": "1eb98305743f80c21ce07ce0e5f4e058f4657c88fab0300025289df4394ed09e"
+    },
+    "runner.py": {
+      "path": "runner.py",
+      "bytes": 18111,
+      "sha256": "99230a014bf1910ec2155a2f76e1dcb8463d0b5bbd5857a387b7f0b068b2c4ed"
+    }
+  },
+  "probeInputs": {
+    "subject-256": {
+      "path": "probes/subject-256.png",
+      "bytes": 45297,
+      "sha256": "143704247219dc44b9e2f11be05dfb67e4098fdcfc7f200a5a4a1474c08c45b8"
+    }
+  },
+  "models": [
+    {
+      "id": "isnet-general",
+      "displayName": "通用图像分割",
+      "modelName": "ISNet General quant8",
+      "modelVersion": "isnet-general-quant8.onnx/d1ca3535",
+      "adapterVersion": "spine-isnet-general-rgba-1",
+      "probeInput": "subject-256",
+      "supportedDevices": [
+        "cpu",
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "onnxruntime"
+      ],
+      "assets": [
+        "isnet-general-onnx"
+      ]
+    },
+    {
+      "id": "frameronin-u2net",
+      "displayName": "通用主体分割",
+      "modelName": "U²-Net",
+      "modelVersion": "u2net.onnx/rembg-compatible",
+      "adapterVersion": "spine-u2net-matting-1",
+      "probeInput": "subject-256",
+      "supportedDevices": [
+        "cpu",
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "onnxruntime",
+        "scipy",
+        "pymatting"
+      ],
+      "assets": [
+        "u2net-onnx"
+      ]
+    },
+    {
+      "id": "svl-birefnet-hr",
+      "displayName": "高分辨率抠图",
+      "modelName": "BiRefNet HR-matting",
+      "modelVersion": "5d6b6f8adcb5b417c871b1d84ceaae9871355b7f",
+      "adapterVersion": "spine-birefnet-linear-rgb-2",
+      "probeInput": "subject-256",
+      "supportedDevices": [
+        "cpu",
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "torch",
+        "torchvision",
+        "transformers",
+        "safetensors"
+      ],
+      "assets": [
+        "birefnet-config",
+        "birefnet-model-code",
+        "birefnet-transformers-config",
+        "birefnet-weights"
+      ]
+    },
+    {
+      "id": "svl-corridor-key",
+      "displayName": "绿蓝幕精细抠图",
+      "modelName": "EZ-CorridorKey",
+      "modelVersion": "35b6b75041dbe30c1bbdf8f9af2d91070a782774",
+      "adapterVersion": "spine-corridor-key-rgba-2",
+      "supportedDevices": [
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "torch",
+        "torchvision",
+        "transformers",
+        "safetensors",
+        "opencv-python",
+        "kornia",
+        "einops"
+      ],
+      "assets": [
+        "corridor-source",
+        "corridor-green",
+        "corridor-blue",
+        "birefnet-config",
+        "birefnet-model-code",
+        "birefnet-transformers-config",
+        "birefnet-weights"
+      ]
+    },
+    {
+      "id": "svl-esr-smoothing",
+      "displayName": "模型辅助平滑",
+      "modelName": "Real-ESRGAN x4plus anime",
+      "modelVersion": "realesrgan-ncnn-vulkan-20220424",
+      "adapterVersion": "spine-esr-original-size-1",
+      "supportedDevices": [
+        "vulkan"
+      ],
+      "packages": [
+        "Pillow"
+      ],
+      "assets": [
+        "realesrgan-runtime"
+      ]
+    },
+    {
+      "id": "isnet-anime",
+      "displayName": "动漫主体分割",
+      "modelName": "ISNet Anime",
+      "modelVersion": "rembg-v0.0.0/f15622d8",
+      "adapterVersion": "spine-isnet-anime-rgba-1",
+      "probeInput": "subject-256",
+      "supportedDevices": [
+        "cpu",
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "onnxruntime"
+      ],
+      "assets": [
+        "isnet-anime-onnx"
+      ]
+    },
+    {
+      "id": "u2netp",
+      "displayName": "轻量主体分割",
+      "modelName": "U²-Netp",
+      "modelVersion": "rembg-v0.0.0/309c8469",
+      "adapterVersion": "spine-u2netp-matting-1",
+      "probeInput": "subject-256",
+      "supportedDevices": [
+        "cpu",
+        "cuda"
+      ],
+      "packages": [
+        "Pillow",
+        "numpy",
+        "onnxruntime",
+        "scipy",
+        "pymatting"
+      ],
+      "assets": [
+        "u2netp-onnx"
+      ]
+    }
+  ],
+  "assets": {
+    "isnet-general-onnx": {
+      "kind": "local-copy",
+      "path": "models/isnet-general/isnet-general-quant8.onnx",
+      "sourcePath": "../workflow-background-assets/models/isnet-general-quant8.onnx",
+      "bytes": 44348940,
+      "sha256": "d1ca3535c21b53d08fa3b640e5949389f82e764f6376a0502d44982c35cae482"
+    },
+    "u2net-onnx": {
+      "kind": "file",
+      "path": "models/u2net/u2net.onnx",
+      "bytes": 175997641,
+      "sha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx"
+    },
+    "birefnet-config": {
+      "kind": "file",
+      "path": "models/birefnet-hr/BiRefNet_config.py",
+      "bytes": 298,
+      "sha256": "e7b8c2a74f6cea6a59553d517f71d47f2c1d90e670a13416af17c25fe2f3dc52",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting/resolve/5d6b6f8adcb5b417c871b1d84ceaae9871355b7f/BiRefNet_config.py"
+    },
+    "birefnet-model-code": {
+      "kind": "file",
+      "path": "models/birefnet-hr/birefnet.py",
+      "bytes": 92134,
+      "sha256": "2a45b4e0ece72d7c4212bca1a988e7d7e52bfe9f98ec59c58b8809c8a8b7a831",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting/resolve/5d6b6f8adcb5b417c871b1d84ceaae9871355b7f/birefnet.py"
+    },
+    "birefnet-transformers-config": {
+      "kind": "file",
+      "path": "models/birefnet-hr/config.json",
+      "bytes": 416,
+      "sha256": "d0b779ee9a76bf079673c5852c346f439591f016ca0d778a87bbd1dcbe24398a",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting/resolve/5d6b6f8adcb5b417c871b1d84ceaae9871355b7f/config.json"
+    },
+    "birefnet-weights": {
+      "kind": "file",
+      "path": "models/birefnet-hr/model.safetensors",
+      "bytes": 444473596,
+      "sha256": "a5a4de698739ea5e0e8bbab28e1b293dde95092b87a442d566cbc585c53cef55",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet_HR-matting/resolve/5d6b6f8adcb5b417c871b1d84ceaae9871355b7f/model.safetensors"
+    },
+    "corridor-source": {
+      "kind": "zip",
+      "path": "models/corridor-key/source.zip",
+      "bytes": 9471201,
+      "sha256": "fec11347cef3f527e7da0466d61ded11a3f2fdbfc62e3adc4f932cdda1d4e480",
+      "url": "https://codeload.github.com/edenaion/EZ-CorridorKey/zip/35b6b75041dbe30c1bbdf8f9af2d91070a782774",
+      "extractTo": "models/corridor-key/source",
+      "stripComponents": 1,
+      "includeAfterStrip": [
+        "CorridorKeyModule/__init__.py",
+        "CorridorKeyModule/backend.py",
+        "CorridorKeyModule/inference_engine.py",
+        "CorridorKeyModule/core/color_utils.py",
+        "CorridorKeyModule/core/model_transformer.py"
+      ],
+      "requiredAfterExtract": [
+        "CorridorKeyModule/__init__.py",
+        "CorridorKeyModule/backend.py",
+        "CorridorKeyModule/inference_engine.py",
+        "CorridorKeyModule/core/color_utils.py",
+        "CorridorKeyModule/core/model_transformer.py"
+      ],
+      "extractedSha256": {
+        "CorridorKeyModule/__init__.py": "4013ef0b7afa9e18678723cbdf3ffd6922cc0cc7be021c9b1822c25d0690f458",
+        "CorridorKeyModule/backend.py": "b2a4f464ccd3eda0c4dc8870da7aca946f625150585efd95a4975533822ee715",
+        "CorridorKeyModule/inference_engine.py": "3ce1f27e4b6e50f28eedbe5f8121e935a41cd445f604bc671bc828b6f7a2c628",
+        "CorridorKeyModule/core/color_utils.py": "5c59f196493e1f481c6f9273f01bcb068258d9960a75520d6b154a77c4a26687",
+        "CorridorKeyModule/core/model_transformer.py": "7d06253ae1a2c7b8df9d6c92c40e1a1b1da4dd97c9f5d1ceb6171deaf19c60df"
+      }
+    },
+    "corridor-green": {
+      "kind": "file",
+      "path": "models/corridor-key/source/CorridorKeyModule/checkpoints/CorridorKey_v1.0.pth",
+      "bytes": 401406656,
+      "sha256": "a03827f58e8c79b2ca26031bf67c77db5390dc1718c1ffc5b7aed8b57315788f",
+      "url": "https://huggingface.co/nikopueringer/CorridorKey_v1.0/resolve/f6386ddf042d8e92aeb5fd16cb9b101cff508195/CorridorKey_v1.0.pth"
+    },
+    "corridor-blue": {
+      "kind": "file",
+      "path": "models/corridor-key/source/CorridorKeyModule/checkpoints/CorridorKeyBlue_1.0.pth",
+      "bytes": 401405682,
+      "sha256": "75c78e75ce9fec70b2a0b815111f10471021f6d4892222bf286b4d6b7a4d0da2",
+      "url": "https://huggingface.co/nikopueringer/CorridorKeyBlue_1.0/resolve/51e6ccaa4b703f54be20a72ac2c37784fb9ba1cd/CorridorKeyBlue_1.0.pth"
+    },
+    "realesrgan-runtime": {
+      "kind": "zip",
+      "path": "models/realesrgan/runtime.zip",
+      "bytes": 45474481,
+      "sha256": "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d",
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip",
+      "extractTo": "models/realesrgan/runtime",
+      "stripComponents": 0,
+      "includeAfterStrip": [
+        "realesrgan-ncnn-vulkan.exe",
+        "vcomp140.dll",
+        "vcomp140d.dll",
+        "models/realesrgan-x4plus-anime.param",
+        "models/realesrgan-x4plus-anime.bin"
+      ],
+      "requiredAfterExtract": [
+        "realesrgan-ncnn-vulkan.exe",
+        "vcomp140.dll",
+        "vcomp140d.dll",
+        "models/realesrgan-x4plus-anime.param",
+        "models/realesrgan-x4plus-anime.bin"
+      ],
+      "extractedSha256": {
+        "realesrgan-ncnn-vulkan.exe": "07e49f7cbb4ede01ae4dd4c399d3a7e5846e3d2085c3128eff881e55cb7b1a0c",
+        "vcomp140.dll": "8f72ef2e483465444b2059fc6744d6cb22cd8d8a27f6fa56befd2a42dcd0f78b",
+        "vcomp140d.dll": "34980f5a28002967d4f2659b10a417b1b9a242e240195947c89195083d146c53",
+        "models/realesrgan-x4plus-anime.param": "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4",
+        "models/realesrgan-x4plus-anime.bin": "fe01c269cfd10cdef8e018ab66ebe750cf79c7af4d1f9c16c737e1295229bacc"
+      }
+    },
+    "isnet-anime-onnx": {
+      "kind": "file",
+      "path": "models/isnet-anime/isnet-anime.onnx",
+      "bytes": 176069933,
+      "sha256": "f15622d853e8260172812b657053460e20806f04b9e05147d49af7bed31a6e99",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-anime.onnx"
+    },
+    "u2netp-onnx": {
+      "kind": "file",
+      "path": "models/u2netp/u2netp.onnx",
+      "bytes": 4574861,
+      "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+      "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
+    }
+  },
+  "runtimeWheels": [
+    {
+      "package": "torch",
+      "url": "https://download-r2.pytorch.org/whl/cu126/torch-2.8.0%2Bcu126-cp311-cp311-win_amd64.whl",
+      "sha256": "cfb2c640a8955fbd8686c056802f53a512b610c098960d6dad5800cbc16c02b6"
+    },
+    {
+      "package": "torchvision",
+      "url": "https://download-r2.pytorch.org/whl/cu126/torchvision-0.23.0%2Bcu126-cp311-cp311-win_amd64.whl",
+      "sha256": "921ec706184a4b79190483724d439fb2f769b4cde83e3031a7b7ac097676a63b"
+    }
+  ]
+}

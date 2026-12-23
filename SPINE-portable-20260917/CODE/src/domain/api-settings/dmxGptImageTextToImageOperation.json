@@ -1,0 +1,16 @@
+{
+  "profileId": "openai.images.generate.v1",
+  "executionMode": "sync",
+  "method": "POST",
+  "path": "/images/generations",
+  "authStrategy": "bearer",
+  "contentType": "application/json",
+  "requestBodyType": "openai_images_json",
+  "responseType": "image_url_or_b64",
+  "requestDefaults": {
+    "n": 1,
+    "output_format": "png",
+    "quality": "high",
+    "moderation": "low"
+  }
+}

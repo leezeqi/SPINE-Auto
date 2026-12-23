@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "typeRoots": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/@types"],
+    "paths": {
+      "react": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/@types/react/jsx-runtime.d.ts"],
+      "react-dom/client": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/@types/react-dom/client.d.ts"],
+      "pixi.js": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/pixi.js/lib/index.d.ts"],
+      "@pixi-spine/all-3.8": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/@pixi-spine/all-3.8/index.d.ts"],
+      "lucide-react": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/lucide-react/dist/lucide-react.d.ts"],
+      "fflate": ["../SPINE-portable-20260917/CODE/.toolchain/npm-workspace/node_modules/fflate/esm/browser.d.ts"]
+    }
+  },
+  "include": ["core", "web"]
+}

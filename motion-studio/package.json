@@ -1,0 +1,11 @@
+{
+  "name": "ai-spine-motion-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "..\\SPINE-portable-20260917\\CODE\\.toolchain\\node\\node.exe ..\\SPINE-portable-20260917\\CODE\\.toolchain\\npm-workspace\\node_modules\\vite\\bin\\vite.js build",
+    "start": "..\\SPINE-portable-20260917\\CODE\\.toolchain\\node\\node.exe host/server.mjs",
+    "test:core": "..\\SPINE-portable-20260917\\CODE\\.toolchain\\node\\node.exe test/core-smoke.mjs"
+  }
+}

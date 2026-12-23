@@ -1,0 +1,239 @@
+{
+  "templateManifest": {
+    "schemaVersion": "template-manifest-1",
+    "manifestId": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "templateKey": "217双刀兵",
+    "templateFingerprint": "sha256-1111111111111111111111111111111111111111111111111111111111111111",
+    "mappingRevisionId": "sha256-2222222222222222222222222222222222222222222222222222222222222222",
+    "mappingFileHash": "sha256-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "canvas": { "width": 512, "height": 512 },
+    "layeredDocuments": [{
+      "psdDocumentId": "sha256-4444444444444444444444444444444444444444444444444444444444444444",
+      "relativePath": "双刀兵.psd",
+      "fileHash": "sha256-7777777777777777777777777777777777777777777777777777777777777777",
+      "width": 512,
+      "height": 512
+    }],
+    "sourceAssets": [{
+      "sourceAssetId": "sha256-6666666666666666666666666666666666666666666666666666666666666666",
+      "relativePath": "images/tou.png",
+      "fileHash": "sha256-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "width": 64,
+      "height": 80,
+      "kind": "component",
+      "classificationSource": "exact-name"
+    }],
+    "components": [{
+      "componentId": "sha256-3333333333333333333333333333333333333333333333333333333333333333",
+      "templateKey": "217双刀兵",
+      "templateFingerprint": "sha256-1111111111111111111111111111111111111111111111111111111111111111",
+      "mappingRevisionId": "sha256-2222222222222222222222222222222222222222222222222222222222222222",
+      "psdDocumentId": "sha256-4444444444444444444444444444444444444444444444444444444444444444",
+      "psdLayerId": "sha256-5555555555555555555555555555555555555555555555555555555555555555",
+      "psdLayerPath": "角色/头",
+      "psdLayerName": "头",
+      "documentCanvas": { "width": 512, "height": 512 },
+      "layerBounds": { "x": 100, "y": 80, "width": 64, "height": 80 },
+      "layerOrder": 3,
+      "visibleByDefault": true,
+      "originalLayerPreviewRef": "artifact:layer-preview",
+      "originalMaskRef": null,
+      "sourcePngRef": "artifact:source-png",
+      "sourcePngHash": "sha256-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "sourcePngWidth": 64,
+      "sourcePngHeight": 80,
+      "sourceAssetKind": "component",
+      "classificationSource": "exact-name",
+      "manualPlacement": null,
+      "placementConfirmedByUser": false,
+      "exportFileName": "tou.png",
+      "mappingState": "exact-name",
+      "semanticGroupId": null,
+      "semanticGroupSource": "ungrouped",
+      "diagnosticCodes": []
+    }],
+    "semanticGroups": [{
+      "semanticGroupId": "44444444-4444-4444-8444-444444444444",
+      "label": "未分组",
+      "order": 0
+    }],
+    "composite": {
+      "artifactRef": "artifact:composite",
+      "sha256": "sha256-8888888888888888888888888888888888888888888888888888888888888888",
+      "mediaType": "image/png",
+      "byteLength": 1024
+    },
+    "diagnostics": [],
+    "indexer": {
+      "version": "1.0.0",
+      "codeHash": "sha256-9999999999999999999999999999999999999999999999999999999999999999",
+      "generatedAt": "2026-08-18T00:00:00.000Z"
+    }
+  },
+  "skinDraft": {
+    "schemaVersion": "skin-draft-1",
+    "draftId": "11111111-1111-4111-8111-111111111111",
+    "templatePin": {
+      "templateKey": "217双刀兵",
+      "templateFingerprint": "sha256-1111111111111111111111111111111111111111111111111111111111111111",
+      "mappingRevisionId": "sha256-2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "title": "测试草稿",
+    "masterPrompt": "用户完整角色原文",
+    "componentPromptDrafts": {
+      "sha256-3333333333333333333333333333333333333333333333333333333333333333": {
+        "componentId": "sha256-3333333333333333333333333333333333333333333333333333333333333333",
+        "componentPrompt": "组件原文",
+        "repairPrompt": "",
+        "updatedAt": "2026-08-18T00:00:00.000Z"
+      }
+    },
+    "designMasters": [{
+      "masterId": "22222222-2222-4222-8222-222222222222",
+      "draftId": "11111111-1111-4111-8111-111111111111",
+      "source": "imported",
+      "artifactRef": "artifact:master",
+      "generationRequestRef": null,
+      "userPrompt": null,
+      "alignment": { "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotation": 0, "flipX": false },
+      "alignmentConfirmedByUser": true,
+      "createdAt": "2026-08-18T00:00:00.000Z"
+    }],
+    "activeDesignMasterId": "22222222-2222-4222-8222-222222222222",
+    "componentStates": {
+      "sha256-3333333333333333333333333333333333333333333333333333333333333333": {
+        "currentRevisionId": "33333333-3333-4333-8333-333333333333",
+        "acceptedRevisionId": "33333333-3333-4333-8333-333333333333",
+        "acceptance": "accepted",
+        "lastAction": null,
+        "skipped": false
+      }
+    },
+    "revisionRefs": ["artifact:revision"],
+    "generationEvidenceRefs": [],
+    "jobRefs": [],
+    "createdAt": "2026-08-18T00:00:00.000Z",
+    "updatedAt": "2026-08-18T00:00:00.000Z"
+  },
+  "componentRevision": {
+    "schemaVersion": "component-revision-1",
+    "revisionId": "33333333-3333-4333-8333-333333333333",
+    "draftId": "11111111-1111-4111-8111-111111111111",
+    "componentId": "sha256-3333333333333333333333333333333333333333333333333333333333333333",
+    "parentRevisionId": null,
+    "source": "manual",
+    "fullCanvasArtifactRef": "artifact:full-canvas",
+    "exportArtifactRef": "artifact:export",
+    "exportBounds": { "x": 100, "y": 80, "width": 64, "height": 80 },
+    "userPrompt": null,
+    "generationEvidenceRef": null,
+    "editEvents": ["brush:1"],
+    "diagnosticCodes": [],
+    "acceptanceStatus": "accepted",
+    "createdAt": "2026-08-18T00:00:00.000Z"
+  },
+  "workspaceJob": {
+    "schemaVersion": "workspace-job-1",
+    "jobId": "55555555-5555-4555-8555-555555555555",
+    "jobType": "template-index",
+    "draftId": null,
+    "componentId": null,
+    "idempotencyKey": "template:217:hash",
+    "inputHashes": ["sha256-7777777777777777777777777777777777777777777777777777777777777777"],
+    "state": "queued",
+    "lease": null,
+    "attempt": 0,
+    "maxAttempts": 3,
+    "outputArtifacts": [],
+    "error": null,
+    "createdAt": "2026-08-18T00:00:00.000Z",
+    "updatedAt": "2026-08-18T00:00:00.000Z"
+  },
+  "providerProfile": {
+    "schemaVersion": "provider-operation-profile-1",
+    "profileId": "dmxapi-gpt-image-2-text-v1",
+    "providerId": "dmxapi-images-v1",
+    "endpoint": "https://www.dmxapi.cn/v1/images/generations",
+    "remoteModelId": "gpt-image-2-ssvip",
+    "operation": "text-to-image",
+    "requestCodecId": "dmxapi-images-json-v1",
+    "resultCodecId": "dmxapi-images-result-v1",
+    "authStrategy": "bearer",
+    "limits": {
+      "supportsTextToImage": true,
+      "supportsImageEdit": false,
+      "supportsMask": false,
+      "supportsMultipleReferences": false,
+      "supportsReferenceStrength": false,
+      "maxReferenceCount": 0,
+      "maxReferenceBytes": 0,
+      "supportedInputFormats": [],
+      "supportedOutputFormats": ["image/png"],
+      "supportedSizes": ["1024x1024", "1536x1024", "1024x1536"],
+      "supportsCancellation": false
+    },
+    "enabled": false
+  },
+  "generationEvidence": {
+    "schemaVersion": "generation-request-evidence-1",
+    "requestId": "66666666-6666-4666-8666-666666666666",
+    "draftId": "11111111-1111-4111-8111-111111111111",
+    "componentId": null,
+    "operationProfileId": "dmxapi-gpt-image-2-text-v1",
+    "userPrompt": "用户原文",
+    "userPromptHash": "sha256-ce0ae1dabed9817c0a6f040bbb79a400adc02cdf6afa66aa420334484b7c9381",
+    "technicalParameters": {
+      "size": "1024x1024",
+      "quality": "auto",
+      "outputFormat": "png",
+      "referenceStrength": null
+    },
+    "technicalText": null,
+    "technicalTextEnabledByUser": false,
+    "sentPrompt": "用户原文",
+    "sentPromptHash": "sha256-ce0ae1dabed9817c0a6f040bbb79a400adc02cdf6afa66aa420334484b7c9381",
+    "references": [],
+    "mask": null,
+    "remoteProviderRequestId": null,
+    "startedAt": "2026-08-18T00:00:00.000Z",
+    "completedAt": null,
+    "responseCodecId": null,
+    "sanitizedResponseRef": null,
+    "sanitizedResponseHash": null,
+    "outputArtifacts": [],
+    "status": "prepared"
+  },
+  "componentPackage": {
+    "schemaVersion": "skin-component-package-1",
+    "packageId": "77777777-7777-4777-8777-777777777777",
+    "draftId": "11111111-1111-4111-8111-111111111111",
+    "templatePin": {
+      "templateKey": "217双刀兵",
+      "templateFingerprint": "sha256-1111111111111111111111111111111111111111111111111111111111111111",
+      "mappingRevisionId": "sha256-2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "exportPolicy": "accepted-only",
+    "components": [{
+      "componentId": "sha256-3333333333333333333333333333333333333333333333333333333333333333",
+      "revisionId": "33333333-3333-4333-8333-333333333333",
+      "exportFileName": "tou.png",
+      "image": {
+        "artifactRef": "artifact:export",
+        "sha256": "sha256-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "mediaType": "image/png",
+        "byteLength": 512
+      },
+      "imageRgbaSha256": "sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "fullCanvas": { "width": 512, "height": 512 },
+      "exportBounds": { "x": 100, "y": 80, "width": 64, "height": 80 },
+      "placement": { "x": 100, "y": 80, "rotation": 0, "order": 3 },
+      "acceptance": "accepted",
+      "source": "manual"
+    }],
+    "previews": [],
+    "diagnostics": [],
+    "revisionManifestRef": "artifact:revision-manifest",
+    "packageHash": "sha256-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "createdAt": "2026-08-18T00:00:00.000Z"
+  }
+}

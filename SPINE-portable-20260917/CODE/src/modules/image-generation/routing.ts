@@ -1,0 +1,6 @@
+import { compareUnicodeCodePoints } from '../contracts/canonical.ts';
+import type { ProductionPlan } from '../production-planner/contracts.ts';
+import { workspaceHash } from '../workspace-kernel/contracts.ts';
+import type { ImageRoute } from './contracts.ts';
+export type ImageTaskRoute={taskId:string;route:ImageRoute;requestCount:number;reasonCodes:string[];routeRevision:string};
+export function routeImageTasks(plan:ProductionPlan):ImageTaskRoute[]{return plan.tasks.filter((entry)=>entry.imageTaskSpec?.execution==='provider'&&entry.task.status==='planned').map((entry)=>{const spec=entry.imageTaskSpec!;let route:ImageRoute;let reasonCodes:string[];if(entry.targetComponentIds.length>1&&spec.referenceCount>0){route='registration-edit';reasonCodes=['ROUTE_MULTI_COMPONENT_WITH_REFERENCE'];}else if(entry.targetComponentIds.length>1){route='component-board';reasonCodes=['ROUTE_MULTI_COMPONENT_BOARD'];}else if(spec.referenceCount>0){route='pose-specific';reasonCodes=['ROUTE_SINGLE_COMPONENT_WITH_REFERENCE'];}else if(entry.identityDependent){route='identity-base';reasonCodes=['ROUTE_IDENTITY_TEXT_BASE'];}else{route='per-component';reasonCodes=['ROUTE_SINGLE_COMPONENT'];}const core={taskId:entry.task.taskId,route,requestCount:spec.batchCount,reasonCodes};return{...core,routeRevision:workspaceHash(core)};}).sort((a,b)=>compareUnicodeCodePoints(a.taskId,b.taskId));}

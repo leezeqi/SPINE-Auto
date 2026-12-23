@@ -1,0 +1,51 @@
+{
+  "name": "spine-workbench",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "start:workspace": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\start.ps1 -Hidden -Port 5178",
+    "build:frontend": ".toolchain\\node\\node.exe scripts/toolchain-command.mjs build-frontend",
+    "preview": ".toolchain\\node\\node.exe scripts/toolchain-command.mjs preview",
+    "compile:reskin-presets": ".toolchain\\node\\node.exe scripts/reskin-compile-presets.mjs",
+    "verify:build-frontend": ".toolchain\\node\\node.exe scripts/build-frontend-preserve-smoke.mjs",
+    "verify:reskin-atlas": ".toolchain\\node\\node.exe scripts/reskin-atlas-smoke.mjs",
+    "verify:reskin-classify": ".toolchain\\node\\node.exe scripts/reskin-classify-smoke.mjs",
+    "verify:reskin-kinds": ".toolchain\\node\\node.exe scripts/reskin-kinds-smoke.mjs",
+    "verify:template-library": ".toolchain\\node\\node.exe scripts/template-library-smoke.mjs",
+    "draw:template-thumbnails": ".toolchain\\node\\node.exe scripts/template-thumbnails.mjs",
+    "verify:reskin-sheet": ".toolchain\\node\\node.exe scripts/reskin-sheet-smoke.mjs",
+    "verify:reskin-pipeline": ".toolchain\\node\\node.exe scripts/reskin-pipeline-smoke.mjs",
+    "verify:reskin-revisions": ".toolchain\\node\\node.exe scripts/reskin-revisions-smoke.mjs",
+    "verify:reskin-upload": ".toolchain\\node\\node.exe scripts/reskin-upload-smoke.mjs",
+    "verify:image-detail": ".toolchain\\node\\node.exe scripts/image-detail-smoke.mjs",
+    "verify:reskin-sharp": ".toolchain\\node\\node.exe scripts/reskin-sharp-smoke.mjs",
+    "verify:reskin-host": ".toolchain\\node\\node.exe scripts/reskin-host-smoke.mjs",
+    "verify:reskin-parallel": ".toolchain\\node\\node.exe scripts/reskin-parallel-smoke.mjs",
+    "verify:reskin-closed-loop": ".toolchain\\node\\node.exe scripts/reskin-runner-closed-loop-smoke.mjs",
+    "verify:reskin-browser": ".toolchain\\node\\node.exe scripts/reskin-browser-harness.mjs",
+    "verify:security": ".toolchain\\node\\node.exe scripts/security-boundary-smoke.mjs",
+    "verify:startup-check": ".toolchain\\node\\node.exe scripts/startup-check-smoke.mjs",
+    "verify:startup-wait": ".toolchain\\node\\node.exe scripts/startup-wait-smoke.mjs",
+    "verify:provider-image-models": ".toolchain\\node\\node.exe scripts/provider-image-models-smoke.mjs",
+    "verify:provider-model-list":".toolchain\\node\\node.exe scripts/provider-model-list-smoke.mjs",
+    "verify:provider-allowlist": ".toolchain\\node\\node.exe scripts/provider-endpoint-allowlist-smoke.mjs"
+  },
+  "dependencies": {
+    "@pixi-spine/all-3.8": "4.0.6",
+    "@vitejs/plugin-react": "4.7.0",
+    "lucide-react": "0.468.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "pixi.js": "7.3.3",
+    "typescript": "5.9.3",
+    "vite": "6.4.3",
+    "dexie": "4.4.5",
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.16",
+    "@types/react-dom": "19.2.3",
+    "playwright": "1.60.0"
+  }
+}

@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { canonicalJson } from '../contracts/canonical.ts';
+
+export class RotatingJobLogger {
+  readonly root: string; readonly maxBytes: number; readonly retainFiles: number;
+  constructor(root: string, options: { maxBytes?: number; retainFiles?: number } = {}) { this.root = path.resolve(root); fs.mkdirSync(this.root, { recursive: true }); this.maxBytes = options.maxBytes ?? 10 * 1024 * 1024; this.retainFiles = options.retainFiles ?? 5; if (this.maxBytes < 128 || this.retainFiles !== 5) throw new Error('job-log-rotation-configuration-invalid'); }
+  write(input: { jobId: string; draftId?: string | null; componentId?: string | null; state: string; errorCode?: string | null; at?: string }) { if (!/^[0-9a-f-]{36}$/iu.test(input.jobId) || !/^(?:queued|leased|running|succeeded|failed|cancelled|unknown)$/u.test(input.state) || (input.errorCode !== null && input.errorCode !== undefined && !/^[A-Z0-9_]{2,80}$/u.test(input.errorCode))) throw new Error('job-log-record-invalid'); const record = { schemaVersion: 'workspace-job-log-1', jobId: input.jobId, draftId: input.draftId ?? null, componentId: input.componentId ?? null, state: input.state, errorCode: input.errorCode ?? null, at: input.at ?? new Date().toISOString() }; const line = `${canonicalJson(record)}\n`; const active = path.join(this.root, 'jobs.jsonl'); if (fs.existsSync(active) && fs.statSync(active).size + Buffer.byteLength(line) > this.maxBytes) this.rotate(); const handle = fs.openSync(active, 'a'); try { fs.writeFileSync(handle, line, 'utf8'); fs.fsyncSync(handle); } finally { fs.closeSync(handle); } }
+  private rotate() { const last = this.retainFiles - 1; const oldest = path.join(this.root, `jobs.${last}.jsonl`); if (fs.existsSync(oldest)) fs.rmSync(oldest); for (let index = last - 1; index >= 1; index -= 1) { const from = path.join(this.root, `jobs.${index}.jsonl`); if (fs.existsSync(from)) fs.renameSync(from, path.join(this.root, `jobs.${index + 1}.jsonl`)); } const active = path.join(this.root, 'jobs.jsonl'); if (fs.existsSync(active)) fs.renameSync(active, path.join(this.root, 'jobs.1.jsonl')); }
+}

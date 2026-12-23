@@ -1,0 +1,118 @@
+.cutout-workspace { height: calc(100vh - 16px); min-height: 560px; display: flex; flex-direction: column; overflow: hidden; color: var(--spine-text); background: var(--spine-canvas); font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; }
+.cutout-workspace * { box-sizing: border-box; }
+.cutout-workspace button, .cutout-workspace select, .cutout-workspace input { font: inherit; color: inherit; }
+.cutout-workspace button { display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 32px; padding: 5px 10px; border: 1px solid var(--spine-border); border-radius: 6px; background: var(--spine-surface-1); cursor: pointer; }
+.cutout-workspace button:hover:not(:disabled) { background: var(--spine-surface-hover); border-color: var(--spine-border-strong); }
+.cutout-workspace button:disabled { opacity: .45; cursor: default; }
+.cutout-workspace button:focus-visible, .cutout-workspace select:focus-visible, .cutout-workspace input:focus-visible { outline: 2px solid var(--spine-primary); outline-offset: 2px; }
+.cutout-workspace button[aria-pressed="true"] { background: var(--spine-primary-soft); border-color: var(--spine-primary); color: var(--spine-text); }
+.cutout-workspace .cutout-primary { background: var(--spine-primary); color: var(--spine-primary-ink); border-color: var(--spine-primary); font-weight: 600; }
+.cutout-workspace .cutout-primary:hover:not(:disabled) { background: var(--spine-primary-hover); }
+.cutout-spacer { flex: 1; }
+.cutout-header { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--spine-border); min-height: 64px; }
+.cutout-title { display: flex; flex-direction: column; margin-left: 8px; min-width: 120px; max-width: 340px; }
+.cutout-title strong { font-size: 15px; font-weight: 600; }
+.cutout-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-body { display: grid; grid-template-columns: 60px minmax(0, 1fr) 320px; flex: 1; min-height: 0; }
+.cutout-background-page .cutout-body { grid-template-columns: minmax(0, 1fr) 340px; }
+.cutout-scope-guide { padding: 12px 0; margin-bottom: 12px; border-block: 1px solid var(--spine-border); }
+.cutout-scope-guide strong { font-size: 12px; font-weight: 600; }
+.cutout-scope-guide p { margin: 6px 0 10px; color: var(--spine-text-secondary); font-size: 12px; line-height: 1.6; }
+.cutout-scope-guide > button { width: 100%; margin-top: 5px; }
+.cutout-scope-guide .cutout-scope-alternative { border-color: transparent; color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-panel-heading { display: flex; align-items: center; justify-content: space-between; min-height: 47px; padding: 8px 16px; border-bottom: 1px solid var(--spine-border); }
+.cutout-panel-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.cutout-panel-heading > span { font-size: 11px; color: var(--spine-text-muted); }
+.cutout-empty-guide { padding: 15px 0; line-height: 1.8; color: var(--spine-text-secondary); }
+.cutout-empty-guide strong { color: var(--spine-text); font-size: 14px; font-weight: 500; }
+.cutout-empty-guide p { margin: 10px 0; font-size: 12px; }
+.cutout-scheme select { min-height: 40px; }
+.cutout-color-picker { display: flex; gap: 6px; min-width: 0; }
+.cutout-color-picker input { flex: 1; min-width: 0; }
+.cutout-color-picker button { flex-shrink: 0; }
+.cutout-color-list { display: flex; flex-direction: column; gap: 6px; }
+.cutout-color-list > div { display: flex; gap: 6px; }
+.cutout-color-list input { min-width: 0; flex: 1; }
+.cutout-context-tools { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.cutout-current-action { color: var(--spine-primary) !important; }
+.cutout-tool-heading { padding-bottom: 9px; border-bottom: 1px solid var(--spine-border); }
+.cutout-background-page .cutout-title { max-width: 260px; }
+.cutout-image-editor .cutout-title { min-width: 100px; max-width: 190px; }
+.cutout-image-editor .cutout-header { gap: 6px; }
+.cutout-image-editor .cutout-header button { padding-inline: 8px; }
+.cutout-image-editor .cutout-title { min-width: 70px; flex-shrink: 1; }
+.cutout-image-editor .cutout-header > button { flex-shrink: 0; white-space: nowrap; }
+.cutout-image-editor .cutout-body { grid-template-columns: 66px minmax(0, 1fr) 300px; }
+.cutout-image-editor .cutout-tools button { min-height: 45px; padding-block: 5px; }
+.cutout-image-editor .cutout-tool-heading { margin-top: 0; }
+.cutout-picked-color { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--spine-border); border-radius: 6px; background: var(--spine-canvas); }
+.cutout-picked-color > i { width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--spine-border-strong); border-radius: 4px; }
+.cutout-picked-color > div { display: flex; flex-direction: column; gap: 2px; }
+.cutout-picked-color small, .cutout-clear-apply small { color: var(--spine-text-secondary); font-size: 11px; }
+.cutout-clear-scope { display: flex; gap: 6px; }
+.cutout-clear-scope button { flex: 1; }
+.cutout-clear-apply { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--spine-primary); border-radius: 6px; background: var(--spine-primary-soft); }
+.cutout-clear-apply output { font-variant-numeric: tabular-nums; }
+.cutout-tools { display: flex; flex-direction: column; gap: 4px; padding: 8px 5px; overflow-y: auto; border-right: 1px solid var(--spine-border); background: var(--spine-surface-1); }
+.cutout-tools button { flex-shrink: 0; flex-direction: column; gap: 3px; padding: 7px 2px; border-color: transparent; min-height: 51px; }
+.cutout-tools button span { font-size: 10px; }
+.cutout-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cutout-viewbar { display: flex; align-items: center; gap: 10px; min-height: 47px; padding: 6px 12px; border-bottom: 1px solid var(--spine-border); background: var(--spine-surface-1); }
+.cutout-viewbar [role="group"] { display: flex; gap: 3px; }
+.cutout-viewbar button { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+.cutout-canvas-section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cutout-canvas { flex: 1; min-height: 0; overflow: hidden; position: relative; touch-action: none; user-select: none; background: var(--spine-canvas-raised); }
+.cutout-canvas-transform { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--spine-border); }
+.cutout-bg-checker .cutout-canvas-transform { background-color: #282722; background-image: linear-gradient(45deg,#34332d 25%,transparent 25%),linear-gradient(-45deg,#34332d 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#34332d 75%),linear-gradient(-45deg,transparent 75%,#34332d 75%); background-size: 20px 20px; background-position: 0 0,0 10px,10px -10px,-10px 0; }
+.cutout-bg-black .cutout-canvas-transform { background: #000; }
+.cutout-bg-white .cutout-canvas-transform { background: #fff; }
+.cutout-canvas canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.cutout-canvas-overlay { position: absolute; inset: 0; pointer-events: none; }
+.cutout-canvas-footer { display: flex; align-items: center; gap: 6px; flex-shrink: 0; height: 39px; padding: 4px 12px; border-top: 1px solid var(--spine-border); color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-canvas-footer button { min-height: 26px; padding: 2px 7px; }
+.cutout-canvas-footer output { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+.cutout-status { display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-height: 35px; border-top: 1px solid var(--spine-border); color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-status > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cutout-status small { flex-shrink: 0; }
+.cutout-error { color: var(--spine-danger); }
+.cutout-properties { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--spine-border); background: var(--spine-surface-1); }
+.cutout-tabs { display: flex; min-height: 47px; border-bottom: 1px solid var(--spine-border); padding: 6px 10px; gap: 6px; }
+.cutout-tabs button { flex: 1; }
+.cutout-property-scroll { overflow-y: auto; padding: 16px 14px 24px; scrollbar-gutter: stable; border: 0; margin: 0; min-width: 0; }
+.cutout-property-scroll h2 { font-size: 14px; margin: 16px 0 12px; font-weight: 600; }
+.cutout-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
+.cutout-field > span { color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-field select, .cutout-field input:not([type="checkbox"]):not([type="range"]), .cutout-slider input[type="number"] { min-height: 34px; width: 100%; padding: 5px 8px; border: 1px solid var(--spine-border); border-radius: 6px; background: var(--spine-canvas); }
+.cutout-field input[type="color"] { height: 34px; padding: 4px; }
+.cutout-workspace .cutout-checkbox { display: flex; flex-direction: row; justify-content: flex-start; gap: 7px; align-items: center; margin: 12px 0; color: var(--spine-text-secondary); }
+.cutout-workspace .cutout-checkbox input { width: auto; margin: 0; }
+.cutout-checkbox input, .cutout-stage input[type="checkbox"] { accent-color: var(--spine-primary); }
+.cutout-slider { display: block; margin: 15px 0; }
+.cutout-slider > span { display: flex; gap: 8px; align-items: center; color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-slider small { margin-left: auto; color: var(--spine-text-muted); }
+.cutout-slider > div { display: flex; gap: 10px; align-items: center; margin-top: 5px; }
+.cutout-slider input[type="range"] { flex: 1; min-width: 0; width: 0; accent-color: var(--spine-primary); cursor: ew-resize; }
+.cutout-slider input[type="number"] { width: 68px; min-height: 28px; padding: 3px 6px; font-variant-numeric: tabular-nums; }
+.cutout-hint { margin: 8px 0 14px; font-size: 12px; color: var(--spine-text-muted); line-height: 1.7; }
+.cutout-preset { display: flex; gap: 8px; align-items: center; margin: 8px 0 15px; color: var(--spine-text-secondary); font-size: 12px; }
+.cutout-preset button { margin-left: auto; padding: 3px 7px; min-height: 26px; }
+.cutout-section { margin-top: 18px; border-top: 1px solid var(--spine-border); padding-top: 12px; }
+.cutout-section > summary { font-weight: 600; cursor: pointer; margin-bottom: 12px; }
+.cutout-section > button { margin: 4px 4px 4px 0; font-size: 12px; }
+.cutout-stage { margin: 10px 0; border: 1px solid var(--spine-border); border-radius: 6px; background: var(--spine-canvas-raised); }
+.cutout-stage > summary { display: flex; align-items: center; gap: 7px; padding: 8px; cursor: pointer; font-size: 12px; }
+.cutout-stage-body { padding: 0 10px 10px; }
+.cutout-stage-actions { display: flex; gap: 5px; }
+.cutout-stage-actions button { padding: 3px 6px; min-height: 26px; font-size: 11px; }
+.cutout-full-width { width: 100%; margin-top: 16px; }
+.cutout-model-info { padding: 10px; border: 1px solid var(--spine-border); border-radius: 6px; font-size: 12px; }
+.cutout-loading { display: grid; place-content: center; min-height: 60vh; color: var(--spine-text-secondary); }
+.cutout-dialog-backdrop { position: fixed; inset: 0; z-index: var(--spine-z-dialog, 50); display: grid; place-items: center; background: rgba(0,0,0,.65); }
+.cutout-dialog { max-width: 500px; padding: 24px; background: var(--spine-surface-1); border: 1px solid var(--spine-border-strong); border-radius: 10px; }
+.cutout-dialog h2 { margin-top: 0; font-size: 18px; }
+.cutout-dialog p { color: var(--spine-text-secondary); }
+.cutout-dialog button { margin: 5px 6px 0 0; }
+.cutout-version-list { display: flex; flex-direction: column; max-height: 380px; overflow-y: auto; }
+.cutout-version-list button { flex-direction: column; align-items: flex-start; }
+.cutout-version-list small { color: var(--spine-text-secondary); }
+.cutout-preset select { min-width: 0; background: var(--spine-canvas); color: var(--spine-text); border: 1px solid var(--spine-border); border-radius: 6px; min-height: 28px; }

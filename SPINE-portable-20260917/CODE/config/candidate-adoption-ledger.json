@@ -1,0 +1,1889 @@
+{
+  "schemaVersion": 1,
+  "sourceDocument": "records/legacy/角色部件生产规范-2026-08-25/03-GifCreateTools候选接入审计.md",
+  "historicalProjectSnapshotRef": "config/candidate-project-snapshot.json",
+  "historicalProjectSnapshotSha256": "sha256-622cc9a4109f66ba74a3a090ac3fdc79280a47a2fc002901ac9f458dcf661f26",
+  "granules": [
+    {
+      "granuleId": "2D-Character-Starter/identity-style-rules",
+      "projectId": "2D-Character-Starter",
+      "projectRecordSha256": "sha256-357280b5fc8509cc7e7681a89b6bb0a857d281dca57fe72baebf63433372dc34",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-GEN-01"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "SKILL.md",
+          "byteLength": 56990,
+          "sha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634",
+          "currentSha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "acceptedSymbols=[]",
+        "SKILL.md"
+      ],
+      "acceptedBoundary": "非代码文档，`acceptedSymbols=[]`；只固定 `SKILL.md` 中 identity/style/pose 概念边界与冲突规则 anchors",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "reference 序列化、全部 shell/Skill command、Provider 调用、画布尺寸与应用流程",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "SKILL.md"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "SKILL.md",
+            "byteLength": 56990,
+            "sha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-2afb99657609c8985dcefa4388d08cc1214fa4efd51bf814d8f2e4e43b303d08"
+      },
+      "targetId": "target:src/modules/identity/identity-style-rules.ts",
+      "fixtureRef": "candidate/2d-character-starter-identity-style-rules.json",
+      "fixtureSha256": "sha256-cdb9df2fbe10b31e3d41ad21fd36df6d796f6eb04ffa7498b09129037660778e",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-3adf0b6b0f372419f1b5f4a51de8aa0bc285265bb9dc700fdca9ab6b0fdb1234"
+    },
+    {
+      "granuleId": "2D-Character-Starter/reference-role-rules",
+      "projectId": "2D-Character-Starter",
+      "projectRecordSha256": "sha256-357280b5fc8509cc7e7681a89b6bb0a857d281dca57fe72baebf63433372dc34",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-GEN-02"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "SKILL.md",
+          "byteLength": 56990,
+          "sha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634",
+          "currentSha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "acceptedSymbols=[]",
+        "SKILL.md"
+      ],
+      "acceptedBoundary": "非代码文档，`acceptedSymbols=[]`；只固定同一 `SKILL.md` 中 identity/style/target-pose reference role 用途与冲突 anchors",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "Identity/Style revision owner、全部 shell/Skill command、Provider 调用、画布尺寸与应用流程",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "SKILL.md"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "SKILL.md",
+            "byteLength": 56990,
+            "sha256": "sha256-b990e86620deb7f12af340bb82e6c2ab5087ca38806a2da7b6ad85d2544a4634"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-2afb99657609c8985dcefa4388d08cc1214fa4efd51bf814d8f2e4e43b303d08"
+      },
+      "targetId": "target:src/modules/generation-request/reference-role-rules.ts",
+      "fixtureRef": "candidate/2d-character-starter-reference-role-rules.json",
+      "fixtureSha256": "sha256-2b2f8475875213d48799d18a7d729303d94714cfbf22a3cc17f0d73c598b0279",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-260241c155a8055ae9449fa1b2f0ad77fa79d39e73af0d751e8eeb5fefccc99e"
+    },
+    {
+      "granuleId": "FrameRonin本地功能代码克隆/mask-actions",
+      "projectId": "FrameRonin本地功能代码克隆",
+      "projectRecordSha256": "sha256-5469470d31bb6b8d7ea1aa1661e8b58fd1bbdc5f4c184130cfe1c48e6e128566",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "frontend/src/components/ImageResizeStroke/ImageFineEditor.tsx",
+          "byteLength": 35802,
+          "sha256": "sha256-e7d5c25fa06fe7a4cfab5a9d375a90a9b94fab3c1af3ce6e8fd1570d16cdbdff",
+          "currentSha256": "sha256-e7d5c25fa06fe7a4cfab5a9d375a90a9b94fab3c1af3ce6e8fd1570d16cdbdff"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "screenToCanvas",
+        "canvasPxFromClient",
+        "canvasPxFromClientClamped",
+        "superEraserAt",
+        "drawAt",
+        "handlePointerDown/Move/Up/Leave"
+      ],
+      "acceptedBoundary": "只按行为重写 `screenToCanvas`、`canvasPxFromClient`、`canvasPxFromClientClamped`、`superEraserAt`、`drawAt`、`handlePointerDown/Move/Up/Leave` 的 pointer capture/cancel/action 语义",
+      "rejectedSymbolsOrAnchors": [
+        "ImageFineEditor",
+        "pushHistory",
+        "handleUndo",
+        "ImageData[]"
+      ],
+      "rejectedBoundary": "`ImageFineEditor` 组件整体、`pushHistory`、`handleUndo` 的 `ImageData[]` 全帧历史、AntD、React state、axios/OpenCV/应用 I/O",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "frontend/src/components/ImageResizeStroke/ImageFineEditor.tsx"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "frontend/src/components/ImageResizeStroke/ImageFineEditor.tsx",
+            "byteLength": 35802,
+            "sha256": "sha256-e7d5c25fa06fe7a4cfab5a9d375a90a9b94fab3c1af3ce6e8fd1570d16cdbdff"
+          },
+          {
+            "relativePath": "frontend/src/i18n/context.tsx",
+            "byteLength": 2566,
+            "sha256": "sha256-e3235361bbf97dacc1e5f00119a7bd97572c2f79fc8e9b31dc2bd6b9f60af115"
+          },
+          {
+            "relativePath": "frontend/src/i18n/locales.ts",
+            "byteLength": 229290,
+            "sha256": "sha256-2ea7e69eba9d1589848674953841cc3b479d7188cb9a8c7fcb6713cab1986bc2"
+          },
+          {
+            "relativePath": "frontend/src/stash/context.tsx",
+            "byteLength": 2963,
+            "sha256": "sha256-557ce2c314352cde7af00802367d03e449c502e80a44bb21cdf53493e794c844"
+          }
+        ],
+        "externalPackages": [
+          "@ant-design/icons",
+          "antd",
+          "react"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-35831a935b719c94766d777335a0bacab56c8096df61abdac66404211e79484a"
+      },
+      "targetId": "target:src/modules/image-revisions/mask-actions.ts",
+      "fixtureRef": "candidate/frameronin-mask-actions.json",
+      "fixtureSha256": "sha256-e8c8a5b8c03a9b97221af4a5e486c009b2f4852ffb858ce7d51016934562aed4",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-1ad6108cf0d35ed570ac3b7ce42eab0fa1d9d54c39d2a0110502e6e34e063f7a"
+    },
+    {
+      "granuleId": "FrameRonin本地功能代码克隆/transparent-gutter-split",
+      "projectId": "FrameRonin本地功能代码克隆",
+      "projectRecordSha256": "sha256-5469470d31bb6b8d7ea1aa1661e8b58fd1bbdc5f4c184130cfe1c48e6e128566",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "frontend/src/lib/superSplitTransparent.ts",
+          "byteLength": 4580,
+          "sha256": "sha256-2b0d15ca40375adf19924dd9aa83326c95f175d60d18405907a02a316ee769c7",
+          "currentSha256": "sha256-2b0d15ca40375adf19924dd9aa83326c95f175d60d18405907a02a316ee769c7"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "findTransparentRows",
+        "findTransparentCols",
+        "getRuns",
+        "gapsFromRuns",
+        "superSplitByTransparent"
+      ],
+      "acceptedBoundary": "`findTransparentRows`、`findTransparentCols`、`getRuns`、`gapsFromRuns` 与 `superSplitByTransparent` 的像素无插值/统一画布规则",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "DOM canvas/File/blob 包装、文件名/时间状态、无透明沟槽时强行拆分、把 frame 顺序直接当 semantic owner",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "frontend/src/lib/superSplitTransparent.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "frontend/src/lib/superSplitTransparent.ts",
+            "byteLength": 4580,
+            "sha256": "sha256-2b0d15ca40375adf19924dd9aa83326c95f175d60d18405907a02a316ee769c7"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-8e876bae112de00a70eccfe71b882cbaefade06110abd8316fdd58d95e036cc1"
+      },
+      "targetId": "target:src/modules/component-detection/transparent-gutter-split.ts",
+      "fixtureRef": "candidate/frameronin-transparent-gutter-split.json",
+      "fixtureSha256": "sha256-8e2519729628bed73728f34ea8738a12928305c12986e10560daa3e78aa30944",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-efa7da566ad51ae167b3abd83047865964342765869cd4bbbda231afaeb6ed40"
+    },
+    {
+      "granuleId": "Pixelorama/region-unpack",
+      "projectId": "Pixelorama",
+      "projectRecordSha256": "sha256-0174e73d263b71a7b4ec4dcf6ca656faf3d4bd576fc388d7961cf3e1b7c3a941",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "addons/SmartSlicer/Classes/RegionUnpacker.gd",
+          "byteLength": 10312,
+          "sha256": "sha256-06785b87d1e938b87cb05e1736033622e5db5bf240cc308940f54d5d57672cf0",
+          "currentSha256": "sha256-06785b87d1e938b87cb05e1736033622e5db5bf240cc308940f54d5d57672cf0"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "get_used_rects",
+        "get_rects",
+        "clean_rects",
+        "sort_rects",
+        "_flood_line_around_point",
+        "_check_flooded_segment",
+        "_flood_fill",
+        "_compute_segments_for_image",
+        "_select_segments"
+      ],
+      "acceptedBoundary": "只按行为重写 `get_used_rects`、`get_rects`、`clean_rects`、`sort_rects`、`_flood_line_around_point`、`_check_flooded_segment`、`_flood_fill`、`_compute_segments_for_image`、`_select_segments`",
+      "rejectedSymbolsOrAnchors": [
+        "RegionUnpacker",
+        "Image/Rect2i/Vector2i"
+      ],
+      "rejectedBoundary": "`RegionUnpacker` GDScript 直接复制、Godot `Image/Rect2i/Vector2i`、Editor/plugin 状态和序列化",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "addons/SmartSlicer/Classes/RegionUnpacker.gd"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "addons/SmartSlicer/Classes/RegionUnpacker.gd",
+            "byteLength": 10312,
+            "sha256": "sha256-06785b87d1e938b87cb05e1736033622e5db5bf240cc308940f54d5d57672cf0"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-44f5b3ac051b758d6c2fe591fab984d240518ab9cd6623a25fe99eb963913b00"
+      },
+      "targetId": "target:src/modules/component-detection/connected-components.ts",
+      "fixtureRef": "candidate/pixelorama-region-unpack.json",
+      "fixtureSha256": "sha256-27281b1cfcf6598d4a6d680e633009ffb02de4fb3dbf5d92616f5d53520c7530",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-5622ba331b69a931691a2648c18e27df8152541f9de2e22e88f27bd6f4b6725f"
+    },
+    {
+      "granuleId": "ai_asset/identity-style-schema",
+      "projectId": "ai_asset",
+      "projectRecordSha256": "sha256-f6c0c5d0fb61ae6f673810e75b54da8950643b5f8770aad246ad3ab342034aeb",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-GEN-01"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "studio_primer.md",
+          "byteLength": 89345,
+          "sha256": "sha256-859ddf204c5c805c909df066618b9b850da71ed2666e07a80615433b004643f5",
+          "currentSha256": "sha256-859ddf204c5c805c909df066618b9b850da71ed2666e07a80615433b004643f5"
+        },
+        {
+          "relativePath": "schema/style_guide.schema.yaml",
+          "byteLength": 12865,
+          "sha256": "sha256-a86a12767716aba7c811dff7ffc6ce0df6824ed8cec435a0c7011d039a6e4b12",
+          "currentSha256": "sha256-a86a12767716aba7c811dff7ffc6ce0df6824ed8cec435a0c7011d039a6e4b12"
+        },
+        {
+          "relativePath": "schema/character_spec.schema.yaml",
+          "byteLength": 3539,
+          "sha256": "sha256-e6f623ca431be04bdea1671e423546c2a3d34a65f7ddc348babdd82ca10d11d6",
+          "currentSha256": "sha256-e6f623ca431be04bdea1671e423546c2a3d34a65f7ddc348babdd82ca10d11d6"
+        },
+        {
+          "relativePath": "LICENSE",
+          "byteLength": 1505,
+          "sha256": "sha256-5018732e3a44f4e8ef06e3086311ffe0e0155b1d8e57f141adbcfe1561cc8659",
+          "currentSha256": "sha256-5018732e3a44f4e8ef06e3086311ffe0e0155b1d8e57f141adbcfe1561cc8659"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "acceptedSymbols=[]",
+        "style_guide",
+        "character_spec"
+      ],
+      "acceptedBoundary": "非代码 schema，`acceptedSymbols=[]`；只固定 `style_guide`/`character_spec` 字段、required/enum 与 invalid examples",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "ReferenceBundle、studio workflow、模型调用、自动 Coverage、任意未进入 SPINE schema 的字段",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "studio_primer.md",
+          "schema/style_guide.schema.yaml",
+          "schema/character_spec.schema.yaml",
+          "LICENSE"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "LICENSE",
+            "byteLength": 1505,
+            "sha256": "sha256-5018732e3a44f4e8ef06e3086311ffe0e0155b1d8e57f141adbcfe1561cc8659"
+          },
+          {
+            "relativePath": "schema/character_spec.schema.yaml",
+            "byteLength": 3539,
+            "sha256": "sha256-e6f623ca431be04bdea1671e423546c2a3d34a65f7ddc348babdd82ca10d11d6"
+          },
+          {
+            "relativePath": "schema/style_guide.schema.yaml",
+            "byteLength": 12865,
+            "sha256": "sha256-a86a12767716aba7c811dff7ffc6ce0df6824ed8cec435a0c7011d039a6e4b12"
+          },
+          {
+            "relativePath": "studio_primer.md",
+            "byteLength": 89345,
+            "sha256": "sha256-859ddf204c5c805c909df066618b9b850da71ed2666e07a80615433b004643f5"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-a1bb8771ff2642cccd18dae83bb9e9a3a962a19654f44baa5833ceefc78a08dd"
+      },
+      "targetId": "target:src/modules/identity/identity-style-rules.ts",
+      "fixtureRef": "candidate/ai-asset-identity-style-schema.json",
+      "fixtureSha256": "sha256-d5abb4d2e0c604e2a1a27a7e55fdce398b1371d3e7f6426a97e4d0467ea5967d",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-0d57f0ce1cf06e9b65a9cef535796f477cadbe76a4523b7d7c4fa13661dfd7c8"
+    },
+    {
+      "granuleId": "animation-sprite-skills/prepared-component-qc",
+      "projectId": "animation-sprite-skills",
+      "projectRecordSha256": "sha256-c6b8e25ab81b5b31d2d9b139f1aa8821c23a3ed186ab8b130697675982384692",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-CMP-05"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "animation-qc/scripts/process_sprite.py",
+          "byteLength": 70460,
+          "sha256": "sha256-2d8b56659ad9f43e6ac4d4b3aa4b18118123819ea50436747da740a9900bd3c0",
+          "currentSha256": "sha256-2d8b56659ad9f43e6ac4d4b3aa4b18118123819ea50436747da740a9900bd3c0"
+        },
+        {
+          "relativePath": "animation-sprite-workshop/scripts/check_sprite_gate.py",
+          "byteLength": 7349,
+          "sha256": "sha256-8c8eb9f60f28c5d52441f355d2a5d5a8dbc7559536efd7379b9fd4aa6fc1ef3f",
+          "currentSha256": "sha256-8c8eb9f60f28c5d52441f355d2a5d5a8dbc7559536efd7379b9fd4aa6fc1ef3f"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "alpha_bbox",
+        "mask_bbox",
+        "edge_artifact_report",
+        "composition_audit",
+        "scale_deltas"
+      ],
+      "acceptedBoundary": "`alpha_bbox`/`mask_bbox`、`edge_artifact_report`、`composition_audit`、`scale_deltas`、contact-sheet/QC report 字段和 basic grid/size/transparency gate 的可观察语义",
+      "rejectedSymbolsOrAnchors": [
+        "main"
+      ],
+      "rejectedBoundary": "`main` CLI、Skill 文档执行流、raw normalize/Candidate owner、GIF/timing/motion owner、产品/IP 特定 anchor、所有未由 SPINE corpus 校准的固定阈值",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "animation-qc/scripts/process_sprite.py",
+          "animation-sprite-workshop/scripts/check_sprite_gate.py"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "animation-qc/scripts/process_sprite.py",
+            "byteLength": 70460,
+            "sha256": "sha256-2d8b56659ad9f43e6ac4d4b3aa4b18118123819ea50436747da740a9900bd3c0"
+          },
+          {
+            "relativePath": "animation-sprite-workshop/scripts/check_sprite_gate.py",
+            "byteLength": 7349,
+            "sha256": "sha256-8c8eb9f60f28c5d52441f355d2a5d5a8dbc7559536efd7379b9fd4aa6fc1ef3f"
+          }
+        ],
+        "externalPackages": [
+          "PIL",
+          "__future__",
+          "argparse",
+          "json",
+          "numpy",
+          "pathlib"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-4dc57fe79193adb143db81e696c5dbbc3c0ae123fd5dfe8f048cd163c8fbdd39"
+      },
+      "targetId": "target:src/modules/component-validation/component-image-qc.ts",
+      "fixtureRef": "candidate/animation-sprite-skills-prepared-component-qc.json",
+      "fixtureSha256": "sha256-854d6a4eae41b9e98e5431655453747b05ac8f83883b4c3f4cc88b9b981dd509",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-0c239ecc90bf04053cc4381b765f69cec0176c45d56d18fd5e5c75601346b9c8"
+    },
+    {
+      "granuleId": "framekit-web/connected-chroma",
+      "projectId": "framekit-web",
+      "projectRecordSha256": "sha256-53414ea099f2e2ab90bb31a0259e043bd2aeb0c502e15b6ce9f58a3b28f995e2",
+      "effectiveDecision": "copy-pure",
+      "adoptionMode": "copy-pure",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "src/utils/chroma.js",
+          "byteLength": 10995,
+          "sha256": "sha256-584b6ad7b65142ec382756d6f59660c76254e70a8d4522534d6c3df251a7477e",
+          "currentSha256": "sha256-584b6ad7b65142ec382756d6f59660c76254e70a8d4522534d6c3df251a7477e"
+        },
+        {
+          "relativePath": "src/utils/format.js",
+          "byteLength": 1481,
+          "sha256": "sha256-58af3c83f60e8f9711a65fee63464bd006cdb88464dd69647ede274433b47d00",
+          "currentSha256": "sha256-58af3c83f60e8f9711a65fee63464bd006cdb88464dd69647ede274433b47d00"
+        },
+        {
+          "relativePath": "src/utils/chroma.test.js",
+          "byteLength": 3067,
+          "sha256": "sha256-c62eef58de2f8051b601e4b66b5140174f137de9fe75a054004330a44e17d094",
+          "currentSha256": "sha256-c62eef58de2f8051b601e4b66b5140174f137de9fe75a054004330a44e17d094"
+        },
+        {
+          "relativePath": "package.json",
+          "byteLength": 550,
+          "sha256": "sha256-293edca45a9c5de0189346746ea0f649e05cfc4c33e3e02e1a728a98ff4cdb07",
+          "currentSha256": "sha256-293edca45a9c5de0189346746ea0f649e05cfc4c33e3e02e1a728a98ff4cdb07"
+        },
+        {
+          "relativePath": "LICENSE",
+          "byteLength": 1063,
+          "sha256": "sha256-2c5a1bdc7ab6ed1ba5c2b960ca298a3a4f54fa0d81164c44d092d4fac4f0eb72",
+          "currentSha256": "sha256-2c5a1bdc7ab6ed1ba5c2b960ca298a3a4f54fa0d81164c44d092d4fac4f0eb72"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "applyConnectedChroma",
+        "pushNeighbor",
+        "colorDistance",
+        "chromaAlpha",
+        "dominantChannel",
+        "clamp",
+        "format.js#hexToRgb"
+      ],
+      "acceptedBoundary": "`applyConnectedChroma`、`pushNeighbor`、`colorDistance`、`chromaAlpha`、`dominantChannel`、`clamp`、`format.js#hexToRgb`",
+      "rejectedSymbolsOrAnchors": [
+        "applyChroma",
+        "applyChromaKey",
+        "hasChromaKey",
+        "fmtTime/fmtSize/baseName/rgbToHex/estimateMemory"
+      ],
+      "rejectedBoundary": "`applyChroma` 的 global 分支、`applyChromaKey`、`hasChromaKey`、edge-cleanup UI chain、`fmtTime/fmtSize/baseName/rgbToHex/estimateMemory`",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "src/utils/chroma.js",
+          "src/utils/format.js",
+          "src/utils/chroma.test.js",
+          "package.json",
+          "LICENSE"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "LICENSE",
+            "byteLength": 1063,
+            "sha256": "sha256-2c5a1bdc7ab6ed1ba5c2b960ca298a3a4f54fa0d81164c44d092d4fac4f0eb72"
+          },
+          {
+            "relativePath": "package.json",
+            "byteLength": 550,
+            "sha256": "sha256-293edca45a9c5de0189346746ea0f649e05cfc4c33e3e02e1a728a98ff4cdb07"
+          },
+          {
+            "relativePath": "src/utils/chroma.js",
+            "byteLength": 10995,
+            "sha256": "sha256-584b6ad7b65142ec382756d6f59660c76254e70a8d4522534d6c3df251a7477e"
+          },
+          {
+            "relativePath": "src/utils/chroma.test.js",
+            "byteLength": 3067,
+            "sha256": "sha256-c62eef58de2f8051b601e4b66b5140174f137de9fe75a054004330a44e17d094"
+          },
+          {
+            "relativePath": "src/utils/format.js",
+            "byteLength": 1481,
+            "sha256": "sha256-58af3c83f60e8f9711a65fee63464bd006cdb88464dd69647ede274433b47d00"
+          }
+        ],
+        "externalPackages": [
+          "node:assert/strict",
+          "node:test"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-53b3fbd44e4b92f3d607ea0fb305904d480420a86ec39b71955849dab296a83b"
+      },
+      "targetId": "target:src/modules/background-removal/connected-chroma.ts",
+      "fixtureRef": "candidate/framekit-web-connected-chroma.json",
+      "fixtureSha256": "sha256-8c5aef9744a90adf190f63df4067c02c61b1a6fbb5f0a936feeb64c4fa88b468",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-c5e6681a98aeb51acafeeecc5e69afb6b203e0b53ae8a81338c2cc9ee6ef8f31"
+    },
+    {
+      "granuleId": "image-master/connected-components",
+      "projectId": "image-master",
+      "projectRecordSha256": "sha256-7bccc59bb23e014c5c7913bc7123da3b1f5c9fed85aa9b99002847a9b637da29",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "app/lib/sprite-splitter.ts",
+          "byteLength": 6017,
+          "sha256": "sha256-5af98f4508a768c446ac2c73a4e716b19253c91144e9f16dadf3b37fe31b662d",
+          "currentSha256": "sha256-5af98f4508a768c446ac2c73a4e716b19253c91144e9f16dadf3b37fe31b662d"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "sprite-splitter.ts#isTransparent/#floodFill"
+      ],
+      "acceptedBoundary": "`sprite-splitter.ts#isTransparent/#floodFill`",
+      "rejectedSymbolsOrAnchors": [
+        "splitSprites/loadImage/canvasToBlob"
+      ],
+      "rejectedBoundary": "`splitSprites/loadImage/canvasToBlob`、文件名/状态/导出和其它 symbols",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "app/lib/sprite-splitter.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "app/lib/sprite-splitter.ts",
+            "byteLength": 6017,
+            "sha256": "sha256-5af98f4508a768c446ac2c73a4e716b19253c91144e9f16dadf3b37fe31b662d"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-3f1cf3a7d1033e753c3a5c6e4f175a97abd10d26660289f283cfd6b94cbac100"
+      },
+      "targetId": "target:src/modules/component-detection/connected-components.ts",
+      "fixtureRef": "candidate/image-master-connected-components.json",
+      "fixtureSha256": "sha256-e6f157ba3913b52148999add716b66f30f83a65ea94b87a1f409642d0d936953",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-69baa7939643f27d11455b389d69faa28614f4cbb0550fac237766bde9b3e43d"
+    },
+    {
+      "granuleId": "image-master/connected-flood-remove",
+      "projectId": "image-master",
+      "projectRecordSha256": "sha256-7bccc59bb23e014c5c7913bc7123da3b1f5c9fed85aa9b99002847a9b637da29",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "app/lib/background-remover.ts",
+          "byteLength": 25020,
+          "sha256": "sha256-ddb45cbc6ad920255c898bf24e4c883d0e21dad2f39ce4581cbaa58a410d8d10",
+          "currentSha256": "sha256-ddb45cbc6ad920255c898bf24e4c883d0e21dad2f39ce4581cbaa58a410d8d10"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "background-remover.ts#floodFillRemove"
+      ],
+      "acceptedBoundary": "`background-remover.ts#floodFillRemove`",
+      "rejectedSymbolsOrAnchors": [
+        "removeBackground/aiRemoveBackground"
+      ],
+      "rejectedBoundary": "`removeBackground/aiRemoveBackground`、DOM/canvas/model/I/O 与其它 symbols",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "app/lib/background-remover.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "app/lib/background-remover.ts",
+            "byteLength": 25020,
+            "sha256": "sha256-ddb45cbc6ad920255c898bf24e4c883d0e21dad2f39ce4581cbaa58a410d8d10"
+          }
+        ],
+        "externalPackages": [
+          "@imgly/background-removal"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-3ebf4edf5bad918461bdd567ebba466276a5605c93cf7b41e1141176da2aeae1"
+      },
+      "targetId": "target:src/modules/background-removal/flood-fill.ts",
+      "fixtureRef": "candidate/image-master-connected-flood-remove.json",
+      "fixtureSha256": "sha256-84ebb88f5f7aea2b49d49256b8ae7c651cda04d04bc2662f50b2d0c9ff2e8ff6",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-ac5782804f1232d6cfbafe0c087c5c207127c757e022d17db1c75b969bf01ec8"
+    },
+    {
+      "granuleId": "image-master/crop-geometry",
+      "projectId": "image-master",
+      "projectRecordSha256": "sha256-7bccc59bb23e014c5c7913bc7123da3b1f5c9fed85aa9b99002847a9b637da29",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-04"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "app/lib/image-cropper.ts",
+          "byteLength": 5032,
+          "sha256": "sha256-aeb2638eae73f259a1cf6aff1db2de067e3fde934244bb9189360db9cc008d59",
+          "currentSha256": "sha256-aeb2638eae73f259a1cf6aff1db2de067e3fde934244bb9189360db9cc008d59"
+        },
+        {
+          "relativePath": "app/components/ImageCropper.tsx",
+          "byteLength": 46288,
+          "sha256": "sha256-f2544c4098339f02053cced06d028034a895d74b4a7587971fb274a1eb87557e",
+          "currentSha256": "sha256-f2544c4098339f02053cced06d028034a895d74b4a7587971fb274a1eb87557e"
+        },
+        {
+          "relativePath": "app/components/PointSelector.tsx",
+          "byteLength": 9101,
+          "sha256": "sha256-3edf2311eabf63ba76890dd416a73d59e16498be8bce4386be185e0b5c963ea3",
+          "currentSha256": "sha256-3edf2311eabf63ba76890dd416a73d59e16498be8bce4386be185e0b5c963ea3"
+        },
+        {
+          "relativePath": "app/components/ColorPicker.tsx",
+          "byteLength": 7364,
+          "sha256": "sha256-d1759df5cfa252a2559bff4467bc76272013e90f94fc046a05e5bf78f013b326",
+          "currentSha256": "sha256-d1759df5cfa252a2559bff4467bc76272013e90f94fc046a05e5bf78f013b326"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "image-cropper.ts#getTrimTransparentArea/#clamp"
+      ],
+      "acceptedBoundary": "`image-cropper.ts#getTrimTransparentArea/#clamp`",
+      "rejectedSymbolsOrAnchors": [
+        "cropImage/loadImage/canvasToBlob"
+      ],
+      "rejectedBoundary": "`cropImage/loadImage/canvasToBlob`、全部 React component exports 与其它 symbols",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "app/lib/image-cropper.ts",
+          "app/components/ImageCropper.tsx",
+          "app/components/PointSelector.tsx",
+          "app/components/ColorPicker.tsx"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "app/components/ColorPicker.tsx",
+            "byteLength": 7364,
+            "sha256": "sha256-d1759df5cfa252a2559bff4467bc76272013e90f94fc046a05e5bf78f013b326"
+          },
+          {
+            "relativePath": "app/components/DropdownMenu.tsx",
+            "byteLength": 2121,
+            "sha256": "sha256-a0d38ed8109365d4c0a5847be36c9aa877689cca5b68a433ce62bd0b734a0ef4"
+          },
+          {
+            "relativePath": "app/components/ImageCropper.tsx",
+            "byteLength": 46288,
+            "sha256": "sha256-f2544c4098339f02053cced06d028034a895d74b4a7587971fb274a1eb87557e"
+          },
+          {
+            "relativePath": "app/components/ImageDropzone.tsx",
+            "byteLength": 4999,
+            "sha256": "sha256-7844bc33036c3c07aaa05d5c03bb37a6022ae35d1fde4b074959f4317d45f2bf"
+          },
+          {
+            "relativePath": "app/components/ImageLightbox.tsx",
+            "byteLength": 23977,
+            "sha256": "sha256-f182c9b6a00ef020d1c31625b5eb2ed69d6b6a49970a6b2dcccd05e596a1a375"
+          },
+          {
+            "relativePath": "app/components/PointSelector.tsx",
+            "byteLength": 9101,
+            "sha256": "sha256-3edf2311eabf63ba76890dd416a73d59e16498be8bce4386be185e0b5c963ea3"
+          },
+          {
+            "relativePath": "app/components/Toast.tsx",
+            "byteLength": 3252,
+            "sha256": "sha256-0d1b3c2e7012cd3e6f7cb3313195d1f3dc02721c537c5bb1f06facd09ac78b19"
+          },
+          {
+            "relativePath": "app/lib/analytics.ts",
+            "byteLength": 3527,
+            "sha256": "sha256-020d302b6df0749541dff100e09e6443d32287beee74f4ed308b39502ce5eed5"
+          },
+          {
+            "relativePath": "app/lib/download.ts",
+            "byteLength": 746,
+            "sha256": "sha256-e672471b5074dfc9ff6cfe592b1e6c550dd06b0b2a35cacbd5b7d44e2ab78a24"
+          },
+          {
+            "relativePath": "app/lib/image-cropper.ts",
+            "byteLength": 5032,
+            "sha256": "sha256-aeb2638eae73f259a1cf6aff1db2de067e3fde934244bb9189360db9cc008d59"
+          },
+          {
+            "relativePath": "app/types.ts",
+            "byteLength": 5165,
+            "sha256": "sha256-031b15b99f33e077b4c6cb52dc765f7f50f2ffc8d2978bbb86f4bc67f6af39f0"
+          }
+        ],
+        "externalPackages": [
+          "file-saver",
+          "jszip",
+          "react"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-204c1b43b0554a3b338376e87419fa49c8e5af028554d6a46b4b619ca41096e3"
+      },
+      "targetId": "target:src/modules/component-geometry/crop-transform.ts",
+      "fixtureRef": "candidate/image-master-crop-geometry.json",
+      "fixtureSha256": "sha256-106c5549df3cb6f0b26032bedfaeda10150ad57026e04753c8fe62ce4aef646d",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-8b686724d1a875078d64c844c6ff05928786ffe9a14b95ff93a0e27747c5445f"
+    },
+    {
+      "granuleId": "image-splitter/review-reference",
+      "projectId": "image-splitter",
+      "projectRecordSha256": "sha256-ead214fcd2bb8a19ecd18f009224b3e827a09b190cad3337c0701bddbb034e8a",
+      "effectiveDecision": "reference",
+      "adoptionMode": "reference-only",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "src/core/ImageEditorState.ts",
+          "byteLength": 6431,
+          "sha256": "sha256-cfe29ac8cdf04ea122ad3dc13a52292f8613fb2155b9d4a9380c1e5bff442d02",
+          "currentSha256": "sha256-cfe29ac8cdf04ea122ad3dc13a52292f8613fb2155b9d4a9380c1e5bff442d02"
+        },
+        {
+          "relativePath": "src/composables/useImageEditor.ts",
+          "byteLength": 27190,
+          "sha256": "sha256-7b0916f18e0cc90e6e050f1efc395d9ddf02c1638e731b58fcba8ab7e017aab9",
+          "currentSha256": "sha256-7b0916f18e0cc90e6e050f1efc395d9ddf02c1638e731b58fcba8ab7e017aab9"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [],
+      "acceptedBoundary": "reference-only：box select/move/resize/delete、fixed-size 和 manual export 的交互 scenario",
+      "rejectedSymbolsOrAnchors": [
+        "ImageEditorState",
+        "queue.shift()"
+      ],
+      "rejectedBoundary": "`ImageEditorState`/Vue composable 直接复制、`queue.shift()` flood fill、时间 id、Electron/Element Plus/JSZip、创建实现 target",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "src/core/ImageEditorState.ts",
+          "src/composables/useImageEditor.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "src/composables/useImageEditor.ts",
+            "byteLength": 27190,
+            "sha256": "sha256-7b0916f18e0cc90e6e050f1efc395d9ddf02c1638e731b58fcba8ab7e017aab9"
+          },
+          {
+            "relativePath": "src/core/ImageEditorState.ts",
+            "byteLength": 6431,
+            "sha256": "sha256-cfe29ac8cdf04ea122ad3dc13a52292f8613fb2155b9d4a9380c1e5bff442d02"
+          }
+        ],
+        "externalPackages": [
+          "element-plus",
+          "jszip",
+          "vue"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-8ef254d4de9433db7cde3a27a4f1e9178e697e84dcfc3a6ca2abf25b558184c9"
+      },
+      "targetId": null,
+      "fixtureRef": "candidate/image-splitter-review-reference.json",
+      "fixtureSha256": "sha256-eb7fbe8190d4abee4e1808eb2fec2353dc209778ae96fdc72863fa59b48109d6",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-218009256253063c355ff1c205a2b3cc02c218ef818fe53ad0baa7f98f813bca"
+    },
+    {
+      "granuleId": "my-codex-sprite-skill/candidate-qc",
+      "projectId": "my-codex-sprite-skill",
+      "projectRecordSha256": "sha256-f1b8006dcf10a809ca04529a12784bc9cd1222fc561298199ecf0adedce29abf",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-04"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "scripts/qc_action.py",
+          "byteLength": 6608,
+          "sha256": "sha256-e8eeaa1794c77a2c41c22eb42dd3e4fa7c6525906865dcde9c3a6c61ed364808",
+          "currentSha256": "sha256-e8eeaa1794c77a2c41c22eb42dd3e4fa7c6525906865dcde9c3a6c61ed364808"
+        },
+        {
+          "relativePath": "scripts/process_action_sheet.py",
+          "byteLength": 10582,
+          "sha256": "sha256-0fbc8aa0a69bf70eaa530115c2a342c9f22ebfdc0c1dc150d7f06c87e7975c4e",
+          "currentSha256": "sha256-0fbc8aa0a69bf70eaa530115c2a342c9f22ebfdc0c1dc150d7f06c87e7975c4e"
+        },
+        {
+          "relativePath": "scripts/_sprite_common.py",
+          "byteLength": 7364,
+          "sha256": "sha256-4c4864cef27b3ecb548e467c7405d4e2bd8ecefeb584e2c402a8b1d0340cba40",
+          "currentSha256": "sha256-4c4864cef27b3ecb548e467c7405d4e2bd8ecefeb584e2c402a8b1d0340cba40"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "_sprite_common.py#alpha_bbox/#visible_pixel_count/#edge_alpha_count",
+        "qc_action.py"
+      ],
+      "acceptedBoundary": "`_sprite_common.py#alpha_bbox/#visible_pixel_count/#edge_alpha_count`，以及 `qc_action.py` 的 transparent RGB residue、empty/edge-touch/paste-clamped 报告字段和相应失败码语义",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "run/action/prompt/master approval 目录模型、Pillow/chroma 应用壳、shared-scale/anchor placement、固定 grid/action 生产流、L2/Spine 结构兼容结论",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "scripts/qc_action.py",
+          "scripts/process_action_sheet.py",
+          "scripts/_sprite_common.py"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "scripts/_sprite_common.py",
+            "byteLength": 7364,
+            "sha256": "sha256-4c4864cef27b3ecb548e467c7405d4e2bd8ecefeb584e2c402a8b1d0340cba40"
+          },
+          {
+            "relativePath": "scripts/process_action_sheet.py",
+            "byteLength": 10582,
+            "sha256": "sha256-0fbc8aa0a69bf70eaa530115c2a342c9f22ebfdc0c1dc150d7f06c87e7975c4e"
+          },
+          {
+            "relativePath": "scripts/qc_action.py",
+            "byteLength": 6608,
+            "sha256": "sha256-e8eeaa1794c77a2c41c22eb42dd3e4fa7c6525906865dcde9c3a6c61ed364808"
+          }
+        ],
+        "externalPackages": [
+          "PIL",
+          "__future__",
+          "argparse",
+          "datetime",
+          "json",
+          "math",
+          "os",
+          "pathlib",
+          "re",
+          "shutil",
+          "statistics",
+          "subprocess",
+          "sys",
+          "typing"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-b059ace827b39c7fc0434ef712aafec60ba8c623d344bec6046d854932d5e65a"
+      },
+      "targetId": "target:src/modules/component-validation/candidate-image-qc.ts",
+      "fixtureRef": "candidate/my-codex-sprite-skill-candidate-qc.json",
+      "fixtureSha256": "sha256-1e11726fbb35421b8d28952f3a99018436270ddd1b0d13879446319f6f1fa9f6",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-3d1d508ad13b8971fceb42f1d5ba11e6ed59dcd6119a93d7f1e980332e9e20bb"
+    },
+    {
+      "granuleId": "prompt-optimizer/prompt-shape-reference",
+      "projectId": "prompt-optimizer",
+      "projectRecordSha256": "sha256-b5561ad4e7b629809ca64b5910e5d50b26f5e411a7945a8c371d6d7b7ced9d2d",
+      "effectiveDecision": "reference",
+      "adoptionMode": "reference-only",
+      "featureIds": [
+        "FUN-GEN-02"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "packages/core/src/services/evaluation/structured-compare-prompts.ts",
+          "byteLength": 5798,
+          "sha256": "sha256-a736ae15707ccce0191de439a4ee2a81c1c482824d0e6c738974ebd8c928ba6b",
+          "currentSha256": "sha256-a736ae15707ccce0191de439a4ee2a81c1c482824d0e6c738974ebd8c928ba6b"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "buildStructuredComparePairJudgePayloadJson/buildStructuredComparePairJudgeMessages"
+      ],
+      "acceptedBoundary": "reference anchors：`buildStructuredComparePairJudgePayloadJson/buildStructuredComparePairJudgeMessages` 的结构化 payload/message 形状",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "evaluation execution、Provider SDK/config/storage/network、style extractor、UI 和任何实现 target",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "packages/core/src/services/evaluation/structured-compare-prompts.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "packages/core/src/constants/error-codes.ts",
+            "byteLength": 9570,
+            "sha256": "sha256-97be1f69e32056f5ca2af28d5025e07450fbf0fea1a852c5e82c849665cfd054"
+          },
+          {
+            "relativePath": "packages/core/src/constants/storage-keys.ts",
+            "byteLength": 4077,
+            "sha256": "sha256-90bc499ba80ccc65673b73d5fd90934376dac55ab71e6bdcbc5a175038becc0c"
+          },
+          {
+            "relativePath": "packages/core/src/interfaces/import-export.ts",
+            "byteLength": 1442,
+            "sha256": "sha256-c4e692298313879a5b47d1399971746da1ddede30428418791089b342eba9c4b"
+          },
+          {
+            "relativePath": "packages/core/src/services/evaluation/structured-compare-prompts.ts",
+            "byteLength": 5798,
+            "sha256": "sha256-a736ae15707ccce0191de439a4ee2a81c1c482824d0e6c738974ebd8c928ba6b"
+          },
+          {
+            "relativePath": "packages/core/src/services/evaluation/types.ts",
+            "byteLength": 15254,
+            "sha256": "sha256-92403ed3bc07997fefba9af15a2a0b66bf9b615d97a543718cea786b0d5e3177"
+          },
+          {
+            "relativePath": "packages/core/src/services/history/types.ts",
+            "byteLength": 3454,
+            "sha256": "sha256-72b41c81ff32ffaa6fe8340fe17696b81329315a6aeb23031a49b08cb2610d28"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/abstract-adapter.ts",
+            "byteLength": 7646,
+            "sha256": "sha256-9b1b566560a486c2bed43b6b8f32f0f4866d9b162fb245a8dd4d8ba7b33a15a8"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/errors.ts",
+            "byteLength": 260,
+            "sha256": "sha256-b46476ea74bf0a8272e8d269a188a45ec20675801d9a20c4deba6d269f119e26"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/types.ts",
+            "byteLength": 12593,
+            "sha256": "sha256-3dbf15f46a027f46fef379870e3e1e4bebc7979295ba9b4edd6fabb9e17e439f"
+          },
+          {
+            "relativePath": "packages/core/src/services/llm/errors.ts",
+            "byteLength": 3279,
+            "sha256": "sha256-2c9e5bf431f731d8a42779b17dfd227d5a0869a2dec75c9e8b0571feee1f930d"
+          },
+          {
+            "relativePath": "packages/core/src/services/llm/types.ts",
+            "byteLength": 11344,
+            "sha256": "sha256-04e7e5247acb492b1747fb1923f907e8c7e524fdc5da538e43553d7175ea7ab7"
+          },
+          {
+            "relativePath": "packages/core/src/services/model/parameter-schema.ts",
+            "byteLength": 3053,
+            "sha256": "sha256-2144312a7de3ef9fba7a11d1a52f77ecdf251b0892002e3a66cf47fc4a2bd90f"
+          },
+          {
+            "relativePath": "packages/core/src/services/model/types.ts",
+            "byteLength": 3825,
+            "sha256": "sha256-f2a1f588a5602a39f3b00b0c5c1f9b25f87d36234df9e14ea9d9187ba6dd2d46"
+          },
+          {
+            "relativePath": "packages/core/src/services/preference/types.ts",
+            "byteLength": 472,
+            "sha256": "sha256-23128bde1413c4c488dd23eaa6f2cbfbf80054cf1ad7a56366f184feb97bd7a4"
+          },
+          {
+            "relativePath": "packages/core/src/services/prompt/types.ts",
+            "byteLength": 5955,
+            "sha256": "sha256-7f243fd036f34bba91134fb31bd9d067d0f71e8df024f9dc2b9733c5f504ab26"
+          },
+          {
+            "relativePath": "packages/core/src/services/shared/types.ts",
+            "byteLength": 2223,
+            "sha256": "sha256-4e3f3ee07e553ad8f96957c6145593419fb5f474cc6d7b7b24a9dbfded4ebd82"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/builders.ts",
+            "byteLength": 1332,
+            "sha256": "sha256-a0a2902f109fdfb52033a67b877cf46cddacb18da638d727fb7d371341db6eb8"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/content.ts",
+            "byteLength": 9063,
+            "sha256": "sha256-8fc544c73cb6ce122463dec96de9528b5039193108562af5d1e50a55b4f2d1bc"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/pair-judge.ts",
+            "byteLength": 392,
+            "sha256": "sha256-3e44910ff15342e8babcd365b22900049ce475c746d4cc10b48692a03c2d5c3e"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/pair-judge_en.ts",
+            "byteLength": 386,
+            "sha256": "sha256-1cd5ed06945ae4570720bc05f5c8db617d583a6c585282d6e67d6443f477b20f"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/synthesis.ts",
+            "byteLength": 401,
+            "sha256": "sha256-70bca3a9410c93b66805b67368b1fc4ab35d16e12beedc02892f2fc6fda527f3"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation-structured-compare/synthesis_en.ts",
+            "byteLength": 390,
+            "sha256": "sha256-05babcf7a238065fe6d118dc876ccf3730d4c3b12682fc9c928d3a623678d208"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation/builders.ts",
+            "byteLength": 2522,
+            "sha256": "sha256-8df05d6e3dcdb53154d7b639bf8467f24ef92864159c6d32088642eb8f8a20b9"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/default-templates/evaluation/content.ts",
+            "byteLength": 51063,
+            "sha256": "sha256-75735f17a846fbc2bdc937c498955baca9c1a3d96f56879775e2a4df17e38ce8"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/errors.ts",
+            "byteLength": 1641,
+            "sha256": "sha256-21acbd113e15609acb115f221796586ff326b7d5e10ca7dca18385924aa4f4b0"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/languageService.ts",
+            "byteLength": 4386,
+            "sha256": "sha256-4c840d97bdc3f8c400c005d4d0ac55066282d6c0f7fd3cca6791dcca5a6de3b1"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/minimal.ts",
+            "byteLength": 328,
+            "sha256": "sha256-3728ba2f3e7da6187b0048b0a979476b340adce3f3625bd689c72d2dc5e6c889"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/processor.ts",
+            "byteLength": 7442,
+            "sha256": "sha256-3c80e7591cac1fbc43401c563bcbf342113367ef9129ff4e819728f36e5d4420"
+          },
+          {
+            "relativePath": "packages/core/src/services/template/types.ts",
+            "byteLength": 4149,
+            "sha256": "sha256-582d998673a1a844a2ed848a1869508bdbbc14d2c5841188dd5713d50c99a6cb"
+          }
+        ],
+        "externalPackages": [
+          "mustache",
+          "zod"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-5c3d33b521b4b1f8c985780effd35ee5e2243869476893f189878ea9e7cea565"
+      },
+      "targetId": null,
+      "fixtureRef": "candidate/prompt-optimizer-prompt-shape-reference.json",
+      "fixtureSha256": "sha256-18b3339ea15254ed8ccb56ee35fbf27a356c2b511f1bfeb9972837afeeb4f570",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-d9d6467395830de86e43be44087bdc43fe19262cf5f50cb1080e12fbb14e4e6d"
+    },
+    {
+      "granuleId": "prompt-optimizer/request-union-reference",
+      "projectId": "prompt-optimizer",
+      "projectRecordSha256": "sha256-b5561ad4e7b629809ca64b5910e5d50b26f5e411a7945a8c371d6d7b7ced9d2d",
+      "effectiveDecision": "reference",
+      "adoptionMode": "reference-only",
+      "featureIds": [
+        "FUN-GEN-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "packages/core/src/services/image/service.ts",
+          "byteLength": 17164,
+          "sha256": "sha256-86162fa4ccf8980d1041195949e4750894eb6cd1d07873ce526210be938ab222",
+          "currentSha256": "sha256-86162fa4ccf8980d1041195949e4750894eb6cd1d07873ce526210be938ab222"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "ImageService.generateImage/validateRequest/prepareRuntimeRequest"
+      ],
+      "acceptedBoundary": "reference anchors：`ImageService.generateImage/validateRequest/prepareRuntimeRequest` 中 request-union 与 capability rejection",
+      "rejectedSymbolsOrAnchors": [
+        "adapter.generate",
+        "testConnection"
+      ],
+      "rejectedBoundary": "`adapter.generate`、`testConnection`、Provider SDK/config/storage/network、style extractor、UI 和任何实现 target",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "packages/core/src/services/image/service.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "packages/core/src/constants/error-codes.ts",
+            "byteLength": 9570,
+            "sha256": "sha256-97be1f69e32056f5ca2af28d5025e07450fbf0fea1a852c5e82c849665cfd054"
+          },
+          {
+            "relativePath": "packages/core/src/interfaces/import-export.ts",
+            "byteLength": 1442,
+            "sha256": "sha256-c4e692298313879a5b47d1399971746da1ddede30428418791089b342eba9c4b"
+          },
+          {
+            "relativePath": "packages/core/src/services/adapters/abstract-registry.ts",
+            "byteLength": 7889,
+            "sha256": "sha256-345f15ace4c8d66377070b5fa8bf8a01d7f366f5fd079861f4143c74125f847a"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/abstract-adapter.ts",
+            "byteLength": 7646,
+            "sha256": "sha256-9b1b566560a486c2bed43b6b8f32f0f4866d9b162fb245a8dd4d8ba7b33a15a8"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/cloudflare.ts",
+            "byteLength": 8378,
+            "sha256": "sha256-f4d35cb171208152f60e94de42dd96876e78a5b8ad304a83ecfea1093e9ed6bc"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/dashscope.ts",
+            "byteLength": 14133,
+            "sha256": "sha256-757315473fb0448e999579393e543d92de12ca14fe85e0c68832e4a739731ae5"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/gemini.ts",
+            "byteLength": 8459,
+            "sha256": "sha256-fe107db4ec33947fb8644ae67567409d50a57a74b1913860bb1c71b97c775e67"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/grok.ts",
+            "byteLength": 10688,
+            "sha256": "sha256-1f976ca03988b98a587a04a52abf04e7716fa55b4f6a959fc41b8bcd0c83ce43"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/modelscope.ts",
+            "byteLength": 8281,
+            "sha256": "sha256-1fa36d9bf4574cda30c1a8d5284372a8c4ffa6deaa58b38cf79c5ba8b467fa8c"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/ollama.ts",
+            "byteLength": 6680,
+            "sha256": "sha256-7b94d51424fab690d14c153a0c626d7a4dff587ae1fc70673a5d2b2f222090b5"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/openai.ts",
+            "byteLength": 13310,
+            "sha256": "sha256-31de5d97d783781530e24d44fc8e50e7378e022e399fe864d7a60b4b6b47e614"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/openrouter.ts",
+            "byteLength": 8130,
+            "sha256": "sha256-d1fcfdf8ec746a0bdad461016166cc6b0e4a696745bb5b52dbcfb650c3d51daf"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/registry.ts",
+            "byteLength": 3559,
+            "sha256": "sha256-49f175fd9c8c167a016baae6525b52d3014948ab7685c171c62ca9e4201054c9"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/seedream.ts",
+            "byteLength": 11682,
+            "sha256": "sha256-54b4c3a19077212828a46b41b1dd90a3685c1c62c2050bab948de53ae408371c"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/adapters/siliconflow.ts",
+            "byteLength": 14096,
+            "sha256": "sha256-410707576fc5dcfa266bdb083816cd88e0e64fb1f18714cddd3eda02b188a55a"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/errors.ts",
+            "byteLength": 260,
+            "sha256": "sha256-b46476ea74bf0a8272e8d269a188a45ec20675801d9a20c4deba6d269f119e26"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/input-normalizer.ts",
+            "byteLength": 4673,
+            "sha256": "sha256-5e7637d30bc5fb149765236fc692c9bd8b8cc98a946f70f7a2d0ab191fe55ed7"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/service.ts",
+            "byteLength": 17164,
+            "sha256": "sha256-86162fa4ccf8980d1041195949e4750894eb6cd1d07873ce526210be938ab222"
+          },
+          {
+            "relativePath": "packages/core/src/services/image/types.ts",
+            "byteLength": 12593,
+            "sha256": "sha256-3dbf15f46a027f46fef379870e3e1e4bebc7979295ba9b4edd6fabb9e17e439f"
+          },
+          {
+            "relativePath": "packages/core/src/services/llm/errors.ts",
+            "byteLength": 3279,
+            "sha256": "sha256-2c9e5bf431f731d8a42779b17dfd227d5a0869a2dec75c9e8b0571feee1f930d"
+          },
+          {
+            "relativePath": "packages/core/src/services/model/parameter-schema.ts",
+            "byteLength": 3053,
+            "sha256": "sha256-2144312a7de3ef9fba7a11d1a52f77ecdf251b0892002e3a66cf47fc4a2bd90f"
+          },
+          {
+            "relativePath": "packages/core/src/services/model/parameter-utils.ts",
+            "byteLength": 11134,
+            "sha256": "sha256-0277c814f06cc4522110a2ab58d0f64074bd2fe8007102083a57137104a09f5f"
+          },
+          {
+            "relativePath": "packages/core/src/services/shared/types.ts",
+            "byteLength": 2223,
+            "sha256": "sha256-4e3f3ee07e553ad8f96957c6145593419fb5f474cc6d7b7b24a9dbfded4ebd82"
+          },
+          {
+            "relativePath": "packages/core/src/utils/error.ts",
+            "byteLength": 1882,
+            "sha256": "sha256-86e89bd1aa188c33280e57e7652168ed46deaa410e14dcbe3a059ba61137ba4f"
+          }
+        ],
+        "externalPackages": [
+          "@google/genai"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-68f74981b9b927d2fc1d7f27b62d0915f1d45f0dcdceb1421e2fbfa8e2995a24"
+      },
+      "targetId": null,
+      "fixtureRef": "candidate/prompt-optimizer-request-union-reference.json",
+      "fixtureSha256": "sha256-55f1aa0f0a6fd9a67eda80cfae889ba19c5bc21fc2c1a8f69b3d91a764b31a36",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-09fdbde57354a21dc68b027520b16a614cf8415af7bf5cecf55bbef48dc5a641"
+    },
+    {
+      "granuleId": "psd-tools/parser",
+      "projectId": "psd-tools",
+      "projectRecordSha256": "sha256-616c06db94fe78db993eaf934162c241dcf029a98aa641acdf91e46136c62988",
+      "effectiveDecision": "adopt-existing",
+      "adoptionMode": "adopt-existing",
+      "featureIds": [
+        "FUN-TPL-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "pyproject.toml",
+          "byteLength": 3900,
+          "sha256": "sha256-a25edaea01a462974b156308be8a6322dd99ec730a64c78916386ee6986fde10",
+          "currentSha256": "sha256-a25edaea01a462974b156308be8a6322dd99ec730a64c78916386ee6986fde10"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "PSDImage.open(..., max_alloc_bytes=...)"
+      ],
+      "acceptedBoundary": "依赖 API：`PSDImage.open(..., max_alloc_bytes=...)`、正式 Worker 已使用的 document/layer traversal、composite/mask properties；不是源码 copy",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "从 GCT 路径 import；无 Job Object 的 worker 启动；未验证 depth/color mode/compression 的宽松 fallback",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "pyproject.toml"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "pyproject.toml",
+            "byteLength": 3900,
+            "sha256": "sha256-a25edaea01a462974b156308be8a6322dd99ec730a64c78916386ee6986fde10"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-9d89365370be2bdc77429e704d77b81d45f9f94307ff11836e6cacf7c0bb1b8a"
+      },
+      "targetId": "target:workers/psd-indexer/index_psd.py",
+      "fixtureRef": "candidate/psd-tools-parser.json",
+      "fixtureSha256": "sha256-57de903e037ee09440bbcec076d195ffdeb75ce8a4622fc09da70e421fba8a02",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-cc9062dfea4d02fda5ceaa9f7140b15e699bae0de5740abd50a7d3cc8d1af9a9"
+    },
+    {
+      "granuleId": "spine-scripts/export-rules",
+      "projectId": "spine-scripts",
+      "projectRecordSha256": "sha256-3693749cf81995de88ad9a84fca1b5a6f1b06f8da523249935ef7772f4ed2273",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-TPL-01"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "export/README.md",
+          "byteLength": 17697,
+          "sha256": "sha256-03fae82cad0fea9c7d13b75fd91f436a2bfc379e11d52bb9ebfc15d82d033779",
+          "currentSha256": "sha256-03fae82cad0fea9c7d13b75fd91f436a2bfc379e11d52bb9ebfc15d82d033779"
+        },
+        {
+          "relativePath": "export/spine-export.bat",
+          "byteLength": 10435,
+          "sha256": "sha256-58647ceadce5726b9f813e5813093825470f2b653989853ed7ace12c54429694",
+          "currentSha256": "sha256-58647ceadce5726b9f813e5813093825470f2b653989853ed7ace12c54429694"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        ".export.json",
+        "--update/--input/--output/--export"
+      ],
+      "acceptedBoundary": "非代码/脚本工作规则：固定 Editor version、project-local `.export.json`、multiple exports、`--update/--input/--output/--export` 参数和失败计数",
+      "rejectedSymbolsOrAnchors": [
+        "spine-export.bat/.sh"
+      ],
+      "rejectedBoundary": "`spine-export.bat/.sh` 直接执行、默认 4.x、无 manifest 的递归发现、源旁输出覆盖、cleanup 默认值和任何 runtime 声明",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "export/README.md",
+          "export/spine-export.bat"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "export/README.md",
+            "byteLength": 17697,
+            "sha256": "sha256-03fae82cad0fea9c7d13b75fd91f436a2bfc379e11d52bb9ebfc15d82d033779"
+          },
+          {
+            "relativePath": "export/spine-export.bat",
+            "byteLength": 10435,
+            "sha256": "sha256-58647ceadce5726b9f813e5813093825470f2b653989853ed7ace12c54429694"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-f7b4a751f5bb2037225808dd85d2cdc758a44298d923075e8524118eaa1c5bbb"
+      },
+      "targetId": "target:scripts/host-modules/spineReexportOrchestrator.mjs",
+      "fixtureRef": "candidate/spine-scripts-export-rules.json",
+      "fixtureSha256": "sha256-6d249fcbcdc5bff7de3adc72da4aae3b9544a1192ea07d2eaa249f70ed295670",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-4410306ccd34e6b33d887bbf1b343c27ec6e6a983a98014d2c502bd2f7cadcef"
+    },
+    {
+      "granuleId": "spritebrew/board-detector",
+      "projectId": "spritebrew",
+      "projectRecordSha256": "sha256-3d34a2066e03fde25a7b56429c30176197207a75c6e4f55fe368f61d1e6dc813",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "src/lib/spriteUtils.ts",
+          "byteLength": 33376,
+          "sha256": "sha256-fa8f1b6625e760fb6c43422d6fe27dc647900e62ebb3e5fc498ef8f71c3066c8",
+          "currentSha256": "sha256-fa8f1b6625e760fb6c43422d6fe27dc647900e62ebb3e5fc498ef8f71c3066c8"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [
+        "buildContentMask",
+        "floodFillBoundingBox",
+        "bboxesNear",
+        "bboxUnion",
+        "mergeNearbyBBoxes",
+        "sortReadingOrder",
+        "detectSprites",
+        "extractSpriteRegion"
+      ],
+      "acceptedBoundary": "`buildContentMask`、`floodFillBoundingBox`、`bboxesNear`、`bboxUnion`、`mergeNearbyBBoxes`、`sortReadingOrder`、`detectSprites`、`extractSpriteRegion`",
+      "rejectedSymbolsOrAnchors": [
+        "SpriteDetector"
+      ],
+      "rejectedBoundary": "整个 `SpriteDetector` React 组件、Next.js/store/token/上传/生成、默认阈值直接固化、检测结果自动 Coverage/owner",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "src/lib/spriteUtils.ts"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "src/lib/constants.ts",
+            "byteLength": 7431,
+            "sha256": "sha256-8801034b3dea3295239c71f6eee2bf7afb2b47f68f033bc0b7b9d23cbbeee34e"
+          },
+          {
+            "relativePath": "src/lib/spriteUtils.ts",
+            "byteLength": 33376,
+            "sha256": "sha256-fa8f1b6625e760fb6c43422d6fe27dc647900e62ebb3e5fc498ef8f71c3066c8"
+          }
+        ],
+        "externalPackages": [],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-922aa7d1409254d56bdcc4958b1b770175593b03610fbdc61c15c2526849cb9a"
+      },
+      "targetId": "target:src/modules/component-detection/board-detector.ts",
+      "fixtureRef": "candidate/spritebrew-board-detector.json",
+      "fixtureSha256": "sha256-ad8cab963126b1a5cfb7b4f6168190af1f998eb9de677521e6c7a475a3dc68a4",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-c6064e31c5fae050126b9b4f0f170b36b60252fb09b0a30cea2b424841597083"
+    },
+    {
+      "granuleId": "spritebrew/board-review-state",
+      "projectId": "spritebrew",
+      "projectRecordSha256": "sha256-3d34a2066e03fde25a7b56429c30176197207a75c6e4f55fe368f61d1e6dc813",
+      "effectiveDecision": "rewrite",
+      "adoptionMode": "rewrite",
+      "featureIds": [
+        "FUN-CMP-01"
+      ],
+      "sourceFiles": [
+        {
+          "relativePath": "src/components/sprites/SpriteDetector.tsx",
+          "byteLength": 22946,
+          "sha256": "sha256-cb678f538ee62223fe0e7a7092598793a9c7d3dc8ba424eec3c71cce68067080",
+          "currentSha256": "sha256-cb678f538ee62223fe0e7a7092598793a9c7d3dc8ba424eec3c71cce68067080"
+        }
+      ],
+      "acceptedSymbolsOrAnchors": [],
+      "acceptedBoundary": "只按行为重写 toggle/select-all/deselect/merge/extract 的 reducer 语义",
+      "rejectedSymbolsOrAnchors": [],
+      "rejectedBoundary": "检测算法、React component/store、mapping/adoption/Coverage 写入",
+      "closure": {
+        "parser": "typescript-compiler-api+python-import-grammar+gdscript-load-grammar",
+        "startingPaths": [
+          "src/components/sprites/SpriteDetector.tsx"
+        ],
+        "transitiveProjectFiles": [
+          {
+            "relativePath": "src/components/sprites/SpriteDetector.tsx",
+            "byteLength": 22946,
+            "sha256": "sha256-cb678f538ee62223fe0e7a7092598793a9c7d3dc8ba424eec3c71cce68067080"
+          },
+          {
+            "relativePath": "src/components/ui/Button.tsx",
+            "byteLength": 1847,
+            "sha256": "sha256-5677f39931a9df00e0bf5b3e0377a6c5d9e182c0f8b3ff93988ef4db65f5ed0c"
+          },
+          {
+            "relativePath": "src/lib/constants.ts",
+            "byteLength": 7431,
+            "sha256": "sha256-8801034b3dea3295239c71f6eee2bf7afb2b47f68f033bc0b7b9d23cbbeee34e"
+          },
+          {
+            "relativePath": "src/lib/spriteUtils.ts",
+            "byteLength": 33376,
+            "sha256": "sha256-fa8f1b6625e760fb6c43422d6fe27dc647900e62ebb3e5fc498ef8f71c3066c8"
+          },
+          {
+            "relativePath": "src/lib/useCanvasFitScale.ts",
+            "byteLength": 5772,
+            "sha256": "sha256-2ffa960a4c9605c2c5f745243f0e1e01030d9ce11da76a2549983dd73bf1a66d"
+          }
+        ],
+        "externalPackages": [
+          "lucide-react",
+          "react"
+        ],
+        "unresolvedRelative": [],
+        "closureSha256": "sha256-46f9fbfd67112ad37d5f823c85e756aa871e7a4134cffca8edad7cc0f57ae8fc"
+      },
+      "targetId": "target:src/modules/component-review/board-review-state.ts",
+      "fixtureRef": "candidate/spritebrew-board-review-state.json",
+      "fixtureSha256": "sha256-2fbca7b35b9fee0424cd8b503e586c11182444dd4660a943bee098b0bb2742f7",
+      "sourceStatus": "current-exact",
+      "granuleRecordSha256": "sha256-17a4e42ecfc575871b832ef1849ebcf2fd27c3265e7b56bcf9db8a07f5f6fb83"
+    }
+  ],
+  "upstreamPrimitives": [
+    {
+      "primitiveId": "fflate-0.8.3/deterministic-store",
+      "release": "fflate@0.8.3",
+      "sourceUrl": "https://github.com/101arrowz/fflate/releases/tag/v0.8.3",
+      "artifactRef": "outputs/analysis/zip-reverify-temp-20260824/package/lib/index.cjs",
+      "artifactByteLength": 91005,
+      "artifactSha256": "sha256-36967d6a4576f414f5a3611cfc866fa4245c05582048332ac139a174c63d56e0",
+      "acceptedSymbols": [
+        "Zip",
+        "ZipPassThrough"
+      ],
+      "acceptedBoundary": "`Zip`、`ZipPassThrough`；只允许显式设置 STORE、固定本地 DOS epoch 并由 SPINE wrapper 校验输出结构",
+      "rejectedSymbols": [
+        "zipSync",
+        "zip",
+        "ZipDeflate",
+        "default-mtime"
+      ],
+      "rejectedBoundary": "`zipSync`、`zip`、`ZipDeflate`、默认 mtime、路径排序/安全、manifest/Package 判定、文件发布与任何候选 wrapper",
+      "auditRef": "outputs/analysis/2026-08-24-deterministic-zip-audit.json",
+      "auditSha256": "sha256-bbc177869c91ff5b5a780869ded9522773f17e528bc467d55aac9311ec3946d3",
+      "featureIds": [
+        "FUN-PKG-03"
+      ],
+      "targetId": "target:src/modules/deterministic-zip/",
+      "fixtureRef": "candidate/fflate-0-8-3-deterministic-store.json",
+      "fixtureSha256": "sha256-51d1a92ea48c5eac3ac7d4957de914597ce58dfe30f5a6d1bbbff154b774ccd9",
+      "primitiveRecordSha256": "sha256-9b47c70f454c65ebad27d06604402e2999618ba03131a5b9fd6312674466d0a6"
+    }
+  ],
+  "targets": [
+    {
+      "targetId": "target:scripts/host-modules/spineReexportOrchestrator.mjs",
+      "granuleIds": [
+        "spine-scripts/export-rules"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-TPL-01"
+      ],
+      "targetPath": "scripts/host-modules/spineReexportOrchestrator.mjs",
+      "targetSha256": "sha256-cdafbe88259ac41e10fcdb18d4d77556014a9f82616f98c37c346c58f94003a0",
+      "owner": "FUN-TPL-01",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/spine-scripts-export-rules.json"
+      ],
+      "verificationCommand": "npm run verify:spine-reexport",
+      "verificationResult": "passed",
+      "implementationStatus": "implemented-unverified",
+      "overlapKey": "scripts/host-modules/spineReexportOrchestrator.mjs",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-e4e984ca3c55efa37e280d6723640487d675a9d460d183c3fdb2622783c641f2"
+    },
+    {
+      "targetId": "target:src/modules/background-removal/connected-chroma.ts",
+      "granuleIds": [
+        "framekit-web/connected-chroma"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "targetPath": "src/modules/background-removal/connected-chroma.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-02",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/framekit-web-connected-chroma.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/background-removal/connected-chroma.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-c2ebe2ec417a7c6bca91c37e3252f42f9a5c1a4ab5241092fcb5c2b55193ee0e"
+    },
+    {
+      "targetId": "target:src/modules/background-removal/flood-fill.ts",
+      "granuleIds": [
+        "image-master/connected-flood-remove"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "targetPath": "src/modules/background-removal/flood-fill.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-02",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/image-master-connected-flood-remove.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/background-removal/flood-fill.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-b7dc8ab283c35902e5a37ceea16607a9c542dd0b1d82546f91705153cedd5f3a"
+    },
+    {
+      "targetId": "target:src/modules/component-detection/board-detector.ts",
+      "granuleIds": [
+        "spritebrew/board-detector"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "targetPath": "src/modules/component-detection/board-detector.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-03",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/spritebrew-board-detector.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-detection/board-detector.ts",
+      "overlapDecision": "merge-granules",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-8852f92fb00f0fb45eae997fa94d3fe93c1638b91dd2192284b595f74160b935"
+    },
+    {
+      "targetId": "target:src/modules/component-detection/connected-components.ts",
+      "granuleIds": [
+        "Pixelorama/region-unpack",
+        "image-master/connected-components"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "targetPath": "src/modules/component-detection/connected-components.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-03",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/image-master-connected-components.json",
+        "candidate/pixelorama-region-unpack.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-detection/connected-components.ts",
+      "overlapDecision": "merge-granules",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-74c4df714fa13a1e18f85c92ef5e2b297da24517b0262a5e711705d1d139d4c8"
+    },
+    {
+      "targetId": "target:src/modules/component-detection/transparent-gutter-split.ts",
+      "granuleIds": [
+        "FrameRonin本地功能代码克隆/transparent-gutter-split"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "targetPath": "src/modules/component-detection/transparent-gutter-split.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-03",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/frameronin-transparent-gutter-split.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-detection/transparent-gutter-split.ts",
+      "overlapDecision": "merge-granules",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-aff00f7ab7dc6adbbd90f93612b212397f3d22af64f03a7bc0659cd62688628b"
+    },
+    {
+      "targetId": "target:src/modules/component-geometry/crop-transform.ts",
+      "granuleIds": [
+        "image-master/crop-geometry"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-04"
+      ],
+      "targetPath": "src/modules/component-geometry/crop-transform.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-04",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/image-master-crop-geometry.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-geometry/crop-transform.ts",
+      "overlapDecision": "supersede-existing",
+      "supersedes": [
+        "src/modules/image-processing/masks.ts#cropVisible",
+        "src/modules/image-processing/composite.ts#cropVisible"
+      ],
+      "targetRecordSha256": "sha256-184ab21f6f6167cb098ac622f2d9e5ef466d17ea87553fd480a807ee92355a65"
+    },
+    {
+      "targetId": "target:src/modules/component-review/board-review-state.ts",
+      "granuleIds": [
+        "spritebrew/board-review-state"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-CMP-01"
+      ],
+      "targetPath": "src/modules/component-review/board-review-state.ts",
+      "targetSha256": null,
+      "owner": "FUN-CMP-01",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/spritebrew-board-review-state.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-review/board-review-state.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-054cee9cda23968f9c4ecc4a32ec2f0d8b3fcaddc472743ae693145371d8b5ee"
+    },
+    {
+      "targetId": "target:src/modules/component-validation/candidate-image-qc.ts",
+      "granuleIds": [
+        "my-codex-sprite-skill/candidate-qc"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-04"
+      ],
+      "targetPath": "src/modules/component-validation/candidate-image-qc.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-04",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/my-codex-sprite-skill-candidate-qc.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-validation/candidate-image-qc.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-cace2a23c693c91a95328bab6da6fc99e83eec3832cf528003269d115a85446e"
+    },
+    {
+      "targetId": "target:src/modules/component-validation/component-image-qc.ts",
+      "granuleIds": [
+        "animation-sprite-skills/prepared-component-qc"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-CMP-05"
+      ],
+      "targetPath": "src/modules/component-validation/component-image-qc.ts",
+      "targetSha256": null,
+      "owner": "FUN-CMP-05",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/animation-sprite-skills-prepared-component-qc.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/component-validation/component-image-qc.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-aad0896600bde84e14be213ffe55ebbdeb1e50a8219117bc9ae487f5378547ac"
+    },
+    {
+      "targetId": "target:src/modules/deterministic-zip/",
+      "granuleIds": [],
+      "upstreamPrimitiveIds": [
+        "fflate-0.8.3/deterministic-store"
+      ],
+      "featureIds": [
+        "FUN-PKG-03"
+      ],
+      "targetPath": "src/modules/deterministic-zip/",
+      "targetSha256": null,
+      "owner": "FUN-PKG-03",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/fflate-0-8-3-deterministic-store.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/deterministic-zip/",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-11db98cfe7002e87b16075ac87dfd9edda1a9e7f12e595e40e7bc5f51d16ec74"
+    },
+    {
+      "targetId": "target:src/modules/generation-request/reference-role-rules.ts",
+      "granuleIds": [
+        "2D-Character-Starter/reference-role-rules"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-GEN-02"
+      ],
+      "targetPath": "src/modules/generation-request/reference-role-rules.ts",
+      "targetSha256": null,
+      "owner": "FUN-GEN-02",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/2d-character-starter-reference-role-rules.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/generation-request/reference-role-rules.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-c4df4a71dfcbe0dd4b5bd9a9abd1e82a452f4f678fad01cd8484c97da3b67f17"
+    },
+    {
+      "targetId": "target:src/modules/identity/identity-style-rules.ts",
+      "granuleIds": [
+        "2D-Character-Starter/identity-style-rules",
+        "ai_asset/identity-style-schema"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-GEN-01"
+      ],
+      "targetPath": "src/modules/identity/identity-style-rules.ts",
+      "targetSha256": null,
+      "owner": "FUN-GEN-01",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/2d-character-starter-identity-style-rules.json",
+        "candidate/ai-asset-identity-style-schema.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/identity/identity-style-rules.ts",
+      "overlapDecision": "merge-granules",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-eac462297471c15d053f885fc7433b9a9a4529592785eee6b8a9cec27efbfd06"
+    },
+    {
+      "targetId": "target:src/modules/image-revisions/mask-actions.ts",
+      "granuleIds": [
+        "FrameRonin本地功能代码克隆/mask-actions"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "targetPath": "src/modules/image-revisions/mask-actions.ts",
+      "targetSha256": null,
+      "owner": "FUN-IMG-05",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/frameronin-mask-actions.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "not-started",
+      "overlapKey": "src/modules/image-revisions/mask-actions.ts",
+      "overlapDecision": "new-capability",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-9bde52c270e0417516c7e255efbddb7e2f29bc5c798bc592388ec112dab2def9"
+    },
+    {
+      "targetId": "target:workers/psd-indexer/index_psd.py",
+      "granuleIds": [
+        "psd-tools/parser"
+      ],
+      "upstreamPrimitiveIds": [],
+      "featureIds": [
+        "FUN-TPL-03"
+      ],
+      "targetPath": "workers/psd-indexer/index_psd.py",
+      "targetSha256": "sha256-c9abd1581eb6aec0f32ea0c27e31bc5f4918750629919142d33adfa38153863d",
+      "owner": "FUN-TPL-03",
+      "directDependencies": [],
+      "fixtureRefs": [
+        "candidate/psd-tools-parser.json"
+      ],
+      "verificationCommand": null,
+      "verificationResult": "not-run",
+      "implementationStatus": "implemented-unverified",
+      "overlapKey": "workers/psd-indexer/index_psd.py",
+      "overlapDecision": "reuse-existing",
+      "supersedes": [],
+      "targetRecordSha256": "sha256-d47ca3143c32e5c6ecba4ddd38b14cce9db607dc8cb0258b6c195012ff8fbe7f"
+    }
+  ],
+  "canonicalization": "RFC8785-JCS",
+  "candidateAdoptionLedgerSha256": "sha256-71e716cfcb98b5454303372fde3c4e45f4c9f9ebb1b51e3e3629e533606caf06"
+}

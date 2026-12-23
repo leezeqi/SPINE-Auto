@@ -1,0 +1,6652 @@
+{
+  "schemaVersion": 2,
+  "acceptanceManifestRevisionRef": "role-production-acceptance-v2-20260825",
+  "features": [
+    {
+      "featureId": "FUN-TPL-01",
+      "phaseIds": [
+        "R1A",
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-REEXPORT",
+        "TEST-R1-TEMPLATE"
+      ],
+      "caseId": "CASE-TPL-DISCOVER-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [],
+      "fixtureRef": "fx/CASE-TPL-DISCOVER-REQUIRED.json",
+      "inputFixtureSha256": "sha256-dc8b819833de61f5abd1a53fe7bf512313f2d8420d245f8c5153b1e468f924b1",
+      "command": "npm run verify:role-production -- --case CASE-TPL-DISCOVER-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-DISCOVER-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-DISCOVER-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-DISCOVER-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-DISCOVER-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-DISCOVER-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-DISCOVER-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-DISCOVER-REQUIRED:normal",
+          "CASE-TPL-DISCOVER-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-ecb104ee326b7f79c7ea8a0b21de624a5aa4d9beaff44d4a32c110b731ebb2c6"
+    },
+    {
+      "featureId": "FUN-TPL-02",
+      "phaseIds": [
+        "R1A",
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-REEXPORT",
+        "TEST-R1-TEMPLATE"
+      ],
+      "caseId": "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-01"
+      ],
+      "fixtureRef": "fx/CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED.json",
+      "inputFixtureSha256": "sha256-2655852260a656f8ed6433025a65142c3417272763cec66774adebf05925f89c",
+      "command": "npm run verify:role-production -- --case CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:normal",
+          "CASE-TPL-STRUCTURE-RUNTIME-PIN-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-bf75e029c1cd081f28bfd4bbead0d11775b4178f00c2ec2b39da4d22cbb4f885"
+    },
+    {
+      "featureId": "FUN-TPL-03",
+      "phaseIds": [
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-TEMPLATE"
+      ],
+      "caseId": "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-01"
+      ],
+      "fixtureRef": "fx/CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED.json",
+      "inputFixtureSha256": "sha256-1f132f911d528755ea657152eb022402a97d574f756182d8ad26e66979ef4f0e",
+      "command": "npm run verify:role-production -- --case CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:normal",
+          "CASE-TPL-PSD-HOST-MULTIDOC-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-3ba938e5a8ac3f51f6a855eef707df46223f9f027425c665f1cb1794b2aec009"
+    },
+    {
+      "featureId": "FUN-TPL-04",
+      "phaseIds": [
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-TEMPLATE"
+      ],
+      "caseId": "CASE-TPL-EFFECT-AUDIT-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-02"
+      ],
+      "fixtureRef": "fx/CASE-TPL-EFFECT-AUDIT-REQUIRED.json",
+      "inputFixtureSha256": "sha256-62ad1c6e667da8beafb0450e2f8218f1f3f42dda3c22ac24e7dd82dabceb4762",
+      "command": "npm run verify:role-production -- --case CASE-TPL-EFFECT-AUDIT-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-EFFECT-AUDIT-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-EFFECT-AUDIT-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-EFFECT-AUDIT-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-EFFECT-AUDIT-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-EFFECT-AUDIT-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-EFFECT-AUDIT-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-EFFECT-AUDIT-REQUIRED:normal",
+          "CASE-TPL-EFFECT-AUDIT-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-74a384375cb3ee96f74f05906165cb529553458400bb8311cb7c6031877eb95b"
+    },
+    {
+      "featureId": "FUN-TPL-05",
+      "phaseIds": [
+        "R2"
+      ],
+      "testSuiteIds": [
+        "TEST-R2-DRAFT"
+      ],
+      "caseId": "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SYS-02",
+        "FUN-TPL-01",
+        "FUN-TPL-02",
+        "FUN-TPL-04",
+        "FUN-TPL-07"
+      ],
+      "fixtureRef": "fx/CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED.json",
+      "inputFixtureSha256": "sha256-0dcdec20653f2d10a7aee14c6129fce06533b85ba72150c65ae75eba90c9b7f8",
+      "command": "npm run verify:role-production -- --case CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:normal",
+          "CASE-TPL-DRAFT-PSD-OPTIONAL-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-28b9dbf2530109fb719cfc15fc9f0fc138445b7a94a7e9a183abb80f37c7c04b"
+    },
+    {
+      "featureId": "FUN-TPL-06",
+      "phaseIds": [
+        "R2"
+      ],
+      "testSuiteIds": [
+        "TEST-R2-DRAFT"
+      ],
+      "caseId": "CASE-TPL-MIGRATION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-TPL-MIGRATION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-76033feed48f54bea55fd0279a3d3b175d8322700f55697687056e4940113182",
+      "command": "npm run verify:role-production -- --case CASE-TPL-MIGRATION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-MIGRATION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-MIGRATION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-MIGRATION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-MIGRATION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-MIGRATION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-MIGRATION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-MIGRATION-REQUIRED:normal",
+          "CASE-TPL-MIGRATION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-4f857da22177a28d1cb9aa7f86b5783f57f5c41a581340ebc66c50c212138611"
+    },
+    {
+      "featureId": "FUN-TPL-07",
+      "phaseIds": [
+        "R1B",
+        "PV0"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-TEMPLATE",
+        "TEST-PV0-FEASIBILITY"
+      ],
+      "caseId": "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-02",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-53416910d7113a90d8289541cddebba09461cd733930e3d3a92da0504c898749",
+      "command": "npm run verify:role-production -- --case CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:normal",
+          "CASE-TPL-SKIN-COMPATIBILITY-ENVELOPE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-59535be2f42ca7c7c7e463f96b6ba8bfc1c342e4f82c242b7e42878c397d3e2a"
+    },
+    {
+      "featureId": "FUN-GEN-01",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-IDENTITY"
+      ],
+      "caseId": "CASE-GEN-IDENTITY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-GEN-IDENTITY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-9c2240a6916dd48afac670e8754fcc45f0be58c80a3744d662bdea4e85f9caa3",
+      "command": "npm run verify:role-production -- --case CASE-GEN-IDENTITY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-IDENTITY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-IDENTITY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-IDENTITY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-IDENTITY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-IDENTITY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-IDENTITY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-IDENTITY-REQUIRED:normal",
+          "CASE-GEN-IDENTITY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-7c637f9b96be0887bbd387fa80bef3aaec971b1ce4329ba78debf16aefd1e403"
+    },
+    {
+      "featureId": "FUN-GEN-02",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-IDENTITY"
+      ],
+      "caseId": "CASE-GEN-PROMPT-PREVIEW-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-GEN-01",
+        "FUN-SPN-06"
+      ],
+      "fixtureRef": "fx/CASE-GEN-PROMPT-PREVIEW-REQUIRED.json",
+      "inputFixtureSha256": "sha256-d68bb7ff32b3989f05ad5fd018166bed94266551a73d8cc72425e687d8697a30",
+      "command": "npm run verify:role-production -- --case CASE-GEN-PROMPT-PREVIEW-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-PROMPT-PREVIEW-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-PROMPT-PREVIEW-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-PROMPT-PREVIEW-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-PROMPT-PREVIEW-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-PROMPT-PREVIEW-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-PROMPT-PREVIEW-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-PROMPT-PREVIEW-REQUIRED:normal",
+          "CASE-GEN-PROMPT-PREVIEW-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-9fabe327f62e2dc3af0c4bf31014daa77a086b44f25b8f1c57dd9e7898023a16"
+    },
+    {
+      "featureId": "FUN-GEN-03",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-GENERATION"
+      ],
+      "caseId": "CASE-GEN-BINDING-FRESHNESS-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SYS-01"
+      ],
+      "fixtureRef": "fx/CASE-GEN-BINDING-FRESHNESS-REQUIRED.json",
+      "inputFixtureSha256": "sha256-8b7db19f124837c9f82deb81abd8c16252aa2eed1081291fb0acb701657f2849",
+      "command": "npm run verify:role-production -- --case CASE-GEN-BINDING-FRESHNESS-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-BINDING-FRESHNESS-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-BINDING-FRESHNESS-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-BINDING-FRESHNESS-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-BINDING-FRESHNESS-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-BINDING-FRESHNESS-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-BINDING-FRESHNESS-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-BINDING-FRESHNESS-REQUIRED:normal",
+          "CASE-GEN-BINDING-FRESHNESS-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-06a8c59eb5c77257919156d67660aeb9350baed545f953c8cbc88d5ccd15c0e7"
+    },
+    {
+      "featureId": "FUN-GEN-04",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-GENERATION"
+      ],
+      "caseId": "CASE-GEN-SINGLE-ISSUE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-GEN-02",
+        "FUN-GEN-03",
+        "FUN-SPN-06",
+        "FUN-SYS-01"
+      ],
+      "fixtureRef": "fx/CASE-GEN-SINGLE-ISSUE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-db10a6a4c977d1bb757f19b0abc7c07e994812ea953841786cfdb891f0124f6a",
+      "command": "npm run verify:role-production -- --case CASE-GEN-SINGLE-ISSUE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-SINGLE-ISSUE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-SINGLE-ISSUE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 3
+            },
+            "userInitiatedRequests": {
+              "exact": 1
+            },
+            "attempts": {
+              "exact": 1
+            },
+            "jobs": {
+              "exact": 1
+            },
+            "providerIssues": {
+              "exact": 1
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 1
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-SINGLE-ISSUE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-SINGLE-ISSUE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-SINGLE-ISSUE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-SINGLE-ISSUE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 3
+        },
+        "userInitiatedRequests": {
+          "exact": 1
+        },
+        "attempts": {
+          "exact": 1
+        },
+        "jobs": {
+          "exact": 1
+        },
+        "providerIssues": {
+          "exact": 1
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 1
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-SINGLE-ISSUE-REQUIRED:normal",
+          "CASE-GEN-SINGLE-ISSUE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-4c89ed35c5af42412ca91e5c85b484cf2e6f3682adac3880e68b46660ee5d70b"
+    },
+    {
+      "featureId": "FUN-GEN-05",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-GENERATION"
+      ],
+      "caseId": "CASE-GEN-LOCAL-IMPORT-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-01",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-GEN-LOCAL-IMPORT-REQUIRED.json",
+      "inputFixtureSha256": "sha256-fdf644796759079cc034283c8033614090520f0db8c7cb0e8cd1c0895d4e0f7d",
+      "command": "npm run verify:role-production -- --case CASE-GEN-LOCAL-IMPORT-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-LOCAL-IMPORT-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-LOCAL-IMPORT-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-LOCAL-IMPORT-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-LOCAL-IMPORT-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-LOCAL-IMPORT-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-LOCAL-IMPORT-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-LOCAL-IMPORT-REQUIRED:normal",
+          "CASE-GEN-LOCAL-IMPORT-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-6c693ff215bdc9ef8a635deeeaf9cbfc46c23d6ab366503cdda7c594f9147887"
+    },
+    {
+      "featureId": "FUN-GEN-06",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-GENERATION"
+      ],
+      "caseId": "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02",
+        "FUN-GEN-04",
+        "FUN-GEN-05",
+        "FUN-SPN-06"
+      ],
+      "fixtureRef": "fx/CASE-GEN-BASE-BOARD-ROUTING-REQUIRED.json",
+      "inputFixtureSha256": "sha256-f508dc2f11b56c6d21661a284e6e83a13f3873c801c2ffd3ff6e3a1fae6f8985",
+      "command": "npm run verify:role-production -- --case CASE-GEN-BASE-BOARD-ROUTING-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:normal",
+          "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-873248afb17f99850158c9b31ae1b9ed93ea246728c527044b3a70dae08ec92e"
+    },
+    {
+      "featureId": "FUN-SPN-01",
+      "phaseIds": [
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME"
+      ],
+      "caseId": "CASE-SPN-RUNTIME-LOAD-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-02"
+      ],
+      "fixtureRef": "fx/CASE-SPN-RUNTIME-LOAD-REQUIRED.json",
+      "inputFixtureSha256": "sha256-40a0fe632aa5b6dabfff7f7b3930a5dea70fd3e97dd766d9aea21f4a4ebd628a",
+      "command": "npm run verify:role-production -- --case CASE-SPN-RUNTIME-LOAD-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-RUNTIME-LOAD-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-RUNTIME-LOAD-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-RUNTIME-LOAD-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-RUNTIME-LOAD-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-RUNTIME-LOAD-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-RUNTIME-LOAD-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-RUNTIME-LOAD-REQUIRED:normal",
+          "CASE-SPN-RUNTIME-LOAD-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-377ae6be9ca84d1c9d18e429a88d4d34b389ef404e24109d637ebae366fcfa99"
+    },
+    {
+      "featureId": "FUN-SPN-02",
+      "phaseIds": [
+        "R1B",
+        "PV0"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME",
+        "TEST-PV0-FEASIBILITY"
+      ],
+      "caseId": "CASE-SPN-POSE-CAPTURE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SPN-01",
+        "FUN-TPL-02"
+      ],
+      "fixtureRef": "fx/CASE-SPN-POSE-CAPTURE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-b3dcc20941a48c2f872c6356f5e470fd3c6ad0af63c3ba3f7521f38419cb8d09",
+      "command": "npm run verify:role-production -- --case CASE-SPN-POSE-CAPTURE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-POSE-CAPTURE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-POSE-CAPTURE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-POSE-CAPTURE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-POSE-CAPTURE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-POSE-CAPTURE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-POSE-CAPTURE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-POSE-CAPTURE-REQUIRED:normal",
+          "CASE-SPN-POSE-CAPTURE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-0def7f48aa346725f82bede27d156ebfa11346cf14e8b4def896e63ae950ebba"
+    },
+    {
+      "featureId": "FUN-SPN-03",
+      "phaseIds": [
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME"
+      ],
+      "caseId": "CASE-SPN-LOCATION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SPN-02",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-SPN-LOCATION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-33386529025b5b8d8e8bc1643f32c0672b01b7fba35a65f088b843230aed5d7c",
+      "command": "npm run verify:role-production -- --case CASE-SPN-LOCATION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "browser-interaction"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-LOCATION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-LOCATION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-LOCATION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-LOCATION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "browser-interaction"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-LOCATION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-LOCATION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-LOCATION-REQUIRED:normal",
+          "CASE-SPN-LOCATION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-273d309cddaa90535ac16e2fda1370069f5f455406e7cc88c28e7fec946f6208"
+    },
+    {
+      "featureId": "FUN-SPN-04",
+      "phaseIds": [
+        "R1B"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME"
+      ],
+      "caseId": "CASE-SPN-VISIBILITY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SPN-01",
+        "FUN-SPN-02"
+      ],
+      "fixtureRef": "fx/CASE-SPN-VISIBILITY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-cc7e3d7b7b4a56b49cecffffe2d91d067feaf290f9e87a1bba7abd98c7253c2b",
+      "command": "npm run verify:role-production -- --case CASE-SPN-VISIBILITY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-VISIBILITY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-VISIBILITY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-VISIBILITY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-VISIBILITY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-VISIBILITY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-VISIBILITY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-VISIBILITY-REQUIRED:normal",
+          "CASE-SPN-VISIBILITY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-489323ca97ce961b8909d24a185b9c1b813dd6e0284ced87dc94d7ebf97a5143"
+    },
+    {
+      "featureId": "FUN-SPN-05",
+      "phaseIds": [
+        "R1B",
+        "PV0"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME",
+        "TEST-PV0-FEASIBILITY"
+      ],
+      "caseId": "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SPN-01",
+        "FUN-SPN-02",
+        "FUN-TPL-07"
+      ],
+      "fixtureRef": "fx/CASE-SPN-FRAME-RECOVERABILITY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-ec56f3f229b60201bca4282bb667768a0b2e222224b9d1edb0e319e6f5fb8191",
+      "command": "npm run verify:role-production -- --case CASE-SPN-FRAME-RECOVERABILITY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:normal",
+          "CASE-SPN-FRAME-RECOVERABILITY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-666c2fcc84f61d81ad807c302c66a95bbff61a1aadaec84915677849f34a805b"
+    },
+    {
+      "featureId": "FUN-SPN-06",
+      "phaseIds": [
+        "R1B",
+        "PV0"
+      ],
+      "testSuiteIds": [
+        "TEST-R1-RUNTIME",
+        "TEST-PV0-FEASIBILITY"
+      ],
+      "caseId": "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SPN-05",
+        "FUN-TPL-05",
+        "FUN-TPL-07"
+      ],
+      "fixtureRef": "fx/CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED.json",
+      "inputFixtureSha256": "sha256-bef2629c6c14ca1a9c46081296ec8b677f4ae609a8c45b9bb6c6188753313e68",
+      "command": "npm run verify:role-production -- --case CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 2
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:normal",
+          "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-d2decf3966c6b8f481c2053f650aa17bade67a7531b28aae1fa1654889387892"
+    },
+    {
+      "featureId": "FUN-IMG-01",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-IMAGE"
+      ],
+      "caseId": "CASE-IMG-NORMALIZE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SYS-02"
+      ],
+      "fixtureRef": "fx/CASE-IMG-NORMALIZE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-d4a2a492b2b89665b69f979ddbe8f9e92c17092727345f86d0511724a8f6f0d1",
+      "command": "npm run verify:role-production -- --case CASE-IMG-NORMALIZE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-IMG-NORMALIZE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-NORMALIZE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-IMG-NORMALIZE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-IMG-NORMALIZE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-NORMALIZE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-IMG-NORMALIZE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-IMG-NORMALIZE-REQUIRED:normal",
+          "CASE-IMG-NORMALIZE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-5ebe0290a063cf1c571f92438b5989dfe2b508bf54bf5e08e51d21b69e266fe2"
+    },
+    {
+      "featureId": "FUN-IMG-02",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-IMAGE"
+      ],
+      "caseId": "CASE-IMG-BACKGROUND-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-01"
+      ],
+      "fixtureRef": "fx/CASE-IMG-BACKGROUND-REQUIRED.json",
+      "inputFixtureSha256": "sha256-b2be9c840abe74fd1e7d201d7e171a193e8a25d314d6a2cfd3013a2c59e7f153",
+      "command": "npm run verify:role-production -- --case CASE-IMG-BACKGROUND-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-IMG-BACKGROUND-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-BACKGROUND-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-IMG-BACKGROUND-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-IMG-BACKGROUND-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-BACKGROUND-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-IMG-BACKGROUND-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-IMG-BACKGROUND-REQUIRED:normal",
+          "CASE-IMG-BACKGROUND-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-a4a69be2121902e7358fd70e36099bf9ab265851187ab8810bccde9d1406ca0a"
+    },
+    {
+      "featureId": "FUN-IMG-03",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-IMAGE"
+      ],
+      "caseId": "CASE-IMG-SPLIT-SUGGESTION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-01"
+      ],
+      "fixtureRef": "fx/CASE-IMG-SPLIT-SUGGESTION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-f264e580d3d116dd78d6a463eed9b1017e0c30cf043dda2fd5dc30d23b4bf2c9",
+      "command": "npm run verify:role-production -- --case CASE-IMG-SPLIT-SUGGESTION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-SPLIT-SUGGESTION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-SPLIT-SUGGESTION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:normal",
+          "CASE-IMG-SPLIT-SUGGESTION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-8ce961b0d528233f1ee491f0139598c4343e6a4ed006a2b30cb3788b31583f8a"
+    },
+    {
+      "featureId": "FUN-IMG-04",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-IMAGE"
+      ],
+      "caseId": "CASE-IMG-CROP-CANDIDATE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-01"
+      ],
+      "fixtureRef": "fx/CASE-IMG-CROP-CANDIDATE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-77b47698dfe5b25fb08a72c9f54ba7661102df048b9c7642c9fc03bfc475b07d",
+      "command": "npm run verify:role-production -- --case CASE-IMG-CROP-CANDIDATE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas",
+        "browser-interaction"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-IMG-CROP-CANDIDATE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-CROP-CANDIDATE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-IMG-CROP-CANDIDATE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-IMG-CROP-CANDIDATE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas",
+            "browser-interaction"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-CROP-CANDIDATE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-IMG-CROP-CANDIDATE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-IMG-CROP-CANDIDATE-REQUIRED:normal",
+          "CASE-IMG-CROP-CANDIDATE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-b415f89b4ed02d763801faddf623abdeb13ba882fe8adba0ee83f7ecc5f9989a"
+    },
+    {
+      "featureId": "FUN-IMG-05",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-IMAGE"
+      ],
+      "caseId": "CASE-IMG-EDIT-REVISION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-01"
+      ],
+      "fixtureRef": "fx/CASE-IMG-EDIT-REVISION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-9df4b0930f86df93cf0289e95f0c4f8b9ca2609ee953de3b129c2de4da23e2ee",
+      "command": "npm run verify:role-production -- --case CASE-IMG-EDIT-REVISION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-IMG-EDIT-REVISION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-EDIT-REVISION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-IMG-EDIT-REVISION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-IMG-EDIT-REVISION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-IMG-EDIT-REVISION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-IMG-EDIT-REVISION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-IMG-EDIT-REVISION-REQUIRED:normal",
+          "CASE-IMG-EDIT-REVISION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-a441b99e8b42384936214dd19437ae84e7754b1039820fddb8ce9bea98a4d6d1"
+    },
+    {
+      "featureId": "FUN-COV-01",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-COVERAGE"
+      ],
+      "caseId": "CASE-COV-SUGGESTION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-04",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-COV-SUGGESTION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-e48573ce9fe7f58d03e0a0f32be08d2320b84d0d1fc7a700f074ea766daa9ae4",
+      "command": "npm run verify:role-production -- --case CASE-COV-SUGGESTION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-COV-SUGGESTION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-SUGGESTION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-COV-SUGGESTION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-COV-SUGGESTION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-SUGGESTION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-COV-SUGGESTION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-COV-SUGGESTION-REQUIRED:normal",
+          "CASE-COV-SUGGESTION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-6e966e7e62281f3e017a648ff85e621352f54e1ba4c180e259f9a907537cd8a4"
+    },
+    {
+      "featureId": "FUN-COV-02",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-COVERAGE"
+      ],
+      "caseId": "CASE-COV-ADOPTION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-IMG-04",
+        "FUN-SPN-06",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-COV-ADOPTION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-10c2e9deb4906dee2953d68a6e2ab51d7fd460fd673a94cb8b6a91e40a85201e",
+      "command": "npm run verify:role-production -- --case CASE-COV-ADOPTION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-COV-ADOPTION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-ADOPTION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-COV-ADOPTION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-COV-ADOPTION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-ADOPTION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-COV-ADOPTION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-COV-ADOPTION-REQUIRED:normal",
+          "CASE-COV-ADOPTION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-3c6bab188b984b3158c3ae8e492c4c529973a5a513e6bc5128cc8f355a0a43be"
+    },
+    {
+      "featureId": "FUN-COV-03",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-COVERAGE"
+      ],
+      "caseId": "CASE-COV-THREE-REPORTS-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-COV-02",
+        "FUN-SPN-04",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-COV-THREE-REPORTS-REQUIRED.json",
+      "inputFixtureSha256": "sha256-02752c017f9f788bcef60f536548e8a17d9a1c15f48a4ba3be8b568dace3ca43",
+      "command": "npm run verify:role-production -- --case CASE-COV-THREE-REPORTS-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-COV-THREE-REPORTS-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-THREE-REPORTS-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-COV-THREE-REPORTS-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-COV-THREE-REPORTS-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-THREE-REPORTS-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-COV-THREE-REPORTS-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-COV-THREE-REPORTS-REQUIRED:normal",
+          "CASE-COV-THREE-REPORTS-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-4b5661ebefbeff46da668eee59094afa49049c0e842a8fb16d9b40e576a15104"
+    },
+    {
+      "featureId": "FUN-COV-04",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-COVERAGE"
+      ],
+      "caseId": "CASE-COV-DISPOSITION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-COV-DISPOSITION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-72333fa44c9f9c8effc9664090f7e9fb9224881ff1320f8f28d3801e20fb3110",
+      "command": "npm run verify:role-production -- --case CASE-COV-DISPOSITION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-COV-DISPOSITION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-DISPOSITION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-COV-DISPOSITION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-COV-DISPOSITION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-DISPOSITION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-COV-DISPOSITION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-COV-DISPOSITION-REQUIRED:normal",
+          "CASE-COV-DISPOSITION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-f631c1ee64f15f635d66c30ed4573857604ae97113eac9c4d913ae324e25cda6"
+    },
+    {
+      "featureId": "FUN-COV-05",
+      "phaseIds": [
+        "R4"
+      ],
+      "testSuiteIds": [
+        "TEST-R4-COVERAGE"
+      ],
+      "caseId": "CASE-COV-SUPPLEMENT-PLAN-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-COV-03",
+        "FUN-COV-04",
+        "FUN-SPN-05",
+        "FUN-SPN-06"
+      ],
+      "fixtureRef": "fx/CASE-COV-SUPPLEMENT-PLAN-REQUIRED.json",
+      "inputFixtureSha256": "sha256-dd84ee621acec0683efa0bc35cf632bda3a41f4c2459dcd3c1f420561cb9357f",
+      "command": "npm run verify:role-production -- --case CASE-COV-SUPPLEMENT-PLAN-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas",
+        "browser-interaction",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-SUPPLEMENT-PLAN-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas",
+            "browser-interaction",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-COV-SUPPLEMENT-PLAN-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:normal",
+          "CASE-COV-SUPPLEMENT-PLAN-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-c8b5347a6d84a720c8535e72622ca11af2e6ecbe5a3074dd56a7edeb79cca99b"
+    },
+    {
+      "featureId": "FUN-CMP-01",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-COMPONENT"
+      ],
+      "caseId": "CASE-CMP-CONTAINER-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-COV-02",
+        "FUN-COV-03",
+        "FUN-COV-04",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-CMP-CONTAINER-REQUIRED.json",
+      "inputFixtureSha256": "sha256-c7a878f51ebad7a1814083da284cc528d9b5f07919ccf13ddf1534b2800f5729",
+      "command": "npm run verify:role-production -- --case CASE-CMP-CONTAINER-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "browser-interaction"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-CMP-CONTAINER-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-CONTAINER-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-CMP-CONTAINER-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-CMP-CONTAINER-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "browser-interaction"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-CONTAINER-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-CMP-CONTAINER-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-CMP-CONTAINER-REQUIRED:normal",
+          "CASE-CMP-CONTAINER-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-6899d788e1be48a22d4f311679ae877756513a3275219fbe8d7d84297984f9fd"
+    },
+    {
+      "featureId": "FUN-CMP-02",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-COMPONENT"
+      ],
+      "caseId": "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-CMP-01",
+        "FUN-COV-02",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED.json",
+      "inputFixtureSha256": "sha256-4347e9b9af5cbb6cda1ec1baf6a6789aea744529ea021b51291b0952c69cc7d5",
+      "command": "npm run verify:role-production -- --case CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:normal",
+          "CASE-CMP-ALIAS-SOURCE-MEDIA-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-815489d1d6d816fb23611e1dfbe7c33d6588419736acd643f810edb84aecd5bf"
+    },
+    {
+      "featureId": "FUN-CMP-03",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-COMPONENT"
+      ],
+      "caseId": "CASE-CMP-EFFECT-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-CMP-01",
+        "FUN-GEN-06",
+        "FUN-TPL-04"
+      ],
+      "fixtureRef": "fx/CASE-CMP-EFFECT-REQUIRED.json",
+      "inputFixtureSha256": "sha256-afdcff7ace2d1b4edd80c47e3ff1a4565da6736998bc781f3955fc16a5eac7e8",
+      "command": "npm run verify:role-production -- --case CASE-CMP-EFFECT-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-CMP-EFFECT-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-EFFECT-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-CMP-EFFECT-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-CMP-EFFECT-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-EFFECT-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-CMP-EFFECT-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-CMP-EFFECT-REQUIRED:normal",
+          "CASE-CMP-EFFECT-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-c599f8fb2d4229ac8e1a37ea8c2b44375b77258efe13c89d44c82cc5fc743f2a"
+    },
+    {
+      "featureId": "FUN-CMP-04",
+      "phaseIds": [
+        "PV0",
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-PV0-FEASIBILITY",
+        "TEST-R5-COMPONENT"
+      ],
+      "caseId": "CASE-CMP-COMPLETION-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-CMP-01",
+        "FUN-CMP-03",
+        "FUN-CMP-05",
+        "FUN-COV-04"
+      ],
+      "fixtureRef": "fx/CASE-CMP-COMPLETION-REQUIRED.json",
+      "inputFixtureSha256": "sha256-5f05cf6917c1152adaac3c7ae213af066daf24d6ff6db44492502c26ae19653c",
+      "command": "npm run verify:role-production -- --case CASE-CMP-COMPLETION-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-CMP-COMPLETION-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-COMPLETION-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-CMP-COMPLETION-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-CMP-COMPLETION-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-COMPLETION-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-CMP-COMPLETION-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-CMP-COMPLETION-REQUIRED:normal",
+          "CASE-CMP-COMPLETION-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-74cad86c0d44419e38d5ccb9bcbad93429f45f88970249549defb1f20798a77f"
+    },
+    {
+      "featureId": "FUN-CMP-05",
+      "phaseIds": [
+        "PV0",
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-PV0-FEASIBILITY",
+        "TEST-R5-COMPONENT"
+      ],
+      "caseId": "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-COV-02",
+        "FUN-IMG-04",
+        "FUN-SPN-01",
+        "FUN-SPN-06",
+        "FUN-TPL-07"
+      ],
+      "fixtureRef": "fx/CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-07e7e59995544b27cc75eb3cb2ef046c6b28b69954f973f39bc3afcbb47e1832",
+      "command": "npm run verify:role-production -- --case CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 2
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:normal",
+          "CASE-CMP-PREPARED-COMPONENT-USABILITY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-0f5c53cafa1f8dc4eb152367e1bc9b0900f4584c91bdd4e1999db68b34b12106"
+    },
+    {
+      "featureId": "FUN-PKG-01",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-PACKAGE"
+      ],
+      "caseId": "CASE-PKG-FREEZE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-CMP-04",
+        "FUN-CMP-05",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-PKG-FREEZE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-c2b3f3880ba3940cec2472c552c885f394c70866b6325a16f8fac85a1baafabd",
+      "command": "npm run verify:role-production -- --case CASE-PKG-FREEZE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-PKG-FREEZE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-FREEZE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-PKG-FREEZE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-PKG-FREEZE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-FREEZE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-PKG-FREEZE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-PKG-FREEZE-REQUIRED:normal",
+          "CASE-PKG-FREEZE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-8c4e783ac663bbda2332f90bd3551ba587a7b56556774ff8d93f4bb5143c708d"
+    },
+    {
+      "featureId": "FUN-PKG-02",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-PACKAGE"
+      ],
+      "caseId": "CASE-PKG-LAYOUT-IDENTITY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-PKG-01"
+      ],
+      "fixtureRef": "fx/CASE-PKG-LAYOUT-IDENTITY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-8e4099380bb92080c86a8a2adb4408701b0e648a4f8b21f3d87b5208d3e56d91",
+      "command": "npm run verify:role-production -- --case CASE-PKG-LAYOUT-IDENTITY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-LAYOUT-IDENTITY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 1
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-LAYOUT-IDENTITY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 1
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:normal",
+          "CASE-PKG-LAYOUT-IDENTITY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-889265ba66748ff798b54961bb857fd091ddeeef82f824976439933d4fd04dac"
+    },
+    {
+      "featureId": "FUN-PKG-03",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-PACKAGE"
+      ],
+      "caseId": "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-PKG-02"
+      ],
+      "fixtureRef": "fx/CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED.json",
+      "inputFixtureSha256": "sha256-5df6bbe6bd53e093f1d2f41b9e38eac753ea611281ff1480e213720eea9c78ba",
+      "command": "npm run verify:role-production -- --case CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 1
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 1
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:normal",
+          "CASE-PKG-FFLATE-DETERMINISTIC-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-f839eac1789ea28fdae90a5ade60e8119de401f5a504832b2f175c39a7c27580"
+    },
+    {
+      "featureId": "FUN-PKG-04",
+      "phaseIds": [
+        "R5"
+      ],
+      "testSuiteIds": [
+        "TEST-R5-PACKAGE"
+      ],
+      "caseId": "CASE-PKG-OFFLINE-VALIDATE-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-PKG-03"
+      ],
+      "fixtureRef": "fx/CASE-PKG-OFFLINE-VALIDATE-REQUIRED.json",
+      "inputFixtureSha256": "sha256-59204f977244283bf10be4c6334c4534476da7e60da100a410e5113edc82d04c",
+      "command": "npm run verify:role-production -- --case CASE-PKG-OFFLINE-VALIDATE-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-OFFLINE-VALIDATE-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-PKG-OFFLINE-VALIDATE-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:normal",
+          "CASE-PKG-OFFLINE-VALIDATE-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-da493a8d5b296cfcc7bfed4e5c5c6b796adf78bed136d9f16b91264a978dcee8"
+    },
+    {
+      "featureId": "FUN-SYS-01",
+      "phaseIds": [
+        "R3"
+      ],
+      "testSuiteIds": [
+        "TEST-R3-GENERATION"
+      ],
+      "caseId": "CASE-SYS-PROVIDER-SAFETY-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [],
+      "fixtureRef": "fx/CASE-SYS-PROVIDER-SAFETY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-bedca89ccea62b52a2de852305c38b5e8127d9467d5000be54d0a2072bdcbf75",
+      "command": "npm run verify:role-production -- --case CASE-SYS-PROVIDER-SAFETY-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "provider-side-effect"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SYS-PROVIDER-SAFETY-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-PROVIDER-SAFETY-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SYS-PROVIDER-SAFETY-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SYS-PROVIDER-SAFETY-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-PROVIDER-SAFETY-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SYS-PROVIDER-SAFETY-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SYS-PROVIDER-SAFETY-REQUIRED:normal",
+          "CASE-SYS-PROVIDER-SAFETY-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-1b04b1fbdc14e3d159e49d5c4768bebc0d9cfb2f9113841e7d3e9643a240c4f1"
+    },
+    {
+      "featureId": "FUN-SYS-02",
+      "phaseIds": [
+        "R2"
+      ],
+      "testSuiteIds": [
+        "TEST-R2-DRAFT"
+      ],
+      "caseId": "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [],
+      "fixtureRef": "fx/CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED.json",
+      "inputFixtureSha256": "sha256-2271424f9f7477e8163cf53d8da27a9b1b617e32a439aa5667fa9dad1991e9cd",
+      "command": "npm run verify:role-production -- --case CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:normal",
+          "CASE-SYS-WORKSPACE-CAS-DRIFT-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-a05f69dd50bfc798b5e0fe066c80ef65bfca7b8148a30774da9ed5299b03fc3d"
+    },
+    {
+      "featureId": "FUN-SYS-03",
+      "phaseIds": [
+        "R2"
+      ],
+      "testSuiteIds": [
+        "TEST-R2-DESKTOP"
+      ],
+      "caseId": "CASE-SYS-DESKTOP-NAV-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-CMP-03",
+        "FUN-TPL-04",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-SYS-DESKTOP-NAV-REQUIRED.json",
+      "inputFixtureSha256": "sha256-e5251b8717540eb6c964e78bf0fe8213e6b92231ee63f38cbd24c4932ce90ea3",
+      "command": "npm run verify:role-production -- --case CASE-SYS-DESKTOP-NAV-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "browser-interaction"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SYS-DESKTOP-NAV-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-DESKTOP-NAV-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SYS-DESKTOP-NAV-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SYS-DESKTOP-NAV-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "browser-interaction"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-DESKTOP-NAV-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SYS-DESKTOP-NAV-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SYS-DESKTOP-NAV-REQUIRED:normal",
+          "CASE-SYS-DESKTOP-NAV-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-4644c2272b1be938bfd5470906a8074e7ff7dfeb60d344eac160f45e8d2857dc"
+    },
+    {
+      "featureId": "FUN-SYS-04",
+      "phaseIds": [
+        "R0",
+        "PV0",
+        "R6"
+      ],
+      "testSuiteIds": [
+        "TEST-R0-R6-EVIDENCE"
+      ],
+      "caseId": "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [],
+      "fixtureRef": "fx/CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED.json",
+      "inputFixtureSha256": "sha256-fc320a8afc9712939c3fb1fc604665cf0ca33f250f321609cd11087a72c30d77",
+      "command": "npm run verify:role-production -- --case CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:normal",
+          "CASE-SYS-ACCEPTANCE-MANIFEST-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-1d93e08162cf44ec8daa87d094a0e6934a911e84fe85ae6313fa23ced1f5e10d"
+    },
+    {
+      "featureId": "FUN-SYS-05",
+      "phaseIds": [
+        "R2"
+      ],
+      "testSuiteIds": [
+        "TEST-R2-DRAFT"
+      ],
+      "caseId": "CASE-SYS-LIFECYCLE-GC-REQUIRED",
+      "required": true,
+      "dependsOnFeatureIds": [
+        "FUN-SYS-02",
+        "FUN-TPL-05"
+      ],
+      "fixtureRef": "fx/CASE-SYS-LIFECYCLE-GC-REQUIRED.json",
+      "inputFixtureSha256": "sha256-d1d93d104c2ad3766917320abcf5bea6b04da1c811e77ca658534ed70d81dc0e",
+      "command": "npm run verify:role-production -- --case CASE-SYS-LIFECYCLE-GC-REQUIRED",
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "crash-or-cas"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "CASE-SYS-LIFECYCLE-GC-REQUIRED:normal",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-LIFECYCLE-GC-REQUIRED:normal",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 1
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "CASE-SYS-LIFECYCLE-GC-REQUIRED:normal"
+            ]
+          }
+        },
+        {
+          "scenarioId": "CASE-SYS-LIFECYCLE-GC-REQUIRED:failure-or-recovery",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "crash-or-cas"
+          ],
+          "fixtureFragmentRef": "#/scenarios/CASE-SYS-LIFECYCLE-GC-REQUIRED:failure-or-recovery",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "CASE-SYS-LIFECYCLE-GC-REQUIRED:failure-or-recovery"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 1
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "CASE-SYS-LIFECYCLE-GC-REQUIRED:normal",
+          "CASE-SYS-LIFECYCLE-GC-REQUIRED:failure-or-recovery"
+        ]
+      },
+      "manifestItemSha256": "sha256-a65449a61cf03b2624ea98040dc708e09882694e2ac9cf7452227fdda617a103"
+    }
+  ],
+  "productGates": [
+    {
+      "gateId": "PRODUCT-FEASIBILITY-01",
+      "caseId": "CASE-PRODUCT-SOURCE-RECOVERY-REQUIRED",
+      "requiredWhen": "always",
+      "phaseIds": [
+        "PV0",
+        "R6"
+      ],
+      "testSuiteIds": [
+        "TEST-PV0-FEASIBILITY"
+      ],
+      "fixtureRef": "fx/CASE-PRODUCT-SOURCE-RECOVERY-REQUIRED.json",
+      "inputFixtureSha256": "sha256-aad958422f4bbecac4a53d98df0308bb88ff3db21fc79845a18b6faad15c1260",
+      "command": "npm run verify:role-production -- --case CASE-PRODUCT-SOURCE-RECOVERY-REQUIRED",
+      "dependsOnFeatureIds": [
+        "FUN-TPL-02",
+        "FUN-TPL-07",
+        "FUN-SPN-02",
+        "FUN-SPN-03",
+        "FUN-SPN-04",
+        "FUN-SPN-05",
+        "FUN-SPN-06",
+        "FUN-IMG-04",
+        "FUN-COV-05",
+        "FUN-CMP-04",
+        "FUN-CMP-05"
+      ],
+      "dependsOnProductGateIds": [],
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "scope-exactness",
+        "negative-control"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "scope-exact-16",
+          "required": true,
+          "roles": [
+            "scope-exactness"
+          ],
+          "fixtureFragmentRef": "#/scenarios/scope-exact-16",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "feasibility:scope-exact-16"
+            ]
+          }
+        },
+        {
+          "scenarioId": "source-recovery-16",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/source-recovery-16",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "feasibility:source-recovery-16"
+            ]
+          }
+        },
+        {
+          "scenarioId": "negative-controls",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "negative-control"
+          ],
+          "fixtureFragmentRef": "#/scenarios/negative-controls",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "feasibility:negative-controls"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 0
+        },
+        "attempts": {
+          "exact": 0
+        },
+        "jobs": {
+          "exact": 0
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 0
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "feasibility:scope-exact-16",
+          "feasibility:source-recovery-16",
+          "feasibility:negative-controls"
+        ]
+      },
+      "manifestItemSha256": "sha256-2d26c6f2a4fd0a9c9de2fb0b51c00b4c4aa3cdcc0c340847226d55fbc9ba9432"
+    },
+    {
+      "gateId": "PRODUCT-GENERATED-PILOT-01",
+      "caseId": "CASE-PRODUCT-GENERATED-PILOT-REQUIRED",
+      "requiredWhen": "pilot-authorized",
+      "phaseIds": [
+        "GP0"
+      ],
+      "testSuiteIds": [
+        "TEST-GP0-GENERATED-PILOT"
+      ],
+      "fixtureRef": "fx/CASE-PRODUCT-GENERATED-PILOT-REQUIRED.json",
+      "inputFixtureSha256": "sha256-ba13e77308452f92bb5c18ba67ffe9c5c64da73361b8c1a4a6cc45e28b9c1221",
+      "command": "npm run verify:role-production -- --case CASE-PRODUCT-GENERATED-PILOT-REQUIRED --authorization <ref>",
+      "dependsOnFeatureIds": [
+        "FUN-SPN-06",
+        "FUN-GEN-03",
+        "FUN-GEN-04",
+        "FUN-GEN-06",
+        "FUN-SYS-01"
+      ],
+      "dependsOnProductGateIds": [
+        "PRODUCT-FEASIBILITY-01"
+      ],
+      "requiredScenarioRoles": [
+        "normal",
+        "failure-or-recovery",
+        "provider-side-effect",
+        "budget-or-stop"
+      ],
+      "scenarios": [
+        {
+          "scenarioId": "preflight-safety",
+          "required": true,
+          "roles": [
+            "normal"
+          ],
+          "fixtureFragmentRef": "#/scenarios/preflight-safety",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "pilot:preflight-safety"
+            ]
+          }
+        },
+        {
+          "scenarioId": "authorized-real-samples",
+          "required": true,
+          "roles": [
+            "provider-side-effect"
+          ],
+          "fixtureFragmentRef": "#/scenarios/authorized-real-samples",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 1
+            },
+            "attempts": {
+              "exact": 1
+            },
+            "jobs": {
+              "exact": 1
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 1
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "accept",
+            "assertionIds": [
+              "pilot:authorized-real-samples"
+            ]
+          }
+        },
+        {
+          "scenarioId": "budget-stop",
+          "required": true,
+          "roles": [
+            "failure-or-recovery",
+            "budget-or-stop"
+          ],
+          "fixtureFragmentRef": "#/scenarios/budget-stop",
+          "expectedCounts": {
+            "workspaceCommits": {
+              "exact": 0
+            },
+            "userInitiatedRequests": {
+              "exact": 0
+            },
+            "attempts": {
+              "exact": 0
+            },
+            "jobs": {
+              "exact": 0
+            },
+            "providerIssues": {
+              "exact": 0
+            },
+            "fakeProviderGenerationSubmits": {
+              "exact": 0
+            },
+            "realOrExternalProviderRequests": {
+              "exact": 0
+            },
+            "deliveryPublications": {
+              "exact": 0
+            }
+          },
+          "expectedResult": {
+            "outcome": "reject",
+            "assertionIds": [
+              "pilot:budget-stop"
+            ]
+          }
+        }
+      ],
+      "expectedCounts": {
+        "workspaceCommits": {
+          "exact": 0
+        },
+        "userInitiatedRequests": {
+          "exact": 1
+        },
+        "attempts": {
+          "exact": 1
+        },
+        "jobs": {
+          "exact": 1
+        },
+        "providerIssues": {
+          "exact": 0
+        },
+        "fakeProviderGenerationSubmits": {
+          "exact": 0
+        },
+        "realOrExternalProviderRequests": {
+          "exact": 1
+        },
+        "deliveryPublications": {
+          "exact": 0
+        }
+      },
+      "expectedResult": {
+        "outcome": "mixed",
+        "assertionIds": [
+          "pilot:preflight-safety",
+          "pilot:authorized-real-samples",
+          "pilot:budget-stop"
+        ]
+      },
+      "manifestItemSha256": "sha256-fcaba59af7cec574daef63a93492971476e6ae7a233b1e5ce97ab4c7cd29c6e4"
+    }
+  ],
+  "headlessProviderExecutionSafetyGate": {
+    "safetyGateId": "HEADLESS-PROVIDER-EXECUTION-SAFETY",
+    "phaseIds": [
+      "R3",
+      "R6"
+    ],
+    "testSuiteIds": [
+      "TEST-R3-GENERATION",
+      "TEST-R0-R6-EVIDENCE"
+    ],
+    "fixtureRef": "fx/HEADLESS-PROVIDER-EXECUTION-SAFETY.json",
+    "inputFixtureSha256": "sha256-699d406ef0e5f62edbae183571bcfa4633f09ce6b8ebb98dc2181f20b3fa12c2",
+    "command": "npm run verify:role-production -- --gate HEADLESS-PROVIDER-EXECUTION-SAFETY",
+    "requiredCaseIds": [
+      "CASE-SPN-TEMPLATE-PRODUCTION-PLAN-REQUIRED",
+      "CASE-GEN-BINDING-FRESHNESS-REQUIRED",
+      "CASE-GEN-SINGLE-ISSUE-REQUIRED",
+      "CASE-GEN-BASE-BOARD-ROUTING-REQUIRED",
+      "CASE-SYS-PROVIDER-SAFETY-REQUIRED"
+    ],
+    "requiredScenarioRoles": [
+      "normal",
+      "failure-or-recovery",
+      "provider-side-effect"
+    ],
+    "scenarios": [
+      {
+        "scenarioId": "selection-and-plan-fresh",
+        "required": true,
+        "roles": [
+          "normal"
+        ],
+        "fixtureFragmentRef": "#/scenarios/selection-and-plan-fresh",
+        "expectedCounts": {
+          "workspaceCommits": {
+            "exact": 0
+          },
+          "userInitiatedRequests": {
+            "exact": 0
+          },
+          "attempts": {
+            "exact": 0
+          },
+          "jobs": {
+            "exact": 0
+          },
+          "providerIssues": {
+            "exact": 0
+          },
+          "fakeProviderGenerationSubmits": {
+            "exact": 0
+          },
+          "realOrExternalProviderRequests": {
+            "exact": 0
+          },
+          "deliveryPublications": {
+            "exact": 0
+          }
+        },
+        "expectedResult": {
+          "outcome": "accept",
+          "assertionIds": [
+            "safety:selection-and-plan-fresh"
+          ]
+        }
+      },
+      {
+        "scenarioId": "stale-before-credentials",
+        "required": true,
+        "roles": [
+          "failure-or-recovery"
+        ],
+        "fixtureFragmentRef": "#/scenarios/stale-before-credentials",
+        "expectedCounts": {
+          "workspaceCommits": {
+            "exact": 0
+          },
+          "userInitiatedRequests": {
+            "exact": 0
+          },
+          "attempts": {
+            "exact": 0
+          },
+          "jobs": {
+            "exact": 0
+          },
+          "providerIssues": {
+            "exact": 0
+          },
+          "fakeProviderGenerationSubmits": {
+            "exact": 0
+          },
+          "realOrExternalProviderRequests": {
+            "exact": 0
+          },
+          "deliveryPublications": {
+            "exact": 0
+          }
+        },
+        "expectedResult": {
+          "outcome": "reject",
+          "assertionIds": [
+            "safety:stale-before-credentials"
+          ]
+        }
+      },
+      {
+        "scenarioId": "fake-provider-lineage",
+        "required": true,
+        "roles": [
+          "provider-side-effect"
+        ],
+        "fixtureFragmentRef": "#/scenarios/fake-provider-lineage",
+        "expectedCounts": {
+          "workspaceCommits": {
+            "exact": 0
+          },
+          "userInitiatedRequests": {
+            "exact": 0
+          },
+          "attempts": {
+            "exact": 0
+          },
+          "jobs": {
+            "exact": 0
+          },
+          "providerIssues": {
+            "exact": 0
+          },
+          "fakeProviderGenerationSubmits": {
+            "exact": 1
+          },
+          "realOrExternalProviderRequests": {
+            "exact": 0
+          },
+          "deliveryPublications": {
+            "exact": 0
+          }
+        },
+        "expectedResult": {
+          "outcome": "accept",
+          "assertionIds": [
+            "safety:fake-provider-lineage"
+          ]
+        }
+      },
+      {
+        "scenarioId": "idempotent-stop",
+        "required": true,
+        "roles": [
+          "failure-or-recovery"
+        ],
+        "fixtureFragmentRef": "#/scenarios/idempotent-stop",
+        "expectedCounts": {
+          "workspaceCommits": {
+            "exact": 0
+          },
+          "userInitiatedRequests": {
+            "exact": 0
+          },
+          "attempts": {
+            "exact": 0
+          },
+          "jobs": {
+            "exact": 0
+          },
+          "providerIssues": {
+            "exact": 0
+          },
+          "fakeProviderGenerationSubmits": {
+            "exact": 0
+          },
+          "realOrExternalProviderRequests": {
+            "exact": 0
+          },
+          "deliveryPublications": {
+            "exact": 0
+          }
+        },
+        "expectedResult": {
+          "outcome": "reject",
+          "assertionIds": [
+            "safety:idempotent-stop"
+          ]
+        }
+      }
+    ],
+    "fakeProviderScenarioIds": [
+      "fake-provider-lineage",
+      "idempotent-stop"
+    ],
+    "expectedCounts": {
+      "workspaceCommits": {
+        "exact": 0
+      },
+      "userInitiatedRequests": {
+        "exact": 0
+      },
+      "attempts": {
+        "exact": 0
+      },
+      "jobs": {
+        "exact": 0
+      },
+      "providerIssues": {
+        "exact": 0
+      },
+      "fakeProviderGenerationSubmits": {
+        "exact": 1
+      },
+      "realOrExternalProviderRequests": {
+        "exact": 0
+      },
+      "deliveryPublications": {
+        "exact": 0
+      }
+    },
+    "expectedResult": {
+      "outcome": "mixed",
+      "assertionIds": [
+        "safety:selection-and-plan-fresh",
+        "safety:stale-before-credentials",
+        "safety:fake-provider-lineage",
+        "safety:idempotent-stop"
+      ]
+    },
+    "manifestItemSha256": "sha256-ea70546630a99d9c2d1112ea47cd98e092eae31d571006190e4f41e1dd3b1597"
+  },
+  "canonicalization": "RFC8785-JCS",
+  "acceptanceManifestSha256": "sha256-47128dd3d68d8a0b023b47a9595a6ee5887f3678ff30a242be4b52eb51b49420"
+}

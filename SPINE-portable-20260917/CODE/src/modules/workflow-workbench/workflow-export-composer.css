@@ -1,0 +1,27 @@
+/* EXPORT keeps both actual inputs and the prompt together in the main panel. */
+.wf-generation.wf-export-page{grid-template-columns:minmax(0,1fr) 342px}
+.wf-export-composition{display:flex;flex-direction:column;gap:16px;min-width:0;margin-bottom:16px}
+.wf-export-page .wf-center>.wf-panel-heading{flex:none}
+.wf-export-page .wf-export-inputs{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);margin:0;align-items:start}
+.wf-export-reference{min-width:0;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--spine-border);border-radius:8px;background:var(--spine-canvas-raised)}
+.wf-export-reference>header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.wf-export-reference>header h3{margin:0}
+.wf-export-reference>header small{font-size:10px}
+.wf-export-reference>small{overflow-wrap:anywhere;line-height:1.5}
+.wf-export-reference .wf-two{gap:8px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.wf-export-page .wf-export-reference .wf-image,.wf-export-page .wf-export-reference .wf-empty{height:170px;min-height:170px}
+.wf-export-page .wf-export-reference>.wf-open-image{height:170px;min-height:0;flex:none;position:relative}
+.wf-export-page .wf-export-reference>.wf-open-image:disabled{opacity:1}
+.wf-export-preview>span{position:absolute;bottom:7px;right:8px;display:flex;align-items:center;gap:5px;padding:3px 6px;border-radius:4px;background:var(--spine-surface-1);font-size:10px;color:var(--spine-text-secondary)}
+.wf-export-plus{align-self:center;color:var(--spine-text-secondary)}
+.wf-export-page .wf-prompt-editor{min-height:250px}
+.wf-export-page .wf-prompt-editor>textarea{min-height:210px}
+.wf-export-page .wf-result-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.wf-export-page-list{display:flex;gap:8px;overflow:auto;padding:4px;scrollbar-gutter:stable}
+.wf-app .wf-export-page-list>button{display:flex;flex:0 0 138px;flex-direction:column;min-width:0;white-space:normal;padding:6px;font-size:10px;gap:5px}
+.wf-export-page .wf-export-page-list .wf-image{height:70px;min-height:70px;width:100%}
+.wf-export-page-list>button>span{overflow-wrap:anywhere;max-width:100%}
+.wf-app .wf-export-large-preview{height:min(65vh,650px);width:100%;min-height:0}
+.wf-export-preview-caption{margin-top:12px!important;color:var(--spine-text-secondary);font-size:12px}
+@media(min-width:1700px){.wf-generation.wf-export-page{grid-template-columns:minmax(0,1fr) 368px}.wf-export-page .wf-export-reference .wf-image,.wf-export-page .wf-export-reference .wf-empty,.wf-export-page .wf-export-reference>.wf-open-image{height:230px;min-height:230px}.wf-export-page .wf-export-page-list .wf-image{height:70px;min-height:70px}.wf-export-page .wf-prompt-editor{min-height:320px}}
+@media(min-width:1280px) and (max-height:780px){.wf-generation.wf-export-page{grid-template-columns:minmax(0,1fr) 310px;gap:10px}.wf-export-composition{gap:10px}.wf-export-reference{padding:9px;gap:6px}.wf-export-page .wf-export-reference .wf-image,.wf-export-page .wf-export-reference .wf-empty,.wf-export-page .wf-export-reference>.wf-open-image{height:125px;min-height:125px}.wf-export-page .wf-export-page-list .wf-image{height:60px;min-height:60px}.wf-export-page .wf-prompt-editor{min-height:195px}.wf-export-page .wf-prompt-editor>textarea{min-height:160px}}

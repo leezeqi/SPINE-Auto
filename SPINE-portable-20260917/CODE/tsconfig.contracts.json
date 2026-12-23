@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false
+  },
+  "include": [
+    "src/modules/contracts/**/*.ts",
+    "src/modules/template-index/contracts.ts",
+    "src/modules/skin-drafts/contracts.ts",
+    "src/modules/jobs/contracts.ts",
+    "src/modules/provider/contracts.ts",
+    "src/modules/component-export/packageContract.ts"
+  ],
+  "references": []
+}
+

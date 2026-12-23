@@ -1,0 +1,352 @@
+// The team's uploaded templates: checks, keeps and serves them. Everything lives in one folder outside CODE\, so
+// updating the program never touches it. What a template's parts are is part of its version: changing it adds a
+// version, and runs begun on an older one go on with that one — also after the template was deleted.
+//
+//   <root>/custom-…/template.json     name, code, current version
+//                  /files/export/*    the uploaded files under their own names
+//                  /versions/*.json   the full description of each version
+//                  /thumbs/*.png
+//   <root>/_回收站/custom-…            deleted ones, can be brought back
+//   <root>/_上传中/custom-…            not saved yet, cleared after a day
+import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { laneOfKind } from '../../src/modules/reskin/core/classify.ts';
+import { PART_KINDS } from '../../src/modules/reskin/core/partKinds.ts';
+import { sanitizeSlotLabel } from '../../src/modules/reskin/core/slotLabels.ts';
+import { analyzeWeaponTarget } from '../../src/modules/reskin/core/weaponSkeleton.ts';
+
+export const TEMPLATE_LIBRARY_API = '/api/template-library/';
+export const TEMPLATE_LIBRARY_MAX_BODY_BYTES = 48 * 1024 * 1024;
+const TRASH = '_回收站', DRAFTS = '_上传中';
+const DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1000, INSPECT_TIMEOUT_MS = 60_000, MAX_FILES = 40, MAX_INSPECTORS = 2;
+const INSPECTOR = path.resolve(import.meta.dirname, '..', 'host', 'template-inspector.mjs');
+const ID = /^custom-[0-9a-f]{12}$/u, VERSION = /^sha256-[0-9a-f]{64}$/u;
+
+const fail = (status, code, detail = '') => { throw Object.assign(new Error(code), { libraryStatus: status, code, detail }); };
+const readJson = (filename) => JSON.parse(fs.readFileSync(filename, 'utf8'));
+function writeJson(filename, value) {
+  fs.mkdirSync(path.dirname(filename), { recursive: true });
+  const temporary = `${filename}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 1)}\n`, { flag: 'wx' });
+  fs.renameSync(temporary, filename);
+}
+/** Windows refuses to move a folder while something (a virus scanner, mostly) has a file of it open: tried again for two seconds. */
+async function moveFolder(from, to) {
+  for (let attempt = 0; ; attempt += 1) {
+    try { fs.renameSync(from, to); return; }
+    catch (error) {
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)) throw error;
+      if (attempt >= 20) fail(503, 'TEMPLATE_FOLDER_BUSY');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+const isFolder = (target) => { const stat = fs.lstatSync(target, { throwIfNoEntry: false }); return Boolean(stat?.isDirectory()) && !stat.isSymbolicLink(); };
+const assetUrl = (templateId, version, relativePath) => `/template-assets/${encodeURIComponent(templateId)}/${version}/${relativePath.split('/').map(encodeURIComponent).join('/')}`;
+/** "205张让" → code 205, name 张让, as the page shows shipped templates. */
+const splitKey = (key) => { const match = /^(\d+)(.+)$/u.exec(key); return match ? { code: match[1], name: match[2] } : { code: '', name: key }; };
+const sameLabel = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.code.toLowerCase() === b.code.toLowerCase();
+
+/** At most `limit` of the tasks handed to it run at a time, in the order they came. */
+function inTurn(limit) {
+  const waiting = [];
+  let running = 0;
+  const next = () => { if (running < limit && waiting.length) { running += 1; waiting.shift()(); } };
+  return async (task) => {
+    await new Promise((resolve) => { waiting.push(resolve); next(); });
+    try { return await task(); } finally { running -= 1; next(); }
+  };
+}
+/** However many upload at once, the computer everybody works on keeps some of its strength. */
+const inspecting = inTurn(MAX_INSPECTORS);
+
+function runInspector(nodePath, args) {
+  return inspecting(() => new Promise((resolve, reject) => {
+    const child = spawn(nodePath, ['--max-old-space-size=2048', '--no-warnings', INSPECTOR, ...args], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let errors = '';
+    const timer = setTimeout(() => child.kill(), INSPECT_TIMEOUT_MS);
+    child.stderr.on('data', (chunk) => { if (errors.length < 4000) errors += chunk; });
+    child.on('error', (error) => { clearTimeout(timer); reject(error); });
+    child.on('close', (code) => { clearTimeout(timer); if (code === 0) resolve(); else reject(new Error(errors || `inspector ended with ${code}`)); });
+  }));
+}
+
+export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath = process.execPath, now = () => new Date(), log = () => {} }) {
+  const base = path.resolve(root);
+  const homeOf = (templateId) => path.join(base, templateId), trashOf = (templateId) => path.join(base, TRASH, templateId), draftOf = (templateId) => path.join(base, DRAFTS, templateId);
+  const checkedId = (value) => (typeof value === 'string' && ID.test(value) ? value : fail(404, 'TEMPLATE_NOT_FOUND'));
+  /** A template's folder, wherever it is; runs keep using one that was deleted. */
+  const placeOf = (templateId) => [homeOf(templateId), trashOf(templateId)].find((place) => isFolder(place)) ?? null;
+  const foldersIn = (folder) => (isFolder(folder) ? fs.readdirSync(folder).filter((name) => ID.test(name) && isFolder(path.join(folder, name))) : []);
+
+  function readEntry(place) {
+    const entry = readJson(path.join(place, 'template.json'));
+    if (entry.schemaVersion !== 1 || !ID.test(entry.templateId) || entry.templateId !== path.basename(place) || !VERSION.test(entry.version) || typeof entry.name !== 'string' || typeof entry.code !== 'string') throw new Error('TEMPLATE_ENTRY_INVALID');
+    return entry;
+  }
+  /** One version as the page reads it, under the template's present name. */
+  function readVersion(place, entry, version) {
+    const template = readJson(path.join(place, 'versions', `${version}.json`));
+    return { ...template, templateKey: `${entry.code}${entry.name}`, custom: { ...template.custom, name: entry.name, code: entry.code, createdAt: entry.createdAt, updatedAt: entry.updatedAt } };
+  }
+  /** Every readable entry of a folder; a broken one is left out and reported, never the reason the others are gone. */
+  function entriesIn(folder) {
+    return foldersIn(folder).flatMap((name) => {
+      const place = path.join(folder, name);
+      try { return [{ place, entry: readEntry(place) }]; }
+      catch (error) { log({ event: 'template-unreadable', templateId: name, code: error?.message }); return []; }
+    });
+  }
+  function catalog() {
+    const templates = entriesIn(base).flatMap(({ place, entry }) => {
+      try { return [readVersion(place, entry, entry.version)]; }
+      catch (error) { log({ event: 'template-unreadable', templateId: entry.templateId, code: error?.message }); return []; }
+    }).sort((a, b) => (a.custom.createdAt < b.custom.createdAt ? 1 : -1));
+    const deleted = entriesIn(path.join(base, TRASH)).map(({ entry }) => ({ templateId: entry.templateId, name: entry.name, code: entry.code, deletedAt: entry.deletedAt ?? entry.updatedAt })).sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1));
+    return { schemaVersion: 1, templates, deleted };
+  }
+
+  function checkLabel(body) {
+    const name = typeof body.name === 'string' ? body.name.trim() : '', code = typeof body.code === 'string' ? body.code.trim() : '';
+    if (!name || [...name].length > 20 || /[<>:"/\\|?*\u0000-\u001f]/u.test(name) || /\.$/u.test(name)) fail(400, 'TEMPLATE_LABEL_NAME');
+    if (!/^[A-Za-z0-9]{0,12}$/u.test(code)) fail(400, 'TEMPLATE_LABEL_CODE');
+    return { name, code };
+  }
+  function checkUnique(label, exceptId = null) {
+    const shipped = readJson(builtinCatalogFile).templates.map((template) => splitKey(template.templateKey));
+    const uploaded = entriesIn(base).filter(({ entry }) => entry.templateId !== exceptId).map(({ entry }) => entry);
+    if ([...shipped, ...uploaded].some((other) => sameLabel(other, label))) fail(409, 'TEMPLATE_LABEL_TAKEN');
+  }
+  /** What the uploader says about the parts, checked against the parts there are. */
+  function checkRules(body, runtime) {
+    const { kinds, idleAnimation, idleReferenceTime, faces, labels, rigProfile } = body, regions = runtime.parts.map((part) => part.regionName);
+    const listed = kinds && typeof kinds === 'object' && !Array.isArray(kinds) ? Object.keys(kinds) : [];
+    if (listed.length !== regions.length || regions.some((name) => !Object.hasOwn(kinds, name) || !PART_KINDS.includes(kinds[name]))) fail(400, 'TEMPLATE_KINDS_INVALID');
+    if (!regions.some((name) => laneOfKind(kinds[name]) === 'character')) fail(400, 'TEMPLATE_KINDS_NOTHING_TO_DRAW');
+    // Two names for one picture: what is drawn on one is seen on the other.
+    for (const { regionName, region } of runtime.parts) {
+      const twin = runtime.parts.find((other) => other.region.x === region.x && other.region.y === region.y && other.region.packedWidth === region.packedWidth && other.region.packedHeight === region.packedHeight && laneOfKind(kinds[other.regionName]) !== laneOfKind(kinds[regionName]));
+      if (twin) fail(400, 'TEMPLATE_KINDS_SHARED', `${regionName}、${twin.regionName}`);
+    }
+    if (!runtime.animations.some((animation) => animation.name === idleAnimation)) fail(400, 'TEMPLATE_IDLE_INVALID');
+    let cleanRefTime;
+    if (idleReferenceTime !== undefined) {
+      if (typeof idleReferenceTime !== 'number' || !Number.isFinite(idleReferenceTime) || idleReferenceTime < 0 || idleReferenceTime > 120) fail(400, 'TEMPLATE_IDLE_INVALID');
+      if (idleReferenceTime > 0) cleanRefTime = Math.round(idleReferenceTime * 1000) / 1000;
+    }
+    if (faces !== 'right' && faces !== 'left' && faces !== 'other') fail(400, 'TEMPLATE_FACES_INVALID');
+    let cleanLabels;
+    if (labels !== undefined) {
+      if (!labels || typeof labels !== 'object' || Array.isArray(labels)) fail(400, 'TEMPLATE_LABELS_INVALID');
+      const regionSet = new Set(regions), entries = [];
+      for (const [key, value] of Object.entries(labels)) {
+        if (!regionSet.has(key) || typeof value !== 'string') fail(400, 'TEMPLATE_LABELS_INVALID');
+        const cleaned = sanitizeSlotLabel(value);
+        if (value.trim() && !cleaned) fail(400, 'TEMPLATE_LABELS_INVALID');
+        if (cleaned) entries.push([key, cleaned]);
+      }
+      if (entries.length) cleanLabels = Object.fromEntries(entries);
+    }
+    let cleanRigProfile;
+    if (rigProfile !== undefined && rigProfile !== null) {
+      if (
+        typeof rigProfile !== 'object'
+        || Array.isArray(rigProfile)
+        || rigProfile.schemaVersion !== 1
+        || !['humanoid', 'mounted_composite', 'quadruped_creature'].includes(rigProfile.archetype)
+        || !['right', 'left', 'front'].includes(rigProfile.facing)
+        || typeof rigProfile.idleAnimation !== 'string'
+        || typeof rigProfile.idleReferenceTime !== 'number'
+        || !Number.isFinite(rigProfile.idleReferenceTime)
+        || typeof rigProfile.coreBones !== 'object'
+        || typeof rigProfile.anchors !== 'object'
+        || !Array.isArray(rigProfile.softChains)
+        || typeof rigProfile.partRoles !== 'object'
+      ) fail(400, 'TEMPLATE_RIG_PROFILE_INVALID');
+      cleanRigProfile = {
+        ...rigProfile,
+        idleAnimation,
+        idleReferenceTime: cleanRefTime ?? 0,
+        facing: faces === 'other' ? 'front' : faces,
+      };
+    }
+    return {
+      kinds: Object.fromEntries(regions.map((name) => [name, kinds[name]])),
+      idleAnimation,
+      ...(cleanRefTime !== undefined ? { idleReferenceTime: cleanRefTime } : {}),
+      faces,
+      ...(cleanLabels ? { labels: cleanLabels } : {}),
+      ...(cleanRigProfile ? { rigProfile: cleanRigProfile } : {}),
+    };
+  }
+
+  /**
+   * Describes one version and puts its picture beside it. `source` is a description of the same files. Nothing
+   * points to the new version before template.json does.
+   */
+  async function addVersion(place, templateId, source, selfCheck, rules) {
+    const sortedLabels = rules.labels ? Object.entries(rules.labels).sort(([a], [b]) => (a < b ? -1 : 1)) : undefined;
+    const fingerprint = {
+      files: source.files.map((file) => [file.relativePath, file.sha256]),
+      kinds: Object.entries(rules.kinds).sort(([a], [b]) => (a < b ? -1 : 1)),
+      idleAnimation: rules.idleAnimation,
+      ...(rules.idleReferenceTime ? { idleReferenceTime: rules.idleReferenceTime } : {}),
+      faces: rules.faces,
+      ...(sortedLabels ? { labels: sortedLabels } : {}),
+      ...(rules.rigProfile ? { rigProfile: rules.rigProfile } : {}),
+    };
+    const version = `sha256-${crypto.createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex')}`, filename = path.join(place, 'versions', `${version}.json`), thumb = path.join(place, 'thumbs', `${version}.png`);
+    if (fs.existsSync(filename) && fs.existsSync(thumb)) return version;
+    const template = {
+      ...source, templateId, version, files: source.files.map((file) => ({ ...file, url: assetUrl(templateId, version, file.relativePath) })),
+      custom: { name: '', code: '', createdAt: '', updatedAt: '', ...rules, selfCheck, weapon: { ok: false, reason: 'no-weapon' } },
+    };
+    template.custom.weapon = analyzeWeaponTarget(template, new Uint8Array(fs.readFileSync(path.join(place, 'files', ...template.runtimeSets[0].skeletonPath.split('/')))));
+    writeJson(filename, template);
+    fs.mkdirSync(path.dirname(thumb), { recursive: true });
+    const temporary = `${thumb}.${crypto.randomUUID()}.tmp`;
+    // Without a picture the card shows the name alone; that is no reason to lose the upload.
+    try { await runInspector(nodePath, ['thumb', path.join(place, 'files'), filename, temporary]); fs.renameSync(temporary, thumb); }
+    catch (error) { fs.rmSync(temporary, { force: true }); log({ event: 'template-thumb-failed', templateId, code: error?.message?.slice(0, 300) }); }
+    return version;
+  }
+
+  function clearOldDrafts() {
+    for (const name of foldersIn(path.join(base, DRAFTS))) {
+      const place = draftOf(name);
+      // One that something has open is cleared another time; it must not stop the upload at hand.
+      try { if (now().getTime() - fs.statSync(place).mtimeMs > DRAFT_LIFETIME_MS) fs.rmSync(place, { recursive: true, force: true }); }
+      catch (error) { log({ event: 'template-draft-kept', templateId: name, code: error?.code }); }
+    }
+  }
+
+  async function createDraft(body) {
+    const files = Array.isArray(body.files) ? body.files : [];
+    if (!files.length) fail(400, 'TEMPLATE_SKELETON_MISSING');
+    if (files.length > MAX_FILES || files.some((file) => typeof file?.path !== 'string' || !file.path || file.path.length > 400 || typeof file.base64 !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/u.test(file.base64))) fail(400, 'TEMPLATE_UPLOAD_INVALID');
+    clearOldDrafts();
+    const templateId = `custom-${crypto.randomBytes(6).toString('hex')}`, place = draftOf(templateId);
+    fs.mkdirSync(path.join(place, 'incoming'), { recursive: true });
+    try {
+      // Stored under numbers: an uploaded path is only ever compared, never used as one.
+      files.forEach((file, index) => fs.writeFileSync(path.join(place, 'incoming', `${index}.bin`), Buffer.from(file.base64, 'base64')));
+      writeJson(path.join(place, 'incoming.json'), { templateId, files: files.map((file, index) => ({ path: file.path, file: `${index}.bin` })) });
+      try { await runInspector(nodePath, ['inspect', place]); }
+      catch (error) { log({ event: 'template-inspect-failed', code: error?.message?.slice(0, 300) }); fail(422, 'TEMPLATE_RUNTIME_FAILED'); }
+      const inspected = readJson(path.join(place, 'inspected.json'));
+      if (!inspected.ok) fail(422, inspected.code, inspected.detail);
+      fs.rmSync(path.join(place, 'incoming'), { recursive: true, force: true });
+      const template = { ...inspected.template, version: 'draft', files: inspected.template.files.map((file) => ({ ...file, url: assetUrl(templateId, 'draft', file.relativePath) })) };
+      const stamp = now().toISOString();
+      const guessedFaces = ['right', 'left', 'other'].includes(inspected.guess?.faces) ? inspected.guess.faces : 'other';
+      template.custom = { name: '', code: '', createdAt: stamp, updatedAt: stamp, ...inspected.guess, faces: guessedFaces, selfCheck: inspected.selfCheck, weapon: { ok: false, reason: 'no-weapon' } };
+      writeJson(path.join(place, 'draft.json'), template);
+      return template;
+    } catch (error) { fs.rmSync(place, { recursive: true, force: true }); throw error; }
+  }
+
+  const draftTemplate = (templateId) => { try { return readJson(path.join(draftOf(templateId), 'draft.json')); } catch { return fail(404, 'TEMPLATE_DRAFT_GONE'); } };
+
+  async function save(body) {
+    const templateId = checkedId(body.templateId), draft = draftTemplate(templateId), label = checkLabel(body), rules = checkRules(body, draft.runtimeSets[0]);
+    checkUnique(label);
+    const place = draftOf(templateId), version = await addVersion(place, templateId, draft, draft.custom.selfCheck, rules);
+    const stamp = now().toISOString();
+    writeJson(path.join(place, 'template.json'), { schemaVersion: 1, templateId, ...label, version, createdAt: stamp, updatedAt: stamp });
+    // Until it is moved it stays a draft: when Windows will not move it now, saving again goes on from here.
+    await moveFolder(place, homeOf(templateId));
+    for (const name of ['incoming.json', 'inspected.json', 'draft.json']) try { fs.rmSync(path.join(homeOf(templateId), name), { force: true }); } catch { /* nobody looks at them */ }
+    return readVersion(homeOf(templateId), readEntry(homeOf(templateId)), version);
+  }
+
+  function entryForChange(body) {
+    const templateId = checkedId(body.templateId), place = homeOf(templateId);
+    if (!isFolder(place)) fail(404, 'TEMPLATE_NOT_FOUND');
+    let entry;
+    try { entry = readEntry(place); } catch { return fail(409, 'TEMPLATE_UNREADABLE'); }
+    if (body.expectedUpdatedAt !== entry.updatedAt) fail(409, 'TEMPLATE_CHANGED_BY_OTHER');
+    return { templateId, place, entry };
+  }
+  /** Later than the last change, also within the same millisecond: it is what tells two changes apart. */
+  const stampAfter = (previous) => { const time = now().getTime(), last = Date.parse(previous); return new Date(time > last ? time : last + 1).toISOString(); };
+
+  async function update(body) {
+    const { templateId, place, entry } = entryForChange(body), label = checkLabel(body), current = readVersion(place, entry, entry.version), rules = checkRules(body, current.runtimeSets[0]);
+    checkUnique(label, templateId);
+    const version = await addVersion(place, templateId, current, current.custom.selfCheck, rules);
+    const next = { ...entry, ...label, version, updatedAt: stampAfter(entry.updatedAt) };
+    writeJson(path.join(place, 'template.json'), next);
+    return readVersion(place, next, version);
+  }
+
+  async function remove(body) {
+    const { templateId, place, entry } = entryForChange(body);
+    fs.mkdirSync(path.join(base, TRASH), { recursive: true });
+    await moveFolder(place, trashOf(templateId));
+    writeJson(path.join(trashOf(templateId), 'template.json'), { ...entry, deletedAt: stampAfter(entry.updatedAt) });
+    return { templateId };
+  }
+
+  async function restore(body) {
+    const templateId = checkedId(body.templateId), place = trashOf(templateId);
+    if (!isFolder(place) || isFolder(homeOf(templateId))) fail(404, 'TEMPLATE_NOT_FOUND');
+    const { deletedAt, ...entry } = readEntry(place);
+    checkUnique(entry);
+    await moveFolder(place, homeOf(templateId));
+    writeJson(path.join(homeOf(templateId), 'template.json'), { ...entry, updatedAt: stampAfter(deletedAt ?? entry.updatedAt) });
+    return readVersion(homeOf(templateId), readEntry(homeOf(templateId)), entry.version);
+  }
+
+  function discard(body) {
+    fs.rmSync(draftOf(checkedId(body.templateId)), { recursive: true, force: true });
+    return {};
+  }
+
+  // Changes of the library happen one after the other, from the check to the last file: of two people saving the same
+  // name or changing the same template, the second finds what the first did.
+  const oneByOne = inTurn(1), queued = (action) => (body) => oneByOne(() => action(body));
+  const actions = { drafts: createDraft, save: queued(save), update: queued(update), delete: queued(remove), restore: queued(restore), discard: queued(discard) };
+
+  /** The file behind an asset address; only what the version's description lists, and its picture. */
+  function assetFile(templateId, version, relativePath) {
+    const draft = version === 'draft', place = draft ? draftOf(templateId) : placeOf(templateId);
+    if (!place || (!draft && !VERSION.test(version))) return null;
+    if (!draft && relativePath === 'thumb.png') return path.join(place, 'thumbs', `${version}.png`);
+    const description = readJson(path.join(place, ...(draft ? ['draft.json'] : ['versions', `${version}.json`])));
+    return description.files.some((file) => file.relativePath === relativePath) ? path.join(place, 'files', ...relativePath.split('/')) : null;
+  }
+
+  return {
+    /** The paths this module answers; everything else is the caller's. */
+    handles: (pathname) => pathname.startsWith('/template-library/') || /^\/template-assets\/custom-/u.test(pathname),
+    /** Reads, like the shipped template files. Returns { status, json } or { status, bytes, contentType, immutable }; the files are not kept open, so their folder can be moved. */
+    serve(pathname) {
+      const missing = { status: 404, json: { error: { code: 'TEMPLATE_NOT_FOUND' } } };
+      try {
+        const parts = pathname.slice(1).split('/').map(decodeURIComponent);
+        if (parts.some((part) => !part || part === '.' || part === '..' || /[\\/\0]/u.test(part))) return missing;
+        if (pathname === '/template-library/catalog.json') return { status: 200, json: catalog() };
+        if (parts[0] === 'template-library' && parts[1] === 'versions' && parts.length === 4) {
+          const [, , templateId, file] = parts, version = file.replace(/\.json$/u, ''), place = ID.test(templateId) && VERSION.test(version) ? placeOf(templateId) : null;
+          return place ? { status: 200, json: readVersion(place, readEntry(place), version) } : missing;
+        }
+        if (parts[0] !== 'template-assets' || !ID.test(parts[1] ?? '') || parts.length < 4) return missing;
+        const relativePath = parts.slice(3).join('/'), filename = assetFile(parts[1], parts[2], relativePath), stat = filename && fs.lstatSync(filename, { throwIfNoEntry: false });
+        if (!stat?.isFile()) return missing;
+        return { status: 200, bytes: fs.readFileSync(filename), contentType: /\.png$/iu.test(filename) ? 'image/png' : 'application/octet-stream', immutable: parts[2] !== 'draft' };
+      } catch { return missing; }
+    },
+    async dispatch({ method, pathname, body }) {
+      const name = pathname.slice(TEMPLATE_LIBRARY_API.length), action = Object.hasOwn(actions, name) ? actions[name] : null;
+      if (method !== 'POST' || !action) return { status: 404, body: { error: { code: 'TEMPLATE_ROUTE_NOT_FOUND' } } };
+      try { return { status: 200, body: { result: await action(body && typeof body === 'object' ? body : {}) } }; }
+      catch (error) {
+        if (error?.libraryStatus) return { status: error.libraryStatus, body: { error: { code: error.code, detail: error.detail } } };
+        log({ event: 'template-library-failed', code: error?.message?.slice(0, 300) });
+        return { status: 500, body: { error: { code: error?.code === 'ENOSPC' ? 'TEMPLATE_DISK_FULL' : 'TEMPLATE_LIBRARY_FAILED' } } };
+      }
+    },
+  };
+}

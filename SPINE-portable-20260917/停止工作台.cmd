@@ -1,0 +1,3 @@
+@echo off
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$pkg=(Get-Item -LiteralPath '%~dp0.').FullName.TrimEnd('\'); $nodeExe=Join-Path $pkg 'CODE\.toolchain\node\node.exe'; $hostScript=Join-Path $pkg 'CODE\scripts\component-workspace-host.mjs'; $targets=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.Name -eq 'node.exe' -and $_.ExecutablePath -eq $nodeExe -and $_.CommandLine -like ('*' + $hostScript + '*') }); if ($targets.Count -eq 0) { Write-Host 'No portable SPINE host is running.'; exit 0 }; foreach ($target in $targets) { Write-Host ('Stopping workspace host PID ' + $target.ProcessId); Stop-Process -Id $target.ProcessId -Force }; Write-Host 'Stopped. Port 5178 is free again.'"
+if errorlevel 1 pause

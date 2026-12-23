@@ -1,0 +1,227 @@
+import type { SelfCheckResult, WeaponTargetResult } from '../reskin/core/contracts.ts';
+
+export type TemplateFileKind = 'skeleton' | 'atlas' | 'texture' | 'original' | 'reference' | 'unclassified' | 'spine' | 'psd';
+
+export interface TemplateAssetFile {
+  relativePath: string;
+  url: string;
+  sha256: string;
+  byteLength: number;
+  kind: TemplateFileKind;
+  width: number | null;
+  height: number | null;
+}
+
+export interface TemplateAttachmentUse {
+  attachmentUseId: string;
+  skinName: string;
+  slotIndex: number;
+  slotName: string;
+  attachmentName: string;
+  attachmentPath: string;
+  kind: string;
+  blendMode: 'normal' | 'additive' | 'multiply' | 'screen' | null;
+  drawOrder: number;
+}
+
+/** Geometry projected from the installed Runtime's atlas region and texture frame. */
+export interface TemplateAtlasRegion {
+  name: string;
+  pageName: string;
+  x: number;
+  y: number;
+  packedWidth: number;
+  packedHeight: number;
+  width: number;
+  height: number;
+  originalWidth: number;
+  originalHeight: number;
+  offsetX: number;
+  offsetY: number;
+  textureRotate: number;
+}
+
+export interface TemplateOriginalPart {
+  originalPartId: string;
+  regionName: string;
+  originalRelativePath: string | null;
+  region: TemplateAtlasRegion;
+  attachmentUses: TemplateAttachmentUse[];
+}
+
+export interface StaticRuntimeSet {
+  runtimeSetId: string;
+  skeletonPath: string;
+  atlasPath: string;
+  pages: Array<{ pageName: string; relativePath: string }>;
+  parts: TemplateOriginalPart[];
+  animations: Array<{ name: string; durationMicros: number }>;
+  skins: string[];
+  status: 'ready' | 'unavailable';
+  issues: string[];
+}
+
+/**
+ * What a part of an uploaded template is: the first four are redrawn as the character, the weapon as the weapon, the
+ * rest stays as it is. Only the body may grow wider; what grows beside an ornament (an earring) belongs to others.
+ */
+export type TemplatePartKind = 'body' | 'head' | 'limb' | 'ornament' | 'weapon' | 'mount' | 'effect';
+
+export type TemplateRigArchetype = 'humanoid' | 'mounted_composite' | 'quadruped_creature';
+
+export type TemplateFacing = 'right' | 'left' | 'front';
+
+export type TemplateAnatomyRole =
+  | 'head'
+  | 'face_swap'
+  | 'front_hair'
+  | 'back_hair'
+  | 'ornament'
+  | 'torso'
+  | 'shoulder_armor'
+  | 'cape'
+  | 'skirt'
+  | 'ribbon'
+  | 'l_upper_arm'
+  | 'l_forearm'
+  | 'l_hand'
+  | 'r_upper_arm'
+  | 'r_forearm'
+  | 'r_hand'
+  | 'l_thigh'
+  | 'l_shin'
+  | 'l_foot'
+  | 'r_thigh'
+  | 'r_shin'
+  | 'r_foot'
+  | 'weapon'
+  | 'mount'
+  | 'shadow_multiply'
+  | 'effect'
+  | 'unused';
+
+export interface TemplateCoreBones {
+  root?: number;
+  pelvis?: number;
+  torso?: number;
+  chest?: number;
+  neck?: number;
+  head?: number;
+  lUpperArm?: number;
+  lForearm?: number;
+  lHand?: number;
+  rUpperArm?: number;
+  rForearm?: number;
+  rHand?: number;
+  lThigh?: number;
+  lShin?: number;
+  lFoot?: number;
+  rThigh?: number;
+  rShin?: number;
+  rFoot?: number;
+  mountRoot?: number;
+  saAnchors?: {
+    head?: number;
+    center?: number;
+    role?: number;
+  };
+}
+
+export interface TemplateWeaponGroup {
+  id: string;
+  name: string;
+  slots: number[];
+  regions: string[];
+  gripBone: number;
+  /** Grip point in Spine world coordinates at `idleReferenceTime`. */
+  gripWorld: [number, number];
+  /** Primary weapon shaft direction in Spine world degrees at `idleReferenceTime`. */
+  axisAngleDeg: number;
+}
+
+export interface TemplateRigAnchors {
+  /** Neck/chin junction in Spine world coordinates at `idleReferenceTime`. */
+  neckChinWorld?: [number, number];
+  /** Estimated head radius in Spine world units. */
+  headRadiusWorld?: number;
+  /** Lowest foot/ground line Y in Spine world coordinates at `idleReferenceTime`. */
+  groundWorldY?: number;
+  /** Single-part or multi-part weapon groups with calibrated grip and shaft axis. */
+  weaponGroups?: TemplateWeaponGroup[];
+}
+
+export interface TemplateSoftChain {
+  id: string;
+  kind: 'hair' | 'cape' | 'cloth' | 'tail';
+  side: 'left' | 'right' | 'center';
+  bones: number[];
+  slotIndex: number;
+  regions: string[];
+  enabled: boolean;
+}
+
+export interface TemplatePartRoleEntry {
+  kind: TemplatePartKind;
+  anatomyRole: TemplateAnatomyRole;
+  label: string;
+  isCoreAnatomy: boolean;
+  isUnused?: boolean;
+  multiplyShadow?: boolean;
+  sharedAdditiveGlow?: boolean;
+  sharedAtlasAliasOf?: string;
+  switchGroup?: string;
+}
+
+export interface TemplateRigProfile {
+  schemaVersion: 1;
+  archetype: TemplateRigArchetype;
+  facing: TemplateFacing;
+  idleAnimation: string;
+  /** Reference frame timestamp in seconds inside `idleAnimation` (avoids frame-0 blink/FX occlusion). */
+  idleReferenceTime: number;
+  coreBones: TemplateCoreBones;
+  anchors: TemplateRigAnchors;
+  softChains: TemplateSoftChain[];
+  partRoles: Record<string, TemplatePartRoleEntry>;
+  /** Source of the calibration ('auto-topology' | 'vlm-assisted' | 'user-calibrated'). */
+  calibratedBy?: 'auto-topology' | 'vlm-assisted' | 'user-calibrated';
+}
+
+/** What the uploader said about a template, and what was found out when it was saved. Shipped templates have none: their rules are in the reskin core. */
+export interface CustomTemplateInfo {
+  name: string;
+  code: string;
+  createdAt: string;
+  updatedAt: string;
+  kinds: Record<string, TemplatePartKind>;
+  /** Optional reviewed uppercase ASCII slot labels keyed by regionName (used by free-shape mode). */
+  labels?: Record<string, string>;
+  /** The animation whose first frame (or `idleReferenceTime`) is the template's pose. */
+  idleAnimation: string;
+  /** Optional reference time in seconds within `idleAnimation` (defaults to 0). */
+  idleReferenceTime?: number;
+  /** Facing of the template's idle head: 'other' represents front/symmetric or legacy uncalibrated orientation. */
+  faces: 'right' | 'left' | 'other';
+  /** Full structural & semantic rig calibration profile (eliminates runtime regex blind-guessing). */
+  rigProfile?: TemplateRigProfile;
+  selfCheck: SelfCheckResult;
+  weapon: WeaponTargetResult;
+}
+
+export interface StaticTemplate {
+  templateId: string;
+  templateKey: string;
+  version: string;
+  originalDirectory: 'images' | 'images2';
+  files: TemplateAssetFile[];
+  runtimeSets: StaticRuntimeSet[];
+  status: 'ready' | 'unavailable';
+  issues: string[];
+  /** Uploaded templates only. */
+  custom?: CustomTemplateInfo;
+}
+
+export interface StaticTemplateCatalog {
+  schemaVersion: 1;
+  templates: StaticTemplate[];
+}

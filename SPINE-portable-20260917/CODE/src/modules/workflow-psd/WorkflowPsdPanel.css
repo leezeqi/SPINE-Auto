@@ -1,0 +1,32 @@
+.workflow-psd { display: grid; gap: 14px; min-width: 0; padding: 16px; color: #eee9df; background: #1b1a17; border: 1px solid #35322d; border-radius: 14px; }
+.workflow-psd__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.workflow-psd__header h3 { margin: 2px 0 0; font-size: 18px; }
+.workflow-psd__eyebrow { color: #d97757; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.workflow-psd__canvas-size { color: #b8b0a4; font-size: 12px; }
+.workflow-psd__selectors { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.2fr); gap: 12px; }
+.workflow-psd__selectors label { display: grid; gap: 6px; color: #c7c0b6; font-size: 12px; }
+.workflow-psd__selectors select { min-height: 38px; padding: 0 10px; color: #eee9df; background: #23221e; border: 1px solid #45413a; border-radius: 8px; }
+.workflow-psd__workspace { display: grid; grid-template-columns: minmax(248px, .85fr) minmax(0, 1.15fr); gap: 14px; min-width: 0; min-height: 380px; }
+.workflow-psd__layers { overflow: auto; display: grid; align-content: start; gap: 8px; max-height: 500px; padding-right: 4px; }
+.workflow-psd .workflow-psd__layer { display: grid; grid-template-columns: 18px 62px minmax(0, 1fr); flex-direction: initial; align-items: center; gap: 10px; min-height: 72px; padding: 8px; background: #23221e; border: 1px solid #35322d; border-radius: 10px; cursor: pointer; }
+.workflow-psd__layer.is-selected { border-color: #d97757; box-shadow: inset 3px 0 #d97757; }
+.workflow-psd__thumb { display: grid; flex: none; place-items: center; width: 62px; height: 54px; overflow: hidden; background: repeating-conic-gradient(#34312b 0 25%, #272520 0 50%) 50% / 12px 12px; border-radius: 6px; }
+.workflow-psd__thumb img { width: 100%; height: 100%; object-fit: contain; }
+.workflow-psd__layer-copy { display: grid; gap: 4px; min-width: 0; }
+.workflow-psd__layer-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.workflow-psd__layer-copy small { color: #9f978b; font-size: 11px; line-height: 1.4; }
+.workflow-psd__preview { display: grid; grid-template-rows: minmax(280px, 1fr) auto auto; gap: 10px; min-width: 0; }
+.workflow-psd__checker { display: grid; place-items: center; min-height: 280px; overflow: hidden; background: repeating-conic-gradient(#292722 0 25%, #1f1e1a 0 50%) 50% / 18px 18px; border: 1px solid #35322d; border-radius: 12px; }
+.workflow-psd__checker img { width: 100%; height: 100%; max-height: 430px; object-fit: contain; }
+.workflow-psd__checker p, .workflow-psd__empty { max-width: 32em; margin: 0; padding: 24px; color: #9f978b; text-align: center; }
+.workflow-psd__selection, .workflow-psd__status { margin: 0; color: #b8b0a4; font-size: 12px; }
+.workflow-psd__adopt { min-height: 42px; padding: 0 16px; color: #fffaf5; background: #d97757; border: 0; border-radius: 9px; font-weight: 700; cursor: pointer; }
+.workflow-psd__adopt:disabled { cursor: not-allowed; opacity: .45; }
+.workflow-psd__status[role="alert"] { color: #ef9a8a; }
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .workflow-psd { padding: 14px; }
+  .workflow-psd__workspace { grid-template-columns: minmax(224px, .78fr) minmax(0, 1.22fr); gap: 12px; }
+  .workflow-psd .workflow-psd__layer { grid-template-columns: 18px 50px minmax(0, 1fr); gap: 8px; }
+  .workflow-psd__thumb { width: 50px; height: 48px; }
+}
+@media (max-width: 1279px) { .workflow-psd { display: none; } }

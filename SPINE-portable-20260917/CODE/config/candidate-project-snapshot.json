@@ -1,0 +1,1545 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "gifcreatetools-phase2-20260824",
+  "historicalReportRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json",
+  "historicalReportSha256": "sha256-2c434663a94d43587beb11887df41664341e7bed372573601b1ab49c598bb04c",
+  "historicalSummary": {
+    "catalogProjects": 83,
+    "catalogFeatures": 345,
+    "regularFiles": 50599,
+    "sourceFiles": 25177,
+    "noSourceDocumentConfigFiles": 154,
+    "candidateTreeSha256": "sha256-982307e1308cb1500c01c6d53e9faa97c80f555ccea6ce0c01e4a4685edb3275",
+    "snapshotDecisionCounts": {
+      "adopt": 8,
+      "reference": 6,
+      "future": 8,
+      "reject": 61
+    }
+  },
+  "currentDrift": {
+    "evidenceDate": "2026-08-25",
+    "status": "current-drift-detected",
+    "regularFiles": 50627,
+    "sourceFiles": 25189,
+    "candidateTreeSha256": "sha256-7f917870e16b9c10b1ae14a0bfd181e7470b4ed44bdd4f4ba992da5b6e78def1",
+    "driftedProjectIds": [
+      "infinite-canvas",
+      "opencv",
+      "psd-tools",
+      "Pixelorama",
+      "pixijs",
+      "Dexie.js",
+      "react-bits"
+    ],
+    "effectOnUnrelatedTargets": "diagnostic-only"
+  },
+  "projectRecords": [
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "2D-Character-Starter",
+      "candidateRelativeRoot": "code/2D-Character-Starter/",
+      "projectTreeSha256": "sha256-e240cf7da64680d88ffd2d63a4c8eaa71a828de9f0b5e200b0465ebd780f01ef",
+      "sourceTreeSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regularFileCount": 3,
+      "regularFileBytes": 63803,
+      "sourceFileCount": 0,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-357280b5fc8509cc7e7681a89b6bb0a857d281dca57fe72baebf63433372dc34"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 1,
+      "projectId": "agent-sprite-forge",
+      "candidateRelativeRoot": "code/agent-sprite-forge/",
+      "projectTreeSha256": "sha256-a8edadf4df8e7aa6f2c953657ad37769d56da6917fdce03646f9e94ea9b4a805",
+      "sourceTreeSha256": "sha256-9c7674b5f1220d69fad84fe1c9b140d3de53ebf5d760cdd95e81cb9c62a57ef2",
+      "regularFileCount": 78,
+      "regularFileBytes": 69638707,
+      "sourceFileCount": 9,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-03",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/1/files",
+      "projectRecordSha256": "sha256-8b91c0b39f234c68a0d733fcd6f1721b3aa237f226e613b88a6895f5fbbf7fec"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "ai_asset",
+      "candidateRelativeRoot": "code/ai_asset/",
+      "projectTreeSha256": "sha256-a56643bd6b56263f9870f525787a54b0eb2c74a2d5a4ddb1f571265240d97031",
+      "sourceTreeSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regularFileCount": 35,
+      "regularFileBytes": 22205537,
+      "sourceFileCount": 0,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-f6c0c5d0fb61ae6f673810e75b54da8950643b5f8770aad246ad3ab342034aeb"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "ai-game-art-pipeline-skill",
+      "candidateRelativeRoot": "code/ai-game-art-pipeline-skill/",
+      "projectTreeSha256": "sha256-80c8ef6e4e2a2fe10947ce3d2bce799ed80efe41682cef950c0b8c726472a055",
+      "sourceTreeSha256": "sha256-40bf161e105d246ad3ef05d06c450e9e88b77856a782649ea4dc04771cd477cf",
+      "regularFileCount": 27,
+      "regularFileBytes": 915699,
+      "sourceFileCount": 8,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-06",
+        "FUN-IMG-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-db522295ab145b4858fd4476e24c688a60a68d9d9fe687111a3b23d3fa632a6a"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "ai-pixel-art-image-generation",
+      "candidateRelativeRoot": "code/ai-pixel-art-image-generation/",
+      "projectTreeSha256": "sha256-65682d189d6ae716a9d494b8caa330db5cc3b9a3cce60be4fa47293bf075d600",
+      "sourceTreeSha256": "sha256-88e718e58ffae020aa60b1fac9019ed395808a15203d42a0096de79809ce217a",
+      "regularFileCount": 66,
+      "regularFileBytes": 467908,
+      "sourceFileCount": 23,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-ff5f55dad4af3bcdd12af4a624906505f722651f9eb1f3921b56ea8f29595c03"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "awesome-gpt-image-2-prompts",
+      "candidateRelativeRoot": "code/awesome-gpt-image-2-prompts/",
+      "projectTreeSha256": "sha256-0510426274f36facba8273e0fde320611065f176a68352ec76ca108a5363f7e9",
+      "sourceTreeSha256": "sha256-10b2ce44a51bb8a7db28e9372c00f8e03d70411f703d2443e5fb25f1a0e6527a",
+      "regularFileCount": 357,
+      "regularFileBytes": 373401872,
+      "sourceFileCount": 4,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-a278a812d3a44046dc17dc38abf29152c50b6db4ab58fe3972b1c2fa97a3e668"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "briefcase-sprite-demo",
+      "candidateRelativeRoot": "code/briefcase-sprite-demo/",
+      "projectTreeSha256": "sha256-9f1b5ff6f48ac90bfc9f0574414fe7c6eaff658ef3177a01989490247d8cc5b3",
+      "sourceTreeSha256": "sha256-76b0fa9063241a4fa379c9a9ef0e8f48e147c5243672cb51c18febbf969dedbc",
+      "regularFileCount": 22,
+      "regularFileBytes": 212775,
+      "sourceFileCount": 11,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-04",
+        "FUN-GEN-06"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-b93227ebed3d6e15dfb8cf8f66b48d495565b5fc883bc88ce814c926adaab415"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "game-asset-mcp",
+      "candidateRelativeRoot": "code/game-asset-mcp/",
+      "projectTreeSha256": "sha256-b734cb3b9d94d83d78f709a6c4c8f5ede0af296955fa0f257706534494417956",
+      "sourceTreeSha256": "sha256-0ec0d1116b53f7d14ca04f8a94dfb83fa20a190fcb939d99a42bc3d294e8fc71",
+      "regularFileCount": 25,
+      "regularFileBytes": 315015,
+      "sourceFileCount": 16,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-e00b7cd2804f7b2df1ff08c05b7dcc14e89e4d22462f1a5cd202308f7231ae69"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 8,
+      "projectId": "gemini-creative-plugin",
+      "candidateRelativeRoot": "code/gemini-creative-plugin/",
+      "projectTreeSha256": "sha256-e18bdaa5809ca9d59b4192d047228e8b7c4144e80c1e023a9b615e0bd2ae7763",
+      "sourceTreeSha256": "sha256-9a6c7a3ac663911d29f6bdeaf0345f0d1086467cc1ee8ec794b71f1e7e4935fa",
+      "regularFileCount": 21,
+      "regularFileBytes": 2260247,
+      "sourceFileCount": 1,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/8/files",
+      "projectRecordSha256": "sha256-4f3667a0d076745f489121f6048aa7a79e11eea745a998c3ae0e4e804c9ca921"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 9,
+      "projectId": "infinite-canvas",
+      "candidateRelativeRoot": "code/infinite-canvas/",
+      "projectTreeSha256": "sha256-4420541c2455da6a90b9d91e88ec1ee881727e69ade66fb763980575ee097952",
+      "sourceTreeSha256": "sha256-5d347cf9576c301caff97d6256e92632fd4671c9ef246e7e727c99d4646f534e",
+      "regularFileCount": 486,
+      "regularFileBytes": 5862783,
+      "sourceFileCount": 250,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [
+        "FUN-GEN-02",
+        "FUN-IMG-04",
+        "FUN-IMG-05",
+        "FUN-PKG-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/9/files",
+      "projectRecordSha256": "sha256-ccfbd52fbf01f7c791aef3341825a251a30e6fd2dd799bf939f4e1bebf59e3cb"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 10,
+      "projectId": "Infinite-Canvas-hero8152",
+      "candidateRelativeRoot": "code/Infinite-Canvas-hero8152/",
+      "projectTreeSha256": "sha256-915085e3b4e8ccbbfaf28b65dd83dca2fd36dd2cf922995697b15bdcf10e7518",
+      "sourceTreeSha256": "sha256-3a3fcd7e596fdea4addf4fafa55ea0d3f02f70c09ecf0c7e11b74201a266a15b",
+      "regularFileCount": 2415,
+      "regularFileBytes": 102738118,
+      "sourceFileCount": 1020,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-05",
+        "FUN-SYS-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/10/files",
+      "projectRecordSha256": "sha256-37f5703c983f387a5b44897636de2740c945f4b79f5476068c551e296de2a0ed"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 11,
+      "projectId": "mcp-game-asset-gen",
+      "candidateRelativeRoot": "code/mcp-game-asset-gen/",
+      "projectTreeSha256": "sha256-5c5986e399f9ceccde26385ddb561f978c084c352cc3dff6e97806d8b545a425",
+      "sourceTreeSha256": "sha256-3ad3f81bd24df95ddfe0ed40240e215c448125355f29545a0e1b413d1031a4e8",
+      "regularFileCount": 34,
+      "regularFileBytes": 1376638,
+      "sourceFileCount": 14,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/11/files",
+      "projectRecordSha256": "sha256-1dd1a3f91b9ffd67be79ec5c078af1955b967877869154dd0022aa934a143b23"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 12,
+      "projectId": "PixAI",
+      "candidateRelativeRoot": "code/PixAI/",
+      "projectTreeSha256": "sha256-8adaf44e8d81e41560c9c46d936dac857fbd7d3c39508de6974e2da078fc0e4a",
+      "sourceTreeSha256": "sha256-3ff9183a051e048bbf8f35d096b29142abb0dd54370aa50ed7f4957e226ec2bc",
+      "regularFileCount": 94,
+      "regularFileBytes": 1023535,
+      "sourceFileCount": 80,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/12/files",
+      "projectRecordSha256": "sha256-e3f7135a41a71f455259974d9414b30d6f527b3004cf16d95aa80bff7dc43d68"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 13,
+      "projectId": "replicate-skills",
+      "candidateRelativeRoot": "code/replicate-skills/",
+      "projectTreeSha256": "sha256-654fdbafce874d98f69a8b2db8fdf96480d5990b041a0430faaccd1b4211e1f9",
+      "sourceTreeSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regularFileCount": 16,
+      "regularFileBytes": 81964,
+      "sourceFileCount": 0,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/13/files",
+      "projectRecordSha256": "sha256-36a5335f09ff509487c79997e52e5e0d980b790aa59d0516914fedfdd0b43d13"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 14,
+      "projectId": "spooled-example-spriteforge",
+      "candidateRelativeRoot": "code/spooled-example-spriteforge/",
+      "projectTreeSha256": "sha256-74b44f32f75df2669595f85379ee2c1489a35480585872e10d5d54c23f8ee09f",
+      "sourceTreeSha256": "sha256-20adf3bea9041483acd1e38576a5ed5609dd4f7112d7cd51fdaecf637388b9f5",
+      "regularFileCount": 48,
+      "regularFileBytes": 700137,
+      "sourceFileCount": 3,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-04",
+        "FUN-SYS-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/14/files",
+      "projectRecordSha256": "sha256-ab6c83eccba6075c8c074218b227877f942371e96ecb08ae327113d4946dfa66"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 15,
+      "projectId": "spritebrew",
+      "candidateRelativeRoot": "code/spritebrew/",
+      "projectTreeSha256": "sha256-e50dc74a52a46f6c8506d3d5fd8bec6b13d279b2938602e43b3b93d29932a212",
+      "sourceTreeSha256": "sha256-2f3e90f11b4b078832de415f2cd5d40a71769e93cda687c1858d75cbcb3860ec",
+      "regularFileCount": 198,
+      "regularFileBytes": 5583586,
+      "sourceFileCount": 115,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [
+        "FUN-SPN-01",
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/15/files",
+      "projectRecordSha256": "sha256-3d34a2066e03fde25a7b56429c30176197207a75c6e4f55fe368f61d1e6dc813"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 16,
+      "projectId": "spriteforge",
+      "candidateRelativeRoot": "code/spriteforge/",
+      "projectTreeSha256": "sha256-92acbff482399c6de8a1f9000cdffcc2ae95461c0a13e2102fe7c4dd52f632f8",
+      "sourceTreeSha256": "sha256-07971eccbb37a0eed934b7ae71c8e877e2a6bc67a3d43bca1b6974927902d865",
+      "regularFileCount": 126,
+      "regularFileBytes": 1320783,
+      "sourceFileCount": 96,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-04",
+        "FUN-GEN-06"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/16/files",
+      "projectRecordSha256": "sha256-df9627de87eb3aede7c0acfeb7e667ae0598786f4691762e9b624f1db28800d9"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 17,
+      "projectId": "spriteforge-marcelontime",
+      "candidateRelativeRoot": "code/spriteforge-marcelontime/",
+      "projectTreeSha256": "sha256-32927f31e4d1d76ff2bf89ab0f785ef7b800e1bf72cb3c612f17e2c3d3ffae9c",
+      "sourceTreeSha256": "sha256-aaec517ce3a5b621671db1b5c2b91c5a127aee8ceffd8b2e372019a8ff271872",
+      "regularFileCount": 66,
+      "regularFileBytes": 17224122,
+      "sourceFileCount": 16,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-04",
+        "FUN-GEN-06"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/17/files",
+      "projectRecordSha256": "sha256-182ceef1fe4a14f424f16722e906448f6ce92747800f27114bcb1d2b8f625a0e"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 18,
+      "projectId": "StableStudio",
+      "candidateRelativeRoot": "code/StableStudio/",
+      "projectTreeSha256": "sha256-14e66fd40916d05539acdba2691902a8880bc92632e1ac06c4ae63cf39b6d9f0",
+      "sourceTreeSha256": "sha256-9c6e04e00571bdcc0acff05dfed5d6624cb08d068f35a3bd6ec66944f323fc70",
+      "regularFileCount": 364,
+      "regularFileBytes": 41859984,
+      "sourceFileCount": 243,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/18/files",
+      "projectRecordSha256": "sha256-030711c745aa19e526391bcc247d7cd16bdf685c0b4621c01e7ac6d75cfe506e"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "ai-gif-skill",
+      "candidateRelativeRoot": "code/ai-gif-skill/",
+      "projectTreeSha256": "sha256-331672bb2c3041ac60be348322617426dcf83cfdbe12b258358e46e66e39db5d",
+      "sourceTreeSha256": "sha256-4118c92fc238e129a0dff89b19a1e28d6a970b6dc74be96eac88246677df4a17",
+      "regularFileCount": 53,
+      "regularFileBytes": 1750862,
+      "sourceFileCount": 37,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-fe9fcac967d117a8416749a4d7facbd8c6802443ac28362928e051c26376524d"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 1,
+      "projectId": "animation-sprite-skills",
+      "candidateRelativeRoot": "code/animation-sprite-skills/",
+      "projectTreeSha256": "sha256-8c7fdaec7c5563501376d93e6e4d45ef86f55c3d4e242334c02b10086111a67f",
+      "sourceTreeSha256": "sha256-dc008fe01d438b9ed96e62e348ef4c8e575e82331062e781bfd5a316c53a1bbe",
+      "regularFileCount": 25,
+      "regularFileBytes": 3114274,
+      "sourceFileCount": 5,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/1/files",
+      "projectRecordSha256": "sha256-c6b8e25ab81b5b31d2d9b139f1aa8821c23a3ed186ab8b130697675982384692"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "character-animation-creator-skill",
+      "candidateRelativeRoot": "code/character-animation-creator-skill/",
+      "projectTreeSha256": "sha256-f2f8e1afb859c4037a1552ff46be4868d4b15d9a174008d9e5fa5f360b892bf6",
+      "sourceTreeSha256": "sha256-e1b66bda251b9986fb472d107936055065afb9dbe4e6b91887a4e8e22c49a905",
+      "regularFileCount": 16,
+      "regularFileBytes": 3311590,
+      "sourceFileCount": 10,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-06"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-da52de58ed33020216646a9f6e5ea6d88b8ee9a40764504b7f9960bf80f7f3d3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "flites",
+      "candidateRelativeRoot": "code/flites/",
+      "projectTreeSha256": "sha256-e98e3013669fedffe26590d222442be4733d39e43fe20fbdd716ae44a5b7d20b",
+      "sourceTreeSha256": "sha256-c55728ddeb4de23d5463fc71638da3f030c06367e0770bda4e1e3d64485b87fe",
+      "regularFileCount": 363,
+      "regularFileBytes": 7891468,
+      "sourceFileCount": 179,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-4297d1a5d8aa7fcf3573241f0dc0cda41585c7c3b471dbbb5338351d5967c8c7"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "framekit-web",
+      "candidateRelativeRoot": "code/framekit-web/",
+      "projectTreeSha256": "sha256-c44565d773eaf69a666891a90393c50fbdb1244f82a88ea5a210b085a243e3b8",
+      "sourceTreeSha256": "sha256-d826c25509cb2743f2fcac6312f5d20443fcf015cdb6d2b25622098a3475b0e6",
+      "regularFileCount": 50,
+      "regularFileBytes": 1769142,
+      "sourceFileCount": 37,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-53414ea099f2e2ab90bb31a0259e043bd2aeb0c502e15b6ce9f58a3b28f995e2"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "FrameRonin本地功能代码克隆",
+      "candidateRelativeRoot": "code/FrameRonin本地功能代码克隆/",
+      "projectTreeSha256": "sha256-5048cc0e68ed3ce25d56d024203f15c88764732ca17f15efe939450d438fa2f0",
+      "sourceTreeSha256": "sha256-42dadf4099939a54dbdbdfbea27ad9741c3dac6c0be9fe6be452b48c5bc4db1e",
+      "regularFileCount": 378,
+      "regularFileBytes": 28690787,
+      "sourceFileCount": 123,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-5469470d31bb6b8d7ea1aa1661e8b58fd1bbdc5f4c184130cfe1c48e6e128566"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "gorest-2d-animation-spritesheet-generator",
+      "candidateRelativeRoot": "code/gorest-2d-animation-spritesheet-generator/",
+      "projectTreeSha256": "sha256-1e3d6cfec9815d63ae9a07b0b1b1774ede9ea206dad3cf21e8fcf6ef2c815640",
+      "sourceTreeSha256": "sha256-f95a3c6130bf91175ceb504f86f4b9a1a0f8251dffac04124233a3cca4813286",
+      "regularFileCount": 317,
+      "regularFileBytes": 145258868,
+      "sourceFileCount": 161,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-39500ef62fbabe4845f90b3bc92f2d13416638f94f52da2920b2cd6bed171fd3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "my-codex-sprite-skill",
+      "candidateRelativeRoot": "code/my-codex-sprite-skill/",
+      "projectTreeSha256": "sha256-9c8aea9d73b80962fd553954fe7b4b85f26c2b7d1f6adc4a24ca9c5613092012",
+      "sourceTreeSha256": "sha256-e17d1bd81912beb9c6d338df55430df7ca8d59cbab9d4a8531f0d677b037443a",
+      "regularFileCount": 18,
+      "regularFileBytes": 97529,
+      "sourceFileCount": 8,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-06"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-f1b8006dcf10a809ca04529a12784bc9cd1222fc561298199ecf0adedce29abf"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 8,
+      "projectId": "PlaymoStudio部署恢复-20260821",
+      "candidateRelativeRoot": "code/PlaymoStudio部署恢复-20260821/",
+      "projectTreeSha256": "sha256-3ff44a84dcf13df259eb46abe64c4663959831986d03ae3238e01897201f9a5e",
+      "sourceTreeSha256": "sha256-52950106e9a4f03ccf19dc0af447d64516d159461763a6f2f31e5b4ecd446089",
+      "regularFileCount": 1847,
+      "regularFileBytes": 29301819,
+      "sourceFileCount": 1790,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/8/files",
+      "projectRecordSha256": "sha256-a2263d1f8d7f2fa9248317771f5e8eb1fc9099e9d7cf7e724845f13065fb15c5"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 9,
+      "projectId": "sloth-codex-video2sprite-skill",
+      "candidateRelativeRoot": "code/sloth-codex-video2sprite-skill/",
+      "projectTreeSha256": "sha256-6fbc72e80372556e21236630b147368777878d0335d9990297a3e373fe9f7e6e",
+      "sourceTreeSha256": "sha256-8685460b330f15ed5bc06eac1444675693d443bf549077618c923046006974a2",
+      "regularFileCount": 32,
+      "regularFileBytes": 393373,
+      "sourceFileCount": 14,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/9/files",
+      "projectRecordSha256": "sha256-394fee4417fbf163efc68f766a4a7d8d950d7f2add3ee647fa981fa6829c38d5"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 10,
+      "projectId": "stretchystudio",
+      "candidateRelativeRoot": "code/stretchystudio/",
+      "projectTreeSha256": "sha256-08fd22e318854b91060c7427dda17936432acf414b67d6e5c6da4789e05ec1e5",
+      "sourceTreeSha256": "sha256-cc3272dd5c6ef6a618e534b7ceb61d127bae915ab691960891bc48b69e130235",
+      "regularFileCount": 210,
+      "regularFileBytes": 2960990,
+      "sourceFileCount": 138,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [
+        "FUN-TPL-03",
+        "FUN-TPL-04",
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/10/files",
+      "projectRecordSha256": "sha256-abce14bf99e5e9471ecc7c622deaabbea41a812329498834338d754602efcf2a"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 11,
+      "projectId": "video-timesheet-web",
+      "candidateRelativeRoot": "code/video-timesheet-web/",
+      "projectTreeSha256": "sha256-ff248373b11bb364b57535e3a202e80566b6a71aeb336787109fef1c13303f71",
+      "sourceTreeSha256": "sha256-c6c3334d9951004db0092b9f25a23b58081f29118efcd2d21fc3a469409b140c",
+      "regularFileCount": 37,
+      "regularFileBytes": 639670,
+      "sourceFileCount": 24,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/11/files",
+      "projectRecordSha256": "sha256-fb5aed375507536fec2f4257829811e2076db0a2d770d5eaf6bbf67a49dab869"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 12,
+      "projectId": "WitMani-game-animator",
+      "candidateRelativeRoot": "code/WitMani-game-animator/",
+      "projectTreeSha256": "sha256-d9360cea732699bcbd12bac8a0d4d362a0a83c34e1c3076744e9c275cf138240",
+      "sourceTreeSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regularFileCount": 13,
+      "regularFileBytes": 110765,
+      "sourceFileCount": 0,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/12/files",
+      "projectRecordSha256": "sha256-2d33189166ca7b054c6eb79e4e2d0b8a3adba553a5ad25946a75978ed675e65b"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 13,
+      "projectId": "XSXB-animation-director",
+      "candidateRelativeRoot": "code/XSXB-animation-director/",
+      "projectTreeSha256": "sha256-c4bfe73d3a7b3ccfad13cd27b25788fe03f42f0aab781093758d3882f0a076c7",
+      "sourceTreeSha256": "sha256-cce3c377ef7d2d5e398b343ce984e4eaf91923810fca65408c190985be81d67d",
+      "regularFileCount": 42,
+      "regularFileBytes": 1002791,
+      "sourceFileCount": 17,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [
+        "FUN-SPN-01",
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/13/files",
+      "projectRecordSha256": "sha256-4dd78d707f96f8bfa342cbf9086f9b79b181bf1857780413f2b7d4b6e65d6ad3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 14,
+      "projectId": "XSXB-Frame-Tuner",
+      "candidateRelativeRoot": "code/XSXB-Frame-Tuner/",
+      "projectTreeSha256": "sha256-899db1f7986a40f022930ee727c2be563d50fdc1c1124e77de3e96d40ed262a6",
+      "sourceTreeSha256": "sha256-7b921c8992c5bc52bb876f9bc6e66b8d34478467b796e867de18f1306b40f61f",
+      "regularFileCount": 98,
+      "regularFileBytes": 7047427,
+      "sourceFileCount": 40,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/14/files",
+      "projectRecordSha256": "sha256-9fb19bee18d0dd5d4da6724c377f50bef8e2540d2e9c4fb4c93bdeeaf7aff705"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "background-removal-js",
+      "candidateRelativeRoot": "code/background-removal-js/",
+      "projectTreeSha256": "sha256-04adefc7f5f973080a395d8b9f966a6389b6fc6ca3d8e3273009e98e183bcc6b",
+      "sourceTreeSha256": "sha256-bbcfb0569676ea20882eda81018d431b89fac33ce1f64959636af23829f4cda4",
+      "regularFileCount": 134,
+      "regularFileBytes": 808381,
+      "sourceFileCount": 45,
+      "lfsPointerCount": 5,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-ef348c99e632957527499aa57bec1c7e6d650054547872af6843e5989982ae85"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 1,
+      "projectId": "free-tex-packer",
+      "candidateRelativeRoot": "code/free-tex-packer/",
+      "projectTreeSha256": "sha256-6b17eba31a5fab67c74c7ce6b5aea9eb77f0b6921c867983e2b0f0b6bfeb16bd",
+      "sourceTreeSha256": "sha256-f871a2d4a7f7519b42968ad516f1e236ce1ec733a1f9d367691b88976449ae29",
+      "regularFileCount": 169,
+      "regularFileBytes": 2957137,
+      "sourceFileCount": 68,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-CMP-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/1/files",
+      "projectRecordSha256": "sha256-de7d727e42c09a7626fcc58fdcf0d40d1798df6a3aef02d3fd4795e9d710c1bc"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "free-tex-packer-core",
+      "candidateRelativeRoot": "code/free-tex-packer-core/",
+      "projectTreeSha256": "sha256-30d91f6e61ae474152c15b816d624ba00daebe6420363f8ebeefc144e9be15dd",
+      "sourceTreeSha256": "sha256-186340cac31742e4034c6c4ab0d09c7a0fad85d96b36ab8e37c41a3c5ff96fb1",
+      "regularFileCount": 48,
+      "regularFileBytes": 167902,
+      "sourceFileCount": 27,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-CMP-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-9cb19e855b8e7f9d2996ce9b765fd9cabf2d5272a627c24cffba6d6b61df1319"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "huajing",
+      "candidateRelativeRoot": "code/huajing/",
+      "projectTreeSha256": "sha256-73b62355ad7604b8095b83859a17f242d3953e55eff2b375fd1d1ac725be8222",
+      "sourceTreeSha256": "sha256-98b6fa365929069ad0d278af755cb850235b79d70fb6fb36909ea0d68f44fe3d",
+      "regularFileCount": 218,
+      "regularFileBytes": 14764224,
+      "sourceFileCount": 167,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-04",
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-b1c70f90f218d60b41ff053c7b47599a2a5d79d0afddf7224d2d28f615cc4bf3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "image-master",
+      "candidateRelativeRoot": "code/image-master/",
+      "projectTreeSha256": "sha256-2172cc9dfb2d984e2fb93e19f97da4f0ac4f6eace9d6c7ca002134ae915e8dec",
+      "sourceTreeSha256": "sha256-923ae486a21599492853dbca5b36d4fa69f109d36888ad183c1314da04f336a6",
+      "regularFileCount": 96,
+      "regularFileBytes": 793424,
+      "sourceFileCount": 76,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-IMG-02",
+        "FUN-IMG-03",
+        "FUN-IMG-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-7bccc59bb23e014c5c7913bc7123da3b1f5c9fed85aa9b99002847a9b637da29"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "image-splitter",
+      "candidateRelativeRoot": "code/image-splitter/",
+      "projectTreeSha256": "sha256-0b5667663ed5e2be23bfca3a92e608e54910ee5d2f5ec47974748a83a9afaca6",
+      "sourceTreeSha256": "sha256-443a4b7e2bcbf99e0792084b59369d1b047fb2ee2af07148fe8e5808aa60ee3f",
+      "regularFileCount": 38,
+      "regularFileBytes": 2045786,
+      "sourceFileCount": 13,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reference",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-ead214fcd2bb8a19ecd18f009224b3e827a09b190cad3337c0701bddbb034e8a"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "maxrects-packer",
+      "candidateRelativeRoot": "code/maxrects-packer/",
+      "projectTreeSha256": "sha256-735152f691452fd224ba7503a58bda897c5a6c595984be2641ff51c3d1c66d88",
+      "sourceTreeSha256": "sha256-c57ecfdb01013f1fee316f06b0737d2ccc7a78ea84fe0f959df3f932baae9d52",
+      "regularFileCount": 42,
+      "regularFileBytes": 1445544,
+      "sourceFileCount": 17,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-CMP-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-b41b422517e0dff59beafcf045195ab616a9df651162b601baf2aa752da0f771"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "miniPaint",
+      "candidateRelativeRoot": "code/miniPaint/",
+      "projectTreeSha256": "sha256-17a19c973c1e744c37b3dd295a5e4efcfed90549792be962b572dea7f5870b6d",
+      "sourceTreeSha256": "sha256-5a6ca85445039390c272cab79427d3e15e176ac3616d43b77e04d62d2c279989",
+      "regularFileCount": 292,
+      "regularFileBytes": 6948848,
+      "sourceFileCount": 210,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-09f4961ef7b1e902f9021cf84804e9c9fcaee08d96819a199ee57e406cd222ec"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 8,
+      "projectId": "opencv",
+      "candidateRelativeRoot": "code/opencv/",
+      "projectTreeSha256": "sha256-5dbbc9ddc492a5fde1f40e79f8ef34eb6b379a904e8c7ccf2138858e3055af74",
+      "sourceTreeSha256": "sha256-e14d6e060cc2b2d759b35eed7bcc138e53251023e9171ef955fd470c2284a7c9",
+      "regularFileCount": 7746,
+      "regularFileBytes": 206503252,
+      "sourceFileCount": 5031,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-03",
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/8/files",
+      "projectRecordSha256": "sha256-3e9b6f9ad696c155aa19a6cd6596628ad19e42c0ceeb2bca5bcdd3fa63297b63"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 9,
+      "projectId": "piskel",
+      "candidateRelativeRoot": "code/piskel/",
+      "projectTreeSha256": "sha256-a48363d50e0c7ea879ceb957f4f2ec3a8f51a88d0c6f84a6a787f73170542e31",
+      "sourceTreeSha256": "sha256-6f3ac90f6fd18fbdca6ecd45966d5a872891d38727fbfc366ee4a36cfccda470",
+      "regularFileCount": 706,
+      "regularFileBytes": 9146860,
+      "sourceFileCount": 336,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/9/files",
+      "projectRecordSha256": "sha256-7a670e2b3ef1c4886e44b9181aaa3113ce952005842eb137ff2f71e79dbe105a"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 10,
+      "projectId": "psd-tools",
+      "candidateRelativeRoot": "code/psd-tools/",
+      "projectTreeSha256": "sha256-9b34237262d0d356c331598dcff00c9f61ab2fec0bff36c4e58b78658b158d31",
+      "sourceTreeSha256": "sha256-eb501a39baab16c04d1753f38d8e328618ee9a2606e48f35e52aa00b7b2420dd",
+      "regularFileCount": 509,
+      "regularFileBytes": 63807793,
+      "sourceFileCount": 102,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-TPL-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/10/files",
+      "projectRecordSha256": "sha256-616c06db94fe78db993eaf934162c241dcf029a98aa641acdf91e46136c62988"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 11,
+      "projectId": "Qwen-Image-Layered",
+      "candidateRelativeRoot": "code/Qwen-Image-Layered/",
+      "projectTreeSha256": "sha256-ae7c4a0c3a16c91d030f4b03e9cabbe7ddd423cf18069b5f71b97518130d250f",
+      "sourceTreeSha256": "sha256-593dd31efee66b2f5e062519d7dfbdab908cf9436f7cac81d776cefb74754d1f",
+      "regularFileCount": 18,
+      "regularFileBytes": 24049185,
+      "sourceFileCount": 3,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-COV-01"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/11/files",
+      "projectRecordSha256": "sha256-335208d212cf11e927803af22a95e2f9575c93f287a2cb19c27ca4f15ac840f8"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 12,
+      "projectId": "rembg",
+      "candidateRelativeRoot": "code/rembg/",
+      "projectTreeSha256": "sha256-fec823ffd13b2bb9a47f0e68d40755a33218dfcdd42c1aece9ae2e35820da96b",
+      "sourceTreeSha256": "sha256-1f8735d527c6a232845f686217da259041627a87d9f6b37f14d127e16aa61e1a",
+      "regularFileCount": 122,
+      "regularFileBytes": 25443822,
+      "sourceFileCount": 41,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/12/files",
+      "projectRecordSha256": "sha256-22d07ac38482d7d3b6d51785d23d76799301d3ad6c173c50791624a5dc687a83"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 13,
+      "projectId": "rembg-web",
+      "candidateRelativeRoot": "code/rembg-web/",
+      "projectTreeSha256": "sha256-215123bcb6b6171a2a426b101ee917c407a92ea153ebf6319e82f621bd6bb179",
+      "sourceTreeSha256": "sha256-65e7e609e2dd6ce4e5c9ba18b32f23de959ad4605a68430b5361d36eac4bd56e",
+      "regularFileCount": 213,
+      "regularFileBytes": 32345509,
+      "sourceFileCount": 56,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-IMG-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/13/files",
+      "projectRecordSha256": "sha256-baa380c3746f78c7a652793be5ec82e3abd61959d878ec264215823286ed2b40"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 14,
+      "projectId": "segment-anything",
+      "candidateRelativeRoot": "code/segment-anything/",
+      "projectTreeSha256": "sha256-c2898d04792c50964473df7bad7df51964b0bb5c496eb815c80275eb5feb0716",
+      "sourceTreeSha256": "sha256-eef04aaa6d9a2f4143a4b9ef6804f8810b2be20750fdc09e5b1ec36dfa1b45d3",
+      "regularFileCount": 59,
+      "regularFileBytes": 22476992,
+      "sourceFileCount": 34,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-COV-01",
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/14/files",
+      "projectRecordSha256": "sha256-3decac6cbfc6d372218d3a45a720978d8cbd895b91b0ca82f8d0176d5ab7753e"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 15,
+      "projectId": "sprite-video-lab",
+      "candidateRelativeRoot": "code/sprite-video-lab/",
+      "projectTreeSha256": "sha256-ef516bd14aa03a1e319fbb31e45d309952d07b40f4b64fa6703af8004545c390",
+      "sourceTreeSha256": "sha256-d39b1f375cc2f321aabe8ad5019120f2411441daf72dc0f41e62b130a006aa04",
+      "regularFileCount": 29,
+      "regularFileBytes": 4742145,
+      "sourceFileCount": 5,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/15/files",
+      "projectRecordSha256": "sha256-6d8e73f7596ec9acdf63fd10511d5a3c4ec34d0cb154c18b68da0f2e51848725"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 16,
+      "projectId": "sprsheet",
+      "candidateRelativeRoot": "code/sprsheet/",
+      "projectTreeSha256": "sha256-021e10a90c94e5eee65c6b87043197171fc89bd19528894e056f54096084563a",
+      "sourceTreeSha256": "sha256-83113851edb96d6a49be7a415c24cb1600c239f6cc6ec5590d321987fd62bac1",
+      "regularFileCount": 61,
+      "regularFileBytes": 3240102,
+      "sourceFileCount": 26,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/16/files",
+      "projectRecordSha256": "sha256-b215836fe3d31e03bd676de3f71e7f0d9d9cebc51cef0f6edd7871e0778d60b3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 17,
+      "projectId": "webtoon-psd",
+      "candidateRelativeRoot": "code/webtoon-psd/",
+      "projectTreeSha256": "sha256-48e6f02e4bd6d2aacf8fda261ecf86fd42ad3839c4905add6bfa27424606aaf1",
+      "sourceTreeSha256": "sha256-62287030f436ab49b02bf9c502cf330b3aec9bd31a93a128cd4d7d2f35077aac",
+      "regularFileCount": 251,
+      "regularFileBytes": 10853854,
+      "sourceFileCount": 146,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "future",
+      "featureIds": [
+        "FUN-TPL-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/17/files",
+      "projectRecordSha256": "sha256-35461989314ced472eb0e23eff93b5d2ce479c7c4ee93fc237ad628beb20850e"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "aseprite-api",
+      "candidateRelativeRoot": "code/aseprite-api/",
+      "projectTreeSha256": "sha256-29f8400e38a321b6462b62d8cd96ee4733e75a9717d58e3f4e52dd5d0970d977",
+      "sourceTreeSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "regularFileCount": 161,
+      "regularFileBytes": 745002,
+      "sourceFileCount": 0,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-edbeefb71b06c220b1aea9cb6e77c292fe16f55d0c47f556f34a240a01ad7305"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 1,
+      "projectId": "aseprite-docs",
+      "candidateRelativeRoot": "code/aseprite-docs/",
+      "projectTreeSha256": "sha256-82fb37b5a65cea3defbb4786753b9ecfcb1ea299b94747d8cbc3bb560733b4d9",
+      "sourceTreeSha256": "sha256-6fc606026c2cf9aef1e2b547eddf15359083e7a2e33690b1555d7e34d3e2eb78",
+      "regularFileCount": 379,
+      "regularFileBytes": 26712887,
+      "sourceFileCount": 1,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/1/files",
+      "projectRecordSha256": "sha256-8606e459e10879168615475068bb1d802061089dec871fce9605ba9464b1b969"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "atlas-pack",
+      "candidateRelativeRoot": "code/atlas-pack/",
+      "projectTreeSha256": "sha256-9cffc1bc4fafacd03817c59a9d5356f9c2be3ae50299c3b64db35c10ca6c9d42",
+      "sourceTreeSha256": "sha256-0e93d6e9f3f5956f11062dd19c7b1c2847a0618bb2d343a710a567e47b9b6875",
+      "regularFileCount": 28,
+      "regularFileBytes": 487529,
+      "sourceFileCount": 12,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-CMP-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-ef92cc629c39577fb34fd2003930cc8031b0638f933bbeb3068641d42865b9e1"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "claude-code-game-studios",
+      "candidateRelativeRoot": "code/claude-code-game-studios/",
+      "projectTreeSha256": "sha256-25f676b6517bb3ed626e242e55fd3d40b921dcee235edf45cad26a050d423cf3",
+      "sourceTreeSha256": "sha256-f46c5f79514f990f2bd72fc94be3ee21e61985d6a56aee396bea0a1693b5e0a6",
+      "regularFileCount": 417,
+      "regularFileBytes": 3273235,
+      "sourceFileCount": 13,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-d0e79155590f02468fca5cd70dc9e6879d3c5d4240a37d02b6158381457e2d88"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "DragonBonesJS",
+      "candidateRelativeRoot": "code/DragonBonesJS/",
+      "projectTreeSha256": "sha256-c4672889fd88312bfeca692b67e68bd594650c5f3c725496a7c5ca95584dd669",
+      "sourceTreeSha256": "sha256-a68ed88777bb04d8ba57d15d3747de6699eff4d5b8164477041a6e8d43e75116",
+      "regularFileCount": 1203,
+      "regularFileBytes": 109172913,
+      "sourceFileCount": 296,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-01"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-c3f18910eb8011b91214367ccaa2c281296a6543e307409d3579a1b32fdefd32"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "ldtk",
+      "candidateRelativeRoot": "code/ldtk/",
+      "projectTreeSha256": "sha256-ee8056a300327fe74e6f5423790fb64a2343bdb7c96c07cdecfb95a255d67c8a",
+      "sourceTreeSha256": "sha256-6a011ea1206c0cdb4bbe488782939195083d12ead0a5da70f07b6e3817b04cd8",
+      "regularFileCount": 1069,
+      "regularFileBytes": 179231482,
+      "sourceFileCount": 158,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-8f8da260cda42d59ddf1ac8a866794e8135ec6360811c78fbc451150dc37f112"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "phaser",
+      "candidateRelativeRoot": "code/phaser/",
+      "projectTreeSha256": "sha256-3c2399976e770a9627773093a76976ab3a94635ca22697b3eb0df5cafad90531",
+      "sourceTreeSha256": "sha256-73dc6a1c222e16c162d923f17dab40a28edf8c6451238c0f56845de089d07b5c",
+      "regularFileCount": 3609,
+      "regularFileBytes": 62466302,
+      "sourceFileCount": 3364,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-01"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-9a19fc2bd7d248a1e15ad5e6ebda78963409183e88b5c1aefd3971743e2931dd"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "Pixelorama",
+      "candidateRelativeRoot": "code/Pixelorama/",
+      "projectTreeSha256": "sha256-cb76734d302f43f07e00e4fa3d645740aec2e25bb049c668a295cdd287372ec5",
+      "sourceTreeSha256": "sha256-720a3aa9a0d8f25d7826acecc662d42b57c11f3a57a25cfe135d41507222b9a3",
+      "regularFileCount": 1369,
+      "regularFileBytes": 11599098,
+      "sourceFileCount": 251,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-IMG-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-0174e73d263b71a7b4ec4dcf6ca656faf3d4bd576fc388d7961cf3e1b7c3a941"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 8,
+      "projectId": "pixijs",
+      "candidateRelativeRoot": "code/pixijs/",
+      "projectTreeSha256": "sha256-736e47617fc749c8044a70f76f0135dc5ffd42368cfd89334505d6c484907b5c",
+      "sourceTreeSha256": "sha256-24df01930e6c06deca1b154aa5f13c5e1685123e69cda3a00604770e1d259715",
+      "regularFileCount": 3657,
+      "regularFileBytes": 44005828,
+      "sourceFileCount": 1585,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SPN-01"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/8/files",
+      "projectRecordSha256": "sha256-771aad3fd6ae52d33a921a2d0dc0c781cce22ca3abd222b036ee4a9a8256b54d"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 9,
+      "projectId": "spine-scripts",
+      "candidateRelativeRoot": "code/spine-scripts/",
+      "projectTreeSha256": "sha256-0710bba39c818780a037a535d5253e3be42368f10ee2abd6b5978b93c1973ce4",
+      "sourceTreeSha256": "sha256-9b925e53092fabf5bf030000444e5b80ffd2887ab39a8e96fa9cb227b339839e",
+      "regularFileCount": 42,
+      "regularFileBytes": 755904,
+      "sourceFileCount": 15,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-TPL-01",
+        "FUN-TPL-02"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/9/files",
+      "projectRecordSha256": "sha256-3693749cf81995de88ad9a84fca1b5a6f1b06f8da523249935ef7772f4ed2273"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 10,
+      "projectId": "tiled",
+      "candidateRelativeRoot": "code/tiled/",
+      "projectTreeSha256": "sha256-8d358226c7d5defb838cab8bd5fae804ef1b4b4d1356df57b23eb454e87a3097",
+      "sourceTreeSha256": "sha256-a4f549b30b306530907c93066150e3fa35498d9c013a474674e919ad2d3bd8a5",
+      "regularFileCount": 1682,
+      "regularFileBytes": 37946856,
+      "sourceFileCount": 847,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/10/files",
+      "projectRecordSha256": "sha256-5352d61028a1cab58f47336debf19d720405f3edc6dee3357b14a199333e16c3"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "baklavajs",
+      "candidateRelativeRoot": "code/baklavajs/",
+      "projectTreeSha256": "sha256-f1eb4414b3f6fa375c6380ea5cfe37bd179dc7d95b0822c93f96b95be2db809e",
+      "sourceTreeSha256": "sha256-f03eb4d6e9526d8d23834d9b0319e58e728f37757f058aebab220a040c4024e9",
+      "regularFileCount": 286,
+      "regularFileBytes": 1016276,
+      "sourceFileCount": 185,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-d79a145afc3d7e06b0e801067bc17330a1edccbfb3d705989751146376b1f0c1"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "Drawflow",
+      "candidateRelativeRoot": "code/Drawflow/",
+      "projectTreeSha256": "sha256-c23585bd04646ecfe5ee3b1e2f152302845d2746d2a0de0b1bcbe42b63451e1d",
+      "sourceTreeSha256": "sha256-80442d41d2a7ec81a721bd9dd4c3eda99a0d7a97e902180c864872d3330f924e",
+      "regularFileCount": 21,
+      "regularFileBytes": 7957751,
+      "sourceFileCount": 6,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-33f9583122c875d7e85bd295e2932a27253cdec659e87419eecd202f1f26c960"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "fabric.js",
+      "candidateRelativeRoot": "code/fabric.js/",
+      "projectTreeSha256": "sha256-9e8470daf470351f9961de1eb432aa9b4a6da701079b680644503ed96a11bf06",
+      "sourceTreeSha256": "sha256-84b164013cb00ba2f68f56935ab27e26bed2702ee5a62e950a012bb9229f3259",
+      "regularFileCount": 1350,
+      "regularFileBytes": 30801744,
+      "sourceFileCount": 536,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-IMG-05"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-3fbfbe628c455aedbbfadc2561de97f614fa8f03f807d56fa81590eedd2a1879"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "litegraph.js",
+      "candidateRelativeRoot": "code/litegraph.js/",
+      "projectTreeSha256": "sha256-9b9969f9153719501b400618c502c497a2067d7f2e86426146da3a625444bd79",
+      "sourceTreeSha256": "sha256-b4d4f747d41ef2c5d74f58cfca51b29b7cc654011eb1065a81bc9b6f271f0450",
+      "regularFileCount": 143,
+      "regularFileBytes": 26941854,
+      "sourceFileCount": 57,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-521f9234f6959c178676d28d99beca4f8824fbbc16a1c4ea2bea3a69f685fd71"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "opendesign",
+      "candidateRelativeRoot": "code/opendesign/",
+      "projectTreeSha256": "sha256-1a96810063c381e2cfddb86edbe87e52d67fc1ad338bae9659eea7471f827488",
+      "sourceTreeSha256": "sha256-d3fdf798a03c9a5c7b6a5fc1c38ff8d6c51c6926871ac8414e15412a7c2a6415",
+      "regularFileCount": 38,
+      "regularFileBytes": 6940658,
+      "sourceFileCount": 2,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-fb48eebeb37bde08f8824176ba827f19f3b83f9fa520b07e586dfd35ea840469"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "prompt-optimizer",
+      "candidateRelativeRoot": "code/prompt-optimizer/",
+      "projectTreeSha256": "sha256-41a8ddac9121a7d5ca254af2fb463b09d20140735858af7273b6b20c4f4d6f87",
+      "sourceTreeSha256": "sha256-716ed61d7a5f219c1e42a9f62f9f60745fd5c49cf83fd7e772896e1e1b63809d",
+      "regularFileCount": 1879,
+      "regularFileBytes": 45502977,
+      "sourceFileCount": 1084,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "adopt",
+      "featureIds": [
+        "FUN-GEN-01",
+        "FUN-GEN-02",
+        "FUN-GEN-03",
+        "FUN-GEN-04"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-b5561ad4e7b629809ca64b5910e5d50b26f5e411a7945a8c371d6d7b7ced9d2d"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "rete",
+      "candidateRelativeRoot": "code/rete/",
+      "projectTreeSha256": "sha256-959e877410e757b66380eb47fe6b3f07c969db1ce472c98d26fce6162b211457",
+      "sourceTreeSha256": "sha256-83c8f03b45a49cd67c0c83a16f8a2e4da7ecfe56fcc7cbcf1dcd93a02f5d6183",
+      "regularFileCount": 33,
+      "regularFileBytes": 355344,
+      "sourceFileCount": 16,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-6e7c28a8f4059d74ce39261dfdb5f81966fe3aefa51b8957f12f1bda7f31a67f"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "Dexie.js",
+      "candidateRelativeRoot": "code/Dexie.js/",
+      "projectTreeSha256": "sha256-8ecf608c8c6504cd0ce02893ecbf7a7cbb1281b24e1479bd0033c19576a374c0",
+      "sourceTreeSha256": "sha256-4c7f2d76975cf1fd6f40521bb6e0046d927920ecb2404121b21a54396c11390d",
+      "regularFileCount": 817,
+      "regularFileBytes": 4825052,
+      "sourceFileCount": 665,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-02",
+        "FUN-PKG-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-acca8cd0375b85045744fc1ccb9582fb4070c0165569472fc06d2286c07bc6db"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "ffmpeg.wasm",
+      "candidateRelativeRoot": "code/ffmpeg.wasm/",
+      "projectTreeSha256": "sha256-0c7ff2bf7984ef1d3930e2cc0dcfebdeb048627c7c34f7700735df7f3735e3d4",
+      "sourceTreeSha256": "sha256-168b05ee8e0df3706dbc522bb06c1a9f55b20e434fa01f7cea0ccdc1aac14e5c",
+      "regularFileCount": 299,
+      "regularFileBytes": 3508137,
+      "sourceFileCount": 126,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-1832c4d6b2176f8dcf34370c39dc729485658cbd7e7a7b2ed63191d949111b82"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "game-sfx-generator-web",
+      "candidateRelativeRoot": "code/game-sfx-generator-web/",
+      "projectTreeSha256": "sha256-538c8fcd5b64c2068f091c9de9f1dc094e2a6f6b66ca55102c4421f811682cd6",
+      "sourceTreeSha256": "sha256-d49d7f76422d824438c9f289f9c048e2b08737ec58ee408c69161739a0e5b1cc",
+      "regularFileCount": 24,
+      "regularFileBytes": 512909,
+      "sourceFileCount": 12,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-7d7e43f5e93f3840b9cafe2af203637902c849ea394703b80eb247aad56f164c"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 0,
+      "projectId": "uilayouts",
+      "candidateRelativeRoot": "code/uilayouts/",
+      "projectTreeSha256": "sha256-66b065de65698da01b8934f9ab312c40ccb2be512257cf2633fd7fc784015d61",
+      "sourceTreeSha256": "sha256-d3c55bc633c331dbf034a1098434d1dabee85426901917adbe3f507a5cfaa50f",
+      "regularFileCount": 1315,
+      "regularFileBytes": 43654679,
+      "sourceFileCount": 596,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/0/files",
+      "projectRecordSha256": "sha256-e9f6fe52f8f7fba134607f54113b68cb20f2876c83caafc6b86164e3659d0f2f"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 1,
+      "projectId": "animate-ui",
+      "candidateRelativeRoot": "code/animate-ui/",
+      "projectTreeSha256": "sha256-29f86acbaf06b20e6dca59256d9b06781a953a6ee56b79d42ee02e5482147733",
+      "sourceTreeSha256": "sha256-72067f360fc7eea9d044e4e5e8af202e86a9dc23fecf0433e36dc800fb081490",
+      "regularFileCount": 2086,
+      "regularFileBytes": 9761479,
+      "sourceFileCount": 701,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/1/files",
+      "projectRecordSha256": "sha256-5f3299fa0bf29201c756e835dd0a146db8a7cd07039c002d48a885294ed99123"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 2,
+      "projectId": "magicui",
+      "candidateRelativeRoot": "code/magicui/",
+      "projectTreeSha256": "sha256-e63817671a28fd7d34328e71e246cd77115b202b4802f2c71961bcb06cc3892a",
+      "sourceTreeSha256": "sha256-c3ad19372bee2a812dabdc7a8da2507a224b9b25e9a8e136a0391c79df348d31",
+      "regularFileCount": 966,
+      "regularFileBytes": 13348849,
+      "sourceFileCount": 377,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/2/files",
+      "projectRecordSha256": "sha256-7116f36040d8e5afccea96e5de89e129624276487599d11a45a3a7c43fca7ddb"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 3,
+      "projectId": "react-bits",
+      "candidateRelativeRoot": "code/react-bits/",
+      "projectTreeSha256": "sha256-f8659332067c3334c91da0dd77fb00380d473bbb5d1ddf0a7105adeee8f1cd42",
+      "sourceTreeSha256": "sha256-827101bab78856998af9a54037b85b8183c63d3c99b602a775ad95e3ea8764c3",
+      "regularFileCount": 3710,
+      "regularFileBytes": 135040564,
+      "sourceFileCount": 1155,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/3/files",
+      "projectRecordSha256": "sha256-298ebda0e49623c00c928fb88098d546048634d8b4f92a34fd6a17b5c47b4922"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 4,
+      "projectId": "kokonutui",
+      "candidateRelativeRoot": "code/kokonutui/",
+      "projectTreeSha256": "sha256-fa19a8ba52166ce80e417f4b106910252d8e67ca99461551aee58e2718c832a8",
+      "sourceTreeSha256": "sha256-e1d1e8c41bcb5b2907a54a36a793a3f0923952fda87bd2b37269fc2f3dada226",
+      "regularFileCount": 442,
+      "regularFileBytes": 3653135,
+      "sourceFileCount": 152,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/4/files",
+      "projectRecordSha256": "sha256-79a1eb6490b5e5f292a771afe176d2f34f22e178d8865d059f85d0484882cbb5"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 5,
+      "projectId": "motion-primitives",
+      "candidateRelativeRoot": "code/motion-primitives/",
+      "projectTreeSha256": "sha256-d2c5791bfe558a2dbb4d4e5841386e5128667503440286342f1cfe5b2ed69e83",
+      "sourceTreeSha256": "sha256-5a447467462c9323b861d2acec81ec5fe64d8b8e85a1417b2296c997c3342346",
+      "regularFileCount": 371,
+      "regularFileBytes": 2004518,
+      "sourceFileCount": 173,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/5/files",
+      "projectRecordSha256": "sha256-e4601f1ec089faa006bbf72e5ef98f3ac5c30258f283a43b4a9b591cb35d21b1"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 6,
+      "projectId": "motion",
+      "candidateRelativeRoot": "code/motion/",
+      "projectTreeSha256": "sha256-337c6d4af1767c6505445b50795e1abceb30234d92728a9c15cd3c6d6757afef",
+      "sourceTreeSha256": "sha256-7615aa370109525733d3768c19495acf4a17d11ae3b4893b1a9884e54c1da29a",
+      "regularFileCount": 3181,
+      "regularFileBytes": 289546229,
+      "sourceFileCount": 1186,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/6/files",
+      "projectRecordSha256": "sha256-6dd7ce5497f7246529a4ea0d86b503f20a9eb32ae15d843dabd63f62547351b8"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 7,
+      "projectId": "auto-animate",
+      "candidateRelativeRoot": "code/auto-animate/",
+      "projectTreeSha256": "sha256-9de7768df1658480b73589ee4fbda7a1153c99de28c7c085537025e51d8df590",
+      "sourceTreeSha256": "sha256-5ac4a8ba0deb4479c775b0850ec0d2c5cfc7de91cff5de03a3982e3d18dd5e0a",
+      "regularFileCount": 227,
+      "regularFileBytes": 2090004,
+      "sourceFileCount": 143,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/7/files",
+      "projectRecordSha256": "sha256-896db9ec15cbb1fe203c651df459c67a413b162e0dc6f9fbcd9c5d18fe716efe"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 8,
+      "projectId": "react-spring",
+      "candidateRelativeRoot": "code/react-spring/",
+      "projectTreeSha256": "sha256-630c31c6fc1cc8f48ac3bd58594187585d6226229c2ba9258cc61b6eeaca3456",
+      "sourceTreeSha256": "sha256-89c534aa475e5156fd75829d3a1ee8f44992ad22a4872e3d271eeeccb24ca4fe",
+      "regularFileCount": 884,
+      "regularFileBytes": 35188606,
+      "sourceFileCount": 417,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/8/files",
+      "projectRecordSha256": "sha256-77c0ed362491b91d29a7d3dd9647c2f466448d11e8e2dc2547ab63bb88facc82"
+    },
+    {
+      "snapshotId": "gifcreatetools-phase2-20260824",
+      "catalogOrder": 9,
+      "projectId": "GSAP",
+      "candidateRelativeRoot": "code/GSAP/",
+      "projectTreeSha256": "sha256-abef188f5e764c7d6e24595caef438cb3265f93bca9563bc30e360acc9fd28d7",
+      "sourceTreeSha256": "sha256-99723039839809e8291c643d706490d1e7f76e18a2c3d57d63c0481d2f60110b",
+      "regularFileCount": 180,
+      "regularFileBytes": 6258036,
+      "sourceFileCount": 151,
+      "lfsPointerCount": 0,
+      "snapshotDecision": "reject",
+      "featureIds": [
+        "FUN-SYS-03"
+      ],
+      "fullFileEvidenceRef": "outputs/analysis/gifcreatetools-code-phase2-audit.json#/projects/9/files",
+      "projectRecordSha256": "sha256-1c2525d60973b73f3818f868f927a8abe6b75e3e045093f2e81eb25b04564d5e"
+    }
+  ],
+  "canonicalization": "RFC8785-JCS",
+  "projectSnapshotSha256": "sha256-622cc9a4109f66ba74a3a090ac3fdc79280a47a2fc002901ac9f458dcf661f26"
+}

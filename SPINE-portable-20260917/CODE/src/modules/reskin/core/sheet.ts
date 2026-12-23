@@ -1,0 +1,238 @@
+// Parts sheets: the redrawn parts laid out at one uniform scale on a 1536×1024 or 1024×1536
+// solid background, so the model can repaint them in place and we can cut them back out.
+import type { RgbaImage, SheetPlan, SheetSlot } from './contracts.ts';
+import { renderFreePlaceholder } from './freePart.ts';
+import { createImage, parseHexColor } from './image.ts';
+import { resizeRgba } from './resample.ts';
+import { drawSlotLabel, LABEL_BAND_PX } from './slotLabels.ts';
+
+export const SHEET_GUTTER = 24;
+export const SHEET_MIN_SCALE = 0.6;
+/** Higher scale floor for free-shape mode so genuinely cramped sheets split cleanly instead of shrinking every part. */
+export const FREE_MIN_SCALE = 0.75;
+export const SHEET_MAX_SCALE = 4;
+export const SHEET_MAX_COUNT = 3;
+const MIN_SHORT_SIDE = 24;
+/** Detail floor for free-shape mode (matches MIN_SHORT_SIDE so 1–2 tiny accessories do not force unnecessary splits). */
+export const FREE_MIN_SHORT_SIDE = 24;
+const PARTITION_GUTTER_OVERHEAD = 20;
+const ELONGATED_RATIO = 8;
+const THIN_SHORT_SIDE = 8;
+const CANVASES: Array<[1536 | 1024, 1024 | 1536]> = [[1536, 1024], [1024, 1536]];
+
+export type SheetPartSize = { regionName: string; width: number; height: number; weapon?: boolean };
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+function hsvToHex(hue: number, saturation: number, value: number): string {
+  const f = (n: number) => {
+    const k = (n + hue / 60) % 6;
+    return Math.round((value - value * saturation * Math.max(0, Math.min(k, 4 - k, 1))) * 255);
+  };
+  return `#${[f(5), f(3), f(1)].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+const AVOID_HUE_DISTANCE = 40;
+const hueDistance = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+
+/**
+ * Picks a saturated background hue that the parts themselves barely use. `avoidHues` (degrees) are
+ * colours a repaint note asks for: candidates within 40° of one are skipped, unless that skips all.
+ */
+export function pickBackgroundColor(parts: RgbaImage[], avoidHues: number[] = []): string {
+  const bins = new Array<number>(36).fill(0);
+  for (const part of parts) {
+    const data = part.rgba;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] < 128) continue;
+      const r = data[index], g = data[index + 1], b = data[index + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+      if (max === 0 || delta / max < 0.2) continue;
+      const h = max === r ? ((g - b) / delta + 6) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+      bins[Math.floor((h * 60) / 10) % 36] += 1;
+    }
+  }
+  const all = [120, 300, 180, 240, 60, 0];
+  const allowed = all.filter((candidate) => avoidHues.every((hue) => hueDistance(candidate, hue) >= AVOID_HUE_DISTANCE));
+  let best = 120, bestCount = Infinity;
+  for (const candidate of allowed.length ? allowed : all) {
+    let count = 0;
+    for (let offset = -3; offset <= 3; offset += 1) count += bins[(candidate / 10 + offset + 36) % 36];
+    if (count < bestCount) { best = candidate; bestCount = count; }
+  }
+  return hsvToHex(best, 0.85, 0.85);
+}
+
+function scaledSize(part: SheetPartSize, scale: number) {
+  return { width: Math.max(1, Math.round(part.width * scale)), height: Math.max(1, Math.round(part.height * scale)) };
+}
+
+/** Shelf packing by scaled height; returns slots or null when the parts do not fit. */
+function pack(parts: SheetPartSize[], scale: number, canvasWidth: number, canvasHeight: number, labelBand = 0, labels?: ReadonlyMap<string, string>): SheetSlot[] | null {
+  const items = parts.map((part) => ({ part, ...scaledSize(part, scale) }))
+    .sort((a, b) => b.height - a.height || b.width - a.width || compareText(a.part.regionName, b.part.regionName));
+  const slots: SheetSlot[] = [];
+  let x = SHEET_GUTTER, y = SHEET_GUTTER + labelBand, shelf = 0;
+  for (const item of items) {
+    if (item.width + 2 * SHEET_GUTTER > canvasWidth) return null;
+    if (x + item.width + SHEET_GUTTER > canvasWidth) { y += shelf + SHEET_GUTTER + labelBand; x = SHEET_GUTTER; shelf = 0; }
+    if (y + item.height + SHEET_GUTTER > canvasHeight) return null;
+    const label = labelBand > 0 ? labels?.get(item.part.regionName) : undefined;
+    slots.push({ regionName: item.part.regionName, x, y, width: item.width, height: item.height, ...(label ? { label } : {}) });
+    x += item.width + SHEET_GUTTER; shelf = Math.max(shelf, item.height);
+  }
+  return slots;
+}
+
+function fitGroup(parts: SheetPartSize[], labelBand = 0, labels?: ReadonlyMap<string, string>): { width: 1536 | 1024; height: 1024 | 1536; scale: number; slots: SheetSlot[] } {
+  let best: { width: 1536 | 1024; height: 1024 | 1536; scale: number; slots: SheetSlot[] } | null = null;
+  for (const [width, height] of CANVASES) {
+    let low = 0.01, high = SHEET_MAX_SCALE;
+    if (!pack(parts, low, width, height, labelBand, labels)) continue;
+    if (pack(parts, high, width, height, labelBand, labels)) low = high;
+    else for (let step = 0; step < 40; step += 1) { const mid = (low + high) / 2; if (pack(parts, mid, width, height, labelBand, labels)) low = mid; else high = mid; }
+    let scale = Math.floor(low * 1000) / 1000;
+    let slots = pack(parts, scale, width, height, labelBand, labels);
+    while (!slots && scale > 0.001) { scale = Math.round((scale - 0.001) * 1000) / 1000; slots = pack(parts, scale, width, height, labelBand, labels); }
+    if (slots && (!best || scale > best.scale)) best = { width, height, scale, slots };
+  }
+  if (!best) throw new Error('RESKIN_SHEET_PART_TOO_LARGE');
+  return best;
+}
+
+function requiredScale(part: SheetPartSize, minShortSide: number): number {
+  const long = Math.max(part.width, part.height), short = Math.min(part.width, part.height);
+  const thinShortSide = Math.max(THIN_SHORT_SIDE, Math.floor(minShortSide / SHEET_MAX_SCALE));
+  // Elongated or very thin parts (bow strings, straps) are judged by their long side:
+  // no allowed scale gives them a minShortSide px short side, so splitting would only add requests.
+  const thin = long / Math.max(1, short) > ELONGATED_RATIO || short <= thinShortSide;
+  return minShortSide / Math.max(1, thin ? long : short);
+}
+
+function maxSingleScale(part: SheetPartSize, labelBand: number): number {
+  let best = 0;
+  for (const [width, height] of CANVASES) {
+    best = Math.max(best, Math.min((width - 2 * SHEET_GUTTER) / part.width, (height - 2 * SHEET_GUTTER - labelBand) / part.height));
+  }
+  return Math.min(SHEET_MAX_SCALE, best);
+}
+
+function meetsDetail(parts: SheetPartSize[], scale: number, minShortSide = MIN_SHORT_SIDE, minScale = SHEET_MIN_SCALE): boolean {
+  if (scale < minScale) return false;
+  const thinShortSide = Math.max(THIN_SHORT_SIDE, Math.floor(minShortSide / SHEET_MAX_SCALE));
+  return parts.every((part) => {
+    const long = Math.max(part.width, part.height), short = Math.min(part.width, part.height);
+    const thin = long / Math.max(1, short) > ELONGATED_RATIO || short <= thinShortSide;
+    return (thin ? long : short) * scale >= minShortSide;
+  });
+}
+
+/**
+ * Splits parts into `count` balanced groups using greedy LPT (largest effective area first, assigned
+ * to the lightest scale-compatible bin), accounting for gutter and label-band overhead.
+ * Multi-part weapons are bundled as one indivisible unit so all weapon parts stay co-located on one sheet.
+ */
+function partition(parts: SheetPartSize[], count: number, labelBand = 0, minShortSide = MIN_SHORT_SIDE): SheetPartSize[][] {
+  if (count <= 1) return [parts.slice()];
+  const effectiveArea = (part: SheetPartSize) => (part.width + PARTITION_GUTTER_OVERHEAD) * (part.height + PARTITION_GUTTER_OVERHEAD + labelBand);
+  const weapons = parts.filter((part) => part.weapon).sort((a, b) => effectiveArea(b) - effectiveArea(a) || compareText(a.regionName, b.regionName));
+  const nonWeapons = parts.filter((part) => !part.weapon);
+  const bundleWeapons = weapons.length > 1 && nonWeapons.length > 0;
+  const units = (bundleWeapons ? nonWeapons : parts).map((part) => ({
+    parts: [part],
+    load: effectiveArea(part),
+    key: part.regionName,
+    maxScale: maxSingleScale(part, labelBand),
+    minReq: requiredScale(part, minShortSide),
+  }));
+  if (bundleWeapons) {
+    units.push({
+      parts: weapons,
+      load: weapons.reduce((sum, part) => sum + effectiveArea(part), 0),
+      key: weapons[0].regionName,
+      maxScale: Math.min(...weapons.map((part) => maxSingleScale(part, labelBand))),
+      minReq: Math.max(...weapons.map((part) => requiredScale(part, minShortSide))),
+    });
+  }
+  units.sort((a, b) => b.load - a.load || compareText(a.key, b.key));
+  const groups: SheetPartSize[][] = Array.from({ length: count }, () => []);
+  const loads = new Array<number>(count).fill(0);
+  const maxScales = new Array<number>(count).fill(SHEET_MAX_SCALE);
+  const minReqs = new Array<number>(count).fill(0);
+  for (const unit of units) {
+    let target = -1;
+    for (let i = 0; i < count; i += 1) {
+      if (maxScales[i] < unit.minReq || unit.maxScale < minReqs[i]) continue;
+      if (target < 0 || loads[i] < loads[target]) target = i;
+    }
+    if (target < 0) {
+      target = 0;
+      for (let i = 1; i < count; i += 1) if (loads[i] < loads[target]) target = i;
+    }
+    groups[target].push(...unit.parts);
+    loads[target] += unit.load;
+    maxScales[target] = Math.min(maxScales[target], unit.maxScale);
+    minReqs[target] = Math.max(minReqs[target], unit.minReq);
+  }
+  return groups.filter((group) => group.length);
+}
+
+export type PlanSheetsOptions = { labels?: ReadonlyMap<string, string>; labelBand?: number; minShortSide?: number; minScale?: number };
+
+export function planSheets(parts: SheetPartSize[], backgroundColor: string, maxSheets = SHEET_MAX_COUNT, options?: PlanSheetsOptions): SheetPlan[] {
+  if (!parts.length) return [];
+  const labels = options?.labels;
+  const labelBand = labels?.size ? (options?.labelBand ?? LABEL_BAND_PX) : 0;
+  const minShortSide = options?.minShortSide ?? MIN_SHORT_SIDE;
+  const minScale = options?.minScale ?? SHEET_MIN_SCALE;
+  let plans: SheetPlan[] = [];
+  for (let count = 1; count <= Math.min(maxSheets, parts.length); count += 1) {
+    const groups = partition(parts, count, labelBand, minShortSide);
+    const fitted = groups.map((group) => ({ group, fit: fitGroup(group, labelBand, labels) }));
+    plans = fitted.map(({ group, fit }, sheetIndex) => ({
+      sheetIndex, width: fit.width, height: fit.height, scale: fit.scale, backgroundColor, slots: fit.slots,
+      ...(labelBand > 0 ? { labelBand } : {}),
+      detailLossWarning: !meetsDetail(group, fit.scale, minShortSide, minScale),
+    }));
+    if (plans.every((plan) => !plan.detailLossWarning)) return plans;
+  }
+  return plans;
+}
+
+export function renderSheet(plan: SheetPlan, originals: Map<string, RgbaImage>, placeholders?: Set<string>): RgbaImage {
+  const [br, bg, bb] = parseHexColor(plan.backgroundColor);
+  const sheet = createImage(plan.width, plan.height, [br, bg, bb, 255]);
+  for (const slot of plan.slots) {
+    const original = originals.get(slot.regionName);
+    if (!original) throw new Error(`RESKIN_SHEET_ORIGINAL_MISSING:${slot.regionName}`);
+    const resized = resizeRgba(original, slot.width, slot.height);
+    const part = placeholders?.has(slot.regionName) ? renderFreePlaceholder(resized, plan.backgroundColor) : resized;
+    for (let y = 0; y < slot.height; y += 1) for (let x = 0; x < slot.width; x += 1) {
+      const from = (y * slot.width + x) * 4, to = ((slot.y + y) * plan.width + slot.x + x) * 4, alpha = part.rgba[from + 3];
+      sheet.rgba[to] = Math.round((part.rgba[from] * alpha + br * (255 - alpha)) / 255);
+      sheet.rgba[to + 1] = Math.round((part.rgba[from + 1] * alpha + bg * (255 - alpha)) / 255);
+      sheet.rgba[to + 2] = Math.round((part.rgba[from + 2] * alpha + bb * (255 - alpha)) / 255);
+    }
+    if (slot.label && plan.labelBand) drawSlotLabel(sheet, slot, slot.label, plan.backgroundColor, plan.labelBand);
+  }
+  return sheet;
+}
+
+/** A result whose sides are off by more than this has another shape than the sheet that was sent. */
+export const MAX_ASPECT_ERROR = 0.02;
+
+/**
+ * The plan and the result at one size. A result in more pixels than the sheet that was sent (2K, 4K) keeps them all, and the plan
+ * is enlarged to it; one that is smaller or has another shape is brought to the plan's size.
+ */
+export function matchResult(plan: SheetPlan, result: RgbaImage): { plan: SheetPlan; result: RgbaImage } {
+  const kx = result.width / plan.width, ky = result.height / plan.height;
+  if (kx === 1 && ky === 1) return { plan, result };
+  if (kx < 1 || ky < 1 || Math.abs(kx / ky - 1) > MAX_ASPECT_ERROR) return { plan, result: resizeRgba(result, plan.width, plan.height) };
+  const slots = plan.slots.map((slot) => {
+    const x = Math.round(slot.x * kx), y = Math.round(slot.y * ky);
+    return { ...slot, x, y, width: Math.round((slot.x + slot.width) * kx) - x, height: Math.round((slot.y + slot.height) * ky) - y };
+  });
+  const labelBand = plan.labelBand ? Math.round(plan.labelBand * ky) : undefined;
+  return { plan: { ...plan, width: result.width, height: result.height, ...(labelBand ? { labelBand } : {}), slots }, result };
+}

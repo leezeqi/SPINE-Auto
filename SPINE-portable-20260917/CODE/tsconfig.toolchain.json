@@ -1,0 +1,38 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "typeRoots": [
+      ".toolchain/npm-workspace/node_modules/@types"
+    ],
+    "paths": {
+      "@pixi-spine/all-3.8": [
+        ".toolchain/npm-workspace/node_modules/@pixi-spine/all-3.8/index.d.ts"
+      ],
+      "pixi.js": [
+        ".toolchain/npm-workspace/node_modules/pixi.js/lib/index.d.ts"
+      ],
+      "react": [
+        ".toolchain/npm-workspace/node_modules/@types/react/index.d.ts"
+      ],
+      "react/jsx-runtime": [
+        ".toolchain/npm-workspace/node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "react-dom/client": [
+        ".toolchain/npm-workspace/node_modules/@types/react-dom/client.d.ts"
+      ],
+      "lucide-react": [
+        ".toolchain/npm-workspace/node_modules/lucide-react/dist/lucide-react.d.ts"
+      ],
+      "crypto-js": [
+        "src/vendor/crypto-js.d.ts"
+      ],
+      "dexie": [
+        ".toolchain/npm-workspace/node_modules/dexie/dist/dexie.d.ts"
+      ],
+      "fflate": [
+        ".toolchain/npm-workspace/node_modules/fflate/lib/index.d.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,1722 @@
+{
+ "templateId": "custom-39fdd8f89ff9",
+ "templateKey": "210南蛮女卫",
+ "version": "sha256-f8f4fe6457f8c3a6fdcedc7e066e39bfbc011923223161f249951b81cae30d9b",
+ "originalDirectory": "images",
+ "files": [
+  {
+   "relativePath": "export/enemy_0210.atlas.txt",
+   "url": "/template-assets/custom-39fdd8f89ff9/sha256-f8f4fe6457f8c3a6fdcedc7e066e39bfbc011923223161f249951b81cae30d9b/export/enemy_0210.atlas.txt",
+   "sha256": "sha256-4e6aefc14542e392af64790046920fe90d78239a3bfcd071fd575e86be5c716f",
+   "byteLength": 3450,
+   "kind": "atlas",
+   "width": null,
+   "height": null
+  },
+  {
+   "relativePath": "export/enemy_0210.png",
+   "url": "/template-assets/custom-39fdd8f89ff9/sha256-f8f4fe6457f8c3a6fdcedc7e066e39bfbc011923223161f249951b81cae30d9b/export/enemy_0210.png",
+   "sha256": "sha256-bd1881a39d10b5a3b911bcb56a7543c2443502df5eaddf866f21c95bf687e1b9",
+   "byteLength": 295660,
+   "kind": "texture",
+   "width": 932,
+   "height": 268
+  },
+  {
+   "relativePath": "export/enemy_0210.skel.bytes",
+   "url": "/template-assets/custom-39fdd8f89ff9/sha256-f8f4fe6457f8c3a6fdcedc7e066e39bfbc011923223161f249951b81cae30d9b/export/enemy_0210.skel.bytes",
+   "sha256": "sha256-06cbd12d9f75a304aa8123afb9a73c6530f01b61ceb08c82128efba5223e0619",
+   "byteLength": 125763,
+   "kind": "skeleton",
+   "width": null,
+   "height": null
+  }
+ ],
+ "runtimeSets": [
+  {
+   "runtimeSetId": "runtime-set-5281508067ecfb73fb60aaef",
+   "skeletonPath": "export/enemy_0210.skel.bytes",
+   "atlasPath": "export/enemy_0210.atlas.txt",
+   "pages": [
+    {
+     "pageName": "enemy_0210.png",
+     "relativePath": "export/enemy_0210.png"
+    }
+   ],
+   "parts": [
+    {
+     "originalPartId": "original-part-335c9ebed751a62df4c307af",
+     "regionName": "l2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "l2",
+      "pageName": "enemy_0210.png",
+      "x": 417,
+      "y": 135,
+      "packedWidth": 148,
+      "packedHeight": 131,
+      "width": 131,
+      "height": 148,
+      "originalWidth": 131,
+      "originalHeight": 148,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-5ed0321d3758ce17f9330866",
+       "skinName": "default",
+       "slotIndex": 27,
+       "slotName": "znv11",
+       "attachmentName": "l2",
+       "attachmentPath": "l2",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 27
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-d9bb1174aad71604237567a7",
+     "regionName": "youjianmao",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youjianmao",
+      "pageName": "enemy_0210.png",
+      "x": 665,
+      "y": 2,
+      "packedWidth": 58,
+      "packedHeight": 68,
+      "width": 68,
+      "height": 58,
+      "originalWidth": 68,
+      "originalHeight": 59,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-f2db7a602e070eaa95067856",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "youjianmao",
+       "attachmentName": "youjianmao",
+       "attachmentPath": "youjianmao",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-cefecbd19c0b2e49c8a5b019",
+     "regionName": "znv1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv1",
+      "pageName": "enemy_0210.png",
+      "x": 2,
+      "y": 145,
+      "packedWidth": 225,
+      "packedHeight": 121,
+      "width": 225,
+      "height": 121,
+      "originalWidth": 225,
+      "originalHeight": 121,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-aa9a16ddffc60b1f9f2a84f5",
+       "skinName": "default",
+       "slotIndex": 33,
+       "slotName": "znv1",
+       "attachmentName": "znv1",
+       "attachmentPath": "znv1",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 33
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-b8e9196ead5e96a6fddd362b",
+     "regionName": "znv12",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv12",
+      "pageName": "enemy_0210.png",
+      "x": 521,
+      "y": 56,
+      "packedWidth": 67,
+      "packedHeight": 77,
+      "width": 67,
+      "height": 77,
+      "originalWidth": 67,
+      "originalHeight": 77,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-cc276714ceff23b001d95df2",
+       "skinName": "default",
+       "slotIndex": 21,
+       "slotName": "znv12",
+       "attachmentName": "znv12",
+       "attachmentPath": "znv12",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 21
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-4edc2eca68605a4e7c942885",
+     "regionName": "znv13",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv13",
+      "pageName": "enemy_0210.png",
+      "x": 870,
+      "y": 87,
+      "packedWidth": 60,
+      "packedHeight": 58,
+      "width": 60,
+      "height": 58,
+      "originalWidth": 63,
+      "originalHeight": 58,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-cdfab81e1e4adb7de6b8cb8a",
+       "skinName": "default",
+       "slotIndex": 29,
+       "slotName": "znv13",
+       "attachmentName": "znv13",
+       "attachmentPath": "znv13",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 29
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6797170993d70f71de01e50e",
+     "regionName": "znv14",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv14",
+      "pageName": "enemy_0210.png",
+      "x": 590,
+      "y": 7,
+      "packedWidth": 61,
+      "packedHeight": 61,
+      "width": 61,
+      "height": 61,
+      "originalWidth": 62,
+      "originalHeight": 61,
+      "offsetX": 1,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-087cae7b1d9c83f303df1fea",
+       "skinName": "default",
+       "slotIndex": 35,
+       "slotName": "znv14",
+       "attachmentName": "znv14",
+       "attachmentPath": "znv14",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 35
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6a95100c611bb50e18d786f3",
+     "regionName": "znv15",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv15",
+      "pageName": "enemy_0210.png",
+      "x": 352,
+      "y": 6,
+      "packedWidth": 55,
+      "packedHeight": 42,
+      "width": 42,
+      "height": 55,
+      "originalWidth": 42,
+      "originalHeight": 55,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0ff3eaddaba3c51da9c8c946",
+       "skinName": "default",
+       "slotIndex": 28,
+       "slotName": "znv15",
+       "attachmentName": "znv15",
+       "attachmentPath": "znv15",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 28
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6c8aa15307207992db8e851f",
+     "regionName": "znv16",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv16",
+      "pageName": "enemy_0210.png",
+      "x": 564,
+      "y": 27,
+      "packedWidth": 24,
+      "packedHeight": 27,
+      "width": 24,
+      "height": 27,
+      "originalWidth": 24,
+      "originalHeight": 27,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-ddb8b8b7b27d9abfa9534640",
+       "skinName": "default",
+       "slotIndex": 37,
+       "slotName": "znv16",
+       "attachmentName": "znv16",
+       "attachmentPath": "znv16",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 37
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ee04b4190da3128c4b5c9c9f",
+     "regionName": "znv18",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv18",
+      "pageName": "enemy_0210.png",
+      "x": 197,
+      "y": 10,
+      "packedWidth": 77,
+      "packedHeight": 29,
+      "width": 77,
+      "height": 29,
+      "originalWidth": 77,
+      "originalHeight": 29,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0e5afddecb04a46c0ecc2b15",
+       "skinName": "default",
+       "slotIndex": 19,
+       "slotName": "znv18",
+       "attachmentName": "znv18",
+       "attachmentPath": "znv18",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 19
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-0c931b78981ca56ccb76b323",
+     "regionName": "znv21",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv21",
+      "pageName": "enemy_0210.png",
+      "x": 697,
+      "y": 133,
+      "packedWidth": 87,
+      "packedHeight": 81,
+      "width": 81,
+      "height": 87,
+      "originalWidth": 81,
+      "originalHeight": 87,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-49a8cc96900123ddc69d72fe",
+       "skinName": "default",
+       "slotIndex": 17,
+       "slotName": "znv21",
+       "attachmentName": "znv21",
+       "attachmentPath": "znv21",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 17
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-8f1d2089038524c4f6e0e4d0",
+     "regionName": "znv22",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv22",
+      "pageName": "enemy_0210.png",
+      "x": 793,
+      "y": 210,
+      "packedWidth": 96,
+      "packedHeight": 56,
+      "width": 56,
+      "height": 96,
+      "originalWidth": 56,
+      "originalHeight": 96,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-5b6664e0758b3469f9012a5a",
+       "skinName": "default",
+       "slotIndex": 18,
+       "slotName": "znv22",
+       "attachmentName": "znv22",
+       "attachmentPath": "znv22",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 18
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-cc973a878f956fe484f31060",
+     "regionName": "znv23",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv23",
+      "pageName": "enemy_0210.png",
+      "x": 782,
+      "y": 23,
+      "packedWidth": 78,
+      "packedHeight": 55,
+      "width": 55,
+      "height": 78,
+      "originalWidth": 55,
+      "originalHeight": 78,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-ff65c91aad60b9360fb7d851",
+       "skinName": "default",
+       "slotIndex": 16,
+       "slotName": "znv23",
+       "attachmentName": "znv23",
+       "attachmentPath": "znv23",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 16
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ec3ee913e4ea0c8e0b6b17e6",
+     "regionName": "znv24",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv24",
+      "pageName": "enemy_0210.png",
+      "x": 786,
+      "y": 138,
+      "packedWidth": 82,
+      "packedHeight": 70,
+      "width": 70,
+      "height": 82,
+      "originalWidth": 70,
+      "originalHeight": 82,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e6616c26ef9039373db8c25d",
+       "skinName": "default",
+       "slotIndex": 15,
+       "slotName": "znv24",
+       "attachmentName": "znv24",
+       "attachmentPath": "znv24",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 15
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-56ce808454a39ab3a6bdd04b",
+     "regionName": "znv24_1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv24_1",
+      "pageName": "enemy_0210.png",
+      "x": 862,
+      "y": 56,
+      "packedWidth": 22,
+      "packedHeight": 22,
+      "width": 22,
+      "height": 22,
+      "originalWidth": 22,
+      "originalHeight": 22,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e450ad3742606ab60bb4c393",
+       "skinName": "default",
+       "slotIndex": 13,
+       "slotName": "znv24_1",
+       "attachmentName": "znv24_1",
+       "attachmentPath": "znv24_1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 13
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-1eddf39cec47fb04c0b722ca",
+     "regionName": "znv25",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv25",
+      "pageName": "enemy_0210.png",
+      "x": 665,
+      "y": 72,
+      "packedWidth": 76,
+      "packedHeight": 59,
+      "width": 59,
+      "height": 76,
+      "originalWidth": 59,
+      "originalHeight": 77,
+      "offsetX": 0,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e92ea94ad35d5ceff67ab82f",
+       "skinName": "default",
+       "slotIndex": 12,
+       "slotName": "znv25",
+       "attachmentName": "znv25",
+       "attachmentPath": "znv25",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 12
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ce2141f3b2cd222870942f70",
+     "regionName": "znv25_1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv25_1",
+      "pageName": "enemy_0210.png",
+      "x": 782,
+      "y": 5,
+      "packedWidth": 29,
+      "packedHeight": 16,
+      "width": 29,
+      "height": 16,
+      "originalWidth": 29,
+      "originalHeight": 16,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-3a8a0daec7afb0915ab751bd",
+       "skinName": "default",
+       "slotIndex": 10,
+       "slotName": "znv25_1",
+       "attachmentName": "znv25_1",
+       "attachmentPath": "znv25_1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 10
+      },
+      {
+       "attachmentUseId": "attachment-use-ee32bf5d9a0de47132c1da32",
+       "skinName": "default",
+       "slotIndex": 13,
+       "slotName": "znv24_1",
+       "attachmentName": "znv25_2",
+       "attachmentPath": "znv25_1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 13
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-d0e1ea6e7e060069dcaf9289",
+     "regionName": "znv26",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv26",
+      "pageName": "enemy_0210.png",
+      "x": 590,
+      "y": 70,
+      "packedWidth": 73,
+      "packedHeight": 72,
+      "width": 73,
+      "height": 72,
+      "originalWidth": 73,
+      "originalHeight": 72,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0c8fb8e396775474bab998f7",
+       "skinName": "default",
+       "slotIndex": 14,
+       "slotName": "znv26",
+       "attachmentName": "znv26",
+       "attachmentPath": "znv26",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 14
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f1357ce73262583c3a4801ab",
+     "regionName": "znv27",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv27",
+      "pageName": "enemy_0210.png",
+      "x": 870,
+      "y": 147,
+      "packedWidth": 60,
+      "packedHeight": 61,
+      "width": 61,
+      "height": 60,
+      "originalWidth": 61,
+      "originalHeight": 60,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-ffd502ec3a58d7c40a9a23cc",
+       "skinName": "default",
+       "slotIndex": 11,
+       "slotName": "znv27",
+       "attachmentName": "znv27",
+       "attachmentPath": "znv27",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 11
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-210447004e102ab8b684cfaf",
+     "regionName": "znv28",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv28",
+      "pageName": "enemy_0210.png",
+      "x": 567,
+      "y": 144,
+      "packedWidth": 128,
+      "packedHeight": 70,
+      "width": 128,
+      "height": 70,
+      "originalWidth": 128,
+      "originalHeight": 87,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-2253f466440a1f18b88e4128",
+       "skinName": "default",
+       "slotIndex": 7,
+       "slotName": "znv28",
+       "attachmentName": "znv28",
+       "attachmentPath": "znv28",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 7
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-42a44b19a07214a087794b82",
+     "regionName": "znv3",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv3",
+      "pageName": "enemy_0210.png",
+      "x": 786,
+      "y": 80,
+      "packedWidth": 82,
+      "packedHeight": 56,
+      "width": 82,
+      "height": 56,
+      "originalWidth": 82,
+      "originalHeight": 56,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e5da03c4e0546282c50b2311",
+       "skinName": "default",
+       "slotIndex": 22,
+       "slotName": "znv3",
+       "attachmentName": "znv3",
+       "attachmentPath": "znv3",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 22
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-7d17933baa39c0403492d9a5",
+     "regionName": "znv30",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv30",
+      "pageName": "enemy_0210.png",
+      "x": 197,
+      "y": 41,
+      "packedWidth": 105,
+      "packedHeight": 97,
+      "width": 105,
+      "height": 97,
+      "originalWidth": 105,
+      "originalHeight": 97,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-071d4948cd100e82e43c67c7",
+       "skinName": "default",
+       "slotIndex": 9,
+       "slotName": "znv30",
+       "attachmentName": "znv30",
+       "attachmentPath": "znv30",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 9
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-36072b41c9dc8b161efc7631",
+     "regionName": "znv31",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv31",
+      "pageName": "enemy_0210.png",
+      "x": 725,
+      "y": 8,
+      "packedWidth": 55,
+      "packedHeight": 62,
+      "width": 55,
+      "height": 62,
+      "originalWidth": 55,
+      "originalHeight": 62,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-fe6bcf16257dd3a49d5556cf",
+       "skinName": "default",
+       "slotIndex": 5,
+       "slotName": "znv31",
+       "attachmentName": "znv31",
+       "attachmentPath": "znv31",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 5
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-88a964617a185bfa6768998f",
+     "regionName": "znv32",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv32",
+      "pageName": "enemy_0210.png",
+      "x": 410,
+      "y": 6,
+      "packedWidth": 55,
+      "packedHeight": 50,
+      "width": 55,
+      "height": 50,
+      "originalWidth": 55,
+      "originalHeight": 50,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-2c67a0b23fa5c4a58a5a79ab",
+       "skinName": "default",
+       "slotIndex": 4,
+       "slotName": "znv32",
+       "attachmentName": "znv32",
+       "attachmentPath": "znv32",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 4
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-86538b1fcfbaaa4e09260b70",
+     "regionName": "znv33",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv33",
+      "pageName": "enemy_0210.png",
+      "x": 276,
+      "y": 10,
+      "packedWidth": 20,
+      "packedHeight": 29,
+      "width": 20,
+      "height": 29,
+      "originalWidth": 20,
+      "originalHeight": 29,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-97d4c3fc3675d664452a6caf",
+       "skinName": "default",
+       "slotIndex": 3,
+       "slotName": "znv33",
+       "attachmentName": "znv33",
+       "attachmentPath": "znv33",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 3
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e44d333d80f206fe9ecf1216",
+     "regionName": "znv34",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv34",
+      "pageName": "enemy_0210.png",
+      "x": 304,
+      "y": 2,
+      "packedWidth": 46,
+      "packedHeight": 46,
+      "width": 46,
+      "height": 46,
+      "originalWidth": 46,
+      "originalHeight": 46,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-81be885518ed8cebacbe81b0",
+       "skinName": "default",
+       "slotIndex": 2,
+       "slotName": "znv34",
+       "attachmentName": "znv34",
+       "attachmentPath": "znv34",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 2
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ce1a84884ee46349effdf383",
+     "regionName": "znv36",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv36",
+      "pageName": "enemy_0210.png",
+      "x": 772,
+      "y": 119,
+      "packedWidth": 12,
+      "packedHeight": 12,
+      "width": 12,
+      "height": 12,
+      "originalWidth": 14,
+      "originalHeight": 12,
+      "offsetX": 2,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a5877fb536b958ae5fd75c93",
+       "skinName": "default",
+       "slotIndex": 26,
+       "slotName": "znv36",
+       "attachmentName": "znv36",
+       "attachmentPath": "znv36",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 26
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-52c16c3807d106ea0da31573",
+     "regionName": "znv37",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv37",
+      "pageName": "enemy_0210.png",
+      "x": 229,
+      "y": 140,
+      "packedWidth": 186,
+      "packedHeight": 126,
+      "width": 186,
+      "height": 126,
+      "originalWidth": 186,
+      "originalHeight": 126,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-7ee4dbc509093327f50c1e23",
+       "skinName": "default",
+       "slotIndex": 1,
+       "slotName": "znv37",
+       "attachmentName": "znv37",
+       "attachmentPath": "znv37",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 1
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ccb078bd545a558b07ec2ebe",
+     "regionName": "znv38",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv38",
+      "pageName": "enemy_0210.png",
+      "x": 304,
+      "y": 50,
+      "packedWidth": 104,
+      "packedHeight": 88,
+      "width": 104,
+      "height": 88,
+      "originalWidth": 104,
+      "originalHeight": 88,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-c9cf544eff7d0c786587ce4f",
+       "skinName": "default",
+       "slotIndex": 6,
+       "slotName": "znv38",
+       "attachmentName": "znv38",
+       "attachmentPath": "znv38",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 6
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f7102c90dc12b987ec21510e",
+     "regionName": "znv4",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv4",
+      "pageName": "enemy_0210.png",
+      "x": 813,
+      "y": 7,
+      "packedWidth": 20,
+      "packedHeight": 14,
+      "width": 14,
+      "height": 20,
+      "originalWidth": 15,
+      "originalHeight": 22,
+      "offsetX": 0,
+      "offsetY": 2,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-7849dc39695f9133a8973d03",
+       "skinName": "default",
+       "slotIndex": 31,
+       "slotName": "znv4",
+       "attachmentName": "znv4",
+       "attachmentPath": "znv4",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 31
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6c1024f66a602302c712b8df",
+     "regionName": "znv40_1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv40_1",
+      "pageName": "enemy_0210.png",
+      "x": 567,
+      "y": 216,
+      "packedWidth": 224,
+      "packedHeight": 50,
+      "width": 224,
+      "height": 50,
+      "originalWidth": 235,
+      "originalHeight": 51,
+      "offsetX": 11,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-26f43112761e20262c18bb4a",
+       "skinName": "default",
+       "slotIndex": 34,
+       "slotName": "znv42",
+       "attachmentName": "znv40_1",
+       "attachmentPath": "znv40_1",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 34
+      },
+      {
+       "attachmentUseId": "attachment-use-57af49b7c609365ede19e265",
+       "skinName": "default",
+       "slotIndex": 36,
+       "slotName": "znv44",
+       "attachmentName": "znv40_2",
+       "attachmentPath": "znv40_1",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 36
+      },
+      {
+       "attachmentUseId": "attachment-use-fe6d4edaa03ec6050aa5a866",
+       "skinName": "default",
+       "slotIndex": 0,
+       "slotName": "znv40",
+       "attachmentName": "znv40_1",
+       "attachmentPath": "znv40_1",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 0
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e2412f0df6bb85cc58e212e9",
+     "regionName": "znv6",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv6",
+      "pageName": "enemy_0210.png",
+      "x": 2,
+      "y": 4,
+      "packedWidth": 193,
+      "packedHeight": 139,
+      "width": 193,
+      "height": 139,
+      "originalWidth": 193,
+      "originalHeight": 139,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-c70c2c37a6ad900d061c12e8",
+       "skinName": "default",
+       "slotIndex": 8,
+       "slotName": "znv6",
+       "attachmentName": "znv6",
+       "attachmentPath": "znv6",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 8
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-300334a1951501558117e9fe",
+     "regionName": "znv7",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv7",
+      "pageName": "enemy_0210.png",
+      "x": 891,
+      "y": 215,
+      "packedWidth": 39,
+      "packedHeight": 51,
+      "width": 51,
+      "height": 39,
+      "originalWidth": 52,
+      "originalHeight": 39,
+      "offsetX": 1,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-da1748db2ff135ebc4a0f3c4",
+       "skinName": "default",
+       "slotIndex": 25,
+       "slotName": "znv7",
+       "attachmentName": "znv7",
+       "attachmentPath": "znv7",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 25
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-c5f408f635df8eb458272245",
+     "regionName": "znv8",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv8",
+      "pageName": "enemy_0210.png",
+      "x": 743,
+      "y": 80,
+      "packedWidth": 27,
+      "packedHeight": 51,
+      "width": 27,
+      "height": 51,
+      "originalWidth": 27,
+      "originalHeight": 54,
+      "offsetX": 0,
+      "offsetY": 3,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-85e4fae6bdef5039a930cc2c",
+       "skinName": "default",
+       "slotIndex": 24,
+       "slotName": "znv8",
+       "attachmentName": "znv8",
+       "attachmentPath": "znv8",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 24
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-cea67c6d191b07db75d3aecc",
+     "regionName": "znv9",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znv9",
+      "pageName": "enemy_0210.png",
+      "x": 410,
+      "y": 58,
+      "packedWidth": 109,
+      "packedHeight": 75,
+      "width": 109,
+      "height": 75,
+      "originalWidth": 109,
+      "originalHeight": 75,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-82d5ab9ecb659e276e25e7b0",
+       "skinName": "default",
+       "slotIndex": 32,
+       "slotName": "znv9",
+       "attachmentName": "znv9",
+       "attachmentPath": "znv9",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 32
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-4541ea038ed35a9d40fb5ab1",
+     "regionName": "znvhou",
+     "originalRelativePath": null,
+     "region": {
+      "name": "znvhou",
+      "pageName": "enemy_0210.png",
+      "x": 467,
+      "y": 12,
+      "packedWidth": 48,
+      "packedHeight": 44,
+      "width": 48,
+      "height": 44,
+      "originalWidth": 48,
+      "originalHeight": 44,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-9f7874c13b3a923423f6c61a",
+       "skinName": "default",
+       "slotIndex": 20,
+       "slotName": "znvhou",
+       "attachmentName": "znvhou",
+       "attachmentPath": "znvhou",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 20
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-85305c77a15b4e63d4271823",
+     "regionName": "zuojianmao",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuojianmao",
+      "pageName": "enemy_0210.png",
+      "x": 517,
+      "y": 21,
+      "packedWidth": 45,
+      "packedHeight": 33,
+      "width": 33,
+      "height": 45,
+      "originalWidth": 38,
+      "originalHeight": 45,
+      "offsetX": 4,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-4c7f5983ae92fa53cd289f9a",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "zuojianmao",
+       "attachmentName": "zuojianmao",
+       "attachmentPath": "zuojianmao",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "attack",
+     "durationMicros": 833333
+    },
+    {
+     "name": "die",
+     "durationMicros": 1000000
+    },
+    {
+     "name": "hit",
+     "durationMicros": 433333
+    },
+    {
+     "name": "idle",
+     "durationMicros": 1400000
+    },
+    {
+     "name": "idle2",
+     "durationMicros": 333333
+    },
+    {
+     "name": "run",
+     "durationMicros": 666667
+    },
+    {
+     "name": "skill1",
+     "durationMicros": 1933333
+    },
+    {
+     "name": "stun",
+     "durationMicros": 1266667
+    },
+    {
+     "name": "win",
+     "durationMicros": 2666667
+    }
+   ],
+   "skins": [
+    "default"
+   ],
+   "status": "ready",
+   "issues": []
+  }
+ ],
+ "status": "ready",
+ "issues": [],
+ "custom": {
+  "name": "",
+  "code": "",
+  "createdAt": "",
+  "updatedAt": "",
+  "kinds": {
+   "l2": "body",
+   "youjianmao": "body",
+   "znv1": "body",
+   "znv12": "body",
+   "znv13": "body",
+   "znv14": "body",
+   "znv15": "body",
+   "znv16": "body",
+   "znv18": "body",
+   "znv21": "body",
+   "znv22": "body",
+   "znv23": "body",
+   "znv24": "limb",
+   "znv24_1": "limb",
+   "znv25": "limb",
+   "znv25_1": "limb",
+   "znv26": "body",
+   "znv27": "body",
+   "znv28": "body",
+   "znv3": "body",
+   "znv30": "body",
+   "znv31": "body",
+   "znv32": "body",
+   "znv33": "body",
+   "znv34": "body",
+   "znv36": "body",
+   "znv37": "body",
+   "znv38": "body",
+   "znv4": "body",
+   "znv40_1": "body",
+   "znv6": "body",
+   "znv7": "body",
+   "znv8": "body",
+   "znv9": "body",
+   "znvhou": "body",
+   "zuojianmao": "body"
+  },
+  "idleAnimation": "idle",
+  "faces": "right",
+  "labels": {
+   "l2": "L TOP",
+   "youjianmao": "R ARM/ARMOR",
+   "znv1": "TOP",
+   "znv12": "TOP",
+   "znv13": "L ARM/ARMOR",
+   "znv14": "L LEG/HEM",
+   "znv15": "L ARM/ARMOR",
+   "znv16": "L LEG/HEM",
+   "znv18": "SKIRT",
+   "znv21": "L LEG/HEM",
+   "znv22": "SKIRT",
+   "znv23": "SKIRT",
+   "znv24": "L FOOT",
+   "znv24_1": "L FOOT",
+   "znv25": "FOOT",
+   "znv25_1": "FOOT",
+   "znv26": "SKIRT",
+   "znv27": "SKIRT",
+   "znv28": "SKIRT",
+   "znv3": "HAIR",
+   "znv30": "TORSO",
+   "znv31": "TORSO",
+   "znv32": "SKIRT",
+   "znv33": "SKIRT",
+   "znv34": "TORSO",
+   "znv36": "TORSO",
+   "znv37": "TORSO",
+   "znv38": "L LEG/HEM",
+   "znv4": "TORSO",
+   "znv40_1": "R LEG/HEM",
+   "znv6": "L ARM/ARMOR",
+   "znv7": "L ARM/ARMOR",
+   "znv8": "TORSO",
+   "znv9": "TORSO",
+   "znvhou": "R TOP",
+   "zuojianmao": "L ARM/ARMOR"
+  },
+  "rigProfile": {
+   "schemaVersion": 1,
+   "archetype": "humanoid",
+   "facing": "right",
+   "idleAnimation": "idle",
+   "idleReferenceTime": 0,
+   "coreBones": {
+    "root": 0,
+    "saAnchors": {
+     "head": 67,
+     "center": 68,
+     "role": 69
+    },
+    "head": 42,
+    "pelvis": 1,
+    "torso": 17,
+    "chest": 19,
+    "neck": 19
+   },
+   "anchors": {
+    "groundWorldY": -6.61,
+    "weaponGroups": [],
+    "neckChinWorld": [
+     7.71,
+     98.4
+    ]
+   },
+   "softChains": [
+    {
+     "id": "chain_7_znv28",
+     "kind": "cloth",
+     "side": "left",
+     "bones": [
+      5,
+      6,
+      7
+     ],
+     "slotIndex": 7,
+     "regions": [
+      "znv28"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_16_znv23",
+     "kind": "cloth",
+     "side": "center",
+     "bones": [
+      8,
+      9,
+      10
+     ],
+     "slotIndex": 16,
+     "regions": [
+      "znv23"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_18_znv22",
+     "kind": "cloth",
+     "side": "center",
+     "bones": [
+      2,
+      3,
+      4,
+      64
+     ],
+     "slotIndex": 18,
+     "regions": [
+      "znv22"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_22_znv3",
+     "kind": "hair",
+     "side": "left",
+     "bones": [
+      42,
+      43,
+      44
+     ],
+     "slotIndex": 22,
+     "regions": [
+      "znv3"
+     ],
+     "enabled": true
+    }
+   ],
+   "partRoles": {
+    "l2": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "L TOP",
+     "isCoreAnatomy": false
+    },
+    "youjianmao": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R ARM/ARMOR",
+     "isCoreAnatomy": false
+    },
+    "znv1": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TOP",
+     "isCoreAnatomy": false
+    },
+    "znv12": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TOP",
+     "isCoreAnatomy": false
+    },
+    "znv13": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARM/ARMOR",
+     "isCoreAnatomy": false
+    },
+    "znv14": {
+     "kind": "body",
+     "anatomyRole": "l_thigh",
+     "label": "L LEG/HEM",
+     "isCoreAnatomy": false
+    },
+    "znv15": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARM/ARMOR",
+     "isCoreAnatomy": false
+    },
+    "znv16": {
+     "kind": "body",
+     "anatomyRole": "l_thigh",
+     "label": "L LEG/HEM",
+     "isCoreAnatomy": false
+    },
+    "znv18": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv21": {
+     "kind": "body",
+     "anatomyRole": "l_thigh",
+     "label": "L LEG/HEM",
+     "isCoreAnatomy": false
+    },
+    "znv22": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv23": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv24": {
+     "kind": "limb",
+     "anatomyRole": "l_foot",
+     "label": "L FOOT",
+     "isCoreAnatomy": true
+    },
+    "znv24_1": {
+     "kind": "limb",
+     "anatomyRole": "l_foot",
+     "label": "L FOOT",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_13_znv24_1"
+    },
+    "znv25": {
+     "kind": "limb",
+     "anatomyRole": "r_foot",
+     "label": "FOOT",
+     "isCoreAnatomy": true
+    },
+    "znv25_1": {
+     "kind": "limb",
+     "anatomyRole": "r_foot",
+     "label": "FOOT",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_13_znv24_1"
+    },
+    "znv26": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv27": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv28": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv3": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false
+    },
+    "znv30": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv31": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv32": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv33": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false
+    },
+    "znv34": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv36": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv37": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv38": {
+     "kind": "body",
+     "anatomyRole": "l_thigh",
+     "label": "L LEG/HEM",
+     "isCoreAnatomy": false
+    },
+    "znv4": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv40_1": {
+     "kind": "body",
+     "anatomyRole": "r_thigh",
+     "label": "R LEG/HEM",
+     "isCoreAnatomy": false
+    },
+    "znv6": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARM/ARMOR",
+     "isCoreAnatomy": false
+    },
+    "znv7": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARM/ARMOR",
+     "isCoreAnatomy": false
+    },
+    "znv8": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znv9": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true
+    },
+    "znvhou": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "R TOP",
+     "isCoreAnatomy": false
+    },
+    "zuojianmao": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARM/ARMOR",
+     "isCoreAnatomy": false
+    }
+   },
+   "calibratedBy": "auto-topology"
+  },
+  "selfCheck": {
+   "ok": true,
+   "maxAlphaDelta": 0,
+   "maxRgbDelta": 0,
+   "failedRegions": []
+  },
+  "weapon": {
+   "ok": false,
+   "reason": "no-weapon"
+  }
+ }
+}

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "toolchain-lock-1",
+  "platform": "win32-x64",
+  "node": {
+    "version": "24.14.0",
+    "npmVersion": "11.9.0",
+    "archive": {
+      "path": "vendor/toolchain/node-v24.14.0-win-x64.zip",
+      "sha256": "313fa40c0d7b18575821de8cb17483031fe07d95de5994f6f435f3b345f85c66",
+      "url": "https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip"
+    },
+    "executable": ".toolchain/node/node.exe",
+    "npmCli": ".toolchain/node/node_modules/npm/bin/npm-cli.js"
+  },
+  "python": {
+    "version": "3.13.7",
+    "installStrategy": "official-embeddable-zip",
+    "installer": {
+      "path": "vendor/toolchain/python-3.13.7-amd64.exe",
+      "sha256": "b12e2e82461ac8e51fc43289050bc8eb937a32d84ce4d242e2c88258c37cf2bb",
+      "url": "https://www.python.org/ftp/python/3.13.7/python-3.13.7-amd64.exe"
+    },
+    "portableArchive": {
+      "path": "vendor/toolchain/python-3.13.7-embed-amd64.zip",
+      "sha256": "f6cca216a359be84797cabb54149ce5e062afb16cc7567eb7fc51cacb2d86b65",
+      "url": "https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-amd64.zip"
+    },
+    "pipWheel": {
+      "path": "vendor/toolchain/pip-25.2-py3-none-any.whl",
+      "version": "25.2",
+      "sha256": "6d67a2b4e7f14d8b31b8b52648866fa717f45a1eb70e83002f4331d07e953717",
+      "url": "https://files.pythonhosted.org/packages/b7/3f/945ef7ab14dc4f9d7f40288d2df998d1837ee0888ec3659c813487572faa/pip-25.2-py3-none-any.whl"
+    },
+    "executable": ".toolchain/python/python.exe",
+    "wheels": [
+      {
+        "name": "psd-tools",
+        "version": "1.18.0",
+        "path": "vendor/python-wheels/psd_tools-1.18.0-cp313-cp313-win_amd64.whl",
+        "sha256": "2b01e3edd64f4eebcdefc5ae6485ac50f74a413abf6a88efd9095c84b37b68f9"
+      },
+      {
+        "name": "attrs",
+        "version": "26.1.0",
+        "path": "vendor/python-wheels/attrs-26.1.0-py3-none-any.whl",
+        "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+      },
+      {
+        "name": "numpy",
+        "version": "2.3.3",
+        "path": "vendor/python-wheels/numpy-2.3.3-cp313-cp313-win_amd64.whl",
+        "sha256": "f0dadeb302887f07431910f67a14d57209ed91130be0adea2f9793f1a4f817cf"
+      },
+      {
+        "name": "Pillow",
+        "version": "12.3.0",
+        "path": "vendor/python-wheels/pillow-12.3.0-cp313-cp313-win_amd64.whl",
+        "sha256": "1cca606cd25738df4ed873d5ad46bbdb3d83b5cbca291f6b4ff13a4df6b0bbe8"
+      },
+      {
+        "name": "typing-extensions",
+        "version": "4.16.0",
+        "path": "vendor/python-wheels/typing_extensions-4.16.0-py3-none-any.whl",
+        "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+      }
+    ]
+  },
+  "npm": {
+    "packageLock": "package-lock.json",
+    "packageLockSha256": "dbcbf371eb3e6d1f45b2bb61b29b2420903067e3f3d66aec6865b76f122fe61c",
+    "cache": "vendor/npm-cache",
+    "installRoot": ".toolchain/npm-workspace",
+    "lifecycleScriptAllowlist": []
+  },
+  "playwright": {
+    "version": "1.60.0",
+    "vendorRoot": "vendor/playwright",
+    "installRoot": ".toolchain/playwright-browsers",
+    "manifest": "vendor/playwright/manifest.json",
+    "manifestSha256": "20a28545c3c205edd9e00b4d8f67d3fbb23dc679db89bbefc0e6c902747509b5",
+    "fileCount": 610
+  },
+  "licenses": {
+    "manifest": "vendor/licenses/manifest.json",
+    "manifestSha256": "cd395e34ce66a6fcb9c6ea9cfc7570cd478cbee5c7fa738eba9103c7c65905bb",
+    "fileCount": 357
+  },
+  "exitCodes": {
+    "environmentOrVersion": 10,
+    "integrityOrDependency": 11
+  }
+}

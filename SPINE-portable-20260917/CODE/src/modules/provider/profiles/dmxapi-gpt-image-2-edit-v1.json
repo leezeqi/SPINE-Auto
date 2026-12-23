@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "provider-operation-profile-1",
+  "profileId": "dmxapi-gpt-image-2-edit-v1",
+  "providerId": "dmxapi-images-v1",
+  "endpoint": "https://www.dmxapi.cn/v1/images/edits",
+  "remoteModelId": "gpt-image-2-ssvip",
+  "operation": "image-edit",
+  "requestCodecId": "dmxapi-images-multipart-v1",
+  "resultCodecId": "dmxapi-images-result-v1",
+  "authStrategy": "bearer",
+  "limits": {
+    "supportsTextToImage": false,
+    "supportsImageEdit": true,
+    "supportsMask": false,
+    "supportsMultipleReferences": true,
+    "supportsReferenceStrength": false,
+    "maxReferenceCount": 4,
+    "maxReferenceBytes": 20971520,
+    "supportedInputFormats": ["image/png", "image/jpeg", "image/webp"],
+    "supportedOutputFormats": ["image/png"],
+    "supportedSizes": ["1024x1024", "1536x1024", "1024x1536"],
+    "supportsCancellation": false
+  },
+  "enabled": false
+}

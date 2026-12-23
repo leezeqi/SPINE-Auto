@@ -1,0 +1,83 @@
+{
+  "schema": "workflow-background-assets-1",
+  "model": {
+    "id": "isnet-general",
+    "sha256": "d1ca3535c21b53d08fa3b640e5949389f82e764f6376a0502d44982c35cae482",
+    "input": {
+      "name": "input",
+      "type": "float32",
+      "shape": [
+        1,
+        3,
+        1024,
+        1024
+      ],
+      "normalization": "RGB bilinear resize; (byte - 128) / 256; NCHW; source alpha excluded"
+    },
+    "output": {
+      "name": "output",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "interpretation": "retention probability clamp 0..1; bilinear resize; never includes source alpha"
+    }
+  },
+  "runtime": {
+    "name": "onnxruntime-web",
+    "version": "1.21.0",
+    "registry": "https://registry.npmjs.org",
+    "integrity": "sha512-adzOe+7uI7lKz6pQNbAsLMQd2Fq5Jhmoxd8LZjJr8m3KvbFyiYyRxRiC57/XXD+jb18voppjeGAjoZmskXG+7A==",
+    "executionProvider": "wasm",
+    "threads": 1
+  },
+  "absent": [
+    "isnet-anime",
+    "u2netp"
+  ],
+  "files": [
+    {
+      "path": "models/isnet-general-quant8.onnx",
+      "bytes": 44348940,
+      "sha256": "d1ca3535c21b53d08fa3b640e5949389f82e764f6376a0502d44982c35cae482",
+      "source": "assets/project/imgly-background-removal-js/bundle/models/isnet_quint8"
+    },
+    {
+      "path": "runtime/ort.wasm.min.mjs",
+      "bytes": 46517,
+      "sha256": "5118f6b62b123b74a7af80dccd6dc96d3651a39d02b37edfc0d9831982f1f898",
+      "source": "CODE/.toolchain/npm-workspace/node_modules/onnxruntime-web/dist/ort.wasm.min.mjs"
+    },
+    {
+      "path": "runtime/ort-wasm-simd-threaded.mjs",
+      "bytes": 26583,
+      "sha256": "e9ba2350c370278fc90108f1514fb9ce6a4051341ab977b5b0dca7eca9e78dfa",
+      "source": "CODE/.toolchain/npm-workspace/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs"
+    },
+    {
+      "path": "runtime/ort-wasm-simd-threaded.wasm",
+      "bytes": 12666427,
+      "sha256": "06b3f98e5aa2fffec1e3ac57a48bf1073828c6624e14d210750bc596c2e35d65",
+      "source": "CODE/.toolchain/npm-workspace/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm"
+    }
+  ],
+  "adoptedReference": [
+    {
+      "source": "assets/project/imgly-background-removal-js/packages/web/src/inference.ts",
+      "sha256": "7472d050bc7cb76ea664703d032ecb46bfa17395e72329504dd63b3c2fa97fd7",
+      "adopted": "Matched fixed1024 RGB input and probability output dimensions; independent SPINE worker adapter"
+    },
+    {
+      "source": "assets/project/imgly-background-removal-js/packages/web/src/utils.ts",
+      "sha256": "c3d73b2b08ceea1d87b2b55b390445e151624d84afce151d0b99c4e57903ad8c",
+      "adopted": "Matched default RGB mean128/std256 NCHW; own bilinear normalization"
+    },
+    {
+      "source": "assets/project/imgly-background-removal-js/packages/web/package.json",
+      "sha256": "a52044df816028e34ae6190e16829d7ec09681ab0397d00722f9d64ed91d4b51",
+      "adopted": "Exact declared ONNXRuntimeWeb1.21.0 compatibility"
+    }
+  ]
+}

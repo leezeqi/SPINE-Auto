@@ -1,0 +1,1315 @@
+// 自动生成，勿手改：由 scripts/reskin-compile-presets.mjs 根据 dist/template-assets 与模板 Profile 生成。
+import type { ReskinPreset } from './contracts.ts';
+
+export const RESKIN_PRESETS: Record<string, ReskinPreset> = {
+  "205张让": {
+    "templateVersion": "sha256-a317e13b2193bceee78a7f6bc97e284d54518d6697a93f7418b75ec38fd63554",
+    "profileLanes": {},
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "fuchen1",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 21,
+            "attachment": "fuchen1",
+            "kind": "mesh"
+          }
+        ]
+      }
+    }
+  },
+  "216火攻兵1": {
+    "templateVersion": "sha256-f34cc739c3229210397e0aa57012fa9dbbf515e4e8b5ee986cae180a45589c33",
+    "profileLanes": {
+      "daiji": "character",
+      "gong": "weapon",
+      "gongjian": "weapon",
+      "gongxia": "weapon",
+      "gongxian": "weapon",
+      "houjing": "character",
+      "jianjia1": "character",
+      "jianjia2": "character",
+      "shenti": "character",
+      "toujing1": "character",
+      "toujing2": "character",
+      "xiabai1": "character",
+      "xiabai11": "character",
+      "xiabai2": "character",
+      "xiabai2_z": "character",
+      "yaodai": "character",
+      "youdabi": "character",
+      "youdatui": "character",
+      "youjiao": "character",
+      "youshou": "character",
+      "youxiaobi": "character",
+      "youxiaotui": "character",
+      "zuodabi": "character",
+      "zuodatui": "character",
+      "zuojiao": "character",
+      "zuoshou": "character",
+      "zuoxiaobi": "character",
+      "zuoxiaotui": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": false,
+      "reason": "multi-part"
+    }
+  },
+  "217双刀兵": {
+    "templateVersion": "sha256-5add58eb4fb1491033445274e8ab51c19c450cb6cd323a4fa71d431be3c5fad7",
+    "profileLanes": {
+      "head": "character",
+      "jia1": "character",
+      "jia2": "character",
+      "jianjia1": "character",
+      "jianjia2": "character",
+      "jianjia3": "character",
+      "jiao1": "character",
+      "jiao2": "character",
+      "wuqi": "weapon",
+      "xiabai": "character",
+      "xiashen": "character",
+      "yaodai": "character",
+      "youdabi": "character",
+      "youjiao": "character",
+      "youshou": "character",
+      "youtui": "character",
+      "youxiaobi": "character",
+      "zuodabi": "character",
+      "zuojiao": "character",
+      "zuoshou": "character",
+      "zuotui": "character",
+      "zuoxiaobi": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "wuqi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 7,
+            "attachment": "wuqi",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 8,
+            "attachment": "wuqi",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 21,
+            "attachment": "wuqi",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 24,
+            "attachment": "wuqi",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "222短刀兵": {
+    "templateVersion": "sha256-63cc9b08d31ccf3705b2978178b17a96ff0d1ce7d437eb7cec893560b1fa3377",
+    "profileLanes": {
+      "00bu_01": "character",
+      "00c_34": "character",
+      "00z_121": "character",
+      "00z_14": "character",
+      "00z_171": "character",
+      "00z_291": "character",
+      "00z_31": "character",
+      "00z_34": "character",
+      "00z_35": "character",
+      "00z_38": "character",
+      "00z_39": "character",
+      "00z_40": "character",
+      "00z_41": "character",
+      "00z_43": "character",
+      "00z_7": "weapon",
+      "fa": "character",
+      "jianjia1": "character",
+      "jianjia2": "character",
+      "shou1": "character",
+      "shou11": "character",
+      "youdatui": "character",
+      "youshou": "character",
+      "zuodatui": "character",
+      "zuoshou": "character",
+      "zuoshou_c": "character",
+      "zuozhi1_c": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "00z_7",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 3,
+            "attachment": "00z_7",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 23,
+            "attachment": "00z_7",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 25,
+            "attachment": "00z_7",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "500魔神张飞": {
+    "templateVersion": "sha256-6a80d667186d6be00493dcfdd9a747971de881e44cd6d8fa451e9c94fcf5943b",
+    "profileLanes": {
+      "bihou1": "weapon",
+      "bihou2": "weapon",
+      "bm_dabi4": "character",
+      "bm_xiaoshoubi4": "weapon",
+      "houyi": "character",
+      "qianjing": "character",
+      "sc1_dangbu": "character",
+      "sc1_lian1": "character",
+      "sc1_yaodai": "character",
+      "sc1_yaodai11": "character",
+      "sc1_yaodai22": "character",
+      "sc1_ydabi": "character",
+      "sc1_ydatui": "character",
+      "sc1_yxiaotui": "character",
+      "sc1_zdatui": "character",
+      "sc1_zxiaobi": "weapon",
+      "sc1_zxiaotui": "character",
+      "sc2_shenti": "character",
+      "sc2_tou": "character",
+      "sc3_shenti": "character",
+      "tx2/fire0001": "effect",
+      "tx2/fire0002": "effect",
+      "tx2/fire0003": "effect",
+      "tx2/fire0004": "effect",
+      "tx2/fire0005": "effect",
+      "tx2/fire0006": "effect",
+      "tx2/fire20001": "effect",
+      "tx2/fire20002": "effect",
+      "tx2/fire20003": "effect",
+      "tx2/fire20004": "effect",
+      "tx2/fire20005": "effect",
+      "tx2/fire20006": "effect",
+      "tx2/fire20007": "effect",
+      "tx2/fire20008": "effect",
+      "tx2/fire20009": "effect",
+      "tx2/fire20010": "effect",
+      "tx2/fire20011": "effect",
+      "tx2/fire20012": "effect",
+      "tx2/fire20013": "effect",
+      "tx2/lizi0001": "effect",
+      "tx2/lizi0002": "effect",
+      "tx2/lizi0003": "effect",
+      "tx2/lizi0004": "effect",
+      "tx2/lizi0005": "effect",
+      "tx2/lizi0006": "effect",
+      "tx2/lizi0007": "effect",
+      "tx2/lizi0008": "effect",
+      "tx2/lizi0009": "effect",
+      "tx2/lizi0010": "effect",
+      "tx2/lizi0011": "effect",
+      "tx2/lizi0012": "effect",
+      "tx2/lizi0013": "effect",
+      "tx2/lizi0014": "effect",
+      "tx2/lizi0015": "effect",
+      "tx2/lizi0016": "effect",
+      "tx2/lizi0017": "effect",
+      "tx2/lizi0018": "effect",
+      "tx2/lizi0019": "effect",
+      "tx2/lizi0020": "effect",
+      "tx2/lizi0021": "effect",
+      "tx2/lizi0022": "effect",
+      "tx2/lizi0023": "effect",
+      "tx2/lizi0024": "effect",
+      "tx2/lizi0025": "effect",
+      "youjiao": "character",
+      "youjiao3": "character",
+      "z_datuijia1": "character",
+      "z_datuijia11": "character",
+      "z_datuijiay1": "character",
+      "z_datuijiay11": "character",
+      "z_fahou2": "character",
+      "z_sheng1": "character",
+      "z_sheng2": "character",
+      "z_xiongjia": "character",
+      "zuojiao": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": false,
+      "reason": "multi-part"
+    }
+  },
+  "501魔神诸葛亮": {
+    "templateVersion": "sha256-d1334ed085db046f89fd596e79310404f365ee16e80af9dfb42a79c7229c6819",
+    "profileLanes": {
+      "di1": "effect",
+      "di3": "effect",
+      "eff/bagua": "effect",
+      "eff/bagualight": "effect",
+      "eff/bei": "effect",
+      "eff/light": "effect",
+      "eff/lizi0001": "effect",
+      "eff/lizi0002": "effect",
+      "eff/lizi0003": "effect",
+      "eff/lizi0004": "effect",
+      "eff/lizi0005": "effect",
+      "eff/lizi0006": "effect",
+      "eff/lizi0007": "effect",
+      "eff/lizi0008": "effect",
+      "eff/lizi0009": "effect",
+      "eff/lizi0010": "effect",
+      "eff/lizi0011": "effect",
+      "eff/lizi0012": "effect",
+      "eff/lizi0013": "effect",
+      "eff/shandian0001": "effect",
+      "eff/shandian0002": "effect",
+      "eff/shandian0003": "effect",
+      "eff/shandian0004": "effect",
+      "eff/shandian0005": "effect",
+      "eff/shandian0006": "effect",
+      "sho": "character",
+      "texiao1": "effect",
+      "texiao2": "effect",
+      "youdatui": "character",
+      "youjiao": "character",
+      "yousho": "character",
+      "yousho1": "character",
+      "z_body": "character",
+      "z_dabi1": "character",
+      "z_dabi2": "character",
+      "z_dang1": "character",
+      "z_dang3": "character",
+      "z_houfa0": "character",
+      "z_jiao1": "character",
+      "z_jiao2": "character",
+      "z_kuzi": "character",
+      "z_lian": "character",
+      "z_lian4": "character",
+      "z_wuqi": "weapon",
+      "z_yaodai": "character",
+      "z_youpiao1": "character",
+      "z_youpiao2": "character",
+      "z_youshou": "character",
+      "z_youxiu21": "character",
+      "z_youxiu22": "character",
+      "z_zuiopiao1": "character",
+      "z_zuopiao2": "character",
+      "z_zuoshou": "character",
+      "z_zuoxiu11": "character",
+      "z_zuoxiu12": "character",
+      "zuodatui": "character",
+      "zuojiao": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "z_wuqi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 36,
+            "attachment": "z_wuqi",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 37,
+            "attachment": "z_wuqi",
+            "kind": "mesh"
+          }
+        ]
+      }
+    }
+  },
+  "505魔神马超": {
+    "templateVersion": "sha256-644b07abcd4126763d8c3b91555ce5276365e23c2f416e5571e9266b86ae0f6f",
+    "profileLanes": {
+      "binfa1": "character",
+      "binfa2": "character",
+      "bu_m": "character",
+      "daiji": "character",
+      "daizi_m": "character",
+      "dianbu": "character",
+      "doupeng1": "character",
+      "doupeng2": "character",
+      "eff/suishen/ti-huo0001": "effect",
+      "eff/suishen/ti-huo0002": "effect",
+      "eff/suishen/ti-huo0003": "effect",
+      "eff/suishen/ti-huo0004": "effect",
+      "eff/suishen/ti-huo0005": "effect",
+      "eff/suishen/ti-huo0006": "effect",
+      "eff/suishen/ti-huo0007": "effect",
+      "eff/suishen/ti-huo0008": "effect",
+      "eff/suishen/ti-huo0009": "effect",
+      "eff/suishen/ti-huo0010": "effect",
+      "eff/suishen/wei-light0001": "effect",
+      "eff/suishen/wei-light0002": "effect",
+      "eff/suishen/wei-light0003": "effect",
+      "eff/suishen/wei-light0004": "effect",
+      "eff/suishen/wei-light0005": "effect",
+      "eff/suishen/wei-light0006": "effect",
+      "eff/suishen/wei-light0007": "effect",
+      "eff/suishen/wei-light0008": "effect",
+      "eff/suishen/wei-light0009": "effect",
+      "eff/suishen/wei-light0010": "effect",
+      "eff/suishen/wei-light0011": "effect",
+      "eff/suishen/wei-light0012": "effect",
+      "eff/suishen/wei-light0013": "effect",
+      "eff/suishen/wei-light0014": "effect",
+      "eff/suishen/wei-light0015": "effect",
+      "eff/suishen/wei-light0016": "effect",
+      "eff/suishen/wei-light0017": "effect",
+      "eff/suishen/wei-light0018": "effect",
+      "eff/suishen/wei-light0019": "effect",
+      "eff/suishen/wei-light0020": "effect",
+      "eff/suishen/wei-light0021": "effect",
+      "eff/suishen/wei-light0022": "effect",
+      "eff/suishen/wei-light0023": "effect",
+      "eff/suishen/wei-light0024": "effect",
+      "eff/suishen/wuqi-light0001": "effect",
+      "eff/suishen/wuqi-light0002": "effect",
+      "eff/suishen/wuqi-light0003": "effect",
+      "eff/suishen/wuqi-light0004": "effect",
+      "eff/suishen/wuqi-light0005": "effect",
+      "eff/suishen/wuqi-light0006": "effect",
+      "eff/suishen/wuqi-light0007": "effect",
+      "eff/suishen/wuqi-light0008": "effect",
+      "eff/suishen/wuqi-light0009": "effect",
+      "eff/suishen/wuqi-light0010": "effect",
+      "eff/suishen/wuqi-light0011": "effect",
+      "eff/suishen/wuqi-light0012": "effect",
+      "eff/suishen/wuqi-yan0001": "effect",
+      "eff/suishen/wuqi-yan0002": "effect",
+      "eff/suishen/wuqi-yan0003": "effect",
+      "eff/suishen/wuqi-yan0004": "effect",
+      "eff/suishen/wuqi-yan0005": "effect",
+      "eff/suishen/wuqi-yan0006": "effect",
+      "eff/suishen/wuqi-yan0007": "effect",
+      "eff/suishen/wuqi-yan0008": "effect",
+      "eff/suishen/wuqi-yan0009": "effect",
+      "eff/suishen/wuqi-yan0010": "effect",
+      "eff/suishen/wuqi-yan0011": "effect",
+      "eff/suishen/wuqi-yan0012": "effect",
+      "eff/suishen/wuqi-yan0013": "effect",
+      "eff/suishen/wuqi-yan0014": "effect",
+      "gunzi": "weapon",
+      "houdaizi_m": "character",
+      "huzi1": "character",
+      "huzi2": "character",
+      "maan_m": "character",
+      "mao11_m": "character",
+      "mao1_m": "character",
+      "mao21_m": "character",
+      "mao2_m": "character",
+      "mao3_m": "character",
+      "mao41_m": "character",
+      "mao4_m": "character",
+      "mao5_m": "character",
+      "mao6_m": "character",
+      "mao7_m": "character",
+      "mashi1": "character",
+      "mashi11": "character",
+      "qunbai1": "character",
+      "qunbai3_c": "character",
+      "qunbai4": "character",
+      "sheng2_m": "character",
+      "sheng_m": "character",
+      "shenti": "character",
+      "shenti_m": "character",
+      "sui_m": "character",
+      "tou_long": "character",
+      "tou_m": "character",
+      "toufa1": "character",
+      "toufa2": "character",
+      "toufa3": "character",
+      "toujia1_m": "character",
+      "toujia2_m": "character",
+      "toujia3_m": "character",
+      "weiba1_m": "character",
+      "weiba2_m": "character",
+      "weiba_m": "character",
+      "xiongjia1_m": "character",
+      "xiongjia_m": "character",
+      "yaojia": "character",
+      "yaojia2": "character",
+      "youbi": "character",
+      "youdabi_m": "character",
+      "youdatui": "character",
+      "youdatui_m": "character",
+      "youjian": "character",
+      "youjiao": "character",
+      "youjiao_m": "character",
+      "youshou": "character",
+      "youshou_m": "character",
+      "youxiaobi": "character",
+      "youxiaotui": "character",
+      "zuobi": "character",
+      "zuodabi_m": "character",
+      "zuodatui_m": "character",
+      "zuojian": "character",
+      "zuojiao_m": "character",
+      "zuoshou": "character",
+      "zuoshou_m": "character",
+      "zuoxiaobi": "character",
+      "zuozhi1_c": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "gunzi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 3,
+            "attachment": "gunzi",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 7,
+            "attachment": "gunzi",
+            "kind": "mesh"
+          }
+        ]
+      }
+    }
+  },
+  "506魔神张角": {
+    "templateVersion": "sha256-6b4dc9b0d83e7f2419aff9c48697498405212bd5545c299594509e8b69496dc9",
+    "profileLanes": {
+      "00z_10": "character",
+      "00z_12": "character",
+      "00z_26": "character",
+      "00z_27": "character",
+      "00z_28": "character",
+      "00z_32": "character",
+      "00z_34": "character",
+      "00z_36": "character",
+      "00z_38": "character",
+      "00z_4": "weapon",
+      "00z_40": "character",
+      "00z_42": "character",
+      "00z_44": "character",
+      "00z_46": "character",
+      "00z_48": "character",
+      "00z_49": "character",
+      "00z_50": "character",
+      "00z_51": "character",
+      "00z_52": "character",
+      "00z_53": "character",
+      "00z_54": "character",
+      "00z_55": "character",
+      "00z_56": "character",
+      "00z_581": "character",
+      "00z_59": "character",
+      "00z_6": "character",
+      "00z_7": "character",
+      "bi": "character",
+      "bu_0": "character",
+      "sho1": "character",
+      "youjiao": "character",
+      "z_youshou1": "character",
+      "z_youshou2": "character",
+      "z_zuoshou": "character",
+      "zuojiao": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "00z_4",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 4,
+            "attachment": "00z_4",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 5,
+            "attachment": "00z_4",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "6013孙尚香": {
+    "templateVersion": "sha256-058aac7d45d7f440b7cce64748b7bd3ea0031c40b2ecca8bc11e819a5968782a",
+    "profileLanes": {
+      "bianzi": "character",
+      "bu1": "character",
+      "dai1": "character",
+      "dai2": "character",
+      "datui": "character",
+      "datuiaaa": "character",
+      "erdai": "character",
+      "gonga2": "weapon",
+      "jian": "weapon",
+      "lian": "character",
+      "liuhai1": "character",
+      "pidai": "character",
+      "pifenghou": "character",
+      "pifengqian": "character",
+      "shouzhang": "character",
+      "shouzhangaa": "character",
+      "toudai1": "character",
+      "toudai2": "character",
+      "toudai3": "character",
+      "tuijia": "character",
+      "tuijia3a3a": "character",
+      "xiabai": "character",
+      "xiabai1": "character",
+      "xiabi": "character",
+      "xiabizhedang": "character",
+      "xian": "weapon",
+      "xiukou": "character",
+      "yaodai1": "character",
+      "yaodai2": "character",
+      "yaodaiyou": "character",
+      "yaodaizuo": "character",
+      "yaofeng": "character",
+      "youjiao": "character",
+      "youshou": "character",
+      "zuojiao": "character",
+      "zuoshou_a": "character",
+      "zuoshoushangbia": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": false,
+      "reason": "multi-part"
+    }
+  },
+  "6014蔡文姬": {
+    "templateVersion": "sha256-e9009083ace3afc5decb84bdca4f16a7d0b7f8e2cad516ec866b5e545bad8c69",
+    "profileLanes": {
+      "dizi": "weapon",
+      "houyi": "character",
+      "jiao": "character",
+      "jiao1": "character",
+      "jiao2": "character",
+      "qunbaiy_a": "character",
+      "qunbaiz_a": "character",
+      "shenti_a": "character",
+      "tou": "character",
+      "yaoshi": "character",
+      "yaoshi1": "character",
+      "youbi_c": "character",
+      "youdatui_a": "character",
+      "youdatui_c": "character",
+      "youshou_a": "character",
+      "youwan_a": "character",
+      "youxiaotui_a": "character",
+      "zuobi_a": "character",
+      "zuoshou_a": "character",
+      "zuowan_a": "character",
+      "zuoxiaotui_a": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "dizi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 16,
+            "attachment": "dizi",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "6018董卓": {
+    "templateVersion": "sha256-53e1585037bf906108b929c80bad41ec640e7e1d41c3bcd7c29b10cc3f4e23f2",
+    "profileLanes": {
+      "a_xiuzidi": "character",
+      "b_doudangbu": "character",
+      "bm_shou9": "character",
+      "c_toutou": "character",
+      "dz3_shenti": "character",
+      "dz_huzi": "character",
+      "dz_liandao": "weapon",
+      "dz_mao": "character",
+      "dz_mao11": "character",
+      "dz_qianjianjia": "character",
+      "dz_qianjianjia_2": "character",
+      "dz_shenti2": "character",
+      "dz_shentixiabai": "character",
+      "dz_youdabi_2": "character",
+      "dz_youjiao": "character",
+      "dz_youshou": "character",
+      "dz_youshouzi": "character",
+      "dz_youtui": "character",
+      "dz_youxiaobi_3": "character",
+      "dz_zuodabi": "character",
+      "dz_zuodabi_2": "character",
+      "dz_zuojiao": "character",
+      "dz_zuojiao_2": "character",
+      "dz_zuoshou": "character",
+      "dz_zuotui": "character",
+      "dz_zuoxiaobi": "character",
+      "houdai": "character",
+      "houdai1": "character",
+      "mao1": "character",
+      "mao2": "character",
+      "mao3": "character",
+      "qiandai": "character",
+      "qiandai1": "character",
+      "youjiao": "character",
+      "youjiao1": "character",
+      "youyi": "character",
+      "youyi1": "character",
+      "yshou11": "character",
+      "z_zuoshou": "character",
+      "zuobi": "character",
+      "zuojiao": "character",
+      "zuojiao1": "character",
+      "zuoyi": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "dz_liandao",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 1,
+            "attachment": "dz_liandao",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 6,
+            "attachment": "dz_liandao",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 6,
+            "attachment": "dz_liandao2",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "6019甄姬": {
+    "templateVersion": "sha256-64e7087a00172210ab86246a7f0db6157e36b9c3b25a7cc737d20b0c4f56fff8",
+    "profileLanes": {
+      "00bu_0": "character",
+      "00z_10": "character",
+      "00z_13": "character",
+      "00z_14": "character",
+      "00z_17": "character",
+      "00z_23": "character",
+      "00z_24": "character",
+      "00z_25": "character",
+      "00z_26": "character",
+      "00z_28": "character",
+      "00z_29": "character",
+      "00z_30": "character",
+      "00z_31": "character",
+      "00z_34": "character",
+      "00z_35": "character",
+      "00z_36": "character",
+      "00z_37": "character",
+      "00z_44": "character",
+      "00z_45": "character",
+      "00z_46": "character",
+      "00z_48": "character",
+      "00z_49": "character",
+      "00z_50": "character",
+      "00z_6": "character",
+      "00z_9": "character",
+      "fazhang": "weapon",
+      "jiao": "character",
+      "youjiao": "character",
+      "zuojiao": "character",
+      "zuosho1": "character",
+      "zuosho2": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "fazhang",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 7,
+            "attachment": "fazhang",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 16,
+            "attachment": "fazhang",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "6020貂蝉": {
+    "templateVersion": "sha256-fa822bd97ee6f9dd80aa8432c0de4727db618f2634966ef17e3504870293df2a",
+    "profileLanes": {
+      "b_shenti": "character",
+      "b_xiabai_b": "character",
+      "b_yaodai": "character",
+      "b_youdabi": "character",
+      "b_youjiao": "character",
+      "b_youqun1": "character",
+      "b_youxiaobi": "character",
+      "b_youxiu3": "character",
+      "b_zuojiao": "character",
+      "b_zuopiaodai2": "character",
+      "b_zuoshou": "character",
+      "b_zuoxiaobi": "character",
+      "c_shenti": "character",
+      "c_yaodai": "character",
+      "c_youqun1": "character",
+      "c_youxiu3": "character",
+      "daiji": "character",
+      "houfa1_b": "character",
+      "sanbing": "weapon",
+      "sansha1": "character",
+      "sansha5": "character",
+      "shenti": "character",
+      "shou1": "character",
+      "shouzhang": "character",
+      "tou_b": "character",
+      "tou_c": "character",
+      "toufa1": "character",
+      "toufa2": "character",
+      "toufa4": "character",
+      "tuofa": "character",
+      "xiabai_b": "character",
+      "yaodai": "character",
+      "youdabi": "character",
+      "youdatui": "character",
+      "youjiao": "character",
+      "youqun1": "character",
+      "youshou": "character",
+      "youshou_a": "character",
+      "youxiaobi": "character",
+      "youxiaotui": "character",
+      "youxiu3": "character",
+      "zuodabi": "character",
+      "zuodatui": "character",
+      "zuojiao": "character",
+      "zuopiaodai2": "character",
+      "zuoshou": "character",
+      "zuoxiaobi": "character",
+      "zuoxiaotui": "character",
+      "zuozhi": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "sanbing",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 24,
+            "attachment": "sanbing",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 25,
+            "attachment": "sanbing",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 26,
+            "attachment": "sanbing",
+            "kind": "mesh"
+          }
+        ]
+      }
+    }
+  },
+  "6025关羽": {
+    "templateVersion": "sha256-ee913e8758c9b9583ab2196d95e861caa8208b533d72feaaf4aa463e7d15e066",
+    "profileLanes": {
+      "00bu_0": "character",
+      "00c_34": "character",
+      "00z_10": "character",
+      "00z_11": "character",
+      "00z_121": "character",
+      "00z_14": "character",
+      "00z_171": "character",
+      "00z_29": "character",
+      "00z_31": "character",
+      "00z_32": "character",
+      "00z_33": "character",
+      "00z_34": "character",
+      "00z_35": "character",
+      "00z_38": "character",
+      "00z_39": "character",
+      "00z_40": "character",
+      "00z_41": "character",
+      "00z_43": "character",
+      "00z_45": "character",
+      "00z_7": "weapon",
+      "biao1": "character",
+      "huzi1": "character",
+      "huzi2": "character",
+      "huzi3": "character",
+      "shou1": "character",
+      "tuoshi1": "character",
+      "tuoshi2": "character",
+      "youdatui": "character",
+      "youshou": "character",
+      "youshou1": "character",
+      "zuodatui": "character",
+      "zuoshou": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "00z_7",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 0,
+            "attachment": "00z_7",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 30,
+            "attachment": "00z_7",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "6028吕布": {
+    "templateVersion": "sha256-e9f6a8267fff9c8b22a737c7c2ba143b7f0017b633b5119ad9d9e1977a0d0f3c",
+    "profileLanes": {
+      "00bu001": "character",
+      "00bu002": "character",
+      "00bu003": "character",
+      "00bu005": "character",
+      "00bu006": "character",
+      "00bu007": "character",
+      "00bu008": "character",
+      "00bu009": "character",
+      "00bu011": "character",
+      "00bu012": "character",
+      "00bu013": "character",
+      "00bu015": "character",
+      "00bu016": "character",
+      "00bu018": "character",
+      "00bu019": "character",
+      "00bu019a": "character",
+      "00bu020": "character",
+      "00bu021": "character",
+      "00bu022": "character",
+      "00bu023": "character",
+      "00bu024": "character",
+      "00bu025": "character",
+      "00bu026": "character",
+      "00bu_01": "character",
+      "00c_34": "character",
+      "00ma_0": "character",
+      "00ma_1": "character",
+      "00ma_2": "character",
+      "00ma_4": "character",
+      "00ma_6": "character",
+      "00ma_7": "character",
+      "00ma_8": "character",
+      "00z_10": "character",
+      "00z_11": "character",
+      "00z_121": "character",
+      "00z_14": "character",
+      "00z_17": "character",
+      "00z_171": "character",
+      "00z_25": "character",
+      "00z_291": "character",
+      "00z_31": "character",
+      "00z_34": "character",
+      "00z_35": "character",
+      "00z_361": "character",
+      "00z_38": "character",
+      "00z_39": "character",
+      "00z_40": "character",
+      "00z_41": "character",
+      "00z_43": "character",
+      "00z_45": "character",
+      "00z_7": "weapon",
+      "chi1": "character",
+      "chi2": "character",
+      "daizi_m": "character",
+      "toushi": "character",
+      "youdatui": "character",
+      "youshou": "character",
+      "youshou_c": "character",
+      "zuodatui": "character",
+      "zuoshou": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "00z_7",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 0,
+            "attachment": "00z_7",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 63,
+            "attachment": "00z_7",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 65,
+            "attachment": "00z_7",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "主角1": {
+    "templateVersion": "sha256-00b17be7a2e2a9a21e4efb3c3c1f2ed00b19b3f5a507534f86cd7ea2eadf184b",
+    "profileLanes": {
+      "b_jiao_01": "character",
+      "b_jiao_02": "character",
+      "b_tou": "character",
+      "biao1": "character",
+      "biao2": "character",
+      "biao3": "character",
+      "c_jianjia_01": "character",
+      "c_shenti": "character",
+      "c_tunbu": "character",
+      "c_yaodai": "character",
+      "cemian": "character",
+      "ctm_an": "character",
+      "ctm_anbu": "character",
+      "ctm_bozi": "character",
+      "ctm_hqdatui": "character",
+      "ctm_hqti": "character",
+      "ctm_hqxiaotui": "character",
+      "ctm_jiangsheng1": "character",
+      "ctm_jiangsheng2": "character",
+      "ctm_mao1": "character",
+      "ctm_mao2": "character",
+      "ctm_mao3": "character",
+      "ctm_mao4": "character",
+      "ctm_mao5": "character",
+      "ctm_mao6": "character",
+      "ctm_qqdatui": "character",
+      "ctm_qqianti": "character",
+      "ctm_qqxiaotui2": "character",
+      "ctm_shenti": "character",
+      "ctm_tou": "character",
+      "ctm_wei": "character",
+      "dangjia": "character",
+      "houjia1": "character",
+      "houjia2": "character",
+      "nb2_qunbai": "character",
+      "nb3_shenti": "character",
+      "nb3_yaodai1": "character",
+      "tf1": "character",
+      "tf2": "character",
+      "tf3": "character",
+      "tou": "character",
+      "tx/tx_pg_dilie001": "effect",
+      "wuqi": "weapon",
+      "xiojia1": "character",
+      "xiojia11": "character",
+      "xiojia111": "character",
+      "xiojia2": "character",
+      "xiojia21": "character",
+      "z_datui_01": "character",
+      "z_datui_02": "character",
+      "z_jianjia_01": "character",
+      "z_jianjia_02": "character",
+      "z_jiao_01": "character",
+      "z_jiao_02": "character",
+      "z_shangbi_01": "character",
+      "z_shangbi_02": "character",
+      "z_shenti": "character",
+      "z_shou": "character",
+      "z_shou_01": "character",
+      "z_xiabai_01": "character",
+      "z_xiabai_02": "character",
+      "z_xiaobi_01": "character",
+      "z_xiaobi_02": "character",
+      "z_xiaotui_01": "character",
+      "z_xiaotui_02": "character",
+      "z_yaodai": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "wuqi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 30,
+            "attachment": "wuqi",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 31,
+            "attachment": "wuqi",
+            "kind": "region"
+          },
+          {
+            "skin": 0,
+            "slot": 55,
+            "attachment": "wuqi",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  },
+  "主角2": {
+    "templateVersion": "sha256-7c30c36c88b05af397eb2bb20c20eada1542f2b4c5eb54b65d8c8b40cb4b9bc3",
+    "profileLanes": {
+      "aa1": "character",
+      "aa2": "character",
+      "b_jiao_01": "character",
+      "b_jiao_02": "character",
+      "b_tou": "character",
+      "biao1": "character",
+      "biao2": "character",
+      "biao3": "character",
+      "biao4": "character",
+      "c_jianjia_01": "character",
+      "c_shenti": "character",
+      "c_yaodai": "character",
+      "cemian": "character",
+      "ctm_an": "character",
+      "ctm_anbu": "character",
+      "ctm_anwei": "character",
+      "ctm_bozi": "character",
+      "ctm_erduo": "character",
+      "ctm_hqdatui": "character",
+      "ctm_hqti": "character",
+      "ctm_hqxiaotui": "character",
+      "ctm_hxdatui": "character",
+      "ctm_hxti": "character",
+      "ctm_hxxiaotui": "character",
+      "ctm_jiangsheng1": "character",
+      "ctm_jiangsheng2": "character",
+      "ctm_qqdatui": "character",
+      "ctm_qqianti": "character",
+      "ctm_qqxiaotui": "character",
+      "ctm_qxdatui": "character",
+      "ctm_qxti": "character",
+      "ctm_qxxiaotui": "character",
+      "ctm_qxxiaotui2": "character",
+      "ctm_shenti": "character",
+      "ctm_tou": "character",
+      "ctm_toushi": "character",
+      "ctm_wei": "character",
+      "ctm_xiong": "character",
+      "ctm_xiongjia": "character",
+      "ctm_zmao": "character",
+      "dangjia": "character",
+      "dangjia11": "character",
+      "houjia1": "character",
+      "nb2_qunbai": "character",
+      "nb3_shenti": "character",
+      "nb3_yaodai1": "character",
+      "qianshi": "character",
+      "qianshi1": "character",
+      "tf1": "character",
+      "tf10": "character",
+      "tf11": "character",
+      "tf2": "character",
+      "tf3": "character",
+      "tf4": "character",
+      "tf5": "character",
+      "tf6": "character",
+      "tf7": "character",
+      "tf8": "character",
+      "tf9": "character",
+      "tou": "character",
+      "tx/tx_pg_dilie001": "effect",
+      "wuqi": "weapon",
+      "xiojia1": "character",
+      "xiojia11": "character",
+      "xiojia2": "character",
+      "xiojia21": "character",
+      "z_datui_01": "character",
+      "z_datui_02": "character",
+      "z_jianjia_01": "character",
+      "z_jianjia_02": "character",
+      "z_jiao_01": "character",
+      "z_jiao_02": "character",
+      "z_shangbi_01": "character",
+      "z_shangbi_02": "character",
+      "z_shenti": "character",
+      "z_shou": "character",
+      "z_shou11": "character",
+      "z_shou_01": "character",
+      "z_shou_011": "character",
+      "z_xiabai_01": "character",
+      "z_xiabai_02": "character",
+      "z_xiaobi_01": "character",
+      "z_xiaobi_011": "character",
+      "z_xiaobi_02": "character",
+      "z_xiaobi_021": "character",
+      "z_xiaotui_01": "character",
+      "z_xiaotui_011": "character",
+      "z_xiaotui_02": "character",
+      "z_xiaotui_021": "character",
+      "z_yaodai": "character",
+      "z_yaopiaodai1": "character",
+      "z_yaopiaodai2": "character"
+    },
+    "selfCheck": {
+      "ok": true,
+      "maxAlphaDelta": 0,
+      "maxRgbDelta": 0,
+      "failedRegions": []
+    },
+    "weapon": {
+      "ok": true,
+      "target": {
+        "regionName": "wuqi",
+        "uses": [
+          {
+            "skin": 0,
+            "slot": 28,
+            "attachment": "wuqi",
+            "kind": "mesh"
+          },
+          {
+            "skin": 0,
+            "slot": 67,
+            "attachment": "wuqi",
+            "kind": "region"
+          }
+        ]
+      }
+    }
+  }
+};
