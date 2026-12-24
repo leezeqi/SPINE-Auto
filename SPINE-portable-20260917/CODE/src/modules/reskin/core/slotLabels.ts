@@ -14,6 +14,8 @@ export const LABEL_GAP_PX = 6;
 /** Minimal 5×7 bitmap font (5 columns per row, MSB = left pixel). */
 const FONT_5X7: Record<string, string[]> = {
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+  '(': ['00010', '00100', '01000', '01000', '01000', '00100', '00010'],
+  ')': ['01000', '00100', '00010', '00010', '00010', '00100', '01000'],
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
@@ -54,8 +56,12 @@ const FONT_5X7: Record<string, string[]> = {
   Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
 };
 
-/** Known misnamed parts on shipped templates (verified against part pictures & bodyParts.ts). */
+/** Known misnamed or opaque-indexed parts on shipped templates (verified against `.skel` slot topology & part pictures). */
 const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
+  '205张让': {
+    fa2: 'EARRING 1',
+    fa21: 'EARRING 2',
+  },
   '217双刀兵': {
     head: 'HEAD',
     wuqi: 'WEAPON',
@@ -80,13 +86,164 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     jia1: 'ARMOR 1',
     jia2: 'ARMOR 2',
   },
+  '222短刀兵': {
+    '00bu_01': 'HEAD',
+    '00c_34': 'L UP-ARM',
+    '00z_121': 'R FOREARM',
+    '00z_14': 'R UP-ARM',
+    '00z_171': 'L FOREARM',
+    '00z_291': 'HIP GUARD',
+    '00z_31': 'FRONT HEM',
+    '00z_34': 'L SKIRT',
+    '00z_35': 'R SKIRT',
+    '00z_38': 'R SHIN',
+    '00z_39': 'R FOOT',
+    '00z_40': 'L SHIN',
+    '00z_41': 'L FOOT',
+    '00z_43': 'TORSO',
+    '00z_7': 'WEAPON',
+  },
+  '500魔神张飞': {
+    sc1_dangbu: 'FRONT HEM',
+  },
   '501魔神诸葛亮': {
     z_jiao1: 'L LEG',
     z_jiao2: 'R LEG',
+    z_zuiopiao1: 'L RIBBON',
+  },
+  '506魔神张角': {
+    bu_0: 'HEAD',
+    '00z_4': 'WEAPON',
+    '00z_6': 'ORNAMENT',
+    '00z_7': 'RIBBON',
+    '00z_10': 'L SKIRT',
+    '00z_12': 'R SKIRT',
+    '00z_26': 'BELT',
+    '00z_27': 'R SKIRT',
+    '00z_28': 'L SKIRT',
+    '00z_32': 'FRONT HEM',
+    '00z_34': 'L UP-ARM',
+    '00z_36': 'L SLEEVE',
+    '00z_38': 'L SLEEVE',
+    '00z_40': 'TORSO',
+    '00z_42': 'R UP-ARM',
+    '00z_44': 'R SLEEVE',
+    '00z_46': 'R SLEEVE',
+    '00z_48': 'R SKIRT',
+    '00z_49': 'L SKIRT',
+    '00z_50': 'L SHIN',
+    '00z_51': 'L SHIN',
+    '00z_52': 'R SHIN',
+    '00z_53': 'R SHIN',
+    '00z_54': 'L SKIRT',
+    '00z_55': 'R SKIRT',
+    '00z_56': 'BACK HAIR',
+    '00z_581': 'ORNAMENT 1',
+    '00z_59': 'ORNAMENT 2',
+  },
+  '6013孙尚香': {
+    bu1: 'SKIRT',
+    xiabizhedang: 'HAND',
   },
   '6018董卓': {
     dz_youjiao: 'R LEG',
     dz_zuojiao: 'L LEG',
+    dz_mao: 'HELMET',
+    dz_mao11: 'ALT HELMET',
+  },
+  '6019甄姬': {
+    '00bu_0': 'HEAD',
+    '00z_6': 'R EARRING',
+    '00z_9': 'HAIR',
+    '00z_10': 'HAIR',
+    '00z_13': 'BACK HAIR',
+    '00z_14': 'HAIR',
+    '00z_17': 'L EARRING',
+    '00z_23': 'R SLEEVE',
+    '00z_24': 'R HAND',
+    '00z_25': 'R SLEEVE',
+    '00z_26': 'R UP-ARM',
+    '00z_28': 'R SLEEVE',
+    '00z_29': 'R SLEEVE',
+    '00z_30': 'TORSO',
+    '00z_31': 'TORSO',
+    '00z_34': 'R SHIN',
+    '00z_35': 'R THIGH',
+    '00z_36': 'L THIGH',
+    '00z_37': 'L SHIN',
+    '00z_44': 'L HAND',
+    '00z_45': 'L SLEEVE',
+    '00z_46': 'L UP-ARM',
+    '00z_48': 'CAPE',
+    '00z_49': 'L RIBBON',
+    '00z_50': 'BACK HAIR',
+  },
+  '6025关羽': {
+    '00bu_0': 'HEAD',
+    '00c_34': 'L UP-ARM',
+    '00z_10': 'R SHLDR',
+    '00z_11': 'CAPE',
+    '00z_121': 'R FOREARM',
+    '00z_14': 'R UP-ARM',
+    '00z_171': 'L FOREARM',
+    '00z_29': 'HIP GUARD',
+    '00z_31': 'FRONT HEM',
+    '00z_32': 'L SKIRT',
+    '00z_33': 'R SKIRT',
+    '00z_34': 'SKIRT',
+    '00z_35': 'R SKIRT',
+    '00z_38': 'R SHIN',
+    '00z_39': 'R FOOT',
+    '00z_40': 'L SHIN',
+    '00z_41': 'L FOOT',
+    '00z_43': 'TORSO',
+    '00z_45': 'CAPE',
+    tuoshi1: 'HELMET 1',
+    tuoshi2: 'HELMET 2',
+  },
+  '6028吕布': {
+    '00bu_01': 'HEAD',
+    '00c_34': 'L UP-ARM',
+    '00z_10': 'R SHLDR',
+    '00z_11': 'CAPE',
+    '00z_121': 'R FOREARM',
+    '00z_14': 'R UP-ARM',
+    '00z_17': 'L FOREARM',
+    '00z_171': 'L FOREARM',
+    '00z_25': 'L SHLDR',
+    '00z_291': 'HIP GUARD',
+    '00z_31': 'FRONT HEM',
+    '00z_34': 'L SKIRT',
+    '00z_35': 'R SKIRT',
+    '00z_361': 'CAPE',
+    '00z_38': 'R SHIN',
+    '00z_39': 'R FOOT',
+    '00z_40': 'L SHIN',
+    '00z_41': 'L FOOT',
+    '00z_43': 'TORSO',
+    '00z_45': 'CAPE',
+  },
+  '主角1': {
+    tf1: 'HAIR 1',
+    tf2: 'HAIR 2',
+    tf3: 'HAIR 3',
+  },
+  '主角2': {
+    aa1: 'L EARRING',
+    aa2: 'R EARRING',
+    qianshi: 'ORNAMENT',
+    qianshi1: 'ALT ORNAMENT',
+    tf1: 'HAIR 1',
+    tf2: 'HAIR 2',
+    tf3: 'HAIR 3',
+    tf4: 'HAIR 4',
+    tf5: 'HAIR 5',
+    tf6: 'HAIR 6',
+    tf7: 'HAIR 7',
+    tf8: 'HAIR 8',
+    tf9: 'HAIR 9',
+    tf10: 'HAIR 10',
+    tf11: 'HAIR 11',
   },
 };
 
@@ -126,15 +283,19 @@ export function sanitizeSlotLabel(text: string): string {
 const sanitizeLabel = sanitizeSlotLabel;
 
 function sidePrefix(lower: string): string {
-  if (/(?:^|[_/])(?:zuo|left|z)(?=[_a-z0-9]|$)/u.test(lower) && !/(?:^|[_/])z_(?:lian|youshou)/u.test(lower)) {
-    if (lower.includes('you') || lower.includes('right')) return 'R ';
-    if (lower.includes('zuo') || lower.includes('left')) return 'L ';
-    if (/^z_/u.test(lower) && !/^z_zuo/u.test(lower)) return '';
-    return 'L ';
+  const clean = lower.replace(/^(?:00[a-z]?|11z|sc\d+|dz\d*|nb\d+|zhen|bm|a|b|bk|back|bei|c|alt|s|z_z|z|ce)_+/u, '');
+  const youRe = /(?:^|[_/\d-])(?:you|right)(?=[_a-z0-9]|$)|(?:you|yuoyi|right)(?:dabi|shangbi|xiaobi|qianbi|xiabi|shou|sho|zhi|wan|huwan|bi|bijia|gebo|datui|xiaotui|xiaoyui|tui|ku|jiao|xie|jian|jia|pijia|xiu|xiuzi|yixiu|yi|qun|xiabai|yibai|piaodai|dai|bu|fa|erfa|erhuan|bing|zheng)/u;
+  const zuoRe = /(?:^|[_/\d-])(?:zuo|zou|left)(?=[_a-z0-9]|$)|(?:zuo|zou|left)(?:dabi|shangbi|xiaobi|qianbi|xiabi|shou|sho|shuo|zhi|wan|huwan|bi|bijia|gebo|datui|xiaotui|xia0tui|tui|ku|jiao|xie|jian|jia|pijia|xiu|xiuzi|yixiu|yi|qun|xiabai|xiaba|yibai|daba|piaodai|dai|bu|fa|erfa|erhuan|bing|zheng)/u;
+  for (const s of [clean, lower]) {
+    const mYou = youRe.exec(s);
+    const mZuo = zuoRe.exec(s);
+    if (mYou && (!mZuo || mYou.index <= mZuo.index)) return 'R ';
+    if (mZuo && (!mYou || mZuo.index < mYou.index)) return 'L ';
   }
-  if (/(?:^|[_/])(?:you|right)(?=[_a-z0-9]|$)/u.test(lower)) return 'R ';
-  if (/^y(?:shou|sho|jiao|tui|bi|dabi|xiaobi)/u.test(lower)) return 'R ';
-  if (/^z(?:shou|sho|jiao|tui|bi|dabi|xiaobi)/u.test(lower)) return 'L ';
+  if (/^y(?:shou|sho|zhi|wan|huwan|shangbi|jiao|qun|tui|bi|dabi|xiaobi|datui|xiaotui|xiu|jian|bing)/u.test(clean)) return 'R ';
+  if (/^z(?:shou|sho|zhi|wan|huwan|shangbi|jiao|qun|tui|bi|dabi|xiaobi|datui|xiaotui|xiu|jian|bing)/u.test(clean)) return 'L ';
+  if (/(?:_r|(?:db|xb|dt|xt|shou|erhuan|toulh|xiuzi|zhua)y)\d*$/u.test(clean)) return 'R ';
+  if (/(?:_l|(?:db|xb|dt|xt|shou|erhuan|toulh|xiuzi|zhua)z)\d*$/u.test(clean)) return 'L ';
   return '';
 }
 
@@ -144,43 +305,64 @@ function trailingNum(lower: string): string {
 }
 
 function guessByName(lower: string): string | null {
-  const switchPrefix = /^(?:b|back|hou)_/u.test(lower)
+  const switchPrefix = /^(?:b|bk|back|bei)_/u.test(lower)
     ? 'BK '
     : /^(?:c|alt)_/u.test(lower)
       ? 'ALT '
       : '';
-  const stripped = lower.replace(/^(?:b|c|back|hou|alt)_/u, '');
+  const stripped = lower
+    .replace(/^(?:b|bk|c|back|bei|alt)_+/u, '')
+    .replace(/^(?:00[a-z]?|11z|sc\d+|dz\d*|nb\d+|zhen|bm|a|s|z_z|z|ce)_+/u, '')
+    .replace(/^xq(?=(?:lian|shenti|shangbi|xiaobi|you|zuo))/u, '')
+    .replace(/_+[abzc]$/u, '');
   const side = sidePrefix(stripped) || sidePrefix(lower);
   const num = trailingNum(stripped);
   const withSwitch = (core: string): string => (switchPrefix && !core.startsWith('BK ') && !core.startsWith('ALT ') ? `${switchPrefix}${core}` : core);
-  if (/kulou|skull|gujia|baigu/u.test(stripped)) return withSwitch(`ORNAMENT${num}`);
-  if (/toukui|helmet|maozi/u.test(stripped)) return withSwitch('HELMET');
-  if (/maomao|lingzi|weijin|collar/u.test(stripped)) return withSwitch('COLLAR');
+  if (/kulou|skull|gujia|baigu|yaozhui|yaoshi|zhuizi|qianshi|kuabao/u.test(stripped)) return withSwitch(`ORNAMENT${num}`);
+  if (/toukui|helmet|maozi|guan\d*$|toushi|tuoshi|tou_long|longtou|^chi\d*$/u.test(stripped)) return withSwitch('HELMET');
+  if (/maomao|maoling|houmao|^mao\d*$|lingzi|yijing|qianjing|weijin|houjing|toujing|collar/u.test(stripped)) return withSwitch('COLLAR');
   if (/sanjiaoku|neiku|briefs/u.test(stripped)) return withSwitch('WAIST');
-  if (/xiaobi|qianbi|forearm/u.test(stripped)) return withSwitch(`${side}FOREARM`);
-  if (/dabi|shangbi|uparm|upperarm/u.test(stripped)) return withSwitch(`${side}UP-ARM`);
-  if (/shouzhang|shou\d*|sho\d*|hand/u.test(stripped) && !/jian|jia/u.test(stripped)) return withSwitch(`${side}HAND`);
-  if (/(?:^|[_/\d-])(?:left|right|zuo|you|l|r|qian|hou|bk|fr)?jian(?:jia\d*|bang\d*|\d*)$|hujian|shoulder|pauldron/u.test(stripped)) return withSwitch(`${side}SHLDR${num}`);
-  if (/wuqi|(?<![a-z])jian(?![a-z])|dao(?![a-z])|qiang|gong|fu(?![a-z])|(?:^|[_/])zhang\d*(?:$|_)|(?:^|[_/])shan\d*(?:$|_)|fuchen|sanbing|weapon|sword|blade|spear|bow|fan|staff/u.test(stripped) && !/jianjia|yaodai|jia\d/u.test(stripped)) return 'WEAPON';
-  if (/datui|thigh/u.test(stripped)) return withSwitch(`${side}THIGH`);
-  if (/xiaotui|shin|calf/u.test(stripped)) return withSwitch(`${side}SHIN`);
-  if (/tui|leg/u.test(stripped)) return withSwitch(`${side}LEG`);
+  if (/xiaobi|qianbi|xiabi|xiaozuobi|xiaoyoubi|(?:zuo|zou|you)wan\d*$|huwan|shoubi|shoubijia|bijia|(?:^|[_])xb[zy]?\d*$|forearm/u.test(stripped)) return withSwitch(`${side}FOREARM`);
+  if (/dabi|shangbi|dazuobi|dayoubi|zoushangbi|gebo|(?:^|[_])(?:zuo|zou|you)bi\d*$|^bi\d*$|(?:^|[_])db[zy]?\d*$|uparm|upperarm/u.test(stripped)) return withSwitch(`${side}UP-ARM`);
+  if (/(?:shouzhang|shoukuijia|zuoshuo|zoushou|bushou|(?<!qun)(?:zuo|zou|you)?zhi\d*$|shou\d*|sho\d*|hand)/u.test(stripped) && (!/jian|jia/u.test(stripped) || /shoukuijia/u.test(stripped))) return withSwitch(`${side}HAND`);
+  if (/(?:^|[_/\d-])(?:left|right|zuo|zou|you|l|r|qian|hou|bk|fr|z|y)?jian(?:jia\d*|bang\d*|mao\d*|qian\d*|\d*)$|hujian|shoulder|pauldron/u.test(stripped)) return withSwitch(`${side}SHLDR${num}`);
+  if (/wuqi|wuqibing|wq\d*$|(?<![a-z])jian(?![a-z])|jiandao|dao(?![a-z])|qiang|gong|fu(?![a-z])|(?:^|[_/])zhang\d*(?:$|_)|(?:^|[_/])shan(?:zi)?\d*(?:$|_)|fuchen|fazhang|dizi|jiubei|tieqiu|tielian|sanbing|weapon|sword|blade|spear|bow|fan|staff/u.test(stripped) && !/jianjia|yaodai|yaidai|jia\d/u.test(stripped)) return 'WEAPON';
+  if (/datui|liaodatui|(?:^|[_])dt[zy]?\d*$|thigh/u.test(stripped)) return withSwitch(`${side}THIGH`);
+  if (/xiaotui|xia0tui|xiaoyui|(?:^|[_])(?:zuo|you)ku\d*$|(?:^|[_])xt[zy]?\d*$|shin|calf/u.test(stripped)) return withSwitch(`${side}SHIN`);
+  if (/(?:^|[_/])(?:zuo|zou|you|z|y|l|r)?tui\d*$|leg/u.test(stripped) && !/tuijia/u.test(stripped)) return withSwitch(`${side}LEG`);
   if (/xie|boot|shoe/u.test(stripped)) return withSwitch(`${side}BOOT`);
-  if (/(?<!sanjiao)jiao|foot/u.test(stripped)) return withSwitch(`${side}FOOT`);
-  if (/xiabai|qunbai|qun|skirt|hem/u.test(stripped)) return withSwitch('SKIRT');
-  if (/yaodai|yao|belt|sash/u.test(stripped)) return withSwitch('BELT');
-  if (/pifeng|cape|cloak|pibai/u.test(stripped)) return withSwitch('CAPE');
-  if (/houfa|fahou|tuofa/u.test(stripped)) return withSwitch(`BACK HAIR${num}`);
+  if (/(?<!sanjiao)jiao|zoujiao|hqti|hxti|qqianti|foot/u.test(stripped)) return withSwitch(`${side}FOOT`);
+  if (/yaojia|xiajia|houjia|youpijia|zuopijia|pijia|dangjia/u.test(stripped)) return withSwitch(`${side}HIP GUARD`);
+  if (/^(?:dang|dangbu|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|xiabai_zhong)\d*$/u.test(stripped)) return withSwitch('FRONT HEM');
+  if (/xiabai|xiaba|yibai|daba|qunbai|qunzi|qunhou|qunzhi|qun|tunbu|^tun\d*$|^kua\d*$|houyi|youyi|zuoyi|dianbu|youbu|zuobu|skirt|hem/u.test(stripped)) return withSwitch(`${side}SKIRT`);
+  if (/yaodai|yaidai|yaofeng|yaobu|pidai|^yao\d*$|belt/u.test(stripped)) return withSwitch('BELT');
+  if (/pifeng|doupeng|cape|cloak|pibai|chibang|wing/u.test(stripped)) return withSwitch('CAPE');
+  if (/houfa|fahou|tuofa|fawei|bianzi|mawei/u.test(stripped)) return withSwitch(`BACK HAIR${num}`);
   if (/sansha\d*$/u.test(stripped)) return withSwitch(`HAIR VEIL${num}`);
-  if (/toufa|fa\d|hair|mawei|bianzi/u.test(stripped)) return withSwitch(`HAIR${num}`);
-  if (/erdai|erhuan|earring/u.test(stripped)) return withSwitch('EARRING');
+  if (/toufa|binfa|toufadi|fasheng|toulh|erfa|yumao|liuhai|tf\d+|fa\d*|hair/u.test(stripped)) return withSwitch(`HAIR${num}`);
+  if (/erdai|erhuan|touerhuan|erzhui|ershi|earring/u.test(stripped)) return withSwitch(`${side}EARRING`);
   if (/huzi|beard/u.test(stripped)) return withSwitch('BEARD');
-  if (/xiuzi|xiu|sleeve/u.test(stripped)) return withSwitch(`${side}SLEEVE`);
-  if (/shenti|qugan|xiong|shen|yifu|torso|chest|body|robe|coat/u.test(stripped)) return withSwitch('TORSO');
-  if (/(?:^|[_/])(?:kuzi|pants)\d*$/u.test(stripped)) return withSwitch('PANTS');
-  if (/piaodai|shidai|ribbon|daiji/u.test(stripped)) return withSwitch('RIBBON');
-  if (/jia\d*|armor|armour/u.test(stripped)) return withSwitch(`ARMOR${num}`);
-  if (/biao\d*/u.test(stripped)) return withSwitch(`FACE${num}`);
+  if (/xiuzi|yixiu|xiu|sleeve/u.test(stripped)) return withSwitch(`${side}SLEEVE`);
+  if (/xiongjia|xiojia/u.test(stripped)) return withSwitch('ARMOR');
+  if (/shenti|shengti|shangsheng|shangshen|xiashen|shangyi|gaiyi|houyifu|shenzi|(?:^|[_])st\d*$|qugan|xiong|shen|yifu|torso|chest|body|robe|coat/u.test(stripped)) return withSwitch('TORSO');
+  if (/(?:^|[_/])(?:kuzi|kuz|kuy|pants)\d*$/u.test(stripped)) return withSwitch('PANTS');
+  if (/piaodai|zhopiaodai|zuiopiao|zuopiao|youpiao|shidai|yidai|houdai|qiandai|toudai|daizi|diaosheng|^dai\d*$|weiba|ribbon|sash/u.test(stripped)) return withSwitch(`${side}RIBBON`);
+  if (/tuijia|hujia|jia\d*|armor|armour/u.test(stripped)) return withSwitch(`${side}ARMOR${num}`);
+  if (/^(?:biao|lian)\d*$/u.test(stripped)) return withSwitch(`FACE${num}`);
+  return null;
+}
+
+function guessFromPartSlotNames(rules: TemplateRules, regionName: string): string | null {
+  if (typeof rules === 'string') return null;
+  const runtimeSets = (rules as Partial<StaticTemplate>).runtimeSets;
+  const part = runtimeSets?.[0]?.parts?.find((p) => p.regionName === regionName);
+  if (!part?.attachmentUses?.length) return null;
+  for (const use of part.attachmentUses) {
+    if (!use.slotName) continue;
+    const slotBase = (use.slotName.split('/').at(-1) ?? use.slotName).toLowerCase();
+    const guessed = guessByName(slotBase);
+    if (guessed) return guessed;
+  }
   return null;
 }
 
@@ -216,7 +398,7 @@ export function slotLabelOf(rules: TemplateRules, regionName: string, lane: 'cha
     if (/^(?:c|alt)_|_c$/u.test(lower)) return 'ALT HEAD 2';
     return 'HEAD';
   }
-  const named = guessByName(lower);
+  const named = guessByName(lower) ?? guessFromPartSlotNames(rules, regionName);
   if (named) return sanitizeLabel(named);
   if (hint) return sanitizeLabel(guessByPosition(hint));
   return sanitizeLabel(base) || 'PART';
@@ -244,8 +426,9 @@ export function auditTemplateParts(
     const base = regionName.split('/').at(-1) ?? regionName;
     const lower = base.toLowerCase();
     const override = TEMPLATE_LABEL_OVERRIDES[templateId]?.[regionName];
-    const named = kind === 'head' ? 'HEAD' : guessByName(lower);
-    const currentLabel = explicit || sanitizeSlotLabel(override ?? named ?? guessByPosition(hint));
+    const rigLabel = template.custom?.rigProfile?.partRoles?.[regionName]?.label;
+    const named = kind === 'head' ? 'HEAD' : (guessByName(lower) ?? guessFromPartSlotNames(template, regionName));
+    const currentLabel = explicit || sanitizeSlotLabel(rigLabel ?? override ?? named ?? guessByPosition(hint));
     const side = sidePrefix(lower);
     const horiz = hint.nx < -0.14 ? 'L ' : hint.nx > 0.14 ? 'R ' : '';
     const sideOrHoriz = side || horiz;
@@ -293,7 +476,8 @@ export function auditTemplateParts(
       continue;
     }
     if (!named && !override && !explicit) {
-      issues.push({ regionName, currentLabel, suggestedLabel: sanitizeSlotLabel(guessByPosition(hint)), reason: '命名看不出部位，已按待机位置预填，请核对', severity: 'info' });
+      const suggested = sanitizeSlotLabel(rigLabel ?? guessByPosition(hint));
+      issues.push({ regionName, currentLabel, suggestedLabel: suggested, reason: '命名看不出部位，已按骨骼拓扑与待机位置预填，请核对', severity: 'info' });
       continue;
     }
     if (!explicit && ((/^L /u.test(currentLabel) && hint.nx > 0.2) || (/^R /u.test(currentLabel) && hint.nx < -0.2))) {
@@ -309,30 +493,55 @@ const EXPLICIT_CLOTH_LABEL = /\b(?:SKIRT|HEM|CAPE|RIBBON|SASH|SLEEVE|PANTS)\b/u;
 
 const SIDE_PREFIX_RE = /^(?:L|R|CTR)\s+/u;
 
-function labelWithPrefix(base: string, prefix: string): string {
+function compactLabelWords(text: string): string {
+  return text
+    .replace(/\bHIP GUARD\b/gu, 'HIP-GD')
+    .replace(/\bFRONT HEM\b/gu, 'FR-HEM')
+    .replace(/\bBACK HAIR\b/gu, 'BK-HR')
+    .replace(/\bHAIR VEIL\b/gu, 'VEIL')
+    .replace(/\bHEAD\/TOP\b/gu, 'HEAD')
+    .replace(/\bSASH\/HEM\b/gu, 'SASH')
+    .replace(/\bWAIST\/HEM\b/gu, 'WAIST')
+    .replace(/\bSKIRT\/LEG\b/gu, 'SKRT')
+    .replace(/\bSKIRT\b/gu, 'SKRT')
+    .replace(/\bHIP\/HEM\b/gu, 'HIP-GD')
+    .replace(/\bLEG\/HEM\b/gu, 'LEG')
+    .replace(/\bARM\/ARMOR\b/gu, 'ARMOR')
+    .replace(/\bARM\/SHLDR\b/gu, 'SHLDR')
+    .replace(/\bSHOULDER\b/gu, 'SHLDR')
+    .replace(/\bFOREARM\b/gu, 'F-ARM')
+    .replace(/\bORNAMENT\b/gu, 'ORNMNT')
+    .replace(/\bEARRING\b/gu, 'EAR');
+}
+
+export function labelWithPrefix(base: string, prefix: string): string {
   const cleanPrefix = cleanLabelRaw(prefix);
   const cleanBase = cleanLabelRaw(base);
-  if (!cleanPrefix) return cleanBase.slice(0, 12);
+  if (!cleanPrefix) return cleanBase.length <= 12 ? cleanBase : compactLabelWords(cleanBase).slice(0, 12);
   const direct = `${cleanPrefix} ${cleanBase}`;
   if (direct.length <= 12) return direct;
   const shortPrefix = cleanPrefix === 'CTR' ? 'C' : cleanPrefix;
   const compact = `${shortPrefix} ${cleanBase}`;
   if (compact.length <= 12) return compact;
+  const wordCompact = `${shortPrefix} ${compactLabelWords(cleanBase)}`;
+  if (wordCompact.length <= 12) return wordCompact;
   const maxCore = Math.max(1, 12 - shortPrefix.length - 1);
-  return `${shortPrefix} ${cleanBase.slice(0, maxCore).trimEnd()}`;
+  return `${shortPrefix} ${compactLabelWords(cleanBase).slice(0, maxCore).trimEnd()}`;
 }
 
 function labelWithSuffix(base: string, suffix: string): string {
   const cleanBase = cleanLabelRaw(base);
   const cleanSuffix = cleanLabelRaw(suffix);
-  if (!cleanSuffix) return cleanBase.slice(0, 12);
+  if (!cleanSuffix) return cleanBase.length <= 12 ? cleanBase : compactLabelWords(cleanBase).slice(0, 12);
   const direct = `${cleanBase} ${cleanSuffix}`;
   if (direct.length <= 12) return direct;
   const compactBase = cleanBase.replace(/^CTR\s+/u, 'C ');
   const compact = `${compactBase} ${cleanSuffix}`;
   if (compact.length <= 12) return compact;
+  const wordCompact = `${compactLabelWords(compactBase)} ${cleanSuffix}`;
+  if (wordCompact.length <= 12) return wordCompact;
   const maxBase = Math.max(1, 12 - cleanSuffix.length - 1);
-  return `${compactBase.slice(0, maxBase).trimEnd()} ${cleanSuffix}`;
+  return `${compactLabelWords(compactBase).slice(0, maxBase).trimEnd()} ${cleanSuffix}`;
 }
 
 function uniqueCandidate(base: string, preferred: string, used: Set<string>): string {
@@ -379,16 +588,30 @@ function disambiguateDuplicateLabels(
       continue;
     }
     for (const regionName of regions) {
-      if (reviewedLabels?.[regionName]) used.add(label);
+      // Only lock `reviewedLabels` when it is unique across the template; colliding identical labels must still be disambiguated!
+      if (reviewedLabels?.[regionName] && regions.filter((r) => reviewedLabels[r] === reviewedLabels[regionName]).length === 1) {
+        used.add(label);
+      }
     }
   }
 
+  const hasPoseHints = hints.size > 0;
   for (const [rawLabel, allRegions] of groups) {
     if (allRegions.length < 2) continue;
-    const regions = allRegions.filter((regionName) => !reviewedLabels?.[regionName]);
+    const regions = allRegions.filter((regionName) => !(
+      reviewedLabels?.[regionName]
+      && allRegions.filter((r) => reviewedLabels[r] === reviewedLabels[regionName]).length === 1
+    ));
     if (!regions.length) continue;
     if (regions.length === 1 && !used.has(rawLabel)) {
       used.add(rawLabel);
+      continue;
+    }
+
+    if (!hasPoseHints) {
+      regions.slice().sort().forEach((r, idx) => {
+        labels.set(r, uniqueCandidate(rawLabel, labelWithSuffix(rawLabel, String(idx + 1)), used));
+      });
       continue;
     }
 
@@ -447,15 +670,24 @@ function disambiguateDuplicateLabels(
     }
 
     // 2. Disambiguate non-idle alternate swap views (no active pose hint).
+    const alreadyAlt = /^ALT\s+/u.test(rawLabel);
     if (alts.length === 1) {
-      const preferred = rawLabel.length + 4 <= 12 ? `${rawLabel} ALT` : labelWithSuffix(rawLabel, 'A1');
+      const preferred = alreadyAlt && !used.has(rawLabel)
+        ? rawLabel
+        : alreadyAlt
+          ? labelWithSuffix(rawLabel, '1')
+          : rawLabel.length + 4 <= 12
+            ? `${rawLabel} ALT`
+            : labelWithSuffix(rawLabel, 'A1');
       labels.set(alts[0], uniqueCandidate(rawLabel, preferred, used));
     } else if (alts.length >= 2) {
       alts.forEach((r, idx) => {
         const n = idx + 1;
-        const preferred = rawLabel.length + 5 + String(n).length <= 12
-          ? `${rawLabel} ALT ${n}`
-          : labelWithSuffix(rawLabel, `A${n}`);
+        const preferred = alreadyAlt
+          ? labelWithSuffix(rawLabel, String(n))
+          : rawLabel.length + 5 + String(n).length <= 12
+            ? `${rawLabel} ALT ${n}`
+            : labelWithSuffix(rawLabel, `A${n}`);
         labels.set(r, uniqueCandidate(rawLabel, preferred, used));
       });
     }
@@ -473,14 +705,28 @@ export function buildSlotLabels(
   const characterRegions: string[] = [];
   const reviewedLabels = template.custom?.labels;
   const templateId = templateIdOf(template);
+  // Fall back to pre-calibrated `rigProfile.partRoles[*].idleHint` when runtime `hints` were not passed (e.g. Composer prompt preview).
+  let effectiveHints = hints;
+  if ((!effectiveHints || effectiveHints.size === 0) && template.custom?.rigProfile?.partRoles) {
+    const derived = new Map<string, AnatomicalHint>();
+    for (const part of parts) {
+      if (part.lane !== 'character' && part.lane !== 'weapon') continue;
+      const h = template.custom.rigProfile.partRoles[part.regionName]?.idleHint;
+      if (h?.active) derived.set(part.regionName, { nx: h.nx, ny: h.ny });
+    }
+    if (derived.size > 0) effectiveHints = derived;
+  }
+
+  const effectiveHintOf = (regionName: string) => hints?.get(regionName) ?? effectiveHints?.get(regionName);
   for (const part of parts) {
     if (part.lane !== 'character' && part.lane !== 'weapon') continue;
-    let label = slotLabelOf(template, part.regionName, part.lane === 'weapon' ? 'weapon' : 'character', hints?.get(part.regionName));
+    let label = slotLabelOf(template, part.regionName, part.lane === 'weapon' ? 'weapon' : 'character', effectiveHintOf(part.regionName));
     if (part.lane === 'character' && clothChains?.has(part.regionName) && !reviewedLabels?.[part.regionName]) {
       const base = part.regionName.split('/').at(-1) ?? part.regionName;
       const isGenericArmor = GENERIC_ARMOR_LABEL.test(label);
       const isOpaqueCloth = !EXPLICIT_CLOTH_LABEL.test(label)
         && !guessByName(base.toLowerCase())
+        && !guessFromPartSlotNames(template, part.regionName)
         && !TEMPLATE_LABEL_OVERRIDES[templateId]?.[part.regionName];
       if (isGenericArmor || isOpaqueCloth) {
         const chain = clothChains.get(part.regionName)!;
@@ -490,8 +736,9 @@ export function buildSlotLabels(
     labels.set(part.regionName, label);
     if (part.lane === 'character') characterRegions.push(part.regionName);
   }
-  if (hints && hints.size > 0) {
-    disambiguateDuplicateLabels(labels, characterRegions, hints, reviewedLabels);
+
+  if (characterRegions.length > 1) {
+    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels);
   }
   return labels;
 }
@@ -521,7 +768,7 @@ export function chineseSlotLabelOf(label: string): string {
   }
 
   let suffix = '';
-  const tailMatch = /\s+(ALT(?:\s+\d+)?|A\d+|UP|LOW|\d+)$/u.exec(rest);
+  const tailMatch = /\s+(ALT(?:\s+\d+)?|A\d+|UP|LOW|\d+(?:\s+\d+)*)$/u.exec(rest);
   if (tailMatch) {
     const token = tailMatch[1];
     rest = rest.slice(0, tailMatch.index).trim();
@@ -531,7 +778,7 @@ export function chineseSlotLabelOf(label: string): string {
       const n = /\d+/u.exec(token)?.[0];
       suffix = n ? `（备用${n}）` : '（备用）';
     } else {
-      suffix = ` ${token}`;
+      suffix = ` ${token.replace(/\s+/gu, '-')}`;
     }
   }
 
@@ -540,33 +787,48 @@ export function chineseSlotLabelOf(label: string): string {
     'HEAD/TOP': '头部/上端',
     HAIR: '头发',
     'BACK HAIR': '后发',
+    'BK-HAIR': '后发',
+    'BK-HR': '后发',
     'HAIR VEIL': '发纱',
+    VEIL: '发纱',
     HELMET: '头盔/冠',
     FACE: '面部',
     EARRING: '耳饰',
+    EAR: '耳饰',
     BEARD: '胡须',
     COLLAR: '领口',
     TORSO: '躯干',
     ARMOR: '护甲',
+    'ARM/ARMOR': '手臂/护甲',
     SHLDR: '肩部',
     SHOULDER: '肩部',
     'ARM/SHLDR': '手臂/肩部',
     CAPE: '披风',
+    WING: '羽翼',
     BELT: '腰带',
     WAIST: '腰胯',
     'WAIST/HEM': '腰部/下摆',
     'HIP GUARD': '腰甲/胯饰',
+    'HIP-GD': '腰甲/胯饰',
     'HIP/HEM': '胯部/下摆',
     'FRONT HEM': '前下摆',
+    'FR-HEM': '前下摆',
     'SASH/HEM': '飘带/下摆',
+    'LEG/HEM': '腿部/下摆',
     SKIRT: '裙摆',
+    SKRT: '裙摆',
     'SKIRT/LEG': '裙摆/腿部',
     PANTS: '裤装',
     RIBBON: '飘带',
     SASH: '绶带/飘带',
+    TAIL: '尾部',
     ORNAMENT: '配饰',
+    ORNMNT: '配饰',
+    TOP: '上端饰件',
+    NECK: '颈部',
     'UP-ARM': '大臂',
     FOREARM: '小臂',
+    'F-ARM': '小臂',
     SLEEVE: '衣袖',
     HAND: '手部',
     THIGH: '大腿',

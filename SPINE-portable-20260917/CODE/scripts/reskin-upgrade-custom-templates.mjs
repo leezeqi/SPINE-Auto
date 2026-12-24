@@ -5,7 +5,9 @@
 //   node scripts/reskin-upgrade-custom-templates.mjs --apply      # add calibrated TemplateRigProfile versions (keeps old versions/*.json intact)
 import fs from 'node:fs';
 import path from 'node:path';
+import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { calibrateTemplateDraft } from '../src/modules/reskin/core/partKinds.ts';
+import { buildSlotLabels } from '../src/modules/reskin/core/slotLabels.ts';
 import { readSkel } from '../src/modules/reskin/skel/codec.ts';
 import { createTemplateLibraryHost } from './host-modules/templateLibraryHost.mjs';
 import { codeRoot } from './reskin-test-lib.mjs';
@@ -48,23 +50,21 @@ for (const tpl of templates) {
 
   const wasAutoTopology = !tpl.custom?.rigProfile || tpl.custom.rigProfile.calibratedBy === 'auto-topology';
   const cleanForCalibration = wasAutoTopology
-    ? { ...tpl, custom: { ...tpl.custom, rigProfile: undefined } }
+    ? { ...tpl, custom: { ...tpl.custom, rigProfile: undefined, labels: undefined } }
     : tpl;
   const calibrated = calibrateTemplateDraft(cleanForCalibration, doc);
   const preserveFaces = tpl.custom?.faces && tpl.custom.faces !== 'other' ? tpl.custom.faces : calibrated.faces;
   const mergedLabels = wasAutoTopology
     ? calibrated.labels
-    : Object.fromEntries(
-      Object.entries({ ...calibrated.labels, ...(tpl.custom?.labels ?? {}) })
-        .filter(([k]) => Object.hasOwn(calibrated.labels, k)),
-    );
+    : { ...calibrated.labels, ...(tpl.custom?.labels ?? {}) };
   const rigProfile = {
     ...calibrated.rigProfile,
     facing: preserveFaces === 'other' ? 'front' : preserveFaces,
   };
+  const oldLabels = tpl.custom?.labels && Object.keys(tpl.custom.labels).length > 0 ? tpl.custom.labels : {};
   const unchanged = force
     && JSON.stringify(tpl.custom?.kinds ?? null) === JSON.stringify(calibrated.kinds)
-    && JSON.stringify(tpl.custom?.labels ?? null) === JSON.stringify(mergedLabels)
+    && JSON.stringify(oldLabels) === JSON.stringify(mergedLabels)
     && JSON.stringify(tpl.custom?.rigProfile ?? null) === JSON.stringify(rigProfile)
     && tpl.custom?.idleAnimation === calibrated.idleAnimation
     && (tpl.custom?.idleReferenceTime ?? 0) === calibrated.idleReferenceTime
@@ -74,13 +74,40 @@ for (const tpl of templates) {
     continue;
   }
   const deadCount = Object.values(rigProfile.partRoles).filter((role) => role.isUnused).length;
+  const prevParts = classifyParts(tpl);
+  const prevLabels = buildSlotLabels(tpl, prevParts);
+  const nextTpl = {
+    ...tpl,
+    custom: {
+      ...tpl.custom,
+      kinds: calibrated.kinds,
+      labels: Object.keys(mergedLabels).length > 0 ? mergedLabels : undefined,
+      rigProfile,
+      faces: preserveFaces,
+      idleAnimation: calibrated.idleAnimation,
+      idleReferenceTime: calibrated.idleReferenceTime,
+    },
+  };
+  const nextParts = classifyParts(nextTpl);
+  const nextLabels = buildSlotLabels(nextTpl, nextParts);
+  const nextCharLabels = nextParts.filter((p) => p.lane === 'character').map((p) => nextLabels.get(p.regionName));
+  if (new Set(nextCharLabels).size !== nextCharLabels.length) {
+    throw new Error(`Duplicate character sheet labels after calibration on ${tpl.templateId}: ${nextCharLabels.join(', ')}`);
+  }
+  let changedRoleCount = 0;
+  for (const part of tpl.runtimeSets[0].parts) {
+    const rn = part.regionName;
+    if ((tpl.custom?.kinds?.[rn] ?? '') !== (calibrated.kinds[rn] ?? '') || (prevLabels.get(rn) ?? '') !== (nextLabels.get(rn) ?? '')) {
+      changedRoleCount += 1;
+    }
+  }
 
   calibratedCount += 1;
   console.log(
     `[${apply ? 'APPLY' : 'DRY-RUN'}] ${tpl.templateId} (${tpl.custom.code}${tpl.custom.name}): `
     + `archetype=${rigProfile.archetype} facing=${preserveFaces} `
     + `idle=${calibrated.idleAnimation}@${calibrated.idleReferenceTime.toFixed(2)}s `
-    + `chains=${rigProfile.softChains.length} deadSlices=${deadCount}`,
+    + `chains=${rigProfile.softChains.length} deadSlices=${deadCount} updatedParts=${changedRoleCount}`,
   );
 
   if (apply) {

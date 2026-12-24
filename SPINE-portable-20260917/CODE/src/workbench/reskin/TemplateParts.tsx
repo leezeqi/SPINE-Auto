@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TemplateSpinePlayer } from '../../modules/role-production-workbench/TemplateSpinePlayer';
 import type { RgbaImage } from '../../modules/reskin/core/contracts.ts';
 import { PART_KINDS } from '../../modules/reskin/core/partKinds.ts';
-import { sanitizeSlotLabel, SLOT_LABEL_PRESETS, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
+import { chineseSlotLabelOf, sanitizeSlotLabel, SLOT_LABEL_PRESETS, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
 import { partPictures } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate, TemplatePartKind } from '../../modules/template-index/staticTemplateContracts';
 
@@ -42,7 +42,7 @@ function PartPicture({ image }: { image: RgbaImage | undefined }) {
 
 /** The parts under their kinds. With `onToggle` they can be picked, to be given another kind. */
 export function TemplateParts({
-  kinds, pictures, selected, onToggle, labels, defaultLabels, issues, onLabelChange, onApplyIssue,
+  kinds, pictures, selected, onToggle, labels, defaultLabels, issues, onlyIssues, onLabelChange, onApplyIssue,
 }: {
   kinds: Record<string, TemplatePartKind>;
   pictures: Map<string, RgbaImage> | null;
@@ -51,22 +51,39 @@ export function TemplateParts({
   labels?: Record<string, string>;
   defaultLabels?: ReadonlyMap<string, string>;
   issues?: ReadonlyMap<string, PartAuditIssue>;
+  onlyIssues?: boolean;
   onLabelChange?: (regionName: string, value: string) => void;
   onApplyIssue?: (issue: PartAuditIssue) => void;
 }) {
-  const groups = useMemo(() => PART_KINDS.map((kind) => ({ kind, names: Object.keys(kinds).filter((name) => kinds[name] === kind) })), [kinds]);
+  const groups = useMemo(() => PART_KINDS.map((kind) => {
+    const allNames = Object.keys(kinds).filter((name) => kinds[name] === kind);
+    const visibleNames = onlyIssues && issues
+      ? allNames.filter((name) => issues.has(name) || selected?.has(name))
+      : allNames;
+    return { kind, total: allNames.length, names: visibleNames };
+  }), [kinds, onlyIssues, issues, selected]);
   return <div className="rs-kinds">
     {onLabelChange && <datalist id="rs-label-presets">{SLOT_LABEL_PRESETS.map((preset) => <option key={preset} value={preset} />)}</datalist>}
-    {groups.filter(({ names }) => names.length || onToggle).map(({ kind, names }) => {
+    {groups.filter(({ names, total }) => names.length || (!onlyIssues && total && onToggle) || (!onlyIssues && onToggle)).map(({ kind, total, names }) => {
       const editable = Boolean(onLabelChange) && kind !== 'mount' && kind !== 'effect';
+      const showSemantic = kind !== 'mount' && kind !== 'effect';
       return <section key={kind} data-reskin-kind={kind} aria-label={KIND_TEXT[kind].name}>
-        <header><strong>{KIND_TEXT[kind].name}</strong><small>{names.length} 个</small><small>{KIND_TEXT[kind].hint}</small></header>
+        <header><strong>{KIND_TEXT[kind].name}</strong><small>{onlyIssues && names.length !== total ? `${names.length}/${total} 个` : `${total} 个`}</small><small>{KIND_TEXT[kind].hint}</small></header>
         {names.length > 0 && <div className={editable ? 'rs-parts rs-kind-parts rs-kind-parts-editable' : 'rs-parts rs-kind-parts'}>{names.map((name) => {
           const isSelected = selected?.has(name) ?? false;
           const issue = issues?.get(name);
+          const effectiveLabel = showSemantic
+            ? (sanitizeSlotLabel(labels?.[name] ?? '') || defaultLabels?.get(name) || '')
+            : '';
+          const chineseLabel = effectiveLabel ? chineseSlotLabelOf(effectiveLabel) : '';
           const inside = <>
             <PartPicture image={pictures?.get(name)} />
             <span className="rs-part-name" title={name}>{name}</span>
+            {chineseLabel && (
+              <span className="rs-part-semantic" title={`${chineseLabel} (${effectiveLabel})`}>
+                {editable ? chineseLabel : `${chineseLabel} · ${effectiveLabel}`}
+              </span>
+            )}
             {issue && <span className="rs-part-badges"><span className={issue.severity === 'warn' ? 'rs-badge rs-badge-warn' : 'rs-badge rs-badge-info'} title={issue.reason}>{issue.severity === 'warn' ? '待核对' : '待确认'}</span></span>}
           </>;
           if (editable) {

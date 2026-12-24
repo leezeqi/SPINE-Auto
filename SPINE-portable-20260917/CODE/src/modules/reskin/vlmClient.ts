@@ -5,6 +5,10 @@
 
 import { syncApiSettingsToHost } from '../component-editor/generationModelChoices';
 import { encodeBrowserRgbaPng } from '../image-processing/browserPngCodec';
+import {
+  normalizeVlmCalibrationPatch,
+  type CalibrationContactPartItem,
+} from './core/calibrationSheet.ts';
 import type { RgbaImage } from './core/contracts.ts';
 import type { VlmRigCalibrationPatch } from './core/rigProfiler.ts';
 import {
@@ -211,10 +215,20 @@ export async function listVlmModelChoices(options?: { forceSync?: boolean }): Pr
 export async function requestVlmTemplateCalibration(input: {
   modelId?: string;
   poseGuideImage: RgbaImage;
-  partsSummary: Array<{ regionName: string; kind: string; anatomyRole: string; label: string }>;
+  contactSheetImages?: RgbaImage[];
+  partsSummary: Array<CalibrationContactPartItem | { regionName: string; kind: string; anatomyRole: string; label: string }>;
+  validRegionNames?: Iterable<string>;
 }): Promise<{ ok: true; patch: VlmRigCalibrationPatch; modelLabel: string } | { ok: false; code: string }> {
   try {
     await syncApiSettingsToHost();
+    const contactSheets = (input.contactSheetImages ?? []).slice(0, 5);
+    const images: Array<{ label: string; pngBase64: string }> = [
+      { label: 'idle-pose', pngBase64: encodeImageBase64(input.poseGuideImage) },
+      ...contactSheets.map((sheet, idx) => ({
+        label: `parts-contact-sheet-${idx + 1}`,
+        pngBase64: encodeImageBase64(sheet),
+      })),
+    ];
     const res = await fetch('/api/provider/vlm-analyze', {
       method: 'POST',
       credentials: 'same-origin',
@@ -222,15 +236,23 @@ export async function requestVlmTemplateCalibration(input: {
       body: JSON.stringify({
         ...(input.modelId ? { modelId: input.modelId } : {}),
         task: 'template-rig-calibration',
-        images: [{ label: 'idle-pose', pngBase64: encodeImageBase64(input.poseGuideImage) }],
-        context: { parts: input.partsSummary },
+        images,
+        context: {
+          hasContactSheets: contactSheets.length > 0,
+          contactSheetCount: contactSheets.length,
+          parts: input.partsSummary,
+        },
       }),
     });
-    const body = await res.json().catch(() => null) as { ok?: boolean; code?: string; modelLabel?: string; data?: VlmRigCalibrationPatch } | null;
+    const body = await res.json().catch(() => null) as { ok?: boolean; code?: string; modelLabel?: string; data?: unknown } | null;
     if (!res.ok || !body?.ok || !body.data) {
       return { ok: false, code: body?.code ?? `HTTP_${res.status}` };
     }
-    return { ok: true, patch: body.data, modelLabel: body.modelLabel ?? '' };
+    const taggedItems = input.partsSummary.filter(
+      (item): item is CalibrationContactPartItem => typeof (item as { tag?: unknown }).tag === 'string',
+    );
+    const patch = normalizeVlmCalibrationPatch(body.data, taggedItems, input.validRegionNames);
+    return { ok: true, patch, modelLabel: body.modelLabel ?? '' };
   } catch {
     return { ok: false, code: 'VLM_OFFLINE' };
   }

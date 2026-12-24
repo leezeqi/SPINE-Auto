@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PencilLine, Trash2, X } from 'lucide-react';
-import { idleAnimationOf, presetOf } from '../../modules/reskin/core/classify.ts';
+import { classifyParts, idleAnimationOf, presetOf } from '../../modules/reskin/core/classify.ts';
 import type { WeaponTargetResult } from '../../modules/reskin/core/contracts.ts';
 import { partKindsOf } from '../../modules/reskin/core/partKinds.ts';
+import { buildSlotLabels } from '../../modules/reskin/core/slotLabels.ts';
 import { deleteTemplate, templateErrorText, templateLabel } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate, TemplatePartKind } from '../../modules/template-index/staticTemplateContracts';
 import { TemplateParts, TemplateStage, usePartPictures } from './TemplateParts';
@@ -39,6 +40,7 @@ type Props = { template: StaticTemplate; busy: boolean; onUse: () => void; onEdi
 /** 预览: the template moving, and what a reskin does with its parts. */
 export function TemplateDialog({ template, busy, onUse, onEdit, onDeleted, onClose }: Props) {
   const { name, code } = templateLabel(template), kinds = useMemo(() => partKindsOf(template), [template]), { pictures, failed } = usePartPictures(template);
+  const defaultLabels = useMemo(() => buildSlotLabels(template, classifyParts(template)), [template]);
   const [animation, setAnimation] = useState(() => idleAnimationOf(template));
   const [asking, setAsking] = useState(false), [deleting, setDeleting] = useState(false), [problem, setProblem] = useState('');
   const weapon = presetOf(template)?.weapon;
@@ -55,7 +57,7 @@ export function TemplateDialog({ template, busy, onUse, onEdit, onDeleted, onClo
       <div className="rs-window-side">
         <p>{partsText(kinds)}{weapon && weaponText(weapon)}</p>
         {failed && <p className="rs-notice">部件图没有读出来，换皮时多半也读不出来。关掉窗口再打开一次试试。</p>}
-        <TemplateParts kinds={kinds} pictures={pictures} />
+        <TemplateParts kinds={kinds} pictures={pictures} defaultLabels={defaultLabels} />
       </div>
     </div>
     <footer className="rs-window-foot">

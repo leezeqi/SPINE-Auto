@@ -688,15 +688,15 @@ export function analyzeCrossStructureInventory(
     armSegsPx.some(([a, b]) => pointToSegDist2D(x, y, a, b) <= limbR * padScale)
   );
   const isInHangingSleeveZone = (x: number, y: number): boolean => {
-    if (Math.abs(x - spineMidX) <= torsoR * 1.38) return false;
-    for (const [a, b] of [armSegsPx[0], armSegsPx[1], armSegsPx[3], armSegsPx[4]]) {
-      const xMin = Math.min(a[0], b[0]) - limbR * 2.4;
-      const xMax = Math.max(a[0], b[0]) + limbR * 2.4;
+    if (Math.abs(x - spineMidX) <= torsoR * 2.35) return false;
+    for (const [a, b] of [armSegsPx[1], armSegsPx[4]]) {
+      const xMin = Math.min(a[0], b[0]) - limbR * 1.75;
+      const xMax = Math.max(a[0], b[0]) + limbR * 1.75;
       if (x < xMin || x > xMax) continue;
       const dx = b[0] - a[0];
       const t = Math.abs(dx) > 2 ? Math.max(0, Math.min(1, (x - a[0]) / dx)) : 0.5;
       const armY = a[1] + (b[1] - a[1]) * t;
-      if (y >= armY - limbR * 1.2 && y <= armY + torsoR * 5.2) return true;
+      if (y >= armY + limbR * 0.8 && y <= armY + torsoR * 4.0) return true;
     }
     return false;
   };

@@ -4,11 +4,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  buildCalibrationContactSheets,
+  normalizeVlmCalibrationPatch,
+} from '../src/modules/reskin/core/calibrationSheet.ts';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { detectClothChains } from '../src/modules/reskin/core/clothChains.ts';
 import { calibrateTemplateDraft } from '../src/modules/reskin/core/partKinds.ts';
 import { buildTemplateRigProfile } from '../src/modules/reskin/core/rigProfiler.ts';
-import { slotLabelOf } from '../src/modules/reskin/core/slotLabels.ts';
+import { buildSlotLabels, chineseSlotLabelOf, slotLabelOf } from '../src/modules/reskin/core/slotLabels.ts';
 import { readSkel } from '../src/modules/reskin/skel/codec.ts';
 import { createVlmAnalysisHost } from './host-modules/vlmAnalysisHost.mjs';
 import { codeRoot, loadDistTemplate, readDistCatalog, runTests } from './reskin-test-lib.mjs';
@@ -262,5 +266,81 @@ await runTests({
     assert.equal(seenUrl, 'https://www.dmxapi.cn/v1/responses');
     assert.equal(seenHeaders.Authorization, 'sk-fake-test-credential-only');
     assert.equal(seenPayload.model, 'gpt-6.3-astra');
+
+    // Multi-image contact-sheet calibration prompt + P01..PN tag / regionName patch normalization.
+    const zhenji = loadDistTemplate('6019甄姬');
+    const zhenjiDoc = readSkel(zhenji.readBytes(zhenji.runtime.skeletonPath));
+    const zhenjiRig = buildTemplateRigProfile({ template: zhenji.template, doc: zhenjiDoc });
+    const originals = new Map();
+    for (const [k, img] of zhenji.loadOriginals()) {
+      if (img) originals.set(k, img);
+    }
+    const contact = buildCalibrationContactSheets({
+      template: zhenji.template,
+      doc: zhenjiDoc,
+      rigProfile: zhenjiRig,
+      pictures: originals,
+    });
+    assert.ok(contact.sheets.length >= 1 && contact.sheets.length <= 4, 'contact sheets rendered');
+    assert.equal(contact.items[0].tag, 'P01');
+    assert.ok(contact.items.every((it) => it.boneName.length > 0 && it.slotName.length > 0));
+
+    const analyzedMulti = await host.analyze('s1', {
+      task: 'template-rig-calibration',
+      images: [
+        { label: 'idle-pose', pngBase64: 'AQIDBA==' },
+        { label: 'parts-contact-sheet-1', pngBase64: 'AQIDBA==' },
+      ],
+      context: { hasContactSheets: true, parts: contact.items.slice(0, 4) },
+    });
+    assert.equal(analyzedMulti.status, 200);
+    assert.equal(seenPayload.input[0].content.length, 3, '1 text prompt + 2 PNG images sent');
+    assert.match(seenPayload.input[0].content[0].text, /parts-contact-sheet/u, 'contact-sheet visual cross-check instructions included');
+
+    const normalized = normalizeVlmCalibrationPatch(
+      {
+        archetype: 'humanoid',
+        facing: 'right',
+        partRoles: {
+          P01: { kind: 'head', anatomyRole: 'head', label: 'HEAD' },
+          [`P02: ${contact.items[1].regionName}`]: { kind: 'body', anatomyRole: 'front_hair', label: 'P02' }, // accidental tag echo rejected
+          [contact.items[2].regionName]: { kind: 'ornament', anatomyRole: 'ornament', label: 'l earring' },
+          unknown_fake_region: { kind: 'weapon', anatomyRole: 'weapon', label: 'WEAPON' },
+        },
+        disabledSoftChainRegions: ['P01', 'unknown_fake_region'],
+      },
+      contact.items,
+      zhenji.template.runtimeSets[0].parts.map((p) => p.regionName),
+    );
+    assert.equal(normalized.partRoles?.[contact.items[0].regionName]?.label, 'HEAD');
+    assert.equal(normalized.partRoles?.[contact.items[1].regionName]?.kind, 'body');
+    assert.equal(normalized.partRoles?.[contact.items[1].regionName]?.label, undefined, 'accidental P02 tag echo rejected from label');
+    assert.equal(normalized.partRoles?.[contact.items[2].regionName]?.label, 'L EARRING');
+    assert.equal(normalized.partRoles?.unknown_fake_region, undefined, 'unknown region dropped');
+    assert.deepEqual(normalized.disabledSoftChainRegions, [contact.items[0].regionName]);
+
+    // Verify 0 duplicate character labels & 100% clean Chinese translation across all 17 built-in + 43 uploaded templates.
+    for (const tpl of readDistCatalog().templates) {
+      const parts = classifyParts(tpl);
+      const labels = buildSlotLabels(tpl, parts);
+      const charLabels = parts.filter((p) => p.lane === 'character').map((p) => labels.get(p.regionName));
+      assert.equal(new Set(charLabels).size, charLabels.length, `${tpl.templateId} duplicate character labels`);
+      for (const lbl of charLabels) {
+        const cn = chineseSlotLabelOf(lbl);
+        assert.ok(!/[A-Z]{2,}/u.test(cn), `${tpl.templateId} untranslated Chinese label: ${lbl} -> ${cn}`);
+      }
+    }
+    for (const { template, doc } of loadUploadedTemplates()) {
+      const cal = calibrateTemplateDraft({ ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } }, doc);
+      const upgraded = { ...template, custom: { ...template.custom, kinds: cal.kinds, labels: undefined, rigProfile: cal.rigProfile } };
+      const parts = classifyParts(upgraded);
+      const labels = buildSlotLabels(upgraded, parts);
+      const charLabels = parts.filter((p) => p.lane === 'character').map((p) => labels.get(p.regionName));
+      assert.equal(new Set(charLabels).size, charLabels.length, `${template.templateKey} duplicate character labels`);
+      for (const lbl of charLabels) {
+        const cn = chineseSlotLabelOf(lbl);
+        assert.ok(!/[A-Z]{2,}/u.test(cn), `${template.templateKey} untranslated Chinese label: ${lbl} -> ${cn}`);
+      }
+    }
   },
 });

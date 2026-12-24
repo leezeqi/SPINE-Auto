@@ -100,6 +100,11 @@
   font-size: 11px; line-height: 1.25; text-align: center; cursor: pointer;
 }
 .rs-part-suggest:hover:not(:disabled) { background: var(--spine-surface-hover); color: var(--spine-text); }
+.rs-part-semantic {
+  display: block; overflow: hidden; max-width: 100%; padding: 0 2px;
+  color: var(--spine-primary); font-size: 10.5px; font-weight: 600; line-height: 1.25;
+  white-space: nowrap; text-overflow: ellipsis;
+}
 .rs-badge-info { background: var(--spine-primary-soft); color: var(--spine-primary); }
 .rs-audit-note { margin: 0; color: var(--spine-text-muted); font-size: 12px; }
 .rs-audit-ok { color: var(--spine-text-secondary); }
@@ -110,7 +115,9 @@
 }
 .rs-audit-warn { border-color: var(--spine-warning-text); background: var(--spine-warning-soft); color: var(--spine-warning-text); }
 .rs-audit-banner > span { flex: 1 1 260px; min-width: 0; }
+.rs-audit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: none; }
 .rs-audit-banner .rs-quiet { flex: none; min-height: 28px; padding: 0 10px; font-size: 12px; background: var(--spine-surface-1); }
+.rs-audit-banner .rs-quiet[aria-pressed="true"] { border-color: var(--spine-primary); color: var(--spine-primary); }
 .rs-give { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
 .rs-give > span { margin-right: 4px; }
 .rs-give button { min-height: 32px; padding: 0 14px; border: 1px solid var(--spine-border-strong); border-radius: 999px; background: var(--spine-surface-1); color: var(--spine-text); font-size: 13px; }

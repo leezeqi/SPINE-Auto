@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { Check, Crosshair, FolderOpen, RefreshCw, Sparkles, Upload } from 'lucide-react';
+import { buildCalibrationContactSheets } from '../../modules/reskin/core/calibrationSheet.ts';
+import { classifyParts } from '../../modules/reskin/core/classify.ts';
 import type { WeaponTargetResult } from '../../modules/reskin/core/contracts.ts';
 import { anatomicalHintsFromFrame } from '../../modules/reskin/core/growth.ts';
 import { PART_KINDS } from '../../modules/reskin/core/partKinds.ts';
 import type { PoseFrame } from '../../modules/reskin/core/poseGeometry.ts';
 import { buildTemplateRigProfile, projectRulesFromRigProfile, type VlmRigCalibrationPatch } from '../../modules/reskin/core/rigProfiler.ts';
-import { auditTemplateParts, sanitizeSlotLabel, slotLabelOf, type AnatomicalHint, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
+import { auditTemplateParts, buildSlotLabels, sanitizeSlotLabel, slotLabelOf, type AnatomicalHint, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
 import { weaponSlots } from '../../modules/reskin/core/weaponSkeleton.ts';
 import { capturePoseFrame } from '../../modules/reskin/runner';
 import { readSkel, type SkelDoc } from '../../modules/reskin/skel/codec.ts';
@@ -279,6 +281,7 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
   const [selectedVlmId, setSelectedVlmId] = useState('');
   const [vlmBusy, setVlmBusy] = useState(false);
   const [vlmNotice, setVlmNotice] = useState('');
+  const [onlyIssues, setOnlyIssues] = useState(false);
 
   const idleAnimEntry = draft.runtimeSets[0].animations.find((a) => a.name === rules.idleAnimation);
   const idleMaxSeconds = Math.max(0, Math.round(((idleAnimEntry?.durationMicros ?? 0) / 1e6) * 100) / 100);
@@ -373,8 +376,10 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     return anatomicalHintsFromFrame(effectiveTemplate, poseData.doc, poseData.frame, pictures);
   }, [poseData, pictures, effectiveTemplate, rules.idleAnimation]);
   const defaultLabels = useMemo(() => {
-    const map = new Map<string, string>();
+    const disambiguated = buildSlotLabels(effectiveTemplate, classifyParts(effectiveTemplate), hints.size ? hints : undefined);
+    const map = new Map<string, string>(disambiguated);
     for (const { regionName } of draft.runtimeSets[0].parts) {
+      if (map.has(regionName)) continue;
       const kind = rules.kinds[regionName];
       map.set(regionName, slotLabelOf(effectiveTemplate, regionName, kind === 'weapon' ? 'weapon' : 'character', hints.get(regionName)));
     }
@@ -387,6 +392,9 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
   const issueMap = useMemo(() => new Map(auditIssues.map((item) => [item.regionName, item])), [auditIssues]);
   const warnCount = auditIssues.filter((item) => item.severity === 'warn').length;
   const infoCount = auditIssues.length - warnCount;
+  useEffect(() => {
+    if (auditIssues.length === 0 && onlyIssues) setOnlyIssues(false);
+  }, [auditIssues.length, onlyIssues]);
 
   function runAutoCalibrate(vlmPatch?: VlmRigCalibrationPatch | null) {
     if (!poseData) return;
@@ -424,7 +432,17 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
         idleAnimation: rules.idleAnimation,
         idleReferenceTime: rules.idleReferenceTime ?? 0,
       });
-      const partsSummary = draft.runtimeSets[0].parts
+      const contact = pictures
+        ? buildCalibrationContactSheets({
+          template: effectiveTemplate,
+          doc: poseData.doc,
+          rigProfile: currentProfile,
+          pictures,
+          kinds: rules.kinds,
+          labels: rules.labels,
+        })
+        : null;
+      const fallbackSummary = draft.runtimeSets[0].parts
         .filter((p) => p.attachmentUses.length > 0 && !p.regionName.includes('/'))
         .map((p) => {
           const r = currentProfile.partRoles[p.regionName];
@@ -438,7 +456,9 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
       const res = await requestVlmTemplateCalibration({
         modelId: selectedVlmId || undefined,
         poseGuideImage: poseData.frame.guide,
-        partsSummary,
+        contactSheetImages: contact?.sheets,
+        partsSummary: contact?.items.length ? contact.items : fallbackSummary,
+        validRegionNames: draft.runtimeSets[0].parts.map((p) => p.regionName),
       });
       if (!res.ok) {
         setVlmNotice(
@@ -450,7 +470,9 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
         return;
       }
       runAutoCalibrate(res.patch);
-      setVlmNotice(`已结合 ${res.modelLabel || 'VLM'} 完成视觉识件与骨架标定。`);
+      const patchedCount = Object.keys(res.patch.partRoles ?? {}).length;
+      const sheetNote = contact?.sheets.length ? `（已对照待机全貌 + ${contact.sheets.length} 张编号部件拼图，核验修正 ${patchedCount} 个部件）` : '';
+      setVlmNotice(`已结合 ${res.modelLabel || 'VLM'} 完成视觉识件与骨架标定${sheetNote}。`);
     } finally {
       setVlmBusy(false);
     }
@@ -694,7 +716,10 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
         {!failed && auditState === 'failed' && <p className="rs-audit-note">待机姿势位置校验未运行，仍可按命名手动修改部位标签。</p>}
         {auditIssues.length > 0 && <div className={warnCount ? 'rs-audit-banner rs-audit-warn' : 'rs-audit-banner'} role="status" data-reskin-audit-banner>
           <span>自动校验发现 {auditIssues.length} 个待核对部件（{warnCount > 0 ? `${warnCount} 个疑似命名与位置不符` : ''}{warnCount > 0 && infoCount > 0 ? '，' : ''}{infoCount > 0 ? `${infoCount} 个按位置预填或左右待确认` : ''}）。本地检查，不花生图请求。</span>
-          <button type="button" className="rs-quiet" disabled={saving} data-reskin-apply-all-audit onClick={applyAllIssues}>一键采用全部建议</button>
+          <div className="rs-audit-actions">
+            <button type="button" className="rs-quiet" aria-pressed={onlyIssues} onClick={() => setOnlyIssues((v) => !v)}>{onlyIssues ? '显示全部部件' : `仅看待核对 (${auditIssues.length})`}</button>
+            <button type="button" className="rs-quiet" disabled={saving} data-reskin-apply-all-audit onClick={applyAllIssues}>一键采用全部建议</button>
+          </div>
         </div>}
         {auditState === 'ready' && auditIssues.length === 0 && hints.size > 0 && <p className="rs-audit-note rs-audit-ok">已按待机基准帧完成拓扑与空间核对，未发现命名与位置冲突。</p>}
         <TemplateParts
@@ -705,6 +730,7 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
           labels={rules.labels}
           defaultLabels={defaultLabels}
           issues={issueMap}
+          onlyIssues={onlyIssues}
           onLabelChange={saving ? undefined : setLabel}
           onApplyIssue={saving ? undefined : applyIssue}
         />

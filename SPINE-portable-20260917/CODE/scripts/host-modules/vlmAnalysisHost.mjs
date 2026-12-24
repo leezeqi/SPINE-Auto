@@ -65,10 +65,22 @@ function extractFirstJsonObject(rawText) {
 }
 
 function buildRigCalibrationPrompt(context) {
-  const partsSummary = Array.isArray(context?.parts) ? JSON.stringify(context.parts.slice(0, 120)) : '[]';
+  const parts = Array.isArray(context?.parts) ? context.parts.slice(0, 120) : [];
+  const partsSummary = JSON.stringify(parts);
+  const hasContactSheets = Boolean(context?.hasContactSheets) || parts.some((p) => typeof p?.tag === 'string');
   return [
     '你是资深 2D Spine 3.8 骨骼与角色分层美术总监。',
-    '请结合提供的角色待机参考图与当前预标定部件列表，核对并修正模板的骨架原型、人物朝向和存疑部件语义。',
+    hasContactSheets
+      ? [
+        '请结合随附的多张视觉图像与骨骼插槽元数据，精准核对并修正模板的骨架原型、人物朝向以及每个存疑/编号乱码切片的真实部位语义：',
+        '- 图1 (idle-pose)：角色在待机基准帧组装后的完整姿态图，用于判断人物整体原型、朝向以及各切片穿戴在身上的真实解剖归属；',
+        '- 图2及后续附图 (parts-contact-sheet-*)：拆解后的独立部件编号拼图矩阵，每个格子上方标有唯一编号 P01、P02…，格内是该切片未组装前的真实图像（对应下方列表中的 tag 字段）。',
+        '请务必逐一比对编号拼图 P01..PN 的格内形状与图1整人对应位置（结合 slotName、boneName、parentBoneName 与 idlePos 坐标），重点纠正以下常见乱码与误标：',
+        '1. 纯编号或无意义前缀切片（如 00z_*、h_*、znv*、nan*、tf*、aa*）：看图识别其真实部位（头 HEAD、前发 HAIR、后发 BACK HAIR、头盔 HELMET、领口 COLLAR、耳饰 L/R EARRING、胡须 BEARD、躯干 TORSO、肩甲 L/R SHLDR、大臂 L/R UP-ARM、小臂 L/R FOREARM、衣袖 L/R SLEEVE、手 L/R HAND、腰带 BELT、前下摆 FRONT HEM、裙摆 L/R SKIRT、腰甲 HIP GUARD、披风 CAPE、飘带 RIBBON、大腿 L/R THIGH、小腿 L/R SHIN、脚/靴 L/R FOOT、手持武器/酒杯/扇子/法杖/双刃 WEAPON）；',
+        '2. 命名与实际图像不符的切片（如写着 xiashen 实际是胸甲 TORSO、写着 jiao 实际是小腿 SHIN、写着 fa 实际是耳坠 EARRING、写着 jian 实际是肩甲 SHLDR 而非刀剑 WEAPON）；',
+        '3. 区分画面左右（L / R）与非待机替换帧（activeInIdle=false 时可用 ALT 前缀，如 ALT R HAND）。',
+      ].join('\n')
+      : '请结合提供的角色待机参考图与当前预标定部件列表，核对并修正模板的骨架原型、人物朝向和存疑部件语义。',
     '严格只输出一个合法 JSON 对象（不要输出任何解释文字），字段格式如下：',
     '{',
     '  "archetype": "humanoid" | "mounted_composite" | "quadruped_creature",',
@@ -77,12 +89,12 @@ function buildRigCalibrationPrompt(context) {
     '    "<regionName>": {',
     '      "kind": "body" | "head" | "limb" | "ornament" | "weapon" | "mount" | "effect",',
     '      "anatomyRole": "head" | "face_swap" | "front_hair" | "back_hair" | "ornament" | "torso" | "shoulder_armor" | "cape" | "skirt" | "ribbon" | "l_upper_arm" | "l_forearm" | "l_hand" | "r_upper_arm" | "r_forearm" | "r_hand" | "l_thigh" | "l_shin" | "l_foot" | "r_thigh" | "r_shin" | "r_foot" | "weapon" | "mount" | "effect",',
-    '      "label": "<12字符以内大写英文部位标签，如 HEAD, TORSO, L SHLDR, BACK HAIR, CAPE, RIBBON, WEAPON>"',
+    '      "label": "<12字符以内大写英文部位标签，如 HEAD, TORSO, COLLAR, L SHLDR, BACK HAIR, FRONT HEM, HIP GUARD, CAPE, RIBBON, L FOREARM, R HAND, WEAPON>"',
     '    }',
     '  },',
     '  "disabledSoftChainRegions": ["<被误判为柔体飘带但实际是四肢/骷髅/坐骑腿的regionName>"]',
     '}',
-    '注意：只需在 partRoles 中填写需要修正或补充语义的部件；骷髅头饰/肩甲绝不能标成 PANTS 或 WEAPON。',
+    '注意：partRoles 的键名必须填写原切片 regionName（不要把 P01 填进 label）；只需在 partRoles 中填写需要修正或命名原本不透明（乱码/纯数字）的部件；骷髅头饰/肩甲绝不能标成 PANTS 或 WEAPON。',
     `当前部件与骨骼摘要：${partsSummary}`,
   ].join('\n');
 }

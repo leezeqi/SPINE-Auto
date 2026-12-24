@@ -170,6 +170,12 @@ export interface TemplatePartRoleEntry {
   sharedAdditiveGlow?: boolean;
   sharedAtlasAliasOf?: string;
   switchGroup?: string;
+  /** Normalized idle-pose coordinates and visibility at `idleReferenceTime` for deterministic label disambiguation. */
+  idleHint?: {
+    nx: number;
+    ny: number;
+    active: boolean;
+  };
 }
 
 export interface TemplateRigProfile {
