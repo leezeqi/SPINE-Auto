@@ -1,7 +1,7 @@
 // The pose request: the target character standing exactly as the assembled template does, in the same
 // picture frame, so the two can be compared and the parts sheets painted piece by piece after it.
 import type { RgbaImage, SheetPlan } from './contracts.ts';
-import { createImage, parseHexColor } from './image.ts';
+import { channelDistance, createImage, parseHexColor } from './image.ts';
 
 /** The same size as the template picture (the assembly guide) it has to match. */
 export const POSE_SIZE = 1024;
@@ -24,7 +24,25 @@ function typicalColour({ rgba }: RgbaImage): [number, number, number] {
 /** Offline stand-in for the pose request: the template in the character picture's colours, with clothes a little wider. */
 export function fakePoseImage(guide: RgbaImage, character: RgbaImage, backgroundColor: string): RgbaImage {
   const pose = createImage(POSE_SIZE, POSE_SIZE, [...parseHexColor(backgroundColor), 255]), colour = typicalColour(character);
-  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < guide.width && y < guide.height && guide.rgba[(y * guide.width + x) * 4 + 3] >= 128;
+  const corners = guide.width > 0 && guide.height > 0
+    ? [
+      0,
+      (guide.width - 1) * 4,
+      ((guide.height - 1) * guide.width) * 4,
+      ((guide.height - 1) * guide.width + (guide.width - 1)) * 4,
+    ]
+    : [];
+  const bg0: [number, number, number] = [guide.rgba[0] ?? 0, guide.rgba[1] ?? 0, guide.rgba[2] ?? 0];
+  const opaqueBg: [number, number, number] | null = corners.length === 4
+    && corners.every((at) => guide.rgba[at + 3] >= 128 && channelDistance(guide.rgba, at, bg0) <= 12)
+    ? bg0
+    : null;
+  const solid = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= guide.width || y >= guide.height) return false;
+    const at = (y * guide.width + x) * 4;
+    if (guide.rgba[at + 3] < 128) return false;
+    return opaqueBg ? channelDistance(guide.rgba, at, opaqueBg) > 18 : true;
+  };
   const put = (x: number, y: number, light: number) => { for (let channel = 0; channel < 3; channel += 1) pose.rgba[(y * POSE_SIZE + x) * 4 + channel] = Math.round(Math.min(255, colour[channel] * light)); };
   let top = guide.height, bottom = -1;
   for (let y = 0; y < guide.height; y += 1) for (let x = 0; x < guide.width; x += 1) if (solid(x, y)) { top = Math.min(top, y); bottom = Math.max(bottom, y); }

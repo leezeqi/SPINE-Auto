@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
-import type {
-  SlotAbsorptionRule,
-  SlotAlignmentDirection,
-  SlotAlignmentExpandTier,
-  SlotAlignmentPlan,
-  TemplateAlignmentSlotDescriptor,
+import { Eye, EyeOff, Plus, RotateCcw, Scissors, Sparkles, Trash2 } from 'lucide-react';
+import {
+  canTrimAlignmentSlot,
+  SLOT_TRIM_MAX_RATIO,
+  SLOT_TRIM_MIN_RATIO,
+  type SlotAbsorptionRule,
+  type SlotAlignmentDirection,
+  type SlotAlignmentExpandTier,
+  type SlotAlignmentPlan,
+  type SlotTrimRule,
+  type TemplateAlignmentSlotDescriptor,
 } from '../../modules/reskin/core/slotAlignment.ts';
 import {
   listVlmModelChoices,
@@ -15,6 +19,34 @@ import {
 } from '../../modules/reskin/vlmClient';
 
 type DirectionPresetKey = 'all' | 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right';
+type TrimPresetKey = 'bottom' | 'top' | 'left' | 'right' | 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
+
+const TRIM_PRESETS: Array<{ key: TrimPresetKey; label: string; edges: SlotAlignmentDirection[] }> = [
+  { key: 'bottom', label: '底部裁切（收短垂袖/长摆）', edges: ['bottom'] },
+  { key: 'top', label: '顶部裁切', edges: ['top'] },
+  { key: 'left', label: '左侧裁切', edges: ['left'] },
+  { key: 'right', label: '右侧裁切', edges: ['right'] },
+  { key: 'bottom-left', label: '底 + 左裁切', edges: ['bottom', 'left'] },
+  { key: 'bottom-right', label: '底 + 右裁切', edges: ['bottom', 'right'] },
+  { key: 'top-left', label: '顶 + 左裁切', edges: ['top', 'left'] },
+  { key: 'top-right', label: '顶 + 右裁切', edges: ['top', 'right'] },
+];
+
+function trimPresetOfEdges(edges?: readonly SlotAlignmentDirection[]): TrimPresetKey {
+  const sorted = [...new Set(edges ?? [])].sort().join('+');
+  if (sorted === 'top') return 'top';
+  if (sorted === 'left') return 'left';
+  if (sorted === 'right') return 'right';
+  if (sorted === 'bottom+left') return 'bottom-left';
+  if (sorted === 'bottom+right') return 'bottom-right';
+  if (sorted === 'left+top') return 'top-left';
+  if (sorted === 'right+top') return 'top-right';
+  return 'bottom';
+}
+
+function trimEdgesOfPreset(key: TrimPresetKey): SlotAlignmentDirection[] {
+  return TRIM_PRESETS.find((p) => p.key === key)?.edges ?? ['bottom'];
+}
 
 const DIRECTION_PRESETS: Array<{ key: DirectionPresetKey; label: string; dirs: SlotAlignmentDirection[] }> = [
   { key: 'all', label: '四周均匀扩框', dirs: [] },
@@ -56,7 +88,7 @@ const VERDICT_BADGE: Record<SlotAlignmentPlan['verdict'], string> = {
 };
 
 type SlotAlignmentPatch = Partial<
-  Pick<SlotAlignmentPlan, 'omittedRegions' | 'absorptions' | 'regionNotes' | 'userRegionOverrides'>
+  Pick<SlotAlignmentPlan, 'omittedRegions' | 'absorptions' | 'trims' | 'regionNotes' | 'userRegionOverrides'>
 >;
 
 export function SlotAlignmentCard({
@@ -82,6 +114,13 @@ export function SlotAlignmentCard({
   const [newTier, setNewTier] = useState<SlotAlignmentExpandTier>('standard');
   const [newDirPreset, setNewDirPreset] = useState<DirectionPresetKey>('all');
   const [featureDrafts, setFeatureDrafts] = useState<Record<string, string>>({});
+  const [addingTrimOpen, setAddingTrimOpen] = useState(false);
+  const [newTrimRegion, setNewTrimRegion] = useState('');
+  const [newTrimPreset, setNewTrimPreset] = useState<TrimPresetKey>('bottom');
+  const [newTrimRatioPct, setNewTrimRatioPct] = useState<number>(45);
+  const [newTrimReason, setNewTrimReason] = useState('');
+  const [trimRatioDrafts, setTrimRatioDrafts] = useState<Record<string, number>>({});
+  const [trimReasonDrafts, setTrimReasonDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +137,11 @@ export function SlotAlignmentCard({
   const descriptorList = useMemo(() => slots ?? [], [slots]);
   const omittedSet = useMemo(() => new Set(plan?.omittedRegions ?? []), [plan?.omittedRegions]);
   const absorptions = useMemo(() => plan?.absorptions ?? [], [plan?.absorptions]);
+  const trims = useMemo(() => plan?.trims ?? [], [plan?.trims]);
+  const descriptorByRegion = useMemo(
+    () => new Map(descriptorList.map((d) => [d.regionName, d])),
+    [descriptorList],
+  );
 
   // Group omittable decorative/outer slots by `primaryGroupRegion` so `ALT`/`BK` switch siblings toggle together as 1 clean pill.
   const omittableGroups = useMemo(() => {
@@ -130,6 +174,14 @@ export function SlotAlignmentCard({
     () => descriptorList.filter((d) => d.lane === 'character' && !d.canOmit).length,
     [descriptorList],
   );
+  const trimCandidates = useMemo(
+    () => allHostCandidates.filter((d) => canTrimAlignmentSlot(d)),
+    [allHostCandidates],
+  );
+  const availableTrimCandidates = useMemo(() => {
+    const used = new Set(trims.map((t) => t.regionName));
+    return trimCandidates.filter((d) => !used.has(d.regionName));
+  }, [trimCandidates, trims]);
 
   useEffect(() => {
     if (!newHost && allHostCandidates.length > 0) {
@@ -139,8 +191,21 @@ export function SlotAlignmentCard({
   }, [newHost, allHostCandidates]);
 
   useEffect(() => {
+    if ((!newTrimRegion || !availableTrimCandidates.some((d) => d.regionName === newTrimRegion)) && availableTrimCandidates.length > 0) {
+      const preferred = availableTrimCandidates.find((d) => /\b(?:SLEEVE|FOREARM|SKIRT|FRONT HEM|FR-HEM)\b/iu.test(d.label))
+        ?? availableTrimCandidates[0];
+      setNewTrimRegion(preferred.regionName);
+    }
+  }, [newTrimRegion, availableTrimCandidates]);
+
+  useEffect(() => {
     setFeatureDrafts({});
   }, [plan?.poseIndex, absorptions.length]);
+
+  useEffect(() => {
+    setTrimRatioDrafts({});
+    setTrimReasonDrafts({});
+  }, [plan?.poseIndex, trims]);
 
   if (!descriptorList.length) return null;
 
@@ -215,6 +280,60 @@ export function SlotAlignmentCard({
     onUpdatePlan({
       omittedRegions: [...omittedSet],
       absorptions: [...absorptions, nextRule],
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  function updateTrimRule(regionName: string, patch: Partial<SlotTrimRule>) {
+    const nextTrims = trims.map((item) => (item.regionName === regionName ? { ...item, ...patch } : item));
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions,
+      trims: nextTrims,
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  function removeTrimRule(regionName: string) {
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions,
+      trims: trims.filter((item) => item.regionName !== regionName),
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  function commitTrimRatio(regionName: string) {
+    const draftPct = trimRatioDrafts[regionName];
+    if (draftPct === undefined) return;
+    const current = trims.find((item) => item.regionName === regionName);
+    if (!current) return;
+    const nextRatio = Math.round(Math.min(SLOT_TRIM_MAX_RATIO, Math.max(SLOT_TRIM_MIN_RATIO, draftPct / 100)) * 100) / 100;
+    if (Math.abs(nextRatio - current.trimRatio) >= 0.01) {
+      updateTrimRule(regionName, { trimRatio: nextRatio });
+    }
+  }
+
+  function confirmAddTrim() {
+    const targetRegion = newTrimRegion || availableTrimCandidates[0]?.regionName;
+    if (!targetRegion) return;
+    const ratio = Math.round(Math.min(SLOT_TRIM_MAX_RATIO, Math.max(SLOT_TRIM_MIN_RATIO, newTrimRatioPct / 100)) * 100) / 100;
+    const reason = newTrimReason.trim().slice(0, 48) || '手动裁去多余轮廓/垂摆';
+    const nextRule: SlotTrimRule = {
+      regionName: targetRegion,
+      trimEdges: trimEdgesOfPreset(newTrimPreset),
+      trimRatio: ratio,
+      reason,
+    };
+    setNewTrimReason('');
+    setAddingTrimOpen(false);
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions,
+      trims: [...trims.filter((item) => item.regionName !== targetRegion), nextRule],
       regionNotes: plan?.regionNotes,
       userRegionOverrides: plan?.userRegionOverrides,
     });
@@ -462,6 +581,193 @@ export function SlotAlignmentCard({
               className="rs-quiet rs-align-mini-btn"
               disabled={busy}
               onClick={() => { setAddingOpen(false); setNewFeature(''); }}
+            >
+              取消
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="rs-align-block" data-reskin-trims-section>
+        <div className="rs-align-subhead">
+          <span>大模板部件轮廓缩减（{trims.length} 处）</span>
+          {!addingTrimOpen && (
+            <button
+              type="button"
+              className="rs-quiet rs-align-mini-btn"
+              data-reskin-add-trim
+              disabled={busy || availableTrimCandidates.length === 0}
+              onClick={() => setAddingTrimOpen(true)}
+            >
+              <Scissors size={12} aria-hidden="true" />添加轮廓缩减
+            </button>
+          )}
+        </div>
+
+        {trims.length > 0 && (
+          <div className="rs-align-abs-list">
+            {trims.map((rule) => {
+              const draftPct = trimRatioDrafts[rule.regionName] ?? Math.round(rule.trimRatio * 100);
+              const draftReason = trimReasonDrafts[rule.regionName] ?? rule.reason;
+              const commitReason = () => {
+                const clean = draftReason.trim().slice(0, 48);
+                if (clean && clean !== rule.reason) {
+                  updateTrimRule(rule.regionName, { reason: clean });
+                } else if (!clean) {
+                  setTrimReasonDrafts((prev) => ({ ...prev, [rule.regionName]: rule.reason }));
+                }
+              };
+              const rowOptions = trimCandidates.filter(
+                (d) => d.regionName === rule.regionName || !trims.some((other) => other.regionName === d.regionName),
+              );
+              const desc = descriptorByRegion.get(rule.regionName);
+              return (
+                <div key={rule.regionName} className="rs-align-abs-row rs-align-trim-row" data-reskin-trim-row={rule.regionName}>
+                  <select
+                    className="rs-align-select"
+                    aria-label="缩减轮廓部件"
+                    value={rule.regionName}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const nextRn = e.target.value;
+                      if (!nextRn || nextRn === rule.regionName) return;
+                      const nextTrims = trims.map((item) => (
+                        item.regionName === rule.regionName ? { ...item, regionName: nextRn } : item
+                      ));
+                      onUpdatePlan({
+                        omittedRegions: [...omittedSet],
+                        absorptions,
+                        trims: nextTrims,
+                        regionNotes: plan?.regionNotes,
+                        userRegionOverrides: plan?.userRegionOverrides,
+                      });
+                    }}
+                  >
+                    {rowOptions.length > 0 ? rowOptions.map((d) => (
+                      <option key={d.regionName} value={d.regionName}>
+                        {d.chineseLabel} · {d.label}
+                      </option>
+                    )) : (
+                      <option value={rule.regionName}>{desc ? `${desc.chineseLabel} · ${desc.label}` : rule.regionName}</option>
+                    )}
+                  </select>
+                  <select
+                    className="rs-align-select rs-align-select-dir"
+                    aria-label="裁切方向"
+                    value={trimPresetOfEdges(rule.trimEdges)}
+                    disabled={busy}
+                    onChange={(e) => updateTrimRule(rule.regionName, { trimEdges: trimEdgesOfPreset(e.target.value as TrimPresetKey) })}
+                  >
+                    {TRIM_PRESETS.map((p) => (
+                      <option key={p.key} value={p.key}>{p.label}</option>
+                    ))}
+                  </select>
+                  <label className="rs-align-trim-slider" title="裁去该方向的比例（受骨骼关节保护，不会切伤肘腕肩膝关节）">
+                    <input
+                      type="range"
+                      min={Math.round(SLOT_TRIM_MIN_RATIO * 100)}
+                      max={Math.round(SLOT_TRIM_MAX_RATIO * 100)}
+                      step={1}
+                      value={draftPct}
+                      disabled={busy}
+                      aria-label={`${desc?.chineseLabel ?? rule.regionName} 裁切比例`}
+                      data-reskin-trim-slider={rule.regionName}
+                      onChange={(e) => setTrimRatioDrafts((prev) => ({ ...prev, [rule.regionName]: Number(e.target.value) }))}
+                      onPointerUp={() => commitTrimRatio(rule.regionName)}
+                      onKeyUp={() => commitTrimRatio(rule.regionName)}
+                      onBlur={() => commitTrimRatio(rule.regionName)}
+                    />
+                    <output>{draftPct}%</output>
+                  </label>
+                  <input
+                    type="text"
+                    className="rs-align-input rs-align-trim-reason"
+                    aria-label="裁切说明"
+                    value={draftReason}
+                    maxLength={48}
+                    disabled={busy}
+                    onChange={(e) => setTrimReasonDrafts((prev) => ({ ...prev, [rule.regionName]: e.target.value }))}
+                    onBlur={commitReason}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitReason(); } }}
+                  />
+                  <button
+                    type="button"
+                    className="rs-quiet rs-align-del-btn"
+                    aria-label={`移除缩减项 ${desc?.chineseLabel ?? rule.regionName}`}
+                    disabled={busy}
+                    onClick={() => removeTrimRule(rule.regionName)}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {addingTrimOpen && (
+          <div className="rs-align-add-row rs-align-trim-row" data-reskin-trim-adder>
+            <select
+              className="rs-align-select"
+              aria-label="选择要缩减的部件"
+              value={newTrimRegion}
+              disabled={busy}
+              onChange={(e) => setNewTrimRegion(e.target.value)}
+            >
+              {availableTrimCandidates.map((d) => (
+                <option key={d.regionName} value={d.regionName}>
+                  {d.chineseLabel} · {d.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rs-align-select rs-align-select-dir"
+              aria-label="选择裁切方向"
+              value={newTrimPreset}
+              disabled={busy}
+              onChange={(e) => setNewTrimPreset(e.target.value as TrimPresetKey)}
+            >
+              {TRIM_PRESETS.map((p) => (
+                <option key={p.key} value={p.key}>{p.label}</option>
+              ))}
+            </select>
+            <label className="rs-align-trim-slider">
+              <input
+                type="range"
+                min={Math.round(SLOT_TRIM_MIN_RATIO * 100)}
+                max={Math.round(SLOT_TRIM_MAX_RATIO * 100)}
+                step={1}
+                value={newTrimRatioPct}
+                disabled={busy}
+                aria-label="新增裁切比例"
+                onChange={(e) => setNewTrimRatioPct(Number(e.target.value))}
+              />
+              <output>{newTrimRatioPct}%</output>
+            </label>
+            <input
+              type="text"
+              className="rs-align-input rs-align-trim-reason"
+              aria-label="裁切说明"
+              placeholder="原因（可选，如：广袖改短护臂）"
+              value={newTrimReason}
+              maxLength={48}
+              disabled={busy}
+              onChange={(e) => setNewTrimReason(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmAddTrim(); } }}
+            />
+            <button
+              type="button"
+              className="rs-send rs-align-confirm-btn"
+              disabled={busy || !newTrimRegion}
+              onClick={confirmAddTrim}
+            >
+              应用裁切
+            </button>
+            <button
+              type="button"
+              className="rs-quiet rs-align-mini-btn"
+              disabled={busy}
+              onClick={() => { setAddingTrimOpen(false); setNewTrimReason(''); }}
             >
               取消
             </button>

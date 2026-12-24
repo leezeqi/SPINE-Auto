@@ -76,7 +76,7 @@ function buildRigCalibrationPrompt(context) {
         '- 图1 (idle-pose)：角色在待机基准帧组装后的完整姿态图，用于判断人物整体原型、朝向以及各切片穿戴在身上的真实解剖归属；',
         '- 图2及后续附图 (parts-contact-sheet-*)：拆解后的独立部件编号拼图矩阵，每个格子上方标有唯一编号 P01、P02…，格内是该切片未组装前的真实图像（对应下方列表中的 tag 字段）。',
         '请务必逐一比对编号拼图 P01..PN 的格内形状与图1整人对应位置（结合 slotName、boneName、parentBoneName 与 idlePos 坐标），重点纠正以下常见乱码与误标：',
-        '1. 纯编号或无意义前缀切片（如 00z_*、h_*、znv*、nan*、tf*、aa*）：看图识别其真实部位（头 HEAD、前发 HAIR、后发 BACK HAIR、头盔 HELMET、领口 COLLAR、耳饰 L/R EARRING、胡须 BEARD、躯干 TORSO、肩甲 L/R SHLDR、大臂 L/R UP-ARM、小臂 L/R FOREARM、衣袖 L/R SLEEVE、手 L/R HAND、腰带 BELT、前下摆 FRONT HEM、裙摆 L/R SKIRT、腰甲 HIP GUARD、披风 CAPE、飘带 RIBBON、大腿 L/R THIGH、小腿 L/R SHIN、脚/靴 L/R FOOT、手持武器/酒杯/扇子/法杖/双刃 WEAPON）；',
+        '1. 纯编号或无意义前缀切片（如 00z_*、h_*、znv*、nan*、tf*、aa*）：看图识别其真实部位（头 HEAD、前发 HAIR、后发 BACK HAIR、头盔 HELMET、领口 COLLAR、衣襟 LAPEL、耳饰 L/R EARRING、胡须 BEARD、躯干 TORSO、胸甲 CHEST ARMOR、肩甲 L/R SHLDR、大臂 L/R UP-ARM、小臂 L/R FOREARM、护腕 L/R BRACER、衣袖/垂袖 L/R SLEEVE、手 L/R HAND、腰带 BELT、前下摆 FRONT HEM、内下摆 INNER HEM、后裙摆 BK SKIRT、裙摆 L/R SKIRT、腿甲 L/R LEG ARMOR、腰甲 HIP GUARD、披风 CAPE、羽翼 WING、尾部 TAIL、飘带 RIBBON、大腿 L/R THIGH、小腿 L/R SHIN、脚/靴 L/R FOOT、手持武器/酒杯/扇子/法杖/双刃 WEAPON）；',
         '2. 命名与实际图像不符的切片（如写着 xiashen 实际是胸甲 TORSO、写着 jiao 实际是小腿 SHIN、写着 fa 实际是耳坠 EARRING、写着 jian 实际是肩甲 SHLDR 而非刀剑 WEAPON）；',
         '3. 区分画面左右（L / R）与非待机替换帧（activeInIdle=false 时可用 ALT 前缀，如 ALT R HAND）。',
       ].join('\n')
@@ -88,8 +88,8 @@ function buildRigCalibrationPrompt(context) {
     '  "partRoles": {',
     '    "<regionName>": {',
     '      "kind": "body" | "head" | "limb" | "ornament" | "weapon" | "mount" | "effect",',
-    '      "anatomyRole": "head" | "face_swap" | "front_hair" | "back_hair" | "ornament" | "torso" | "shoulder_armor" | "cape" | "skirt" | "ribbon" | "l_upper_arm" | "l_forearm" | "l_hand" | "r_upper_arm" | "r_forearm" | "r_hand" | "l_thigh" | "l_shin" | "l_foot" | "r_thigh" | "r_shin" | "r_foot" | "weapon" | "mount" | "effect",',
-    '      "label": "<12字符以内大写英文部位标签，如 HEAD, TORSO, COLLAR, L SHLDR, BACK HAIR, FRONT HEM, HIP GUARD, CAPE, RIBBON, L FOREARM, R HAND, WEAPON>"',
+    '      "anatomyRole": "head" | "face_swap" | "front_hair" | "back_hair" | "ornament" | "collar" | "torso" | "chest_armor" | "shoulder_armor" | "cape" | "wing" | "skirt" | "leg_armor" | "ribbon" | "tail" | "l_upper_arm" | "l_forearm" | "l_sleeve" | "l_hand" | "r_upper_arm" | "r_forearm" | "r_sleeve" | "r_hand" | "bracer" | "l_thigh" | "l_shin" | "l_foot" | "r_thigh" | "r_shin" | "r_foot" | "weapon" | "mount" | "effect",',
+    '      "label": "<12字符以内大写英文部位标签，如 HEAD, TORSO, COLLAR, LAPEL, CHEST ARMOR, L SHLDR, BACK HAIR, FRONT HEM, BK SKIRT, INNER HEM, HIP GUARD, CAPE, WING, TAIL, RIBBON, L FOREARM, R SLEEVE, L BRACER, R HAND, L LEG ARMOR, WEAPON>"',
     '    }',
     '  },',
     '  "disabledSoftChainRegions": ["<被误判为柔体飘带但实际是四肢/骷髅/坐骑腿的regionName>"]',
@@ -130,11 +130,12 @@ function buildSlotTopologyAlignmentPrompt(context) {
     '请仔细对比随附图像中【新皮肤角色】与【原模板角色】的服装配件结构，对照下方原模板部件槽位清单，判断本次换皮属于「1:1 刚好一致」、「新皮肤多了局部结构需合并扩展」还是「新皮肤少了部分装饰件需留空跳过」（或同时存在多与少）。',
     attachedImages.length ? `【附图顺序】${attachedImages.join('；')}` : '',
     userPrompt ? `【用户换皮要求】${userPrompt}` : '',
-    `【是否附带独立武器参考】${hasWeaponReference ? '是（保留武器槽位）' : '否'}`,
+    `【是否附带独立武器参考】${hasWeaponReference ? '是（保留武器槽位）' : '否（默认沿用模板原武器，严禁将武器槽位列入 omittedRegions）'}`,
     '',
     '【三类拓扑判定准则】',
     '1. 少了留空跳过（omittedRegions）：',
     '   - 仅允许从 canOmit=true 的非核心装饰/外层槽位中选择！严禁将 canOmit=false 的核心头/躯干/四肢手脚放入 omittedRegions；',
+    '   - 无独立武器参考时，武器槽位（WEAPON）必须保留给系统沿用模板原武器，绝不可列入 omittedRegions；',
     '   - 若原模板拥有独立披风(CAPE)、独立肩甲(L/R SHLDR)、独立腰胯甲(HIP GUARD)、独立前挡布(FRONT HEM)、飘带(RIBBON/SASH)、独立头盔/冠羽(HELMET)、耳饰/挂饰(EARRING/ORNAMENT)、胡须(BEARD)、独立水袖片(SLEEVE)或后发片(BACK HAIR)，但新皮肤同姿势图中对应部位并没有该独立结构层（例如只是普通紧身袖、普通裤装或短发已包在 HEAD 内），必须果断将该多余槽位的 regionName 列入 omittedRegions（不要被底下的手臂/大腿像素误导而保留空壳肩甲或前挡布！）；',
     '   - 若原模板是长袖/长裤/长靴，而新皮肤是短袖/短裤/赤足露腿：核心肢体槽位（FOREARM / SHIN / FOOT）绝不能留空，而应在 regionNotes 中注明“改为绘制新皮肤裸露的小臂/小腿与腕饰”。',
     '2. 多了合并扩展（absorptions）：',
@@ -145,7 +146,14 @@ function buildSlotTopologyAlignmentPrompt(context) {
     '     * 腰封/玉佩/短下摆（无独立槽时）-> 并入 TORSO 或 SKIRT/FRONT HEM 或 L/R THIGH；',
     '   - 为每个合并项指定 expandTier（"compact" 扩22%、"standard" 扩42%、"generous" 扩65%）、外扩方向 directions（["top","bottom","left","right"] 子集）以及严禁重复画该结构的相邻槽位 excludeRegions；',
     '   - 动画红线：绝不要把跨全身的及踝大披风或跨双腿落地长裙硬塞进单侧手臂或单条大腿刚性骨。',
-    '3. 刚好一致：若所有部件均 1:1 对应，omittedRegions 与 absorptions 均返回空数组 []。',
+    '3. 大模板换小部件缩减轮廓（trims）：',
+    '   - 若某个不能省略的核心保留槽位（如宽大垂袖 L/R SLEEVE、L/R FOREARM、L/R UP-ARM、SKIRT、FRONT HEM、TORSO）在原模板中面积远大于新皮肤实际造型（例如：原模板有垂到膝盖/大腿的超大广袖、宽裙摆或大兜帽，但新皮肤只是紧身短袖+护臂、窄裤或修身短衣，且多出来的区域其实压在下方飘带或裙摆上导致像素切割分不清），必须将该槽位列入 trims，指明要裁去的画面方向 trimEdges（"top"|"bottom"|"left"|"right"，至多2个非相对方向）与裁减比例 trimRatio（0.20～0.78，如长广袖下垂摆占半个以上高度可填 bottom + 0.55~0.75）；',
+    '   - 严禁对 HEAD、HAND、FINGERS、FOOT、WEAPON 填写 trims，也不要裁掉肘/肩/膝等核心骨骼关节端。',
+    '4. 刚好一致：若所有部件均 1:1 对应且无大模板换小结构失真，omittedRegions、absorptions 与 trims 均返回空数组 []。',
+    '5. 手部形态与双层握持说明（regionNotes）：',
+    '   - 所有手部槽位（HAND/FINGERS）已由骨骼确定性算好左右、画面侧（screenSide）与握持角色（handGripRole），严禁将其放入 omittedRegions 或改动左右归属；',
+    '   - 请结合 图1（新皮肤同姿势图）中人物手部的真实造型（纤细裸手、长指甲/兽爪、半截露指手套、全包铁甲护手、毛皮/绷带/宽袖口等），为需要重绘的手部槽位在 regionNotes 中写出简明形态与材质要求（保持模板握法、形态改随新皮肤，勿画武器本体）；',
+    '   - 若存在 dual_grip_back（掌心后层）与 dual_grip_front（前层手指，标签通常含 FINGERS）配对（handPartnerRegions）：两者必须同时保留以便夹持武器，在 regionNotes 中明确各自仅画后层掌心或前层扣指且材质肤色完全一致、互不重画。',
     '',
     '【输出格式】严格只输出一个合法 JSON 对象（不要输出任何解释文字或代码块以外内容）：',
     '{',
@@ -158,6 +166,14 @@ function buildSlotTopologyAlignmentPrompt(context) {
     '      "expandTier": "compact" | "standard" | "generous",',
     '      "directions": ["top" | "bottom" | "left" | "right"],',
     '      "excludeRegions": ["<相邻禁重画的 regionName>"]',
+    '    }',
+    '  ],',
+    '  "trims": [',
+    '    {',
+    '      "regionName": "<需要裁小冗余垂摆/宽边的保留槽位 regionName>",',
+    '      "trimEdges": ["top" | "bottom" | "left" | "right"],',
+    '      "trimRatio": 0.45,',
+    '      "reason": "<20字内原因，如 原模板广袖垂摆远大于新皮肤短袖>"',
     '    }',
     '  ],',
     '  "regionNotes": {',
@@ -176,35 +192,55 @@ function buildPromptReviewOptimizePrompt(context) {
   const regions = Array.isArray(context?.regions)
     ? context.regions.filter((r) => typeof r === 'string').slice(0, 60)
     : [];
-  const attachedImages = Array.isArray(context?.attachedImages)
-    ? context.attachedImages.map((img, i) => `附图${i + 1}: ${String(img?.label ?? '').slice(0, 100)}`)
-    : [];
+  const rawAttached = Array.isArray(context?.attachedImages) ? context.attachedImages : [];
+  const attachedImages = rawAttached.map((img, i) => `附图${i + 1}: ${String(img?.label ?? '').slice(0, 100)}`);
   const hasPreviousAttempt = Boolean(context?.hasPreviousAttempt);
+  const isLocalPoseEdit = (outputKind === 'reskin-pose' || outputKind === 'reskin-pose-master')
+    && rawAttached.some((img) => /reskin-pose-image|待局部修改/u.test(String(img?.label ?? '')));
+  const userInstruction = typeof context?.userInstruction === 'string' ? context.userInstruction.trim().slice(0, 600) : '';
+  const hasExplicitModifyNote = /修改要求[：:]\s*\S+/u.test(userInstruction);
   const originalPrompt = typeof context?.originalPrompt === 'string' ? context.originalPrompt.slice(0, 6000) : '';
+  const isFocusedRepaint = (outputKind === 'reskin-sheet-free' || outputKind === 'reskin-sheet')
+    && /这次只重画这几个部件/u.test(originalPrompt || userInstruction);
 
   return [
     '你是资深 2D Spine 骨骼动画角色换皮「视觉审稿与提示词优化总监」。',
     '系统已根据固定工程模板生成了即将发送给生图模型的中文提示词，但规则模板看不见图片里的具体视觉内容。',
     '请你仔细观察随附图片（按下方附图顺序排列），审核当前提示词是否存在因“看不见画面细节”而容易导致生图翻车的隐患。',
+    isFocusedRepaint ? [
+      '',
+      '【部件局部重画审稿铁律（最高优先级，压倒下方常规条款）】',
+      '- 当前是用户针对个别选中部件发起的「局部重画/局部修改」请求；用户本次的修改要求以及附带参考图/红框标注对被选中槽位具有最高权威，允许直接裁短、擦除、删减原部件的下摆或外延，不必保留 图1 原有造型或 图2 同姿势原轮廓！',
+      '- 严禁要求模型“保留”或“补回”用户明确点名删掉、不要、或用红框/标注框指出要移除的下摆、垂袖、配件；若原提示词已经清晰可执行且无遗漏，直接返回 "status": "pass"。',
+    ].join('\n') : '',
+    isLocalPoseEdit ? [
+      '',
+      '【同姿势图局部微调铁律（最高优先级，压倒下方一切常规挑刺规则）】',
+      '- 当前请求中的 图2 是用户选定保留的「待局部修改的当前同姿势基线图」，目标是只修局部瑕疵、严防“修好 A 却画崩 B”！',
+      hasExplicitModifyNote
+        ? '- 用户本次已明确填写「修改要求」：你的 visualGuidance 必须且只能围绕用户点名修改的部位写出精准具象的修补与衔接指令（并简短强调图2其余未点名的面部五官、脸型比例、服饰与手型原样保留）；严禁自作主张顺带修改或挑剔用户未提及的脸型下颌、表情、裙摆或其他无关部位！'
+        : '- 用户本次未填写文字修改要求：请仅针对图2中最显眼的 1～2 处客观结构穿帮（如发束悬空断裂、混入旧模板服饰或怪手、五官明显失真）写出最小范围修补指令，其余画对部位要求保持不变。',
+    ].join('\n') : '',
     '',
     '【重点视觉核查清单】',
     '1. 非标手持物/武器串扰：',
     '   - 若当前步骤要求角色双手空手（如无独立武器栏的三视图设定图、同姿势图），但参考图中角色手中握有或身旁带有具体器物（如毛笔、折扇、书卷、法杖、刀剑、提灯、乐器、雨伞等），必须点名该器物的具体外观（例如“原图右手握持的黑杆白毫毛笔”）严禁画入人物手中；',
     '   - 若当前步骤包含右侧独立武器栏或为「武器换形」，请点名武器的准确品类、造型特征与材质配色（防止毛笔/拂尘/折扇等被误画成普通刀剑）。',
     '2. 跨结构服饰/发型与槽位防重复（部件版重点）：',
-    '   - 若为部件版（reskin-sheet-free / reskin-sheet），对照角色服装款式（如交领长袍、一体长裙、广袖、大披风、多层腰封、及腰长发/飘带）与图1画布上的大写部位标签，若存在容易在相邻槽位（如 TORSO 与 FRONT HEM/SKIRT/BELT、FOREARM 与 SLEEVE/HAND、SHIN/LEG 与长袍下摆/飘带）被重复绘制或截断的具体结构，补充针对该角色衣服颜色与剪裁的槽位边界说明。',
+    '   - 若为部件版（reskin-sheet-free / reskin-sheet），对照角色服装款式（如交领长袍、一体长裙、广袖、大披风、多层腰封、及腰长发/飘带）与图1画布上的大写部位标签，若存在容易在相邻槽位（如 TORSO 与 FRONT HEM/SKIRT/BELT、FOREARM 与 SLEEVE/HAND、SHIN/LEG 与长袍下摆/飘带）被重复绘制或截断的具体结构，补充针对该角色衣服颜色与剪裁的槽位边界说明；',
+    '   - 若为部件版且包含握持手槽位（HAND / FINGERS），请对照 图1（浅色手指线稿引导）与 图2（空手同姿势图）：必须确保提示词明确“握持姿势、握点与掌/指前后分层以 图1 为准，手部粗细指型与手套/护甲以新皮肤为准，严禁照抄 图2 画成空手摊掌，严禁画武器本体，并严格遵守已标注的画面左右侧”。',
     '3. 左右不对称特征与头部朝向防翻转：',
-    '   - 若角色存在明显左右不对称设计（单侧肩甲、衣襟交领方向、单侧马尾/发饰/耳坠、异色瞳、单边腰佩），或部件版 HEAD 须锁定同姿势图朝向，请显式点名左右特征归属以防镜像画反。',
-    '4. 皮肤角色独特面部五官精准锁定（防模板串脸与防大众二次元萌脸同质化，全流程必查）：',
-    '   - 仔细观察附图中「角色参考图」、「原始皮肤面部与画风锚点图」或「三视图设定图」里皮肤角色本人的面部五官细节；注意同姿势阶段的图1底图头部只是标示偏转朝向的无五官雕塑假人头（严禁把假人头球体或十字线画进成图，也严禁猜测或套用默认二次元模板脸）；',
-    '   - 若皮肤角色具有鲜明的个性化五官特征——例如：大面积眼白配极小黑点瞳孔（三白眼/死鱼眼/凶狠白眼）、浓重黑眼圈或下眼袋阴影、粗黑倒八字浓眉与眉间川字竖纹、漫画风省略鼻梁（无鼻或极简点鼻）、紧抿平直或下撇嘴角、硬朗折角下颌、脸颊伤疤/刺青/胡须/纹面/眼罩等——必须在 visualGuidance 中逐项具象化点名保留，严禁生图模型擅自将其美化或同质化为普通大黑瞳高光二次元圆脸与常规鼻型。',
+    '   - 若角色存在明显左右不对称设计（单侧肩甲、衣襟交领方向、单侧马尾/发饰/耳坠、异色瞳、单边腰佩），或同姿势阶段目标角色参考图脸部朝向与图1假人头鼻楔朝向相反，请明确说明按图1朝向自然转绘并保持原有脸颊短圆比例与发根连接不断裂。',
+    '4. 皮肤角色固有脸型与面部五官精准锁定（防模板串脸与防拉长马脸，全流程必查）：',
+    '   - 仔细观察附图中「角色参考图」、「原始皮肤面部与画风锚点图」或「三视图设定图」里皮肤角色本人的固有脸型与五官细节；注意同姿势阶段的图1底图头部只是标示偏转朝向的无五官雕塑假人头（严禁把假人头球体或十字线画进成图，也严禁顺着假人头轮廓拉长下巴）；',
+    '   - 若角色原图本身是饱满短圆脸 Q 版造型，必须忠实保留其短圆饱满脸颊与小巧下巴比例，严禁写出“不把下颌画成幼态圆脸”或任何要求收尖、拉长下颌的指令！若角色具有三白眼、黑眼圈眼袋、粗黑浓眉、极简点鼻/省略鼻、疤痕纹面等个性化特征，则如实点名保留（但在同姿势局部微调且用户未要求改脸时，只写“面部五官与短圆脸型完全保持图2原样”，不重洗脸部）。',
+    '   - 若当前为同姿势阶段（reskin-pose / reskin-pose-master），请同时核查图1姿态底图与图2目标角色的服装体积与头身比例落位关系：明确要求全身头身比严格服从图1骨架位置且100%重绘为图2角色唯一完整人物，防止把原模板旧衣/盔甲轮廓或石膏灰块带入成图，也防止强行拉高躯干造成上下叠人。',
     '5. 修改要求具象化与上次结果找茬：',
-    '   - 若用户填写了补充说明/修改要求，或附图中包含「上次生成结果图」，请对比目标皮肤参考图找出上次画错/遗漏（尤其是面部五官串脸失真）或需强化的具体视觉细节，转化为清晰、无歧义的中文绘制指令。',
+    '   - 若处于「彻底重抽」且附图中包含末尾「上次生成结果图」，请重点检查上次结果图是否出现以下翻车点：模板旧服饰/盔甲覆盖、双层肩膀/多手多脚、假人头/石膏块残留、头身拉高叠人，以及用户的修改要求；如发现任一项，务必在 visualGuidance 中写出直接、可执行的清除与重绘修正约束；若处于「基于图2局部微调」，严格遵守上方【同姿势图局部微调铁律】，绝不越界改未点名部位。',
     '6. 抠图底色相近边缘保护：',
     `   - 本次画布纯色背景为 ${backgroundColor || '纯色底'}；若角色局部配色与该背景色相接近，可提醒在该部位外缘保持清晰深色闭合勾线防止与背景粘连（严禁修改背景色号）。`,
-    '7. 画风防洗白与头身比纠偏（仅当待审核原提示词包含【画风与比例锁定】时启用）：',
-    '   - 对照附图中「角色参考图」或「原始皮肤面部与画风锚点图」的原始粗黑手绘漫画勾线、硬朗折角切面、硬边深黑重墨阴影块面、中低饱和复古色调与约 4 头身劲健比例；',
-    '   - 若发现附图中已生成的设定图、同姿势图或上次结果图出现“平滑二次元化/洗白”倾向（如外轮廓黑线变细、发簇/衣褶折角变圆滑、硬边重墨暗部变柔和渐变、眉眼退化为萌系幼态圆脸大闪眼、头身比变成 2～3 头身短腿娃娃），请在 visualGuidance 中针对该角色的具体部位写出具象化纠偏指令，强制拉回原始画风锚点图的手绘硬边重墨质感。',
+    '7. 画风笔触防洗白纠偏（仅当待审核原提示词包含【画风与比例锁定】且非局部微调锁脸时启用）：',
+    '   - 画风纠偏仅针对外轮廓黑线粗细、衣褶/发簇折角笔触与硬边色块明暗质感；角色脸型圆润或折角长短比例一律以角色原图/锚点图为准，绝不可假借画风之名改变原角色固有短圆 Q 版脸型或拉长下巴！',
     '',
     '【判决准则（宁缺毋滥）】',
     '- 若原提示词已足够准确覆盖图片内容、无上述具体视觉歧义或冲突：必须返回 "status": "pass"，保持原提示词不变，不要为了改而改！',
@@ -247,6 +283,160 @@ function normalizePromptReviewResult(parsed) {
     summary,
     issues: status === 'optimized' ? issues : [],
     visualGuidance: status === 'optimized' ? rawGuidance.slice(0, 1000) : '',
+  };
+}
+
+const POSE_DEFECT_KINDS = new Set([
+  'template_bleed',
+  'double_limbs',
+  'guide_artifact',
+  'facing_mismatch',
+  'pose_mismatch',
+  'identity_drift',
+  'weapon_leak',
+  'framing_cut',
+]);
+
+function buildPoseResultAuditPrompt(context) {
+  const userPrompt = typeof context?.userPrompt === 'string' ? context.userPrompt.trim().slice(0, 500) : '';
+  const hasWeaponReference = Boolean(context?.hasWeaponReference);
+  return [
+    '你是资深 2D Spine 骨骼动画角色换皮「同姿势成图验收质检总监」。',
+    '请严格对比随附的三张图像，逐项验收刚生成的同姿势图是否合格：',
+    '- 图1：原模板待机图（仅用于辨认原模板自己的旧服饰、盔甲、肩甲、五官、胡须、左右朝向与配色，用于检查图3是否发生了模板覆盖、左右朝向反转或局部串穿）；',
+    '- 图2：目标角色设定图或参考图（目标角色应当保留的脸型、五官、发型发色、服饰剪裁与配色真值）；',
+    '- 图3：刚生成的同姿势成图（本次待验收结果图）。',
+    userPrompt ? `【用户补充需求】${userPrompt}` : '',
+    `【是否附带独立武器参考】${hasWeaponReference ? '是（本步仍须保持空手，武器在后续步骤生成）' : '否（本步仍须保持空手）'}`,
+    '',
+    '【八类通用质检项目（适用于所有模板与皮肤）】',
+    '1. template_bleed（模板覆盖/串穿）：图3身上是否保留或覆盖了图1原模板的旧服饰、盔甲、肩甲、护腕、腰甲、裤子、靴子、胡须或五官（哪怕只是局部肩甲或下身被模板覆盖，也必须判定 templateBleed=true 且 severity="high"）！',
+    '2. double_limbs（双层肩膀/叠肢/解剖畸形）：是否出现上下叠人（如新角色躯干从模板脖子里向上长出第二对肩膀）、四只手/多条腿、断头、发束或马尾与头皮悬空断裂、明显多余肢体或畸形肢体（anatomyDefect=true，severity="high"）。',
+    '3. guide_artifact（底图假人头/灰块残留）：是否把无五官假人头球体、十字线、鼻楔或成片石膏/胶囊人偶灰块画进图3（anatomyDefect=true，severity="high"）。',
+    '4. facing_mismatch（左右朝向反转 · 必检项）：先分别明确判断图1原模板与图3成图各自朝向画面左侧还是画面右侧（综合对比头部五官/视线/鼻尖方向、躯干胸口 3/4 朝向及双脚鞋尖朝向）。只要图3的头部、身体或鞋尖与图1左右朝向相反（例如图1朝向画面右侧而图3整体或头部/双脚朝向画面左侧，哪怕只是朝左反转了一半），必须判定 facingMismatch=true、添加 kind="facing_mismatch" 且 severity="high" 的缺陷，并强制 status="fail"、recommendedAction="reroll"！',
+    '5. pose_mismatch（站姿手势偏差）：对比双臂姿态、双手相对躯干落位、手势以及双脚站姿与图1的偏差（poseMismatch=true）。若出现重大肢体手势背离（如模板双手在胸腹前收拢/握持，成图却画成双手叉腰或垂放身侧；或大臂/双脚站姿明显走样），必须标为 severity="high"、status="fail"、recommendedAction="reroll"；仅当全身朝向、手臂落位与站姿基本一致，只有轻微手指或小角度偏差时，才标为 severity="medium"、status="warn"、recommendedAction="edit"。',
+    '6. identity_drift（目标角色走样）：图3的脸型比例、五官神态、发型发色、核心服饰与配色是否严重偏离图2目标角色（identityDrift=true）。',
+    '7. weapon_leak（违规武器）：除用户在补充需求中明确指定外，手里是否违规画出了武器或手持物。',
+    '8. framing_cut（构图裁切或杂乱背景）：人物边缘是否被画布裁切，或背景是否不是干净均匀的纯色背景。',
+    '',
+    '【判定与建议动作规则】',
+    '- 只要存在 template_bleed、double_limbs、guide_artifact、facing_mismatch、严重姿态/手势背离（severity="high" 的 pose_mismatch）或任一严重结构错误：status 必须为 "fail"，recommendedAction 必须为 "reroll"（放弃当前图彻底重抽）。',
+    '- 若仅存在轻微局部瑕疵（如左右朝向完全正确，仅单处手型小瑕疵、发丝微断或轻微细节偏差，无模板覆盖也无叠人）：status 设为 "warn"，recommendedAction 设为 "edit"（局部微调）。',
+    '- 若图3清晰完整、左右朝向与姿势严格对齐图1、外观忠实图2且无任何模板覆盖与畸形：status 设为 "pass"，recommendedAction 设为 "accept"。',
+    '',
+    '【输出格式】严格只输出一个合法 JSON 对象（不要输出任何 Markdown 解释文字）：',
+    '{',
+    '  "status": "pass" | "warn" | "fail",',
+    '  "templateBleed": boolean,',
+    '  "anatomyDefect": boolean,',
+    '  "facingMismatch": boolean,',
+    '  "poseMismatch": boolean,',
+    '  "identityDrift": boolean,',
+    '  "recommendedAction": "accept" | "edit" | "reroll",',
+    '  "summary": "<35字以内中文总评>",',
+    '  "defects": [',
+    '    { "kind": "template_bleed" | "double_limbs" | "guide_artifact" | "facing_mismatch" | "pose_mismatch" | "identity_drift" | "weapon_leak" | "framing_cut", "severity": "high" | "medium", "detail": "<40字内具体中文缺陷描述>" }',
+    '  ],',
+    '  "fixPrompt": "<仅当 status !== \'pass\' 时填写 1~3 句直接可执行中文修正要求；pass 时为空字符串>"',
+    '}',
+  ].filter(Boolean).join('\n');
+}
+
+export function normalizePoseResultAudit(parsed) {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const rawDefects = Array.isArray(parsed.defects) ? parsed.defects : [];
+  const defects = [];
+  for (const item of rawDefects) {
+    if (!item || typeof item !== 'object') continue;
+    const detail = typeof item.detail === 'string' ? item.detail.trim().slice(0, 160) : '';
+    if (!detail) continue;
+    const kind = POSE_DEFECT_KINDS.has(item.kind) ? item.kind : 'identity_drift';
+    const severity = item.severity === 'high' ? 'high' : 'medium';
+    defects.push({ kind, severity, detail });
+    if (defects.length >= 6) break;
+  }
+
+  const templateBleed = Boolean(parsed.templateBleed) || defects.some((d) => d.kind === 'template_bleed');
+  const anatomyDefect = Boolean(parsed.anatomyDefect)
+    || defects.some((d) => d.kind === 'double_limbs' || d.kind === 'guide_artifact');
+  const facingMismatch = Boolean(parsed.facingMismatch)
+    || defects.some((d) => d.kind === 'facing_mismatch')
+    || defects.some((d) => (
+      d.kind === 'pose_mismatch'
+      && /(?:朝向|方向|面部|身体|头部|鞋尖|人物).{0,24}(?:相反|反转|反了|镜像)|(?:朝向?(?:画面)?左|朝左).{0,20}(?:模板|图1|原图).{0,8}(?:朝向?(?:画面)?右|朝右)|(?:模板|图1|原图).{0,8}(?:朝向?(?:画面)?右|朝右).{0,20}(?:朝向?(?:画面)?左|朝左)|(?:朝向?(?:画面)?右|朝右).{0,20}(?:模板|图1|原图).{0,8}(?:朝向?(?:画面)?左|朝左)|(?:模板|图1|原图).{0,8}(?:朝向?(?:画面)?左|朝左).{0,20}(?:朝向?(?:画面)?右|朝右)/u.test(d.detail)
+    ));
+  const poseMismatch = Boolean(parsed.poseMismatch) || facingMismatch || defects.some((d) => d.kind === 'pose_mismatch');
+  const identityDrift = Boolean(parsed.identityDrift) || defects.some((d) => d.kind === 'identity_drift');
+
+  const hasSevereStructure = templateBleed
+    || anatomyDefect
+    || facingMismatch
+    || defects.some((d) => d.severity === 'high' && (
+      d.kind === 'template_bleed'
+      || d.kind === 'double_limbs'
+      || d.kind === 'guide_artifact'
+      || d.kind === 'facing_mismatch'
+      || d.kind === 'pose_mismatch'
+    ));
+
+  let status = parsed.status === 'fail' ? 'fail' : parsed.status === 'warn' ? 'warn' : 'pass';
+  if (hasSevereStructure) {
+    status = 'fail';
+  } else if (status === 'pass' && (poseMismatch || identityDrift || defects.length > 0)) {
+    status = defects.some((d) => d.severity === 'high') ? 'fail' : 'warn';
+  }
+
+  if (status === 'pass') {
+    const summary = typeof parsed.summary === 'string' && parsed.summary.trim()
+      ? parsed.summary.trim().slice(0, 160)
+      : '同姿势图姿势对齐且人物特征完整，未见模板残留或畸形';
+    return {
+      status: 'pass',
+      templateBleed: false,
+      anatomyDefect: false,
+      facingMismatch: false,
+      poseMismatch: false,
+      identityDrift: false,
+      recommendedAction: 'accept',
+      summary,
+      defects: [],
+      fixPrompt: '',
+    };
+  }
+
+  const recommendedAction = (hasSevereStructure || status === 'fail')
+    ? 'reroll'
+    : (parsed.recommendedAction === 'reroll' ? 'reroll' : 'edit');
+
+  const rawFix = typeof parsed.fixPrompt === 'string' ? parsed.fixPrompt.trim() : '';
+  const fallbackFix = defects.map((d) => d.detail).join('；')
+    || (facingMismatch
+      ? '彻底重抽同姿势图：头部、视线、躯干与双脚鞋尖必须全部朝向画面右侧，严格对齐图1模板/人偶朝向'
+      : hasSevereStructure
+        ? '彻底清除原模板旧服饰、盔甲与双层肩膀残留，严格按图2目标角色完整重绘单一连贯人物'
+        : '根据图1姿势与图2角色外观修正上述偏差部位');
+  const fixPrompt = (rawFix || fallbackFix).slice(0, 600);
+
+  const rawSummary = typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 160) : '';
+  const summary = rawSummary && !/未见问题|通过/u.test(rawSummary)
+    ? rawSummary
+    : (facingMismatch
+      ? '检测到成图左右朝向与模板相反，建议放弃当前图彻底重抽'
+      : hasSevereStructure
+        ? '检测到模板残留或肢体/底图结构缺陷，建议放弃当前图彻底重抽'
+        : (status === 'fail' ? '同姿势图存在明显偏差，建议重新生成' : '同姿势图基本可用，但存在可修正细节'));
+
+  return {
+    status,
+    templateBleed,
+    anatomyDefect,
+    facingMismatch,
+    poseMismatch,
+    identityDrift,
+    recommendedAction,
+    summary,
+    defects,
+    fixPrompt,
   };
 }
 
@@ -438,6 +628,7 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
         && task !== 'pose-cross-structure-audit'
         && task !== 'prompt-review-optimize'
         && task !== 'slot-topology-alignment'
+        && task !== 'pose-result-audit'
       ) {
         return { status: 400, body: { ok: false, code: 'VLM_TASK_INVALID' } };
       }
@@ -490,7 +681,9 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
           ? buildCrossStructureAuditPrompt(body?.context)
           : task === 'slot-topology-alignment'
             ? buildSlotTopologyAlignmentPrompt(body?.context)
-            : buildPromptReviewOptimizePrompt(body?.context);
+            : task === 'pose-result-audit'
+              ? buildPoseResultAuditPrompt(body?.context)
+              : buildPromptReviewOptimizePrompt(body?.context);
       const upstreamPayload = buildMultimodalPayload(chosen.operationProfileId, chosen.remoteModelId, prompt, images);
 
       const controller = new AbortController();
@@ -549,7 +742,9 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
         }
         const normalizedData = task === 'prompt-review-optimize'
           ? normalizePromptReviewResult(parsed)
-          : parsed;
+          : task === 'pose-result-audit'
+            ? normalizePoseResultAudit(parsed)
+            : parsed;
         if (!normalizedData) {
           return { status: 200, body: { ok: false, code: 'VLM_RESPONSE_NOT_JSON' } };
         }

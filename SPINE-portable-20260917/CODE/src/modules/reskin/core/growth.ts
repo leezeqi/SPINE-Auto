@@ -2010,7 +2010,8 @@ export function extractPoseHeadsForRig(
       ? input.mannequinGuide
       : resizeRgba(input.mannequinGuide, width, height);
     const bg: [number, number, number] = [mg.rgba[0], mg.rgba[1], mg.rgba[2]];
-    const mMask = maskOf(width, height, (at) => channelDistance(mg.rgba, at * 4, bg) > 14);
+    const bgTransparent = mg.rgba[3] < 128;
+    const mMask = maskOf(width, height, (at) => (bgTransparent ? mg.rgba[at * 4 + 3] >= 128 : channelDistance(mg.rgba, at * 4, bg) > 14));
     const cBox = boxOf(character);
     const dBox = boxOf(drawn);
     const footErr = cBox && dBox ? Math.abs(alignment.toPose(0, cBox.maxY)[1] - dBox.maxY) / (dBox.maxY - dBox.minY + 1) : 0;

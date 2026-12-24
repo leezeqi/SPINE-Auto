@@ -35,6 +35,7 @@ export function cutHead(slot: SheetSlot, result: RgbaImage, background: [number,
   despillOutline(keyed, background);
   bleedEdges(keyed, background);
   keepEnclosed(keyed, window, background, resizeRgba(expected, window.width, window.height), true);
+  despillOutline(keyed, background, 3);
   polishCutoutEdges(keyed, window, background);
   const image = resizeRgba(keyed, expected.width, expected.height);
   let both = 0, either = 0;
@@ -264,17 +265,38 @@ export function polishCutoutEdges(
 /** Eyes, jewels or shadows near the background's colour are no holes: what lies enclosed in the part, where the sheet showed it solid (or anywhere when `allowAnywhere` is true for newly shaped parts), is put back as drawn, unless it is the plain background seen through a gap. */
 export function keepEnclosed(keyed: RgbaImage, drawn: RgbaImage, background: [number, number, number], shown: RgbaImage | null, allowAnywhere = false): void {
   const { width, height } = keyed, outside = new Uint8Array(width * height), seen = new Uint8Array(width * height);
+  const pieceId = new Int32Array(width * height);
+  let nextCompId = 0;
   const beside = (at: number) => { const x = at % width; return [x ? at - 1 : -1, x + 1 < width ? at + 1 : -1, at - width, at + width].filter((next) => next >= 0 && next < outside.length); };
   for (let start = 0; start < seen.length; start += 1) {
     if (seen[start] || keyed.rgba[start * 4 + 3] >= 128) continue;
-    const piece = [start]; seen[start] = 1; let onRim = false, flat = 0;
+    nextCompId += 1;
+    const compId = nextCompId;
+    const piece = [start]; seen[start] = 1; pieceId[start] = compId;
+    let onRim = false, flat = 0, minDist = Infinity, veryFlat = 0;
     for (let head = 0; head < piece.length; head += 1) {
       const at = piece[head], x = at % width, y = (at - x) / width;
       if (!x || !y || x + 1 === width || y + 1 === height) onRim = true;
-      if (channelDistance(drawn.rgba, at * 4, background) <= FLAT_DISTANCE) flat += 1;
-      for (const next of beside(at)) if (!seen[next] && keyed.rgba[next * 4 + 3] < 128) { seen[next] = 1; piece.push(next); }
+      const dist = channelDistance(drawn.rgba, at * 4, background);
+      if (dist < minDist) minDist = dist;
+      if (dist <= FLAT_DISTANCE) flat += 1;
+      if (dist <= 28) veryFlat += 1;
+      for (const next of beside(at)) if (!seen[next] && keyed.rgba[next * 4 + 3] < 128) { seen[next] = 1; pieceId[next] = compId; piece.push(next); }
     }
-    if (onRim || flat > piece.length * FLAT_SHARE) for (const at of piece) outside[at] = 1;
+    let interiorCount = 0, flatInterior = 0;
+    for (const at of piece) {
+      const x = at % width, y = (at - x) / width;
+      if (!x || !y || x + 1 === width || y + 1 === height) continue;
+      if (pieceId[at - 1] === compId && pieceId[at + 1] === compId && pieceId[at - width] === compId && pieceId[at + width] === compId) {
+        interiorCount += 1;
+        if (channelDistance(drawn.rgba, at * 4, background) <= 24) flatInterior += 1;
+      }
+    }
+    const isEnclosedBg = onRim
+      || flat > piece.length * FLAT_SHARE
+      || (interiorCount >= 2 && flatInterior > interiorCount * FLAT_SHARE)
+      || (interiorCount < 2 && minDist <= 32 && veryFlat >= Math.max(1, Math.ceil(piece.length * 0.35)));
+    if (isEnclosedBg) for (const at of piece) outside[at] = 1;
   }
   for (let at = 0; at < outside.length; at += 1) {
     if (outside[at] || keyed.rgba[at * 4 + 3] === 255) continue;

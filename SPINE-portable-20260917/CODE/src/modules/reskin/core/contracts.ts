@@ -7,6 +7,37 @@ import type { PoseBones, PoseFrame } from './poseGeometry.ts';
 import type { SlotAlignmentPlan } from './slotAlignment.ts';
 import type { ReskinStylePresetId } from './stylePresets.ts';
 
+export type PoseVisualDefectKind =
+  | 'template_bleed'
+  | 'double_limbs'
+  | 'guide_artifact'
+  | 'facing_mismatch'
+  | 'pose_mismatch'
+  | 'identity_drift'
+  | 'weapon_leak'
+  | 'framing_cut';
+
+export type PoseVisualDefect = {
+  kind: PoseVisualDefectKind;
+  severity: 'high' | 'medium';
+  detail: string;
+};
+
+export type PoseVisualAudit = {
+  status: 'pass' | 'warn' | 'fail';
+  templateBleed: boolean;
+  anatomyDefect: boolean;
+  facingMismatch?: boolean;
+  poseMismatch: boolean;
+  identityDrift: boolean;
+  recommendedAction: 'accept' | 'edit' | 'reroll';
+  summary: string;
+  defects: PoseVisualDefect[];
+  fixPrompt: string;
+  modelLabel?: string;
+  auditedAt?: string;
+};
+
 export type DualDomainKind = 'appendages' | 'paperdoll';
 
 export type ReskinMattingTelemetry = {
@@ -124,8 +155,14 @@ export type ReskinRequest = {
   heads?: boolean;
   /** Pose requests only: the design request whose sheet this image was drawn from. */
   design?: number;
+  /** Pose requests only: index of the earlier pose request attached as the local-edit baseline (`reskin-pose-image`). */
+  basePose?: number;
+  /** Pose requests only: true when generated against the costume-free anatomical rig mannequin guide (`reskin-pose-master`). */
+  mannequinPose?: boolean;
   /** Pose requests only, once looked at (straightenHead): what was done to the head of the picture without asking the model; null when no face was found. `turn` is the user's 头左右翻转. */
   head?: PoseHead | null;
+  /** Pose requests only: post-generation VLM visual quality audit comparing template vs target character vs generated pose. */
+  poseVisualAudit?: PoseVisualAudit | null;
   /** Which rules that was done by (POSE_RULES of the runner); still on the pose step, an older picture is put right again. */
   headRules?: number;
   /** The picture came from a file the user uploaded (a design sheet, a pose image, a parts sheet, a single part or an exploded sheet), not from the model: nothing was sent, so there is nothing to receive or cancel. */
@@ -300,6 +337,8 @@ export type ReskinRunRecord = {
   autoHiddenRegions?: string[];
   /** VLM + kinematic-guarded slot topology alignment plan (1:1 keep / extra-feature absorption & box expansion / missing-part blank omission) with pre-generation manual override support. */
   slotAlignment?: SlotAlignmentPlan | null;
+  /** Step 3 single-part manual crop/erase overrides (`regionName -> revision timestamp`) stored in blob storage. */
+  customSheetPartOverrides?: Record<string, number>;
   /** A weapon picture was given (and kept: the template's weapon can take a new shape). */
   hasWeaponReference?: boolean;
   /** True when the user provided BOTH a primary character reference portrait AND a distinct uploaded design sheet (`sha256(design) !== sha256(reference)`). */
@@ -309,9 +348,10 @@ export type ReskinRunRecord = {
   weaponTurn?: number;
   /** The automatic weapon size compares the whole weapons; runs from before this compared them along the line they are held by, and keep doing so. */
   weaponBySpan?: boolean;
-  /** 头部大小, 头部高低 and 头部旋转, on top of the automatic fit (headFit.ts): the size in % (default 100), how far the head is raised in % of the template head's height (default 0), and degrees clockwise (default 0). */
+  /** 头部大小, 头部高低, 头部左右 and 头部旋转, on top of the automatic fit (headFit.ts): the size in % (default 100), how far the head is raised in % of the template head's height (default 0), how far the head is shifted rightwards on screen in % of the template head's width (default 0), and degrees clockwise (default 0). */
   headSize?: number;
   headRise?: number;
+  headShift?: number;
   headTurn?: number;
   /** 成品清晰度: 2 = the output has twice the template's pixels each way (sharpOutput.ts); left out or 1 = the template's own. */
   outputScale?: 1 | 2;

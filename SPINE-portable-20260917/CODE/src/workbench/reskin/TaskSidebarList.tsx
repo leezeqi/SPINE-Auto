@@ -57,7 +57,7 @@ function liveStatusText(task: LiveTask | undefined, run: ReskinRunRecord, nowMs:
       return { text: task.autoStepText ? `${task.autoStepText}` : '准备中', tone: 'running' };
     }
     const detail = task.progress.detail ? ` ${task.progress.detail.sheet}/${task.progress.detail.of}` : '';
-    const prefix = task.autoStepText ?? (task.kind === 'repaint' ? '重画中' : task.kind === 'design' ? '设定图' : task.kind === 'pose' ? '同姿势图' : task.kind === 'exploded' ? '拆件图' : '生成中');
+    const prefix = task.autoStepText ?? (task.kind === 'repaint' ? '重画中' : task.kind === 'design' ? '三视图' : task.kind === 'pose' ? '同姿势图' : task.kind === 'exploded' ? '拆件图' : '生成中');
     return { text: `${prefix}${detail} ${clock}`, tone: 'running' };
   }
   if (isPendingStatus(run.status)) {
@@ -65,7 +65,7 @@ function liveStatusText(task: LiveTask | undefined, run: ReskinRunRecord, nowMs:
   }
   if (run.status === 'done') return { text: '已完成', tone: 'done' };
   if (run.status === 'waiting') {
-    const stepText = run.checkpoint === 'design' ? '设定图等你确认'
+    const stepText = run.checkpoint === 'design' ? '三视图等你确认'
       : run.checkpoint === 'pose' ? '同姿势图等你确认'
         : run.checkpoint === 'sheets' ? '部件版等你确认'
           : run.checkpoint === 'preview' ? '贴回预览待验收'

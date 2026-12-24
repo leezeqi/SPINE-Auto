@@ -12,8 +12,8 @@ import { attachmentPath, weaponImageAffine } from './weaponSkeleton.ts';
 
 export type Point = [number, number];
 /** A template head in its own picture's pixels: the middles of the eyes (left one first), the chin, the skull's size (about the distance from the eyes to the chin), the radius of the largest circle a head as big as this one holds, and its facing direction. */
-export type HeadGauge = { eyes: [Point, Point]; chin: Point; skull: number; radius: number; facing?: 'right' | 'left' | null };
-/** Where a head goes: a point of the template head's picture moves to scale · point + (dx, dy), and when `turn` (degrees clockwise in the picture's space) is set, rotates around `pivot` (the chin after `dy`). */
+export type HeadGauge = { eyes: [Point, Point]; chin: Point; skull: number; radius: number; facing?: 'right' | 'left' | null; faceSize?: number };
+/** Where a head goes: a point of the template head's picture moves to scale · point + (dx, dy), and when `turn` (degrees clockwise in the picture's space) is set, rotates around `pivot` (the chin after horizontal/vertical shift). */
 export type HeadFit = { scale: number; dx: number; dy: number; turn?: number; pivot?: Point };
 
 /** The template's eyes in its head picture's pixels, measured on every head shown in an idle pose (2026-12-02). */
@@ -43,6 +43,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const isSkin = (r: number, g: number, b: number) => (
   (r > 150 && g > 110 && r >= g && g >= b - 4 && r - g <= 70 && r - b >= 14 && r - b <= 115)
   || (r >= 200 && g >= 165 && b >= 165 && r - g >= 6 && r - g <= 55 && r - b >= 6 && r - b <= 55 && Math.abs(g - b) <= 22)
+  || (r >= 210 && g >= 188 && b >= 188 && r <= 252 && r >= g && r - g >= 5 && r - g <= 38 && Math.abs(g - b) <= 12 && r - b >= 4 && r - b <= 36)
 );
 
 /** The connected pieces of skin among the pixels `allowed`, largest first. */
@@ -85,6 +86,30 @@ function findFace(image: RgbaImage, circle: { y: number; radius: number }): { si
   return below[below.length >> 1] > Math.max(4, 0.15 * circle.radius) || depth < CHIN[0] || depth > CHIN[1] ? null : { size, chin: bottom + 1, chinX: [...lowest.keys()].reduce((sum, x) => sum + x + 0.5, 0) / lowest.size };
 }
 
+/** Face core measurement without rejecting bearded templates where solid pixels continue below the face. */
+function findFaceCore(image: RgbaImage, circle: { y: number; radius: number }): { size: number; chin: number; chinX: number } | null {
+  const { width, height } = image, face = skinPieces(image)[0] ?? [], size = Math.sqrt(face.length);
+  if (size < 0.42 * circle.radius) return null;
+  let top = height, bottom = 0, left = width, right = 0, sumX = 0, chinXSum = 0, chinXCount = 0;
+  for (const at of face) {
+    const x = at % width, y = Math.floor(at / width);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+    left = Math.min(left, x); right = Math.max(right, x);
+    sumX += x + 0.5;
+  }
+  const faceW = right - left + 1, faceH = bottom - top + 1;
+  if (faceW > 2.05 * faceH && faceH < 0.58 * circle.radius) return null;
+  const depth = (bottom + 1 - circle.y) / circle.radius;
+  if (depth < 0.45 || depth > CHIN[1]) return null;
+  const centerY = (top + bottom) / 2;
+  if (centerY < 0.25 * height || centerY > 0.92 * height) return null;
+  for (const at of face) {
+    const x = at % width, y = Math.floor(at / width);
+    if (y >= bottom - 0.12 * faceH) { chinXSum += x + 0.5; chinXCount += 1; }
+  }
+  return { size, chin: bottom + 1, chinX: chinXCount ? chinXSum / chinXCount : sumX / face.length };
+}
+
 /** The origin of the bone that carries the head, in the head picture's pixels. */
 function boneOrigin(doc: SkelDoc, regionName: string, size: { width: number; height: number }): Point | null {
   for (const [skinIndex, skin] of doc.skins.entries()) for (const group of skin.slots) for (const entry of group.entries) {
@@ -105,14 +130,17 @@ export function headGauge(rules: TemplateRules, doc: SkelDoc, regionName: string
   const origin = boneOrigin(doc, regionName, original), circle = largestCircle(original);
   if (!origin || !circle) return null;
   const face = findFace(original, circle), chinY = face && Math.abs(face.chin - origin[1]) < 0.3 * circle.radius ? face.chin : origin[1] + 1, chin: Point = [origin[0], chinY];
+  const faceCore = face ?? findFaceCore(original, circle);
   const known = EYES[templateIdOf(rules)]?.[regionName];
   if (known) {
     const eyes: [Point, Point] = [[known[0], known[1]], [known[2], known[3]]], toChin = Math.hypot(chin[0] - (known[0] + known[2]) / 2, chinY - (known[1] + known[3]) / 2);
     // Large eyes sit nearer to the chin, and a mane hides the skull: each alone is off by a quarter on some template.
     const skull = clamp(circle.radius / CIRCLE, 0.9 * toChin, 1.2 * toChin);
-    return { eyes, chin, skull, radius: Math.min(circle.radius, CIRCLE * skull), facing };
+    return { eyes, chin, skull, radius: Math.min(circle.radius, CIRCLE * skull), facing, ...(faceCore ? { faceSize: faceCore.size } : {}) };
   }
-  return withEyes(chin, Math.min(circle.radius / CIRCLE, chinY / 4), facing);
+  const baseSkull = Math.min(circle.radius / CIRCLE, chinY / 4);
+  const skull = faceCore ? clamp(baseSkull, 0.72 * (faceCore.size / FACE), 1.25 * (faceCore.size / FACE)) : baseSkull;
+  return { ...withEyes(chin, skull, facing), ...(faceCore ? { faceSize: faceCore.size } : {}) };
 }
 
 /** Default eye offsets relative to the chin for templates without measured eye landmarks. */
@@ -139,9 +167,11 @@ export function fitHead(image: RgbaImage, placement: PartPlacement, gauge: HeadG
   const head = resizeRgba(image, placement.width, placement.height), circle = largestCircle(head);
   if (!circle) return null;
   const face = findFace(head, circle), byShape = gauge.radius / circle.radius;
-  const byFace = face ? clamp(FACE * gauge.skull / face.size, 0.85, 1.5) : byShape, wanted = Math.cbrt(byShape * byShape * byFace);
+  const targetFaceSize = gauge.faceSize ?? FACE * gauge.skull;
+  const byFace = face ? clamp(targetFaceSize / face.size, 0.85, 1.5) : byShape, wanted = Math.cbrt(byShape * byShape * byFace);
   const minWanted = options?.poseAligned && !face ? 1.25 : MIN_SCALE;
-  const scale = byShape > 1.06 && wanted > minWanted ? Math.min(MAX_SCALE, wanted) : 1;
+  const bigHairSmallFaceOk = Boolean(face && byFace > 1.18 && byShape >= 0.72);
+  const scale = byShape > 1.06 && wanted > minWanted ? Math.min(MAX_SCALE, wanted) : bigHairSmallFaceOk ? Math.min(1.38, byFace) : 1;
   if (!face && scale === 1) return null;
   const sideShift = gauge.facing === 'left' ? 0.35 : gauge.facing === 'right' ? -0.35 : 0;
   const x = circle.x + placement.offsetX, wantedX = gauge.chin[0] + sideShift * gauge.skull;
@@ -179,17 +209,34 @@ export function headTurnInImage(doc: SkelDoc, regionName: string, size: { width:
   return isHeadMirrored(doc, regionName, size) ? -degrees : degrees;
 }
 
-/** 头部大小, 头部高低 and 头部旋转 on top of that: `size` in % about the chin, `rise` in % of the template head's height (upwards), `turn` in degrees clockwise about the chin. */
-export function adjustHead(fit: HeadFit | null, chin: Point, height: number, size: number, rise: number, turn = 0): HeadFit | null {
-  if (size === 100 && !rise && !turn) return fit;
+/** Screen-rightward head shift (`percent`) expressed in `regionName`'s picture coordinates (+x right, +y down). */
+export function headShiftInImage(doc: SkelDoc, regionName: string, size: { width: number; height: number }, shift: number): number {
+  if (!shift) return 0;
+  return isHeadMirrored(doc, regionName, size) ? -shift : shift;
+}
+
+/** 头部大小, 头部高低, 头部左右 and 头部旋转 on top of that: `size` in % about the chin, `rise` in % of the template head's height (upwards), `turn` in degrees clockwise about the chin, `shift` in % of the template head's width (rightwards in picture space). */
+export function adjustHead(
+  fit: HeadFit | null,
+  chin: Point,
+  sizeOrHeight: number | { width: number; height: number },
+  size: number,
+  rise: number,
+  turn = 0,
+  shift = 0,
+): HeadFit | null {
+  if (size === 100 && !rise && !shift && !turn) return fit;
+  const width = typeof sizeOrHeight === 'number' ? sizeOrHeight : sizeOrHeight.width;
+  const height = typeof sizeOrHeight === 'number' ? sizeOrHeight : sizeOrHeight.height;
   const from = fit ?? { scale: 1, dx: 0, dy: 0 }, by = size / 100;
+  const shiftPx = width * shift / 100;
   const risePx = height * rise / 100;
   const totalTurn = (from.turn ?? 0) + turn;
   return {
     scale: from.scale * by,
-    dx: from.dx * by + chin[0] * (1 - by),
+    dx: from.dx * by + chin[0] * (1 - by) + shiftPx,
     dy: from.dy * by + chin[1] * (1 - by) - risePx,
-    ...(totalTurn ? { turn: totalTurn, pivot: [chin[0], chin[1] - risePx] as Point } : {}),
+    ...(totalTurn ? { turn: totalTurn, pivot: [chin[0] + shiftPx, chin[1] - risePx] as Point } : {}),
   };
 }
 

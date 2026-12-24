@@ -162,7 +162,7 @@ const SPILL_MARGIN = 40;
  * than the nearest solid pixel further inside takes that pixel's colour; genuine edge colours are kept.
  */
 /** Distance (in px, 8-connected) from the outside of the outline; 0 outside, capped above OUTLINE_BAND. */
-function outlineDepth(part: RgbaImage): Uint8Array {
+function outlineDepth(part: RgbaImage, bandDepth = OUTLINE_BAND): Uint8Array {
   const { width, height, rgba } = part;
   const depth = new Uint8Array(width * height).fill(255);
   const queue: number[] = [];
@@ -173,7 +173,7 @@ function outlineDepth(part: RgbaImage): Uint8Array {
   }
   for (let head = 0; head < queue.length; head += 1) {
     const index = queue[head], x = index % width, y = Math.floor(index / width);
-    if (depth[index] > OUTLINE_BAND) continue;
+    if (depth[index] > bandDepth) continue;
     for (let oy = -1; oy <= 1; oy += 1) for (let ox = -1; ox <= 1; ox += 1) {
       const nx = x + ox, ny = y + oy;
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
@@ -200,9 +200,9 @@ const DESPILL_MIN_SATURATION = 0.25;
  * dark-green tint on a green sheet becomes a neutral dark line. The background hue is chosen to be one
  * neither the template nor the reference uses, so genuine colours are almost never touched.
  */
-export function despillOutline(part: RgbaImage, background: [number, number, number]): void {
+export function despillOutline(part: RgbaImage, background: [number, number, number], bandDepth = OUTLINE_BAND): void {
   const { rgba } = part;
-  const depth = outlineDepth(part);
+  const depth = outlineDepth(part, bandDepth);
   const bgMax = Math.max(...background);
   const dominant = [0, 1, 2].filter((channel) => background[channel] >= bgMax * 0.5);
   const others = [0, 1, 2].filter((channel) => !dominant.includes(channel));
@@ -210,7 +210,7 @@ export function despillOutline(part: RgbaImage, background: [number, number, num
   const bgHue = hueSaturation(...background).hue;
   for (let index = 0; index < depth.length; index += 1) {
     const alpha = rgba[index * 4 + 3];
-    if (alpha === 0 || (alpha === 255 && depth[index] > OUTLINE_BAND)) continue;
+    if (alpha === 0 || (alpha === 255 && depth[index] > bandDepth)) continue;
     const { hue, saturation } = hueSaturation(rgba[index * 4], rgba[index * 4 + 1], rgba[index * 4 + 2]);
     const hueGap = Math.min(Math.abs(hue - bgHue), 360 - Math.abs(hue - bgHue));
     if (saturation < DESPILL_MIN_SATURATION || hueGap > DESPILL_HUE_RANGE) continue;

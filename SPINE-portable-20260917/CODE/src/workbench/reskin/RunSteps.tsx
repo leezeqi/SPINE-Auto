@@ -1,9 +1,10 @@
 import { LoaderCircle } from 'lucide-react';
 import type { ReskinCheckpoint } from '../../modules/reskin/core/contracts.ts';
+import { LiveElapsedClock } from './GeneratingFeedback';
 
 export type StepTarget = ReskinCheckpoint | 'done';
 
-const STEPS: Array<[StepTarget, string]> = [['design', '设定图'], ['pose', '同姿势图'], ['sheets', '部件版'], ['generated', '生成'], ['preview', '贴回预览'], ['done', '完成']];
+const STEPS: Array<[StepTarget, string]> = [['design', '三视图'], ['pose', '同姿势图'], ['sheets', '部件版'], ['generated', '生成'], ['preview', '贴回预览'], ['done', '完成']];
 
 /** Earlier steps whose pictures can be looked at again in read-only mode (legacy / template-changed runs). */
 export type RevisitStep = 'design' | 'pose' | 'sheets';
@@ -19,7 +20,7 @@ export function RunSteps({
   at, withDesign = false, withPose = false, running, autoAdvance = false, autoStopping = false, onPauseAuto, onCancel,
   reachedSteps, onNavigate, disabled = false, onRevisit, revisiting = null,
 }: {
-  at: StepTarget; withDesign?: boolean; withPose?: boolean; running: { label: string; elapsed?: string } | null;
+  at: StepTarget; withDesign?: boolean; withPose?: boolean; running: { label: string; elapsed?: string; startedAt?: number } | null;
   autoAdvance?: boolean; autoStopping?: boolean; onPauseAuto?: () => void;
   onCancel?: () => void;
   /** Steps already reached/completed, shown as ✓ and clickable when `onNavigate` is given. */
@@ -51,7 +52,11 @@ export function RunSteps({
                   <span className="rs-step-live">
                     <LoaderCircle size={13} className="rs-spin" aria-hidden="true" />
                     <span>{running.label}</span>
-                    {running.elapsed && <span className="rs-step-clock">{running.elapsed}</span>}
+                    {running.elapsed
+                      ? <span className="rs-step-clock">{running.elapsed}</span>
+                      : running.startedAt !== undefined
+                        ? <span className="rs-step-clock"><LiveElapsedClock startedAt={running.startedAt} /></span>
+                        : null}
                   </span>
                 </>
                 : <>{label}{isCurrent && at !== 'done' ? '（等你确认）' : ''}</>}

@@ -77,17 +77,25 @@ export type TemplateAnatomyRole =
   | 'front_hair'
   | 'back_hair'
   | 'ornament'
+  | 'collar'
   | 'torso'
+  | 'chest_armor'
   | 'shoulder_armor'
   | 'cape'
+  | 'wing'
   | 'skirt'
+  | 'leg_armor'
   | 'ribbon'
+  | 'tail'
   | 'l_upper_arm'
   | 'l_forearm'
+  | 'l_sleeve'
   | 'l_hand'
   | 'r_upper_arm'
   | 'r_forearm'
+  | 'r_sleeve'
   | 'r_hand'
+  | 'bracer'
   | 'l_thigh'
   | 'l_shin'
   | 'l_foot'
@@ -170,6 +178,7 @@ export interface TemplatePartRoleEntry {
   sharedAdditiveGlow?: boolean;
   sharedAtlasAliasOf?: string;
   switchGroup?: string;
+  handGripRole?: 'free_hand' | 'single_grip' | 'dual_grip_back' | 'dual_grip_front';
   /** Normalized idle-pose coordinates and visibility at `idleReferenceTime` for deterministic label disambiguation. */
   idleHint?: {
     nx: number;

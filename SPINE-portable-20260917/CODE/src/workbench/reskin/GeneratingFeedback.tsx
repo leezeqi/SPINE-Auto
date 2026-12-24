@@ -43,17 +43,29 @@ export type GenerationOutcome = {
   kind: GenerationKind;
 };
 
-/** Live elapsed seconds since `startedAt`, ticking cleanly while an operation is active. */
+/** Live elapsed seconds since `startedAt`, ticking cleanly once per second while an operation is active. */
 export function useElapsedSeconds(startedAt: number | null): number {
   const [elapsed, setElapsed] = useState(() => (startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0));
   useEffect(() => {
-    if (startedAt == null) { setElapsed(0); return; }
-    const update = () => setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    if (startedAt == null) {
+      setElapsed((prev) => (prev === 0 ? prev : 0));
+      return;
+    }
+    const update = () => {
+      const next = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      setElapsed((prev) => (prev === next ? prev : next));
+    };
     update();
     const timer = window.setInterval(update, 500);
     return () => window.clearInterval(timer);
   }, [startedAt]);
   return elapsed;
+}
+
+/** Self-contained leaf clock (`MM:SS`) so ticking elapsed seconds never re-renders large parent pages. */
+export function LiveElapsedClock({ startedAt }: { startedAt: number }) {
+  const elapsedSec = useElapsedSeconds(startedAt);
+  return <>{formatClock(elapsedSec)}</>;
 }
 
 /** MM:SS clock string for live timers (rendered with tabular-nums). */
@@ -168,7 +180,7 @@ export function describeGeneration(
 type VisualProps = {
   active: ActiveGeneration;
   progress: GenerationProgress | null;
-  elapsedSec: number;
+  elapsedSec?: number;
   compact?: boolean;
   className?: string;
   onCancel?: () => void;
@@ -182,7 +194,9 @@ function progressBucket(pct: number | null): number | undefined {
 }
 
 /** Centered animated generating card shared by both empty canvas placeholders and image overlays. */
-function GeneratingCard({ active, progress, elapsedSec, compact = false, onCancel, onPauseAuto }: Omit<VisualProps, 'className'>) {
+function GeneratingCard({ active, progress, elapsedSec: externalElapsed, compact = false, onCancel, onPauseAuto }: Omit<VisualProps, 'className'>) {
+  const liveElapsed = useElapsedSeconds(externalElapsed === undefined ? active.startedAt : null);
+  const elapsedSec = externalElapsed ?? liveElapsed;
   const copy = describeGeneration(active, progress, elapsedSec);
   const bucket = progressBucket(copy.progressFloor);
   const modelInfo = activeModelDisplay(active);
@@ -278,12 +292,14 @@ export function GeneratingOverlay({ active, progress, elapsedSec, compact = fals
 export function GeneratingInlineStatus({
   active,
   progress,
-  elapsedSec,
+  elapsedSec: externalElapsed,
 }: {
   active: ActiveGeneration;
   progress: GenerationProgress | null;
-  elapsedSec: number;
+  elapsedSec?: number;
 }) {
+  const liveElapsed = useElapsedSeconds(externalElapsed === undefined ? active.startedAt : null);
+  const elapsedSec = externalElapsed ?? liveElapsed;
   const copy = describeGeneration(active, progress, elapsedSec);
   const modelInfo = activeModelDisplay(active);
   return (
@@ -308,7 +324,7 @@ export function GeneratingInlineStatus({
 export function GeneratingStage({
   active,
   progress,
-  elapsedSec,
+  elapsedSec: externalElapsed,
   inputSheets,
   activePrompts,
   onCancel,
@@ -316,12 +332,14 @@ export function GeneratingStage({
 }: {
   active: ActiveGeneration;
   progress: GenerationProgress | null;
-  elapsedSec: number;
+  elapsedSec?: number;
   inputSheets?: Array<{ original: string }>;
   activePrompts?: readonly ReskinPromptPreviewItem[];
   onCancel?: () => void;
   onPauseAuto?: () => void;
 }) {
+  const liveElapsed = useElapsedSeconds(externalElapsed === undefined ? active.startedAt : null);
+  const elapsedSec = externalElapsed ?? liveElapsed;
   const copy = describeGeneration(active, progress, elapsedSec);
   const modelInfo = activeModelDisplay(active);
   const hasSheetPairs = active.kind === 'generate' && Boolean(inputSheets?.length);

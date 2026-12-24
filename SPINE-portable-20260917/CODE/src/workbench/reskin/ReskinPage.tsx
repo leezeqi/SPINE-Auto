@@ -1,43 +1,39 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import {
-  ArrowRight, ArrowUp, Check, Download, Eye, EyeOff, FileImage, FlipHorizontal2, ImagePlus, Layers, LoaderCircle,
-  Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Pause, PencilLine, PersonStanding, Play, RotateCcw, Shuffle,
-  Sword, Trash2, Undo2, Upload, X, Zap,
+  Check, Download, Layers, LoaderCircle, PanelLeftClose, PanelLeftOpen, PencilLine, RotateCcw, Shuffle, Trash2, Undo2, X,
 } from 'lucide-react';
 import './reskin.css';
 import './templates.css';
 import { listGenerationModelCatalogFromHost, type HostGenerationModelChoice } from '../../modules/component-editor/generationModelChoices';
-import { IMAGE_QUALITIES, IMAGE_RESOLUTIONS, imagePixels, nearestImageDetail, type ImageDetail, type ImageQuality, type ImageResolution } from '../../domain/api-settings/imageDetail';
-import { TemplateSpinePlayer } from '../../modules/role-production-workbench/TemplateSpinePlayer';
+import { nearestImageDetail, type ImageQuality, type ImageResolution } from '../../domain/api-settings/imageDetail';
 import { classifyParts, idleAnimationOf } from '../../modules/reskin/core/classify.ts';
-import type { PoseHead, ReskinPartMode, ReskinRibbonMode, ReskinWiden, RgbaImage, SheetPlan } from '../../modules/reskin/core/contracts.ts';
+import type { PoseVisualAudit, ReskinPartMode, ReskinRibbonMode, RgbaImage } from '../../modules/reskin/core/contracts.ts';
 import type { PasteTransform } from '../../modules/reskin/core/explodedSlice.ts';
 import { clampGrowth, EVEN_GROWTH, GROWTH_LIMIT, GROWTH_RANGE } from '../../modules/reskin/core/growth.ts';
 import { FREE_SHEET_MAX_COUNT, freePlacement } from '../../modules/reskin/core/freePart.ts';
 import { hasCompletedGeneration, latestCompletedSheetGroup, latestPose, latestSheetGroup } from '../../modules/reskin/core/revisions.ts';
 import { FREE_MIN_SHORT_SIDE, pickBackgroundColor, planSheets } from '../../modules/reskin/core/sheet.ts';
 import {
-  DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
   DEFAULT_UI_STYLE_PRESET_ID,
   normalizeReskinStylePresetId,
   type ReskinStylePresetId,
 } from '../../modules/reskin/core/stylePresets.ts';
-import { buildSlotLabels, chineseSlotLabelOf, LABEL_BAND_PX } from '../../modules/reskin/core/slotLabels.ts';
+import { buildSlotLabels, LABEL_BAND_PX } from '../../modules/reskin/core/slotLabels.ts';
 import {
-  atOf, earlyFailure, ERROR_TEXT, errorTextOf, isPendingStatus, problemFor, RESUME_NOTICE, runDisplayLabel,
+  atOf, ERROR_TEXT, errorTextOf, isPendingStatus, problemFor, RESUME_NOTICE, runDisplayLabel,
   skinNameFromFile, STATUS_TEXT, UPLOAD_NOTE_TEXT, weaponNoticeOf, type ReskinAt, type ReskinProblem,
 } from '../../modules/reskin/messages';
 import {
   buildComposerPromptPreviews, buildDesignStepPromptPreview, buildExplodedPromptPreview, buildPoseStepPromptPreview,
   buildRepaintPromptPreviews, buildRunSentPromptItems, buildSheetsStepPromptPreviews, buildStoredRequestPromptItem,
-  type ReskinPromptPreviewItem,
+  collectPriorPoseNotes, type ReskinPromptPreviewItem,
 } from '../../modules/reskin/promptPreview';
 import { canReshapeWeaponInMode, estimateFirstGenerationSheets, firstGenerationRequests, firstGenerationSkippedWeapons, requestCountText, reshapedWeaponOf } from '../../modules/reskin/requestPlan';
 import { subscribeRunsChanged } from '../../modules/reskin/runLocks';
 import {
-  acceptDesign, acceptPose, backToDesign, backToPose, chooseReskinPartVersion, CURRENT_OUTPUT_RULES, discardPreparedRun,
+  acceptDesign, acceptPose, backToDesign, backToPose, chooseReskinPartVersion, discardPreparedRun,
   exportReskinBatchZip, exportReskinRunZip, headPlacesOf, hideReskinPart, isReskinModel, loadReskinRunView, normalizeReferenceImage, pasteExplodedPart,
-  repeatFromDesign, rerunReskinVlmSlotAlignment, reskinPartPicture, reskinZipFilename, resumePendingRuns, setReskinCheckpoint, setReskinHead,
+  repeatFromDesign, rerunReskinVlmSlotAlignment, resetReskinSheetPartOverride, reskinPartPicture, reskinZipFilename, resumePendingRuns, savePoseVisualAudit, saveReskinSheetPartOverride, setReskinCheckpoint, setReskinHead,
   setReskinHiddenWeaponSlots, setReskinMeta, setReskinPartMode, setReskinPartWiden, setReskinPoseOptions,
   setReskinSharp, setReskinWeapon, setReskinWiden, turnPoseHead, undoReskinRepaint, updateReskinSlotAlignment, upgradeReskinRunOutput,
   uploadDesignSheet, uploadExplodedSheet, uploadPoseImage, uploadReskinPart, uploadReskinSheet, weaponPlacesOf,
@@ -47,149 +43,48 @@ import { requestConcurrencyPool } from '../../modules/reskin/scheduler';
 import { blobKey, getBlob, getRun, getRunThumbnails, listRuns, type ReskinRunRecord } from '../../modules/reskin/storage';
 import { reskinTaskManager, type LocalWorkingHint } from '../../modules/reskin/taskManager';
 import { decodePng } from '../../modules/reskin/templateFiles';
-import { findCurrentTemplate, loadReskinTemplates, restoreTemplate, splitKey, templateErrorText, templateLabel, type DeletedTemplate, type LibraryState } from '../../modules/reskin/templateLibrary';
+import { findCurrentTemplate, loadReskinTemplates, restoreTemplate, templateErrorText, templateLabel, type DeletedTemplate, type LibraryState } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import type { FixedImagePlace, SlotLocalTransform } from '../../modules/template-index/staticTemplateRepository';
 import { workflowBlobHash } from '../../modules/workflow-generation';
+import {
+  listVlmModelChoices, readPreferredVlmModelId, readVlmAutoReviewEnabled, requestVlmPoseResultAudit,
+} from '../../modules/reskin/vlmClient';
 import { AppShell, type ShellStatus } from '../shell/AppShell';
 import { BatchComposer } from './BatchComposer';
+import { DesignStepView } from './DesignStepView';
 import { ExplodedPanel } from './ExplodedPanel';
 import { ExplodedPasteDialog } from './ExplodedPasteDialog';
-import { PromptPreviewBox } from './PromptPreviewBox';
-import { ReskinQaCard } from './ReskinQaCard';
-import { SlotAlignmentCard } from './SlotAlignmentCard';
-import { StylePresetBox } from './StylePresetBox';
+import { GeneratedStepView } from './GeneratedStepView';
 import {
-  activeModelDisplay, describeGeneration, formatClock, GeneratingCanvas, GeneratingOverlay, GeneratingStage, OutcomeBanner,
-  useElapsedSeconds, VlmReviewingCanvas, VlmReviewingInlineStatus, VlmReviewingOverlay, VlmReviewingStageBanner,
+  activeModelDisplay, describeGeneration, formatClock, GeneratingStage, OutcomeBanner,
   type ActiveGeneration, type GenerationKind, type VlmReviewLiveProgress,
 } from './GeneratingFeedback';
+import { ImageLightbox, type LightboxImage } from './ImageLightbox';
+import { ClarityCard, PoseEnhanceCard } from './PoseEnhanceCard';
+import { PosePairPreview, PoseStepView } from './PoseStepView';
+import { PreviewCompareStage } from './PreviewCompareStage';
+import { blobObjectId, PromptPreviewBox } from './PromptPreviewBox';
+import { vlmErrorText } from './promptPreviewHelpers';
 import { RepaintPanel } from './RepaintPanel';
+import { ReskinQaCard } from './ReskinQaCard';
 import { RunSteps, type RevisitStep, type StepTarget } from './RunSteps';
+import { SheetsStepView } from './SheetsStepView';
+import { SheetTrioComparison, type HoveredSheetSlot } from './SheetTrioComparison';
+import { SingleComposerPanel } from './SingleComposerPanel';
+import { StylePresetBox } from './StylePresetBox';
 import { TaskSidebarList } from './TaskSidebarList';
 import { TemplateDialog } from './TemplateDialog';
 import { TemplateEditor } from './TemplateEditor';
-import { TemplatePicker } from './TemplatePicker';
-
-type SessionBootstrap = Promise<'absent' | 'established' | 'failed'>;
-type ViewUrls = {
-  sheets: Array<{
-    original: string;
-    templateOriginal: string;
-    poseDecomposed: string;
-    current: string;
-    plan?: SheetPlan;
-  }>;
-  thumbs: Record<string, string>;
-  design: string;
-  pose: string;
-  designs: Record<number, string>;
-  poses: Record<number, string>;
-  poseTemplate: string;
-};
-type OwnKind = 'design' | 'pose';
-type ComposerMode = 'single' | 'batch';
-const OWN_NAMES: Record<OwnKind, string> = { design: '设定图', pose: '同姿势图' };
+import {
+  downloadBlobFile, earlyVersionLabel, EMPTY_EARLY_NOTES, firstImage,
+  LAST_AUTO_KEY, LAST_CUSTOM_STYLE_KEY, LAST_DETAIL_KEY, LAST_MODEL_KEY, LAST_STYLE_PRESET_KEY, LAST_TEMPLATE_KEY,
+  modelKeyOf, OWN_NAMES, type OwnKind, readLastAuto, readLastCustomStylePrompt, readLastDetail, readLastModel,
+  readLastStylePreset, readLastTemplate, REVISIT_NAMES, runNameOf, type SessionBootstrap,
+  type ViewUrls, type ComposerMode, WIDEN_TEXT,
+} from './reskinPrefs';
 
 const LazySettingsPanel = lazy(() => import('../api-settings/ApiSettingsPage').then((module) => ({ default: module.ApiSettingsPanel })));
-
-const LAST_TEMPLATE_KEY = 'spine-reskin-last-template';
-const LAST_MODEL_KEY = 'spine-reskin-last-model';
-const LAST_DETAIL_KEY = 'spine-reskin-last-detail';
-const LAST_AUTO_KEY = 'spine-reskin-last-auto';
-const LAST_STYLE_PRESET_KEY = 'spine-reskin-style-preset';
-const LAST_CUSTOM_STYLE_KEY = 'spine-reskin-custom-style-prompt';
-
-const WIDEN_TEXT: Record<Exclude<ReskinWiden['reason'], 'ok'>, string> = {
-  'none-needed': '同姿势图里的衣服没有超出模板的轮廓，不用加宽。',
-  'pose-mismatch': '同姿势图和模板对不上，这次衣服沿用模板的轮廓。',
-  failed: '这次没能算出哪里要加宽，衣服沿用模板的轮廓。',
-};
-
-const timeText = (iso: string) => new Date(iso).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-const runNameOf = (run: ReskinRunRecord) => run.templateName ?? splitKey(run.templateId).name;
-const firstImage = (files: FileList | null | undefined) => [...(files ?? [])].find((file) => file.type.startsWith('image/')) ?? null;
-const REVISIT_NAMES: Record<RevisitStep, string> = { design: '设定图', pose: '同姿势图', sheets: '部件版' };
-const modelKeyOf = (model: HostGenerationModelChoice) => `${model.providerId}/${model.remoteModelId}`;
-const readLastModel = () => { try { return window.localStorage.getItem(LAST_MODEL_KEY) ?? ''; } catch { return ''; } };
-const QUALITY_TEXT: Record<ImageQuality, string> = { auto: '自动', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
-
-function readLastDetail(): ImageDetail {
-  const fallback: ImageDetail = { resolution: '2K', quality: 'auto' };
-  try {
-    const { resolution, quality } = JSON.parse(window.localStorage.getItem(LAST_DETAIL_KEY) ?? '{}') as Partial<ImageDetail>;
-    return { resolution: IMAGE_RESOLUTIONS.find((entry) => entry === resolution) ?? fallback.resolution, quality: IMAGE_QUALITIES.find((entry) => entry === quality) ?? fallback.quality };
-  } catch { return fallback; }
-}
-const readLastTemplate = () => { try { return window.localStorage.getItem(LAST_TEMPLATE_KEY) ?? ''; } catch { return ''; } };
-const readLastAuto = () => { try { return window.localStorage.getItem(LAST_AUTO_KEY) === '1'; } catch { return false; } };
-const readLastStylePreset = (): ReskinStylePresetId => {
-  try {
-    return normalizeReskinStylePresetId(window.localStorage.getItem(LAST_STYLE_PRESET_KEY), DEFAULT_UI_STYLE_PRESET_ID);
-  } catch {
-    return DEFAULT_UI_STYLE_PRESET_ID;
-  }
-};
-const readLastCustomStylePrompt = (): string => {
-  try {
-    return window.localStorage.getItem(LAST_CUSTOM_STYLE_KEY) ?? DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT;
-  } catch {
-    return DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT;
-  }
-};
-
-type LightboxImage = { src: string; title: string; transparent?: boolean };
-
-function ImageLightbox({ image, onClose }: { image: LightboxImage; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [actualSize, setActualSize] = useState(false);
-  useEffect(() => { setActualSize(false); }, [image.src]);
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    return () => element?.close();
-  }, []);
-  return <dialog ref={dialog} className="rs-lightbox" data-reskin-lightbox aria-label={`查看大图：${image.title}`}
-    onCancel={(event) => { if (event.target === dialog.current) { event.preventDefault(); onClose(); } }}
-    onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
-    <header className="rs-lightbox-head">
-      <strong>{image.title}</strong>
-      <button type="button" className="rs-quiet" onClick={() => setActualSize((value) => !value)}>
-        {actualSize ? <><Minimize2 size={14} aria-hidden="true" />适应窗口</> : <><Maximize2 size={14} aria-hidden="true" />100% 原图</>}
-      </button>
-      <button type="button" className="rs-lightbox-close" aria-label="关闭大图" onClick={onClose}><X size={18} /></button>
-    </header>
-    <div className="rs-lightbox-body" data-transparent={image.transparent || undefined} data-actual={actualSize || undefined}>
-      <img src={image.src} alt={image.title} title={actualSize ? '点击适应窗口' : '点击查看 100% 原图'} onClick={() => setActualSize((value) => !value)} />
-    </div>
-  </dialog>;
-}
-
-function poseHeadText(head: PoseHead | null | undefined): string {
-  if (head?.blocked) return '没能安全识别出完整的脸（可能有刀疤、遮挡、胡须或特殊肤色），已保留原图未改动。建议点「再画一次」。';
-  if (head?.turn && head.changed) return '已按你的要求翻转头部（仅局部补救，若接缝或朝向不自然建议点「再画一次」）。';
-  if (head?.turned && !head.turn) return '模型把头画反了，先翻了过来，看着可能有点歪。介意的话点「再画一次」。';
-  if (head?.enlarged) return '模型把头画小了，已经放大到模板的大小，没有花请求。';
-  return '当前显示模型原图（未自动改动头部）。朝向不对可点「头左右翻转」局部补救，或直接「再画一次」。';
-}
-
-function earlyVersionLabel(list: Array<{ index: number; uploaded?: boolean }>, entry: { index: number; uploaded?: boolean }): string {
-  if (entry.uploaded) {
-    const uploaded = list.filter((item) => item.uploaded);
-    return uploaded.length > 1 ? `我上传的 ${uploaded.indexOf(entry) + 1}` : '我上传的';
-  }
-  const drawn = list.filter((item) => !item.uploaded);
-  return `第 ${drawn.indexOf(entry) + 1} 张`;
-}
-
-function downloadBlobFile(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBootstrap }) {
   const fake = useMemo(() => new URLSearchParams(window.location.search).has('reskinFake'), []);
@@ -219,7 +114,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const [own, setOwn] = useState<Record<OwnKind, Blob | null>>({ design: null, pose: null });
   const [ownUrls, setOwnUrls] = useState<Record<OwnKind, string>>({ design: '', pose: '' });
   const [growthDraft, setGrowthDraft] = useState<{ key: string; text: string } | null>(null);
-  const [earlyNotes, setEarlyNotes] = useState({ design: '', pose: '' });
+  const [earlyNotesByRun, setEarlyNotesByRun] = useState<Record<string, { design: string; pose: string }>>({});
+  const [poseRedrawModeByRun, setPoseRedrawModeByRun] = useState<Record<string, 'edit' | 'reroll'>>({});
   const [earlyRefs, setEarlyRefs] = useState<Record<OwnKind, Blob | null>>({ design: null, pose: null });
   const [earlyRefUrls, setEarlyRefUrls] = useState<Record<OwnKind, string>>({ design: '', pose: '' });
   const [earlyRefDragging, setEarlyRefDragging] = useState<OwnKind | null>(null);
@@ -238,7 +134,18 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const [showMeshOverlay, setShowMeshOverlay] = useState(false);
   const [showPoseRefOverlay, setShowPoseRefOverlay] = useState(false);
   const [view, setView] = useState<ReskinRunView | null>(null);
-  const [urls, setUrls] = useState<ViewUrls | null>(null);
+  const [rawUrls, setRawUrls] = useState<ViewUrls | null>(null);
+  const urls = rawUrls && rawUrls.runId === selectedRunId ? rawUrls : null;
+  const earlyNotes = (selectedRunId && earlyNotesByRun[selectedRunId]) || EMPTY_EARLY_NOTES;
+  const poseRedrawMode: 'edit' | 'reroll' = (selectedRunId && poseRedrawModeByRun[selectedRunId]) || 'edit';
+  const setRunEarlyNote = useCallback((targetRunId: string, kind: OwnKind, text: string) => {
+    if (!targetRunId) return;
+    setEarlyNotesByRun((prev) => {
+      const cur = prev[targetRunId] ?? EMPTY_EARLY_NOTES;
+      if (cur[kind] === text) return prev;
+      return { ...prev, [targetRunId]: { ...cur, [kind]: text } };
+    });
+  }, []);
   const [earlyPick, setEarlyPick] = useState<{ key: string; index: number } | null>(null);
   const [pageNotice, setPageNotice] = useState('');
   const [pageProblem, setPageProblem] = useState<ReskinProblem | null>(null);
@@ -268,9 +175,27 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     weapon: null,
   });
   const [composerVlmProgress, setComposerVlmProgress] = useState<VlmReviewLiveProgress | null>(null);
-  const [stepVlmProgress, setStepVlmProgress] = useState<VlmReviewLiveProgress | null>(null);
+  const [stepVlmState, setStepVlmState] = useState<{ runId: string; progress: VlmReviewLiveProgress } | null>(null);
+  const [poseQaRuntime, setPoseQaRuntime] = useState<Record<string, { status: 'auditing' | 'done' | 'error'; audit?: PoseVisualAudit; error?: string }>>({});
+  const [poseQaManualReq, setPoseQaManualReq] = useState<{ key: string; seq: number }>({ key: '', seq: 0 });
+  const poseQaAutoAttemptedRef = useRef(new Set<string>());
+  const poseQaAutoSwitchedRef = useRef(new Set<string>());
+  const poseQaHandledManualSeqRef = useRef(0);
+  const poseQaBlobsRef = useRef<{ template: Blob | null; target: Blob | null; generated: Blob | null }>({
+    template: null,
+    target: null,
+    generated: null,
+  });
+  const stepVlmProgress = selectedRunId && stepVlmState?.runId === selectedRunId ? stepVlmState.progress : null;
+  const makeStepVlmHandler = useCallback((targetRunId: string) => (prog: VlmReviewLiveProgress | null) => {
+    setStepVlmState((prev) => {
+      if (prog) return { runId: targetRunId, progress: prog };
+      return prev?.runId === targetRunId ? null : prev;
+    });
+  }, []);
 
-  const composerOverrideScope = `${templateId}:${partMode}:${stylePresetId}:${stylePresetId === 'custom' ? customStylePrompt : ''}`;
+  const composerMediaSig = `${blobObjectId(reference)}:${blobObjectId(weaponPicture)}:${blobObjectId(own.design)}:${blobObjectId(own.pose)}`;
+  const composerOverrideScope = `${templateId}:${partMode}:${stylePresetId}:${stylePresetId === 'custom' ? customStylePrompt : ''}:${composerMediaSig}`;
   const [syncedComposerScope, setSyncedComposerScope] = useState(composerOverrideScope);
   if (syncedComposerScope !== composerOverrideScope) {
     setSyncedComposerScope(composerOverrideScope);
@@ -290,21 +215,16 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     });
   }, []);
 
-  const updateRunDraftPrompt = useCallback((slotKey: string, next: string | null) => {
-    if (selectedRunId) reskinTaskManager.setDraftPrompt(selectedRunId, slotKey, next);
-  }, [selectedRunId]);
+  const makeRunDraftPromptUpdater = useCallback((targetRunId: string) => (slotKey: string, next: string | null) => {
+    if (targetRunId) reskinTaskManager.setDraftPrompt(targetRunId, slotKey, next);
+  }, []);
 
   const runDraftPrompts = selectedRunId ? tm.draftPrompts[selectedRunId] : undefined;
 
   const openLightbox = useCallback((src: string, title: string, transparent?: boolean) => {
     if (src) setLightbox({ src, title, transparent });
   }, []);
-  const [hoveredSheetSlot, setHoveredSheetSlot] = useState<{
-    sheetIndex: number;
-    regionName: string;
-    label: string;
-    zhLabel: string;
-  } | null>(null);
+  const [hoveredSheetSlot, setHoveredSheetSlot] = useState<HoveredSheetSlot | null>(null);
   const [generatedRefTab, setGeneratedRefTab] = useState<'ai' | 'pose' | 'template'>('ai');
 
   const openSeq = useRef(0);
@@ -357,9 +277,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const currentProblem = (selectedRunId ? tm.problems[selectedRunId] : null) ?? pageProblem;
   const currentNotice = (selectedRunId ? tm.notices[selectedRunId] : '') || pageNotice;
 
-  const elapsedSec = useElapsedSeconds(currentActiveGen?.startedAt ?? null);
-
-  // Browser tab title summarizes either the single running task or multi-task parallel counts.
+  // Browser tab title summarizes either the single running task or multi-task parallel counts without re-rendering ReskinPage every second.
   useEffect(() => {
     const base = baseTitle.current;
     if (tm.activeGenCount > 1) {
@@ -368,9 +286,14 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       return;
     }
     if (currentActiveGen) {
-      const copy = describeGeneration(currentActiveGen, currentProgress, elapsedSec);
-      document.title = `${copy.badge} ${formatClock(elapsedSec)} · ${base}`;
-      return;
+      const syncLiveTitle = () => {
+        const sec = Math.max(0, Math.floor((Date.now() - currentActiveGen.startedAt) / 1000));
+        const copy = describeGeneration(currentActiveGen, currentProgress, sec);
+        document.title = `${copy.badge} ${formatClock(sec)} · ${base}`;
+      };
+      syncLiveTitle();
+      const timer = window.setInterval(syncLiveTitle, 1000);
+      return () => { window.clearInterval(timer); };
     }
     if (tm.activeGenCount === 1) {
       document.title = `后台生成中 1 · ${base}`;
@@ -392,7 +315,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       };
     }
     document.title = base;
-  }, [tm.activeGenCount, tm.queuedCount, tm.alerts.length, currentActiveGen, currentProgress, elapsedSec, currentOutcome]);
+  }, [tm.activeGenCount, tm.queuedCount, tm.alerts.length, currentActiveGen, currentProgress, currentOutcome]);
 
   const template = templates.find((entry) => entry.templateId === templateId) ?? null;
   const model = models.find((entry) => entry.id === modelId) ?? null;
@@ -408,11 +331,22 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const detail = nearestImageDetail(detailOptions ?? {}, wantedDetail);
   const choice = fake || !model ? null : { ...model, detail };
 
+  const refreshRunsTimerRef = useRef<number | null>(null);
+  const refreshRunsSeqRef = useRef(0);
   const refreshRuns = useCallback(() => {
-    void listRuns().then((next) => {
-      setRuns(next);
-      if (!next.some((run) => isPendingStatus(run.status))) setPageNotice((current) => (current === RESUME_NOTICE ? '' : current));
-    });
+    if (refreshRunsTimerRef.current !== null) return;
+    refreshRunsTimerRef.current = window.setTimeout(() => {
+      refreshRunsTimerRef.current = null;
+      const seq = ++refreshRunsSeqRef.current;
+      void listRuns().then((next) => {
+        if (seq !== refreshRunsSeqRef.current) return;
+        setRuns(next);
+        if (!next.some((run) => isPendingStatus(run.status))) setPageNotice((current) => (current === RESUME_NOTICE ? '' : current));
+      });
+    }, 24);
+  }, []);
+  useEffect(() => () => {
+    if (refreshRunsTimerRef.current !== null) window.clearTimeout(refreshRunsTimerRef.current);
   }, []);
 
   // Refresh run list whenever TaskManager bumps runsRevision or a sibling tab broadcasts a change.
@@ -546,10 +480,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
 
   useEffect(() => {
     setLightbox(null);
-    if (!view) { setUrls(null); return; }
+    if (!view) { setRawUrls(null); return; }
     const made: string[] = [];
     const url = (blob: Blob | null) => { if (!blob) return ''; const value = URL.createObjectURL(blob); made.push(value); return value; };
-    setUrls({
+    setRawUrls({
+      runId: view.record.runId,
       sheets: view.sheets.map((sheet) => ({
         original: url(sheet.original),
         templateOriginal: url(sheet.templateOriginal),
@@ -562,19 +497,18 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       designs: Object.fromEntries(view.designs.map((entry) => [entry.index, url(entry.image)])), poses: Object.fromEntries(view.poses.map((entry) => [entry.index, url(entry.image)])),
     });
     return () => { for (const value of made) URL.revokeObjectURL(value); };
-  }, [view?.sheets, view?.parts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view?.record.runId, view?.sheets, view?.parts, view?.designSheet, view?.poseImage, view?.poseTemplate, view?.designs, view?.poses]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [weaponPlaces, setWeaponPlaces] = useState<{ key: string; at: (size: number, turn: number) => FixedImagePlace[] } | null>(null);
-  const [weaponMove, setWeaponMove] = useState<{ size?: number; turn?: number }>({});
-  const moveWeapon = useCallback((change: { size?: number; turn?: number }) => setWeaponMove((now) => ({ ...now, ...change })), []);
-  const [headPlaces, setHeadPlaces] = useState<{ key: string; at: (size: number, rise: number, turn: number) => SlotLocalTransform[] | null } | null>(null);
-  const [headMove, setHeadMove] = useState<{ runId: string; size?: number; rise?: number; turn?: number }>({ runId: '' });
+  const [weaponMove, setWeaponMove] = useState<{ runId: string; size?: number; turn?: number }>({ runId: '' });
+  const [headPlaces, setHeadPlaces] = useState<{ key: string; at: (size: number, rise: number, shift: number, turn: number) => SlotLocalTransform[] | null } | null>(null);
+  const [headMove, setHeadMove] = useState<{ runId: string; size?: number; rise?: number; shift?: number; turn?: number }>({ runId: '' });
 
   const viewMatchesSelection = Boolean(view && view.record.runId === selectedRunId);
   const activeView = viewMatchesSelection ? view : null;
   const viewAt = activeView ? atOf(activeView.record) : null;
   const at: ReskinAt | null = isCurrentGenBusy && currentTask ? currentTask.runningAt : viewAt;
-  const showView = Boolean(activeView && viewAt && !(isCurrentGenBusy && currentTask && currentTask.runningAt !== viewAt));
+  const showView = Boolean(activeView && urls && viewAt && !(isCurrentGenBusy && currentTask && currentTask.runningAt !== viewAt));
 
   viewId.current = selectedRunId;
   const shownKey = activeView ? `${activeView.record.runId}:${viewAt}` : '';
@@ -617,6 +551,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
 
   useEffect(() => {
     if (composerMode !== 'single') return;
+    if (composerCollapsed && Boolean(selectedRunId)) return;
+    if (settingsOpen || Boolean(lightbox) || Boolean(pasteDialogEntry) || Boolean(templateWindow)) return;
     const onPaste = (event: ClipboardEvent) => {
       const file = firstImage(event.clipboardData?.files);
       if (!file) return;
@@ -628,7 +564,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [composerMode, choosePicture, chooseWeaponPicture, chooseOwn, canReshape]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [composerMode, composerCollapsed, selectedRunId, settingsOpen, lightbox, pasteDialogEntry, templateWindow, choosePicture, chooseWeaponPicture, chooseOwn, canReshape]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -722,7 +658,6 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     clearEarlyRef('pose');
     setWithDesign(true);
     setPartMode('free');
-    setEarlyNotes({ design: '', pose: '' });
     content.current?.scrollTo({ top: 0 });
   }
 
@@ -757,9 +692,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const showRunById = useCallback(async (runId: string) => {
     if (!runId || deletingRef.current.has(runId)) return;
     const prevRunId = viewId.current;
-    if (prevRunId && prevRunId !== runId) {
-      clearEarlyRef('design');
-      clearEarlyRef('pose');
+    if (prevRunId !== runId) {
+      if (prevRunId) {
+        clearEarlyRef('design');
+        clearEarlyRef('pose');
+      }
+      setEarlyRefDragging(null);
+      setPasteDialogEntry(null);
+      setLightbox(null);
+      setHoveredSheetSlot(null);
     }
     const seq = ++openSeq.current;
     viewId.current = runId;
@@ -974,8 +915,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         fake,
         ...(!overrides?.custom && Object.keys(composerOverrides).length > 0 ? { customPrompts: composerOverrides } : {}),
       });
-      if (!overrides?.custom && Object.keys(composerOverrides).length > 0) {
-        setComposerOverrides({});
+      if (!overrides?.custom) {
+        if (Object.keys(composerOverrides).length > 0) setComposerOverrides({});
+        setSkinNameManual(false);
       }
       // If user is on the Hero screen (or explicitly requested focus, e.g. retry), open the new run immediately;
       // if user is actively reviewing another run on the right, keep them uninterrupted and offer a quick jump pill!
@@ -1066,6 +1008,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     const runId = activeView.record.runId;
     const label = runDisplayLabel(templateLabel(activeView.template).name, activeView.record.skinName);
     const hadPicture = step === 'design' ? Boolean(urls?.design) : Boolean(urls?.pose);
+    const basePoseIndex = step === 'pose' && hadPicture && poseRedrawMode === 'edit' && earlyIndex !== undefined
+      ? earlyIndex
+      : null;
     const result = await reskinTaskManager.runEarlyStep({
       runId,
       step,
@@ -1075,11 +1020,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       displayLabel: label,
       hadPicture,
       extraRef: earlyRefs[step],
+      basePoseIndex,
     });
     if (result.ok) {
       preferLatestEarly.current = `${runId}:${step}`;
       setEarlyPick(null);
-      setEarlyNotes((notes) => ({ ...notes, [step]: '' }));
+      setRunEarlyNote(runId, step, '');
+      if (step === 'pose') {
+        setPoseRedrawModeByRun((prev) => (prev[runId] === 'edit' ? prev : { ...prev, [runId]: 'edit' }));
+      }
       clearEarlyRef(step);
     }
   }
@@ -1158,13 +1107,56 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     content.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function retryCurrentProblem() {
+    if (submitting) return;
+    if (selectedRunId) {
+      const rec = activeView?.record ?? await getRun(selectedRunId).catch(() => undefined);
+      if (rec) {
+        const picture = await getBlob(blobKey.reference(rec.runId)).catch(() => undefined);
+        const tpl = activeView?.template
+          ?? await findCurrentTemplate(rec.templateId).catch(() => null)
+          ?? templates.find((entry) => entry.templateId === rec.templateId)
+          ?? null;
+        if (picture && tpl) {
+          const weaponPictureOfRun = rec.hasWeaponReference ? (await getBlob(blobKey.weaponReference(rec.runId)).catch(() => undefined)) ?? null : null;
+          const ownOfRun = async (index: number | null | undefined) => (
+            index != null && rec.requests[index]?.uploaded
+              ? (await getBlob(blobKey.result(rec.runId, index)).catch(() => undefined)) ?? null
+              : null
+          );
+          await submitSingle({
+            withDesign: false,
+            autoAdvance: false,
+            focusNew: true,
+            custom: {
+              template: tpl,
+              reference: picture,
+              weaponPicture: weaponPictureOfRun,
+              prompt: rec.userPrompt,
+              designSheet: await ownOfRun(rec.design),
+              poseImage: await ownOfRun(rec.pose),
+              partMode: rec.partMode ?? 'template',
+              stylePresetId: rec.stylePresetId ?? 'none',
+              stylePrompt: rec.stylePrompt,
+              skinName: rec.skinName,
+            },
+          });
+          return;
+        }
+      }
+    }
+    if (canStart) {
+      await submitSingle({ withDesign: false, autoAdvance: false, focusNew: true });
+    }
+  }
+
   async function retry(rec: ReskinRunRecord, owner: StaticTemplate) {
     if (rec.requests.some((request) => request.kind === 'design' && request.status === 'received' && (!request.uploaded || request.fromStep))) {
       setSubmitting(true); setPageProblem(null); setPageNotice('');
       try {
         const repeated = await repeatFromDesign(rec.runId);
         await showRunById(repeated.runId);
-        reskinTaskManager.setNotice(repeated.runId, '设定图沿用上次的，不用重新生成。满意就点「满意，下一步」。');
+        reskinTaskManager.setNotice(repeated.runId, '三视图沿用上次的，不用重新生成。满意就点「满意，下一步」。');
       } catch (reason) {
         setPageProblem({ text: problemFor(reason).text });
       } finally {
@@ -1243,7 +1235,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   function replaceEarly(step: 'design' | 'pose', file: File): boolean {
     if (!activeView) return false;
     const runId = activeView.record.runId;
-    const label = step === 'design' ? '设定图' : '同姿势图';
+    const label = step === 'design' ? '三视图' : '同姿势图';
     return edit(async () => {
       const updated = await (step === 'design' ? uploadDesignSheet : uploadPoseImage)(runId, file);
       preferLatestEarly.current = `${runId}:${step}`;
@@ -1284,6 +1276,28 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       if (notes.length) reskinTaskManager.setNotice(runId, notes.map((note) => UPLOAD_NOTE_TEXT[note]).join(''));
       return updated;
     });
+  }
+
+  async function runAwaitableSheetPartEdit(action: (targetRunId: string) => Promise<unknown>): Promise<void> {
+    if (!activeView || panelBusy) throw new Error('当前这条换皮有其他操作正在进行，请稍候再试。');
+    const targetRunId = activeView.record.runId;
+    const label = runDisplayLabel(templateLabel(activeView.template).name, activeView.record.skinName);
+    reskinTaskManager.clearDraftPrompts(targetRunId);
+    const result = await reskinTaskManager.runLocalEdit({
+      runId: targetRunId,
+      where: 'sheets',
+      displayLabel: label,
+      fake: activeView.record.fake,
+      working: { where: 'widen', text: '正在更新单部件裁剪并刷新纯轮廓图…' },
+      action: () => action(targetRunId),
+    });
+    if (!result.ok) {
+      throw new Error(result.error?.text ?? '更新单部件裁剪失败');
+    }
+    if (!deletingRef.current.has(targetRunId) && viewId.current === targetRunId) {
+      const seq = ++openSeq.current;
+      await openRun(targetRunId, seq);
+    }
   }
 
   async function pasteExplodedToSlot(input: { regionName: string; piece: RgbaImage; transform: PasteTransform; clipToTemplate: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -1503,16 +1517,18 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     void weaponPlacesOf(weaponKey.slice(0, weaponKey.indexOf(':'))).then((atFn) => { if (!left) setWeaponPlaces(atFn && { key: weaponKey, at: atFn }); }).catch(() => undefined);
     return () => { left = true; };
   }, [weaponKey]);
+  const activeHeadRunId = activeView?.record.runId ?? '';
   const placeWeapon = weaponKey && weaponPlaces?.key === weaponKey ? weaponPlaces.at : null;
-  const weaponSize = weaponMove.size ?? weaponFit?.size ?? 100, weaponTurn = weaponMove.turn ?? weaponFit?.turn ?? 0;
+  const weaponSize = (weaponMove.runId === activeHeadRunId ? weaponMove.size : undefined) ?? weaponFit?.size ?? 100;
+  const weaponTurn = (weaponMove.runId === activeHeadRunId ? weaponMove.turn : undefined) ?? weaponFit?.turn ?? 0;
   const imagePlaces = useMemo(() => placeWeapon?.(weaponSize, weaponTurn) ?? null, [placeWeapon, weaponSize, weaponTurn]);
 
   const adjustableHeadParts = activeView ? activeView.parts.filter((part) => part.adjustable) : [];
   const headFit = activeView && adjustableHeadParts.length > 0
-    ? { size: activeView.record.headSize ?? 100, rise: activeView.record.headRise ?? 0, turn: activeView.record.headTurn ?? 0 }
+    ? { size: activeView.record.headSize ?? 100, rise: activeView.record.headRise ?? 0, shift: activeView.record.headShift ?? 0, turn: activeView.record.headTurn ?? 0 }
     : null;
   const headKey = headFit && viewAt === 'preview'
-    ? `${activeView!.record.runId}:${adjustableHeadParts.map((part) => `${part.regionName}=${part.current}`).join(',')}:${headFit.size}:${headFit.rise}:${headFit.turn}:${activeView!.ribbonSlotCount}`
+    ? `${activeView!.record.runId}:${adjustableHeadParts.map((part) => `${part.regionName}=${part.current}`).join(',')}:${headFit.size}:${headFit.rise}:${headFit.shift}:${headFit.turn}:${activeView!.ribbonSlotCount}`
     : '';
   useEffect(() => {
     if (!headKey) return;
@@ -1521,13 +1537,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     return () => { left = true; };
   }, [headKey]);
   const placeHeadLive = headKey && headPlaces?.key === headKey ? headPlaces.at : null;
-  const activeHeadRunId = activeView?.record.runId ?? '';
   const headSize = (headMove.runId === activeHeadRunId ? headMove.size : undefined) ?? headFit?.size ?? 100;
   const headRise = (headMove.runId === activeHeadRunId ? headMove.rise : undefined) ?? headFit?.rise ?? 0;
+  const headShift = (headMove.runId === activeHeadRunId ? headMove.shift : undefined) ?? headFit?.shift ?? 0;
   const headTurn = (headMove.runId === activeHeadRunId ? headMove.turn : undefined) ?? headFit?.turn ?? 0;
   const slotTransforms = useMemo(
-    () => placeHeadLive?.(headSize, headRise, headTurn) ?? null,
-    [placeHeadLive, headSize, headRise, headTurn],
+    () => placeHeadLive?.(headSize, headRise, headShift, headTurn) ?? null,
+    [placeHeadLive, headSize, headRise, headShift, headTurn],
   );
 
   const runningLabel = currentProgress ? {
@@ -1535,7 +1551,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       : currentProgress.stage === 'repainting' ? ` · 重画中${currentProgress.detail ? `（第 ${currentProgress.detail.sheet}/${currentProgress.detail.of} 次）` : ''}`
         : currentProgress.stage === 'generating' ? (currentProgress.detail ? `（第 ${currentProgress.detail.sheet}/${currentProgress.detail.of} 次）` : '（准备发送）')
           : currentProgress.stage === 'processing' ? '（贴回中）' : currentProgress.stage === 'preparing' ? '（准备中）' : '',
-    elapsed: currentActiveGen ? formatClock(elapsedSec) : undefined,
+    startedAt: currentActiveGen?.startedAt,
   } : null;
   const canCancel = isCurrentGenBusy && (currentProgress?.stage === 'queued' || currentProgress?.stage === 'generating' || currentProgress?.stage === 'repainting');
   const designGenerating = currentActiveGen?.kind === 'design';
@@ -1607,64 +1623,45 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     );
   };
 
-  const players = activeView && <div className="rs-split-stage is-player">
-    <header className="rs-result-head">
-      <div className="rs-result-title">
-        <h2>{runName}</h2>
-        {renderSkinBadge(activeView.record)}
-        <small>{timeText(activeView.record.createdAt)}{activeView.record.fake ? '，离线模拟' : ''}</small>
-      </div>
-      <div className="rs-result-controls">
-        <div className="rs-segment" role="group" aria-label="预览方式">
-          <button type="button" aria-pressed={effectiveCompareMode === 'original'} onClick={() => setCompareMode('original')}>对比原版</button>
-          {urls?.pose && <button type="button" data-reskin-compare-pose aria-pressed={effectiveCompareMode === 'pose'} onClick={() => setCompareMode('pose')}>同姿势图对照</button>}
-          <button type="button" aria-pressed={effectiveCompareMode === 'single'} onClick={() => setCompareMode('single')}>只看新皮</button>
-        </div>
-        {activeView.weaponSlots.length > 0 && <button type="button" className="rs-quiet rs-preview-toggle" data-reskin-preview-hide-weapons aria-pressed={previewHideWeapons} title="仅在预览中临时隐藏武器，方便对照无武器的同姿势图（不影响导出文件）" onClick={() => setPreviewHideWeapons((value) => !value)}>
-          {previewHideWeapons ? <><Eye size={14} aria-hidden="true" />显示武器</> : <><EyeOff size={14} aria-hidden="true" />隐藏武器对比</>}
-        </button>}
-        <button type="button" className="rs-quiet rs-preview-toggle" data-reskin-preview-bones aria-pressed={showBonesOverlay} title="在预览画布上实时显示骨骼与柔体物理骨链（用于核对动作跟随与锚点）" onClick={() => setShowBonesOverlay((v) => !v)}>骨骼</button>
-        <button type="button" className="rs-quiet rs-preview-toggle" data-reskin-preview-mesh aria-pressed={showMeshOverlay} title="在预览画布上实时显示变形网格三角线框（用于核对跨骨蒙皮与长裙折痕）" onClick={() => setShowMeshOverlay((v) => !v)}>网格</button>
-        {urls?.pose && <button type="button" className="rs-quiet rs-preview-toggle" data-reskin-preview-pose-overlay aria-pressed={showPoseRefOverlay} title="半透明叠印已确认的同姿势母版，核对待机姿态 1:1 贴合度" onClick={() => setShowPoseRefOverlay((v) => !v)}>母版叠印</button>}
-        <select aria-label="换皮预览动作" value={animation} onChange={(event) => { setAnimation(event.target.value); setPlaying(false); }}>{activeView.template.runtimeSets[0].animations.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}</select>
-        <button type="button" className="rs-quiet" onClick={() => setPlaying((value) => !value)}>{playing ? <><Pause size={14} aria-hidden="true" />暂停</> : <><Play size={14} aria-hidden="true" />播放</>}</button>
-      </div>
-    </header>
-    {warning && <p className="rs-warning" role="alert">这次可能有部件画乱了，可以选「可能画错的」重画。</p>}
-    <div className="rs-players" data-compare={isSplitCompare || undefined}>
-      {effectiveCompareMode === 'original' && <TemplateSpinePlayer compact template={activeView.template} runtime={activeView.template.runtimeSets[0]} title="原版" hiddenSlotNames={previewHiddenSlotNames} syncAnimation={animation} syncPlaying={playing} onAnimationChange={setAnimation} onPlayingChange={setPlaying} />}
-      {effectiveCompareMode === 'pose' && urls?.pose && <section className="tl-player wf-compact-player rs-pose-compare" data-reskin-pose-compare aria-label="同姿势图对照">
-        <div className="tl-player-main">
-          <div className="tl-toolbar">
-            <span className="tl-player-title">同姿势图</span>
-            <label>背景<select aria-label="同姿势图背景" value={poseBg} onChange={(event) => setPoseBg(event.target.value as 'checker' | 'white' | 'black')}><option value="checker">棋盘</option><option value="white">白色</option><option value="black">黑色</option></select></label>
-            <button type="button" className="lp-button" onClick={() => openLightbox(urls.pose, `${runFullTitle} · 同姿势图`)}>查看大图</button>
-          </div>
-          <div className={`tl-player-stage rs-pose-compare-stage is-${poseBg}`}>
-            <img src={urls.pose} alt="同姿势图" className="rs-zoomable" title="点击查看大图" onClick={() => openLightbox(urls.pose, `${runFullTitle} · 同姿势图`)} />
-          </div>
-          <div className="tl-player-zoom rs-pose-compare-foot">
-            {activeView.poseAudit
-              ? <span className={`rs-audit-pill${poseDeviatedCount > 0 ? ' is-warn' : ''}`} data-reskin-pose-audit>
-                  轮廓重合度 {Math.round(activeView.poseAudit.silhouetteIoU * 100)}%{poseDeviatedCount > 0 ? ` · ${poseDeviatedCount} 处偏离` : ' · 贴合良好'}
-                </span>
-              : <span>已确认的同姿势参考图（无武器）</span>}
-            <output>对照参考</output>
-          </div>
-        </div>
-      </section>}
-      <TemplateSpinePlayer compact template={activeView.template} runtime={activeView.template.runtimeSets[0]} title="换皮后" runtimeOverride={activeView.runtime ?? undefined} imagePlaces={imagePlaces} slotTransforms={slotTransforms} hiddenSlotNames={previewHiddenSlotNames} showBones={showBonesOverlay} showMeshWireframe={showMeshOverlay} poseOverlayUrl={urls?.pose ?? null} showPoseOverlay={showPoseRefOverlay} syncAnimation={animation} syncPlaying={playing} onAnimationChange={setAnimation} onPlayingChange={setPlaying} />
-      {isRepainting && currentActiveGen && viewAt === 'preview' && <GeneratingOverlay active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} />}
-    </div>
-  </div>;
+  const players = activeView && urls && (
+    <PreviewCompareStage
+      activeView={activeView}
+      urls={urls}
+      runName={runName}
+      runFullTitle={runFullTitle}
+      skinBadge={renderSkinBadge(activeView.record)}
+      effectiveCompareMode={effectiveCompareMode}
+      onCompareModeChange={setCompareMode}
+      isSplitCompare={isSplitCompare}
+      poseBg={poseBg}
+      onPoseBgChange={setPoseBg}
+      previewHideWeapons={previewHideWeapons}
+      onToggleHideWeapons={() => setPreviewHideWeapons((value) => !value)}
+      previewHiddenSlotNames={previewHiddenSlotNames}
+      showBonesOverlay={showBonesOverlay}
+      onToggleBonesOverlay={() => setShowBonesOverlay((v) => !v)}
+      showMeshOverlay={showMeshOverlay}
+      onToggleMeshOverlay={() => setShowMeshOverlay((v) => !v)}
+      showPoseRefOverlay={showPoseRefOverlay}
+      onTogglePoseRefOverlay={() => setShowPoseRefOverlay((v) => !v)}
+      animation={animation}
+      onAnimationChange={setAnimation}
+      playing={playing}
+      onPlayingChange={setPlaying}
+      imagePlaces={imagePlaces}
+      slotTransforms={slotTransforms}
+      poseDeviatedCount={poseDeviatedCount}
+      warning={Boolean(warning)}
+      isRepainting={isRepainting}
+      viewAt={viewAt}
+      currentActiveGen={currentActiveGen}
+      currentProgress={currentProgress}
+      canCancel={canCancel}
+      onCancelRun={() => void cancelRun(selectedRunId)}
+      onOpenLightbox={openLightbox}
+    />
+  );
 
-  const hasFreeParts = Boolean(activeView && (activeView.record.partMode === 'free' || activeView.parts.some((part) => part.freeVersions.length > 0)));
-  const hasRibbonControls = Boolean(activeView && activeView.record.pose != null && (activeView.clothChainCount > 0 || activeView.hasRibbonRig));
-  const showPoseGuardControls = Boolean(activeView && !activeView.readOnly && activeView.record.pose != null && (hasFreeParts || hasRibbonControls));
-  const showWeaponSlotControls = Boolean(activeView && !activeView.readOnly && activeView.weaponSlots.length > 0);
-  const ribbonMode: ReskinRibbonMode = activeView?.record.ribbonMode ?? (activeView?.record.backAccessoryEnabled === false ? 'off' : 'auto');
-  const hiddenWeaponSlotSet = new Set(activeView?.record.hiddenWeaponSlots ?? []);
-  const allWeaponsHidden = Boolean(activeView && activeView.weaponSlots.length > 0 && activeView.weaponSlots.every((slot) => hiddenWeaponSlotSet.has(slot.slotIndex)));
   const togglePoseOption = (change: { poseClamp?: boolean; poseFidelityBlend?: boolean; ribbonMode?: ReskinRibbonMode; backAccessoryEnabled?: boolean }) => {
     if (!activeView) return;
     edit(() => setReskinPoseOptions(activeView.record.runId, change), false, { where: 'enhance', text: '正在本地重新贴回…' });
@@ -1682,96 +1679,18 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     edit(() => setReskinHiddenWeaponSlots(activeView.record.runId, next), false, { where: 'enhance', text: '正在更新武器槽位…' });
   };
 
-  const enhanceCard = activeView && (showPoseGuardControls || showWeaponSlotControls) && <div className="rs-side-card rs-enhance" data-reskin-enhance>
-    <div className="rs-section-head">
-      <strong>{showPoseGuardControls && showWeaponSlotControls ? '贴回优化与武器槽位' : showPoseGuardControls ? '贴回优化' : '武器槽位控制'}</strong>
-      <small>本地即时生效 · 不发请求</small>
-    </div>
-    {showPoseGuardControls && <div className="rs-enhance-group">
-      {hasFreeParts && <div className="rs-enhance-toggles">
-        <label className="rs-design-toggle" title="默认不勾以保持每个独立部件轮廓完整与关节旋转重叠区；仅在个别部件明显超出轮廓时勾选辅助修边">
-          <input type="checkbox" data-reskin-pose-clamp checked={activeView.record.poseClamp === true} disabled={panelBusy} onChange={(event) => togglePoseOption({ poseClamp: event.target.checked })} />溢出修边（默认不勾）
-        </label>
-        {(activeView.record.partMode ?? 'template') !== 'free' && <label className="rs-design-toggle" title="在无遮挡的正面区域融合同姿势图高清纹理，接缝与遮挡区域平滑过渡">
-          <input type="checkbox" data-reskin-pose-blend checked={activeView.record.poseFidelityBlend === true} disabled={panelBusy} onChange={(event) => togglePoseOption({ poseFidelityBlend: event.target.checked })} />同姿势高保真
-        </label>}
-      </div>}
-      {hasRibbonControls && <div className="rs-enhance-ribbon" data-reskin-ribbon-controls>
-        <div className="rs-enhance-label">
-          <span>飘带处理</span>
-          <span className="rs-ribbon-status" data-reskin-ribbon-strategy={activeView.activeRibbonStrategy}>
-            {activeView.activeRibbonStrategy === 'cloth-chain'
-              ? `模板柔体链（${activeView.clothChainCount} 条）`
-              : activeView.activeRibbonStrategy === 'ribbon-rig'
-                ? `物理飘带骨链（${activeView.ribbonStrandCount} 条独立骨链）`
-                : '已关闭'}
-          </span>
-        </div>
-        <div className="rs-segment rs-ribbon-segment" role="group" aria-label="飘带处理" data-reskin-ribbon-mode>
-          <button
-            type="button"
-            data-reskin-ribbon-opt="auto"
-            aria-pressed={ribbonMode === 'auto'}
-            disabled={panelBusy}
-            title="自动选择最佳方案：新版自由生成优先沿用模板自带柔体布料链，无自带布料链或旧版生成图自动启用 3 骨物理飘带"
-            onClick={() => { if (ribbonMode !== 'auto') togglePoseOption({ ribbonMode: 'auto' }); }}
-          >自动</button>
-          {activeView.clothChainCount > 0 && <button
-            type="button"
-            data-reskin-ribbon-opt="cloth-chain"
-            aria-pressed={ribbonMode === 'cloth-chain'}
-            disabled={panelBusy}
-            title={`沿用模板自带的 ${activeView.clothChainCount} 条多骨柔体布料链，保持全动作自然甩动，不额外叠挂背饰`}
-            onClick={() => { if (ribbonMode !== 'cloth-chain') togglePoseOption({ ribbonMode: 'cloth-chain' }); }}
-          >模板柔体链</button>}
-          {activeView.hasRibbonRig && <button
-            type="button"
-            data-reskin-ribbon-opt="ribbon-rig"
-            aria-pressed={ribbonMode === 'ribbon-rig'}
-            disabled={panelBusy}
-            title={`为左右独立飘带绑定 3 骨弹簧阻尼物理骨链，在待机/跑动/攻击/受击/倒地等全动作中自动柔和甩动且贴地防穿模（${activeView.ribbonStrandCount} 条独立骨链，0 请求即时生效）`}
-            onClick={() => { if (ribbonMode !== 'ribbon-rig') togglePoseOption({ ribbonMode: 'ribbon-rig' }); }}
-          >物理飘带骨链</button>}
-          <button
-            type="button"
-            data-reskin-ribbon-opt="off"
-            aria-pressed={ribbonMode === 'off'}
-            disabled={panelBusy}
-            title="关闭额外物理飘带挂载与柔体链特殊处理"
-            onClick={() => { if (ribbonMode !== 'off') togglePoseOption({ ribbonMode: 'off' }); }}
-          >关闭</button>
-        </div>
-      </div>}
-      {activeView.poseAudit && <small>本地同姿势核对：轮廓重合度 {Math.round(activeView.poseAudit.silhouetteIoU * 100)}%{poseDeviatedCount > 0 ? `，检测到 ${poseDeviatedCount} 个部件有偏离（下方点「偏离同姿势图」可一键选中）` : '，整体轮廓与同姿势图贴合良好'}。</small>}
-      {(activeView.record.outputRules ?? 0) < CURRENT_OUTPUT_RULES && <button
-        type="button"
-        className="rs-quiet"
-        data-reskin-upgrade-output
-        disabled={panelBusy}
-        title="用当前最新对齐与贴回规则本地重算预览和导出文件（不发付费生图请求）"
-        onClick={() => edit(() => upgradeReskinRunOutput(activeView.record.runId), false, { where: 'enhance', text: '正在按最新规则本地重算贴回…' })}
-      >按最新规则本地重算贴回</button>}
-    </div>}
-    {showWeaponSlotControls && <div className="rs-enhance-group">
-      <div className="rs-enhance-label">
-        <span>{activeView.weaponSlots.length > 1 ? '武器槽位（导出 Spine 生效，双持可单持或空手）' : '武器显示（导出 Spine 生效）'}</span>
-      </div>
-      <div className="rs-weapon-chips" role="group" aria-label="武器槽位开关">
-        {activeView.weaponSlots.map((slot) => {
-          const isHidden = hiddenWeaponSlotSet.has(slot.slotIndex);
-          return <button key={slot.slotIndex} type="button" className="rs-weapon-chip" data-reskin-weapon-slot={slot.slotIndex} data-hidden={isHidden || undefined} aria-pressed={isHidden} disabled={panelBusy} title={isHidden ? `点击恢复显示 ${slot.label}` : `点击在预览和导出的 Spine 文件中隐藏 ${slot.label}`} onClick={() => toggleWeaponSlot(slot.slotIndex)}>
-            {isHidden ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-            <span>{activeView.weaponSlots.length > 1 ? slot.label : isHidden ? '武器已隐藏' : '隐藏武器'}</span>
-            {activeView.weaponSlots.length > 1 && isHidden && <span>· 已隐藏</span>}
-          </button>;
-        })}
-        {activeView.weaponSlots.length > 1 && <button type="button" className="rs-quiet rs-weapon-chip-all" data-reskin-weapon-all disabled={panelBusy} onClick={() => toggleAllWeaponSlots(!allWeaponsHidden)}>
-          {allWeaponsHidden ? '全部显示' : '隐藏全部武器'}
-        </button>}
-      </div>
-    </div>}
-    {currentWorking?.where === 'enhance' && <p className="rs-working" role="status" data-reskin-enhance-working><LoaderCircle size={14} aria-hidden="true" />{currentWorking.text}</p>}
-  </div>;
+  const enhanceCard = activeView && (
+    <PoseEnhanceCard
+      activeView={activeView}
+      panelBusy={panelBusy}
+      currentWorking={currentWorking}
+      poseDeviatedCount={poseDeviatedCount}
+      onTogglePoseOption={togglePoseOption}
+      onUpgradeOutput={() => edit(() => upgradeReskinRunOutput(activeView.record.runId), false, { where: 'enhance', text: '正在按最新规则本地重算贴回…' })}
+      onToggleWeaponSlot={toggleWeaponSlot}
+      onToggleAllWeaponSlots={toggleAllWeaponSlots}
+    />
+  );
 
   const sharpOn = activeView?.record.outputScale === 2;
   const activeRunIdForBlobs = activeView?.record.runId ?? '';
@@ -1872,16 +1791,14 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       />
     ) : null
   );
-  const clarity = activeView && !activeView.readOnly && (activeView.canBeSharp || sharpOn) && <div className="rs-side-card rs-clarity" data-reskin-clarity>
-    <div className="rs-clarity-row">
-      <strong>成品清晰度</strong>
-      <div className="rs-segment" role="group" aria-label="成品清晰度">
-        <button type="button" aria-pressed={!sharpOn} disabled={panelBusy} onClick={() => { if (sharpOn) edit(() => setReskinSharp(activeView.record.runId, false)); }}>模板原尺寸</button>
-        <button type="button" aria-pressed={sharpOn} disabled={panelBusy} onClick={() => { if (!sharpOn) edit(() => setReskinSharp(activeView.record.runId, true)); }}>2 倍清晰</button>
-      </div>
-    </div>
-    <small>{sharpOn ? '贴图的长和宽是模板的 2 倍，骨骼、动作和在游戏里的大小都不变。' : '贴图和模板一样大，模型画的细节会丢掉一些。'}切换不花请求。</small>
-  </div>;
+  const clarity = activeView && (
+    <ClarityCard
+      activeView={activeView}
+      sharpOn={sharpOn}
+      panelBusy={panelBusy}
+      onSetSharp={(sharp) => edit(() => setReskinSharp(activeView.record.runId, sharp))}
+    />
+  );
 
   const panel = activeView && urls && activeView.parts.length > 0 && <RepaintPanel key={activeView.record.runId} parts={activeView.parts} thumbs={urls.thumbs} busy={panelBusy} fake={runFake}
     defaultPartMode={activeView.record.partMode ?? 'template'} hasDesign={activeView.record.design != null} hasWeaponReference={viewHasWeaponRef}
@@ -1890,13 +1807,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     onDownload={(regionName) => void downloadPart(regionName)} onUpload={uploadPart} onHide={hidePart}
     onExpandPart={expandPart} expanding={currentWorking?.where === 'part-widen'}
     onUndo={() => void edit(() => undoReskinRepaint(activeView.record.runId))}
-    weapon={weaponFit} onWeaponMove={moveWeapon}
+    weapon={weaponFit} onWeaponMove={(change) => setWeaponMove((now) => (now.runId === activeView.record.runId ? { ...now, ...change } : { runId: activeView.record.runId, ...change }))}
     onWeapon={(change) => edit(() => setReskinWeapon(activeView.record.runId, change), Boolean(imagePlaces) && change.size === undefined)}
     head={headFit}
     onHeadMove={(change) => setHeadMove((now) => (now.runId === activeView.record.runId ? { ...now, ...change } : { runId: activeView.record.runId, ...change }))}
     onHead={(change) => edit(() => setReskinHead(activeView.record.runId, change))} previewing={viewAt === 'preview'}
     repaintingRegions={isRepainting ? currentActiveGen?.regions : undefined}
-    repaintProgress={isRepainting && currentActiveGen ? { active: currentActiveGen, progress: currentProgress, elapsedSec } : null}
+    repaintProgress={isRepainting && currentActiveGen ? { active: currentActiveGen, progress: currentProgress } : null}
     poseAudit={activeView.poseAudit}
     autoHiddenRegions={activeView.record.autoHiddenRegions}
     reviewBaseBlobs={sharedRunReviewBlobs}
@@ -1943,8 +1860,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     return allRunSentPrompts.slice(-2);
   }, [isCurrentGenBusy, promptRecord, allRunSentPrompts, activeView?.template, templates, currentActiveGen?.kind]);
 
-  const explodedPanel = activeView && !activeView.readOnly && <ExplodedPanel exploded={activeView.exploded} hasDesign={activeView.record.design != null} hasWeapon={Boolean(activeView.record.hasWeaponReference)} busy={panelBusy} fake={runFake} errorText={explodedFailure}
-    generatingState={isExplodedGenerating && currentActiveGen ? { active: currentActiveGen, progress: currentProgress, elapsedSec, onCancel: canCancel ? () => void cancelRun(selectedRunId) : undefined } : null}
+  const explodedPanel = activeView && !activeView.readOnly && <ExplodedPanel key={activeView.record.runId} exploded={activeView.exploded} hasDesign={activeView.record.design != null} hasWeapon={Boolean(activeView.record.hasWeaponReference)} busy={panelBusy} fake={runFake} errorText={explodedFailure}
+    generatingState={isExplodedGenerating && currentActiveGen ? { active: currentActiveGen, progress: currentProgress, onCancel: canCancel ? () => void cancelRun(selectedRunId) : undefined } : null}
     previewPromptFor={previewExplodedPromptFor} sentPrompts={sentExplodedPrompts}
     onGenerate={generateExploded} onReplace={replaceExploded}
     onOpenPaste={activeView.parts.length > 0 ? (entry) => setPasteDialogEntry(entry) : undefined}
@@ -1964,9 +1881,43 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const earlyUrl = earlyIndex === undefined ? '' : (viewAt === 'design' ? urls?.designs : urls?.poses)?.[earlyIndex] ?? (viewAt === 'design' ? urls?.design : urls?.pose) ?? '';
   const earlyChoice = early.length > 1 && <div className="rs-versions" role="group" aria-label="选一张">
     <span>{early.some((entry) => entry.uploaded) ? `共 ${early.length} 张，用哪一张：` : `画过 ${early.length} 张，用哪一张：`}</span>
-    {early.map((entry) => <button key={entry.index} type="button" aria-pressed={entry.index === earlyIndex} disabled={panelBusy} onClick={() => setEarlyPick({ key: earlyKey, index: entry.index })}>{earlyVersionLabel(early, entry)}</button>)}
+    {early.map((entry) => (
+      <button
+        key={entry.index}
+        type="button"
+        aria-pressed={entry.index === earlyIndex}
+        disabled={panelBusy}
+        onClick={() => {
+          if (entry.index !== earlyIndex && activeView && (viewAt === 'pose' || viewAt === 'design')) {
+            reskinTaskManager.setDraftPrompt(activeView.record.runId, viewAt, null);
+          }
+          setEarlyPick({ key: earlyKey, index: entry.index });
+        }}
+      >
+        {earlyVersionLabel(early, entry)}
+      </button>
+    ))}
   </div>;
   const activeEarlyBlob = earlyIndex === undefined ? null : (viewAt === 'design' ? activeView?.designs.find((entry) => entry.index === earlyIndex)?.image : viewAt === 'pose' ? activeView?.poses.find((entry) => entry.index === earlyIndex)?.image : null) ?? null;
+  const activePoseEntry = viewAt === 'pose' && earlyIndex !== undefined ? activeView?.poses.find((entry) => entry.index === earlyIndex) : undefined;
+  const activePoseVersionText = activePoseEntry && early.length > 0 ? earlyVersionLabel(early, activePoseEntry) : '当前这张图';
+  const effectiveBasePoseIndex = viewAt === 'pose' && Boolean(urls?.pose) && poseRedrawMode === 'edit' && earlyIndex !== undefined
+    ? earlyIndex
+    : null;
+  const priorPoseNotes = useMemo(
+    () => (activeView && viewAt === 'pose' ? collectPriorPoseNotes(activeView.record) : []),
+    [activeView, viewAt],
+  );
+  const activePoseLineage = useMemo(() => {
+    if (!activeView || viewAt !== 'pose' || earlyIndex === undefined) return null;
+    const req = activeView.record.requests[earlyIndex];
+    if (!req || req.kind !== 'pose') return null;
+    const baseEntry = req.basePose != null ? early.find((e) => e.index === req.basePose) : undefined;
+    const baseLabel = baseEntry ? earlyVersionLabel(early, baseEntry) : null;
+    const noteText = req.note.trim();
+    if (!baseLabel && !noteText) return null;
+    return { baseLabel, noteText };
+  }, [activeView, viewAt, earlyIndex, early]);
   const posePicture = viewAt === 'pose' ? earlyUrl : urls?.pose;
   const poseHead = viewAt === 'pose' ? activeView?.poses.find((entry) => entry.index === earlyIndex)?.head : undefined;
 
@@ -2050,9 +2001,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         hasSeparateOriginalCharacter: stepHasSeparateOriginal,
         backgroundColor: exactStepBg,
         isRedraw: Boolean(urls?.pose),
+        basePoseIndex: effectiveBasePoseIndex,
       })
       : null
-  ), [activeView, viewAt, earlyNotes.pose, earlyRefs.pose, stepHasSeparateOriginal, exactStepBg, urls?.pose]);
+  ), [activeView, viewAt, earlyNotes.pose, earlyRefs.pose, stepHasSeparateOriginal, exactStepBg, urls?.pose, effectiveBasePoseIndex]);
 
   const poseSentPrompts = useMemo(() => {
     if (!activeView || viewAt !== 'pose') return [];
@@ -2087,17 +2039,161 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const poseReviewImages = useMemo(() => ({
     byRole: {
       'reskin-assembly-guide': activeView?.poseAiGuide ?? activeView?.poseTemplate ?? null,
-      'reskin-mannequin-guide': activeView?.poseTemplate ?? null,
+      'reskin-mannequin-guide': activeView?.poseAiGuide ?? activeView?.poseTemplate ?? null,
+      'reskin-pose-image': effectiveBasePoseIndex !== null ? activeEarlyBlob : null,
       'reskin-design-sheet': activeView?.designSheet ?? null,
       'reskin-target-character': currentRunRefBlob,
       'reskin-style-anchor': currentRunRefBlob,
       'reskin-part-reference': earlyRefs.pose,
     },
-    previousOutputBySlot: urls?.pose && activeEarlyBlob ? { pose: activeEarlyBlob } : undefined,
+    previousOutputBySlot: urls?.pose && effectiveBasePoseIndex === null && activeEarlyBlob ? { pose: activeEarlyBlob } : undefined,
     autoTriggerMode: urls?.pose ? ('on-note-or-manual' as const) : ('immediate' as const),
     hasRedrawIntent: Boolean(earlyNotes.pose.trim() || earlyRefs.pose),
     onOpenSettings: openSettingsDrawer,
-  }), [activeView?.poseAiGuide, activeView?.poseTemplate, activeView?.designSheet, currentRunRefBlob, earlyRefs.pose, urls?.pose, activeEarlyBlob, earlyNotes.pose, openSettingsDrawer]);
+  }), [activeView?.poseAiGuide, activeView?.poseTemplate, activeView?.designSheet, currentRunRefBlob, earlyRefs.pose, urls?.pose, activeEarlyBlob, earlyNotes.pose, openSettingsDrawer, effectiveBasePoseIndex]);
+
+  const poseQaRunId = activeView && viewAt === 'pose' ? activeView.record.runId : '';
+  const activePoseRequest = poseQaRunId && earlyIndex !== undefined ? activeView?.record.requests[earlyIndex] : undefined;
+  const poseQaKey = poseQaRunId && earlyIndex !== undefined && activePoseRequest?.kind === 'pose' && activePoseRequest.status === 'received' && !activePoseRequest.uploaded
+    ? `${poseQaRunId}:${earlyIndex}`
+    : '';
+  const persistedPoseQa = activePoseRequest?.poseVisualAudit ?? null;
+  const runtimePoseQa = poseQaKey ? poseQaRuntime[poseQaKey] : undefined;
+  const poseQaAudit = runtimePoseQa?.audit ?? persistedPoseQa ?? null;
+  const poseQaStatus: 'idle' | 'auditing' | 'done' | 'error' = runtimePoseQa?.status === 'auditing'
+    ? 'auditing'
+    : poseQaAudit
+      ? 'done'
+      : runtimePoseQa?.status === 'error'
+        ? 'error'
+        : 'idle';
+  const poseQaError = runtimePoseQa?.status === 'error' ? (runtimePoseQa.error ?? '') : '';
+  const poseQaTargetBlob = activeView?.designSheet ?? currentRunRefBlob ?? null;
+  const poseQaTemplateBlob = activeView?.poseTemplate ?? null;
+  const poseQaGeneratedBlob = activeEarlyBlob;
+  poseQaBlobsRef.current = {
+    template: poseQaTemplateBlob,
+    target: poseQaTargetBlob,
+    generated: poseQaGeneratedBlob,
+  };
+  const hasPoseQaBlobs = Boolean(poseQaTemplateBlob && poseQaTargetBlob && poseQaGeneratedBlob);
+  const poseQaFake = Boolean(activeView?.record.fake);
+  const poseQaUserPrompt = activeView?.record.userPrompt ?? '';
+  const poseQaHasWeaponRef = Boolean(activeView?.record.hasWeaponReference);
+
+  useEffect(() => {
+    if (!poseQaKey || !poseQaRunId || earlyIndex === undefined || !poseQaAudit) return;
+    if (poseQaAudit.status !== 'fail' && poseQaAudit.recommendedAction !== 'reroll') return;
+    if (poseQaAutoSwitchedRef.current.has(poseQaKey)) return;
+    poseQaAutoSwitchedRef.current.add(poseQaKey);
+    setPoseRedrawModeByRun((prev) => (prev[poseQaRunId] === 'reroll' ? prev : { ...prev, [poseQaRunId]: 'reroll' }));
+  }, [poseQaKey, poseQaRunId, earlyIndex, poseQaAudit]);
+
+  useEffect(() => {
+    if (!poseQaKey || !poseQaRunId || earlyIndex === undefined || poseQaFake || panelBusy || !hasPoseQaBlobs) return undefined;
+    const { template: tplBlob, target: tgtBlob, generated: genBlob } = poseQaBlobsRef.current;
+    if (!tplBlob || !tgtBlob || !genBlob) return undefined;
+    const manualTriggered = poseQaManualReq.key === poseQaKey && poseQaManualReq.seq > poseQaHandledManualSeqRef.current;
+    const prevHandledSeq = poseQaHandledManualSeqRef.current;
+    if (manualTriggered) {
+      poseQaHandledManualSeqRef.current = poseQaManualReq.seq;
+    } else {
+      if (persistedPoseQa || !readVlmAutoReviewEnabled() || poseQaAutoAttemptedRef.current.has(poseQaKey)) {
+        return undefined;
+      }
+      poseQaAutoAttemptedRef.current.add(poseQaKey);
+    }
+    const targetKey = poseQaKey;
+    const targetRunId = poseQaRunId;
+    const targetIdx = earlyIndex;
+    const manualSeq = poseQaManualReq.seq;
+    const controller = new AbortController();
+    let completed = false;
+    setPoseQaRuntime((prev) => ({ ...prev, [targetKey]: { status: 'auditing' } }));
+    void (async () => {
+      try {
+        const choices = await listVlmModelChoices();
+        if (controller.signal.aborted) return;
+        if (!choices.length) {
+          setPoseQaRuntime((prev) => {
+            if (manualTriggered) return { ...prev, [targetKey]: { status: 'error', error: '尚未添加视觉推理模型（VLM）' } };
+            const copy = { ...prev };
+            delete copy[targetKey];
+            return copy;
+          });
+          return;
+        }
+        const preferred = readPreferredVlmModelId();
+        const chosen = (preferred ? choices.find((c) => c.id === preferred || c.remoteModelId === preferred) : undefined)
+          ?? choices.find((c) => c.activeForTools)
+          ?? choices[0];
+        const res = await requestVlmPoseResultAudit({
+          modelId: chosen.id,
+          templateGuideBlob: tplBlob,
+          targetCharacterBlob: tgtBlob,
+          generatedPoseBlob: genBlob,
+          userPrompt: poseQaUserPrompt,
+          hasWeaponReference: poseQaHasWeaponRef,
+          bypassCache: manualTriggered,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (!res.ok) {
+          if (res.code === 'VLM_ABORTED') return;
+          setPoseQaRuntime((prev) => {
+            if (manualTriggered) return { ...prev, [targetKey]: { status: 'error', error: vlmErrorText(res.code, res.httpStatus) } };
+            const copy = { ...prev };
+            delete copy[targetKey];
+            return copy;
+          });
+          return;
+        }
+        setPoseQaRuntime((prev) => ({ ...prev, [targetKey]: { status: 'done', audit: res.audit } }));
+        await savePoseVisualAudit(targetRunId, targetIdx, res.audit);
+        if (controller.signal.aborted) return;
+        setView((now) => {
+          if (!now || now.record.runId !== targetRunId) return now;
+          const nextReqs = now.record.requests.map((req, idx) => (idx === targetIdx ? { ...req, poseVisualAudit: res.audit } : req));
+          return { ...now, record: { ...now.record, requests: nextReqs } };
+        });
+      } catch {
+        if (!controller.signal.aborted) {
+          setPoseQaRuntime((prev) => {
+            const copy = { ...prev };
+            delete copy[targetKey];
+            return copy;
+          });
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          completed = true;
+        }
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (!completed) {
+        if (manualTriggered) {
+          if (poseQaHandledManualSeqRef.current === manualSeq) {
+            poseQaHandledManualSeqRef.current = prevHandledSeq;
+          }
+        } else {
+          poseQaAutoAttemptedRef.current.delete(targetKey);
+        }
+        setPoseQaRuntime((prev) => {
+          if (prev[targetKey]?.status !== 'auditing') return prev;
+          const copy = { ...prev };
+          delete copy[targetKey];
+          return copy;
+        });
+      }
+    };
+  }, [
+    poseQaKey, poseQaRunId, earlyIndex, poseQaFake, panelBusy,
+    hasPoseQaBlobs,
+    persistedPoseQa, poseQaManualReq.key, poseQaManualReq.seq,
+    poseQaUserPrompt, poseQaHasWeaponRef,
+  ]);
 
   const sheetsReviewImages = useMemo(() => {
     const bySlotRole: Record<string, Partial<Record<'reskin-parts-sheet' | 'reskin-style-anchor', Blob | null>>> = {};
@@ -2126,6 +2222,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
 
   const runHistoryPromptsBox = allRunSentPrompts.length > 0 && (
     <PromptPreviewBox
+      key={`run-history:${selectedRunId}`}
+      ownerKey={selectedRunId}
       scope="run-history"
       compact
       defaultOpen={viewAt === 'done'}
@@ -2135,251 +2233,37 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     />
   );
 
-  const renderPosePair = (liveStep: boolean) => urls && <div className="rs-pose-pair">
-    <figure>{urls.poseTemplate ? <img src={urls.poseTemplate} alt="模板姿势" className="rs-zoomable" title="点击查看大图" onClick={() => openLightbox(urls.poseTemplate, '模板姿势')} /> : <p className="rs-notice">模板的图没有截下来，不影响生成。</p>}<figcaption>模板</figcaption></figure>
-    <figure>
-      {posePicture
-        ? <div className="rs-image-frame rs-pose-frame">
-          <img key={posePicture} src={posePicture} alt="同姿势图" className="rs-zoomable rs-image-reveal" title="点击查看大图" onClick={() => { if (!(liveStep && (poseGenerating || Boolean(stepVlmProgress)))) openLightbox(posePicture, '同姿势图'); }} />
-          {liveStep && poseGenerating && currentActiveGen
-            ? <GeneratingOverlay active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />
-            : liveStep && stepVlmProgress
-              ? <VlmReviewingOverlay progress={stepVlmProgress} subject="同姿势图重画" />
-              : null}
-        </div>
-        : liveStep && poseGenerating && currentActiveGen
-          ? <GeneratingCanvas active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} className="rs-pose-generating" onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />
-          : liveStep && stepVlmProgress
-            ? <VlmReviewingCanvas progress={stepVlmProgress} subject="同姿势图" className="rs-pose-generating" />
-            : <div className="rs-pose-empty">还没生成</div>}
-      <figcaption>{liveStep && poseGenerating ? '同姿势图 · 正在生成中…' : liveStep && stepVlmProgress ? '同姿势图 · 视觉 AI 正在审核优化提示词…' : posePicture ? '同姿势图（纯色底用于自动抠图，进入下一步会自动去掉）' : '同姿势图'}</figcaption>
-    </figure>
-  </div>;
+  const renderPosePair = (liveStep: boolean) => urls && (
+    <PosePairPreview
+      urls={urls}
+      posePicture={posePicture}
+      liveStep={liveStep}
+      poseGenerating={poseGenerating}
+      currentActiveGen={currentActiveGen}
+      currentProgress={currentProgress}
+      stepVlmProgress={stepVlmProgress}
+      canCancel={canCancel}
+      isAutoAdvance={Boolean(currentTask?.autoAdvance)}
+      onCancelRun={() => void cancelRun(selectedRunId)}
+      onPauseAuto={() => reskinTaskManager.pauseAutoAdvance(selectedRunId)}
+      onOpenLightbox={openLightbox}
+    />
+  );
 
-  const renderSheetTrioList = (allowDownload: boolean) => {
-    if (!urls || !activeView) return null;
-    const labelMap = activeView.slotLabels ?? {};
-    return (
-      <div className="rs-sheet-trio-list" data-reskin-sheet-trio-list>
-        {urls.sheets.map((sheet, index) => {
-          const rawSheet = activeView.sheets[index];
-          const sheetTitle = urls.sheets.length > 1 ? `部件版 ${index + 1}` : '部件版';
-          const planSlots = (sheet.plan?.slots ?? []).map((slot) => {
-            const label = (labelMap[slot.regionName] ?? slot.regionName).trim();
-            const zhLabel = chineseSlotLabelOf(label);
-            return { ...slot, label, zhLabel };
-          });
-          const activeHover = hoveredSheetSlot?.sheetIndex === index ? hoveredSheetSlot : null;
-          const renderSlotOverlay = (includeLabelBand: boolean) => {
-            if (!sheet.plan || !planSlots.length) return null;
-            return (
-              <svg
-                className="rs-sheet-slot-overlay"
-                viewBox={`0 0 ${sheet.plan.width} ${sheet.plan.height}`}
-                preserveAspectRatio="xMidYMid meet"
-                aria-hidden="true"
-              >
-                {planSlots.map((slot) => {
-                  const isActive = activeHover?.regionName === slot.regionName;
-                  const topExtend = includeLabelBand ? Math.min(Math.max(0, slot.y - 1), LABEL_BAND_PX) : 3;
-                  const boxX = Math.max(1, slot.x - 3);
-                  const boxY = Math.max(1, slot.y - topExtend);
-                  const boxW = Math.min(sheet.plan!.width - boxX - 1, slot.width + 6);
-                  const boxH = Math.min(sheet.plan!.height - boxY - 1, slot.height + topExtend + 3);
-                  return (
-                    <rect
-                      key={slot.regionName}
-                      className="rs-sheet-slot-rect"
-                      data-active={isActive || undefined}
-                      x={boxX}
-                      y={boxY}
-                      width={boxW}
-                      height={boxH}
-                      rx={8}
-                      onMouseEnter={() => setHoveredSheetSlot({
-                        sheetIndex: index,
-                        regionName: slot.regionName,
-                        label: slot.label,
-                        zhLabel: slot.zhLabel,
-                      })}
-                    />
-                  );
-                })}
-              </svg>
-            );
-          };
-
-          return (
-            <article key={sheet.original || index} className="rs-sheet-trio-block" data-reskin-sheet-trio={index}>
-              <div className="rs-sheet-trio-bar">
-                <div className="rs-sheet-trio-bar-title">
-                  <strong>{urls.sheets.length > 1 ? `${sheetTitle} · 三图对比` : '部件拆解与发送轮廓三图对比'}</strong>
-                  <span>{planSlots.length > 0 ? `共 ${planSlots.length} 个部位槽位 · 悬停任一部件三图同步高亮，点击任意图可 100% 放大` : '点击任意图可 100% 放大查看'}</span>
-                </div>
-                {activeHover && (
-                  <span className="rs-sheet-hover-pill" data-reskin-sheet-hover-pill>
-                    <span>对照部位：</span>
-                    <strong>{activeHover.zhLabel}</strong>
-                    <span>{activeHover.label}</span>
-                    <code>{activeHover.regionName}</code>
-                  </span>
-                )}
-              </div>
-
-              <div className="rs-sheet-trio">
-                <figure className="rs-sheet-trio-col" data-reskin-sheet-col="template">
-                  <div className="rs-sheet-col-head">
-                    <span className="rs-sheet-col-num">1</span>
-                    <strong>模板的原始部件图</strong>
-                  </div>
-                  {sheet.templateOriginal ? (
-                    <div
-                      className="rs-sheet-trio-media is-checker rs-zoomable"
-                      title="点击放大查看模板的原始部件图"
-                      onMouseLeave={() => setHoveredSheetSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                      onClick={() => openLightbox(sheet.templateOriginal, `${runFullTitle} · ${sheetTitle} · 1. 模板的原始部件图`, true)}
-                    >
-                      <div className="rs-sheet-trio-canvas">
-                        <img src={sheet.templateOriginal} alt={`${sheetTitle} · 模板的原始部件图`} className="rs-image-reveal" />
-                        {renderSlotOverlay(false)}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rs-sheet-trio-empty">未读取到模板原始部件图</div>
-                  )}
-                  <figcaption className="rs-sheet-col-caption">
-                    <span>原 Spine 模板各槽位原始部件（同版位 1:1 排布）</span>
-                    {allowDownload && rawSheet?.templateOriginal && (
-                      <button
-                        type="button"
-                        className="rs-quiet"
-                        disabled={panelBusy}
-                        onClick={() => downloadBlobFile(rawSheet.templateOriginal!, `${runFullTitle}-${sheetTitle}-1-模板原始部件图.png`)}
-                      >
-                        <Download size={12} />下载
-                      </button>
-                    )}
-                  </figcaption>
-                </figure>
-
-                <figure className="rs-sheet-trio-col" data-reskin-sheet-col="pose">
-                  <div className="rs-sheet-col-head">
-                    <span className="rs-sheet-col-num">2</span>
-                    <strong>姿势图按模板拆解后的部件图</strong>
-                  </div>
-                  {sheet.poseDecomposed ? (
-                    <div
-                      className="rs-sheet-trio-media is-checker rs-zoomable"
-                      title="点击放大查看姿势图按模板部件拆解后的部件图"
-                      onMouseLeave={() => setHoveredSheetSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                      onClick={() => openLightbox(sheet.poseDecomposed, `${runFullTitle} · ${sheetTitle} · 2. 姿势图按模板拆解后的部件图`, true)}
-                    >
-                      <div className="rs-sheet-trio-canvas">
-                        <img src={sheet.poseDecomposed} alt={`${sheetTitle} · 姿势图按模板拆解后的部件图`} className="rs-image-reveal" />
-                        {renderSlotOverlay(false)}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="rs-sheet-trio-empty">
-                      本次未生成同姿势图，跳过姿势图拆解，右侧直接按模板部件生成纯轮廓
-                    </div>
-                  )}
-                  <figcaption className="rs-sheet-col-caption">
-                    <span>{sheet.poseDecomposed ? '皮肤同姿势图按模板部件拆解切片并补齐关节遮挡后的部件图' : '未启用同姿势图时无姿势拆解图'}</span>
-                    {allowDownload && rawSheet?.poseDecomposed && (
-                      <button
-                        type="button"
-                        className="rs-quiet"
-                        disabled={panelBusy}
-                        onClick={() => downloadBlobFile(rawSheet.poseDecomposed!, `${runFullTitle}-${sheetTitle}-2-姿势图拆解部件图.png`)}
-                      >
-                        <Download size={12} />下载
-                      </button>
-                    )}
-                  </figcaption>
-                </figure>
-
-                <figure className="rs-sheet-trio-col is-send" data-reskin-sheet-col="ai-input">
-                  <div className="rs-sheet-col-head">
-                    <span className="rs-sheet-col-num is-send">3</span>
-                    <strong>{runPartMode === 'free' ? '即将发送给 AI 生图的纯轮廓部件图' : '即将发送给 AI 生图的部件底图'}</strong>
-                    <span className="rs-sheet-send-badge">发送给 AI</span>
-                  </div>
-                  <div
-                    className="rs-sheet-trio-media rs-zoomable"
-                    title="点击放大查看即将发送给 AI 生图的纯轮廓部件图"
-                    onMouseLeave={() => setHoveredSheetSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                    onClick={() => openLightbox(sheet.original, `${runFullTitle} · ${sheetTitle} · 3. ${runPartMode === 'free' ? '即将发送给 AI 生图的纯轮廓部件图' : '即将发送给 AI 生图的部件底图'}`)}
-                  >
-                    <div className="rs-sheet-trio-canvas">
-                      <img src={sheet.original} alt={`${sheetTitle} · 即将发送给 AI 生图的纯轮廓部件图`} className="rs-image-reveal" />
-                      {renderSlotOverlay(true)}
-                    </div>
-                  </div>
-                  <figcaption className="rs-sheet-col-caption">
-                    <span>
-                      {runPartMode === 'free'
-                        ? (sheet.poseDecomposed
-                          ? '按左图拆解后的部件进行轮廓纯色填充，并在每个轮廓上方标注对应部位'
-                          : '按模板部件进行轮廓纯色填充，并在每个轮廓上方标注对应部位')
-                        : '发送给生图模型上色换装的部件底图'}
-                    </span>
-                    {allowDownload && rawSheet?.original && (
-                      <button
-                        type="button"
-                        className="rs-quiet"
-                        disabled={panelBusy}
-                        onClick={() => downloadBlobFile(rawSheet.original, `${runFullTitle}-${sheetTitle}-3-AI生图纯轮廓部件图.png`)}
-                      >
-                        <Download size={12} />下载
-                      </button>
-                    )}
-                  </figcaption>
-                </figure>
-              </div>
-
-              {planSlots.length > 0 && (
-                <div
-                  className="rs-sheet-legend"
-                  aria-label="轮廓部位标注对照"
-                  onMouseLeave={() => setHoveredSheetSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                >
-                  <span className="rs-sheet-legend-title">部位标注对照：</span>
-                  {planSlots.map((slot) => {
-                    const isActive = activeHover?.regionName === slot.regionName;
-                    return (
-                      <button
-                        key={slot.regionName}
-                        type="button"
-                        className="rs-sheet-legend-chip"
-                        data-active={isActive || undefined}
-                        title={`${slot.zhLabel} · ${slot.label}（模板部件名：${slot.regionName}）`}
-                        onMouseEnter={() => setHoveredSheetSlot({
-                          sheetIndex: index,
-                          regionName: slot.regionName,
-                          label: slot.label,
-                          zhLabel: slot.zhLabel,
-                        })}
-                        onFocus={() => setHoveredSheetSlot({
-                          sheetIndex: index,
-                          regionName: slot.regionName,
-                          label: slot.label,
-                          zhLabel: slot.zhLabel,
-                        })}
-                      >
-                        <strong>{slot.zhLabel}</strong>
-                        <span>{slot.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    );
-  };
+  const renderSheetTrioList = (allowDownload: boolean) => urls && activeView && (
+    <SheetTrioComparison
+      urls={urls}
+      activeView={activeView}
+      runFullTitle={runFullTitle}
+      runPartMode={runPartMode}
+      panelBusy={panelBusy}
+      hoveredSheetSlot={hoveredSheetSlot}
+      onHoverSlot={setHoveredSheetSlot}
+      onOpenLightbox={openLightbox}
+      onDownloadBlob={downloadBlobFile}
+      allowDownload={allowDownload}
+    />
+  );
 
   // Dynamic single-run cost text (accounting for autoAdvance when enabled).
   const singleCostText = (() => {
@@ -2392,15 +2276,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       const total = earlyReqs + (firstRequests?.total ?? 0);
       return `${name}：自动直出到贴回预览，预计共发送 ${total} 次生图请求，后台自动推进${fakeTxt}${detailTxt}`;
     }
-    if (startAtDesign) return `${name}：先生成设定图，将发送 1 次生图请求，约 1 分钟${fakeTxt}${detailTxt}`;
-    if (startAtPose) return `${name}：已放设定图，跳过设定图生成，直接生成同姿势图（1 次生图请求，约 1 分钟）${fakeTxt}${detailTxt}`;
+    if (startAtDesign) return `${name}：先生成三视图，将发送 1 次生图请求，约 1 分钟${fakeTxt}${detailTxt}`;
+    if (startAtPose) return `${name}：已放三视图，跳过三视图生成，直接生成同姿势图（1 次生图请求，约 1 分钟）${fakeTxt}${detailTxt}`;
     const lossTxt = plan.some((sheet) => sheet.detailLossWarning) ? '。这个模板部件很多，细节会有些损失' : '';
     return `${name}：${ownGiven.length ? `照你的${ownGiven.map((kind) => OWN_NAMES[kind]).join('和')}（不再重新生成），` : ''}先给你看部件版，确认了才发送 ${requestCountText(firstRequests!.sheets, firstRequests!.weapon)}，约 ${firstRequests!.total} 分钟${fakeTxt}${lossTxt}${detailTxt}`;
   })();
 
   const singleStartLabel = autoAdvance
     ? '自动直出换皮'
-    : startAtDesign ? '生成设定图' : startAtPose ? '生成同姿势图' : '开始换皮';
+    : startAtDesign ? '生成三视图' : startAtPose ? '生成同姿势图' : '开始换皮';
 
   return <AppShell active="reskin" onNewRun={newRun} newRunDisabled={false} recent={recent} status={status}>
     <main ref={content} className="sh-content rs-page">
@@ -2454,144 +2338,74 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onSubmitBatch={submitBatchRuns}
                 />
               ) : (
-                <>
-                  <div className="rs-composer-body">
-                    <div className="rs-composer-main">
-                      <div className="rs-composer-uploads">
-                        <div className="rs-picture">
-                          {referenceUrl
-                            ? <figure><img src={referenceUrl} alt="角色图" data-reskin-reference-preview />
-                              <button type="button" className="rs-picture-remove" aria-label="移除角色图" disabled={submitting} onClick={removePicture}><X size={14} /></button></figure>
-                            : <button type="button" className="rs-picture-empty" disabled={submitting} onClick={() => fileInput.current?.click()}><ImagePlus size={20} /><span>角色图</span></button>}
-                          <input ref={fileInput} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传角色图" data-reskin-reference-input disabled={submitting}
-                            onChange={(event) => { choosePicture(event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                        </div>
-                        <div ref={weaponBox} className="rs-picture rs-picture-weapon" data-reskin-weapon-box
-                          onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
-                          onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setDragging(false); if (canReshape) chooseWeaponPicture(firstImage(event.dataTransfer?.files)); }}>
-                          {weaponUrl && canReshape
-                            ? <figure><img src={weaponUrl} alt="武器图" data-reskin-weapon-preview />
-                              <button type="button" className="rs-picture-remove" aria-label="移除武器图" disabled={submitting} onClick={removeWeaponPicture}><X size={14} /></button></figure>
-                            : <button type="button" className="rs-picture-empty" disabled={submitting || !canReshape} title={template && !canReshape ? '这个模板的武器不能换形' : '不传时默认直接沿用模板原版武器'} onClick={() => weaponInput.current?.click()}><Sword size={18} /><span>武器图（可选）</span>{canReshape && <small>不传用模板武器</small>}</button>}
-                          <input ref={weaponInput} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传武器图" data-reskin-weapon-input disabled={submitting || !canReshape}
-                            onChange={(event) => { chooseWeaponPicture(event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                          {template && !canReshape && <small className="rs-picture-note">这个模板的武器不能换形</small>}
-                        </div>
-                      </div>
-                      <div className="rs-skin-name-row">
-                        <input
-                          type="text"
-                          maxLength={60}
-                          aria-label="皮肤名称"
-                          data-reskin-skin-name
-                          disabled={submitting}
-                          placeholder="皮肤名称（可选，如：冰霜皮肤；多套并行时方便区分）"
-                          value={skinName}
-                          onChange={(event) => {
-                            const val = event.target.value;
-                            setSkinName(val);
-                            setSkinNameManual(Boolean(val.trim()));
-                          }}
-                        />
-                      </div>
-                      <div className="rs-composer-text">
-                        <p className="rs-drop-hint">{effectiveReference ? '图片已放好。想强调的细节可以写在下面；提交后可直接换图或换模板继续并行。' : '拖入角色图（或直接在下方放入已有设定图/同姿势图），Ctrl+V 粘贴或点上方上传（PNG/JPG，20 MB 内）。'}</p>
-                        <textarea value={prompt} disabled={submitting} maxLength={500} rows={2} aria-label="补充说明" data-reskin-prompt-input="single-composer" placeholder="补充说明（可以不填），比如：保留银灰长发和红色披帛" onChange={(event) => setPrompt(event.target.value)} />
-                      </div>
-                    </div>
-
-                    <div className="rs-own-early" data-reskin-own-early>
-                      <div className="rs-own-boxes">
-                        {(['design', 'pose'] as const).map((kind) => <div key={kind} ref={ownBoxes[kind]} className="rs-picture rs-picture-small" data-reskin-own={kind}
-                          onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
-                          onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setDragging(false); chooseOwn(kind, firstImage(event.dataTransfer?.files)); }}>
-                          {ownUrls[kind]
-                            ? <figure><img src={ownUrls[kind]} alt={OWN_NAMES[kind]} data-reskin-own-preview={kind} />
-                              <button type="button" className="rs-picture-remove" aria-label={`移除${OWN_NAMES[kind]}`} disabled={submitting} onClick={() => removeOwn(kind)}><X size={14} /></button></figure>
-                            : <button type="button" className="rs-picture-empty" disabled={submitting} onClick={() => ownInputs[kind].current?.click()}>{kind === 'design' ? <FileImage size={16} /> : <PersonStanding size={16} />}<span>{OWN_NAMES[kind]}</span><small>可选</small></button>}
-                          <input ref={ownInputs[kind]} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label={`上传${OWN_NAMES[kind]}`} data-reskin-own-input={kind} disabled={submitting}
-                            onChange={(event) => { chooseOwn(kind, event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                        </div>)}
-                      </div>
-                      <p className="rs-own-hint">{own.design && own.pose
-                        ? '已放设定图和同姿势图，将直接使用它们排部件版，不再重新生成（省 2 次请求）。'
-                        : own.pose
-                          ? '已放同姿势图，将直接使用它排部件版，不再重新生成设定图和同姿势图（省 2 次请求）。'
-                          : own.design && withDesign
-                            ? '已放设定图，将跳过设定图生成，直接生成同姿势图（省 1 次请求）。'
-                            : own.design
-                              ? '已放设定图，将直接使用它排部件版，不再重新生成。'
-                              : '已有三视图（设定图）或同姿势图可直接放这里——传了就跳过对应生成，不浪费算力。'}</p>
-                    </div>
-
-                    <TemplatePicker templates={templates} deleted={deletedTemplates} selectedId={templateId} busy={submitting} loaded={library !== 'loading'} onPick={pickTemplate} onPreview={(entry) => setTemplateWindow({ preview: entry })} onUpload={openUpload} onRestore={(entry) => void bringBack(entry)} />
-
-                    <div className="rs-composer-settings">
-                      <div className="rs-composer-options">
-                        {fake ? <span className="rs-model">离线模拟</span>
-                          : models.length > 1 ? <select className="rs-model" aria-label="生图模型" value={modelId} disabled={submitting} onChange={(event) => pickModel(event.target.value)}>{models.map((entry) => <option key={entry.id} value={entry.id}>{models.some((other) => other.providerId !== entry.providerId) ? entry.label || entry.modelName : entry.modelName}</option>)}</select>
-                            : model ? <span className="rs-model">{model.modelName}</span> : null}
-                        {model && detailOptions && <label className="rs-detail" title={detailOptions.resolutions.length > 1 ? '模型画出来的图有多大。越大越清楚，也越慢、越贵' : '这个模型只有这一档'}>画质
-                          <select aria-label="画质" data-reskin-resolution value={detail.resolution} disabled={submitting || detailOptions.resolutions.length < 2} onChange={(event) => pickDetail({ resolution: event.target.value as ImageResolution })}>
-                            {detailOptions.resolutions.map((entry) => <option key={entry} value={entry}>{entry}（{imagePixels(model.remoteModelId, '1536x1024', entry).replace('x', '×')}）</option>)}
-                          </select></label>}
-                        {model && detailOptions && detailOptions.qualities.length > 0 && <label className="rs-detail" title="模型画得有多细。越高越慢、越贵">精细度
-                          <select aria-label="精细度" data-reskin-quality value={detail.quality} disabled={submitting} onChange={(event) => pickDetail({ quality: event.target.value as ImageQuality })}>
-                            {detailOptions.qualities.map((entry) => <option key={entry} value={entry}>{QUALITY_TEXT[entry]}</option>)}
-                          </select></label>}
-                        {model && !detailOptions && <span className="rs-detail-note" data-reskin-detail-note>重启一次工作台就能选画质，现在还是 1K</span>}
-                        <label className="rs-design-toggle"><input type="checkbox" data-reskin-design-toggle checked={withDesign} disabled={submitting} onChange={(event) => setWithDesign(event.target.checked)} />{own.pose ? '先生成设定图和同姿势图（已上传同姿势图，将自动跳过）' : own.design ? '先生成设定图和同姿势图（已上传设定图，仅生成同姿势图，多 1 次请求）' : '先生成设定图和同姿势图（推荐，多 2 次请求）'}</label>
-                        <label className="rs-design-toggle rs-auto-toggle"><input type="checkbox" data-reskin-auto-toggle checked={autoAdvance} disabled={submitting} onChange={(event) => toggleAutoAdvance(event.target.checked)} /><Zap size={13} aria-hidden="true" /><span>自动直出到贴回预览（中间免确认，跑完统一微调）</span></label>
-                      </div>
-                      <div className="rs-mode-row">
-                        <span>部件生成方式</span>
-                        <div className="rs-segment" role="group" aria-label="部件生成方式" data-reskin-part-mode>
-                          <button type="button" aria-pressed={partMode === 'template'} disabled={submitting} onClick={() => setPartMode('template')}>沿用模板轮廓</button>
-                          <button type="button" aria-pressed={partMode === 'free'} disabled={submitting} onClick={() => setPartMode('free')}>按三视图全新生成</button>
-                        </div>
-                        <small className="rs-mode-hint">{partMode === 'free'
-                          ? `1:1 原槽位完整部件自由生成：按模板原姿势图对齐动作与朝向 → 每个原模板部件留足防裁切边距独立完整重画（不增删野生部件）→ 自适应外推原骨骼权重贴回全部动作。${detail.resolution === '1K' ? '（强烈建议上方画质选 2K，避免小槽位细节拥挤）' : ''}`
-                          : '严格贴合模板轮廓：只换颜色、花纹和材质（头部除外），手型和衣服轮廓跟模板一致，动画最稳。'}</small>
-                      </div>
-                      <StylePresetBox
-                        scope="single-composer"
-                        presetId={stylePresetId}
-                        customPrompt={customStylePrompt}
-                        disabled={submitting}
-                        onChangePreset={pickStylePreset}
-                        onChangeCustomPrompt={changeCustomStylePrompt}
-                      />
-                    </div>
-
-                    <PromptPreviewBox
-                      scope="single-composer"
-                      compact
-                      items={composerPromptPreview.items}
-                      overrides={composerOverrides}
-                      onChangeOverride={updateComposerOverride}
-                      reviewImages={composerReviewImages}
-                      onReviewProgressChange={setComposerVlmProgress}
-                      disabled={submitting}
-                      heading={composerPromptPreview.immediateSend
-                        ? (autoAdvance ? '自动直出各步即将发送的提示词' : '本次开始即将发送给生图模型的提示词')
-                        : '排好部件版后即将发送给生图模型的提示词'}
-                      emptyHint="先选择一个模板，这里会实时显示并可直接编辑即将发送给生图模型的完整中文提示词"
-                    />
-                  </div>
-
-                  <div className="rs-composer-bar">
-                    {composerVlmProgress ? <VlmReviewingInlineStatus progress={composerVlmProgress} /> : <p className="rs-cost">{singleCostText}</p>}
-                    {needsSetup
-                      ? <button type="button" className="rs-send rs-send-full" onClick={() => setSettingsOpen(true)}>先配置接口</button>
-                      : <button type="button" className="rs-send rs-send-full" data-generating={submitting || undefined} disabled={!canStart || Boolean(composerVlmProgress)} onClick={() => void submitSingle()}>
-                        {submitting
-                          ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在加入队列…</>
-                          : composerVlmProgress
-                            ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿优化中，请稍候…</>
-                            : <>{singleStartLabel}<ArrowUp size={16} /></>}
-                      </button>}
-                  </div>
-                </>
+                <SingleComposerPanel
+                  templates={templates}
+                  deletedTemplates={deletedTemplates}
+                  template={template}
+                  templateId={templateId}
+                  library={library}
+                  referenceUrl={referenceUrl}
+                  weaponUrl={weaponUrl}
+                  canReshape={canReshape}
+                  effectiveReference={effectiveReference}
+                  skinName={skinName}
+                  prompt={prompt}
+                  own={own}
+                  ownUrls={ownUrls}
+                  models={models}
+                  model={model}
+                  modelId={modelId}
+                  fake={fake}
+                  needsSetup={needsSetup}
+                  detailOptions={detailOptions}
+                  detail={detail}
+                  withDesign={withDesign}
+                  partMode={partMode}
+                  stylePresetId={stylePresetId}
+                  customStylePrompt={customStylePrompt}
+                  autoAdvance={autoAdvance}
+                  submitting={submitting}
+                  canStart={canStart}
+                  singleCostText={singleCostText}
+                  singleStartLabel={singleStartLabel}
+                  composerOverrideScope={composerOverrideScope}
+                  composerPromptPreview={composerPromptPreview}
+                  composerOverrides={composerOverrides}
+                  composerReviewImages={composerReviewImages}
+                  composerVlmProgress={composerVlmProgress}
+                  fileInput={fileInput}
+                  weaponBox={weaponBox}
+                  weaponInput={weaponInput}
+                  ownBoxes={ownBoxes}
+                  ownInputs={ownInputs}
+                  onChoosePicture={choosePicture}
+                  onRemovePicture={removePicture}
+                  onChooseWeaponPicture={chooseWeaponPicture}
+                  onRemoveWeaponPicture={removeWeaponPicture}
+                  onSetDragging={setDragging}
+                  onSkinNameChange={(val) => {
+                    setSkinName(val);
+                    setSkinNameManual(Boolean(val.trim()));
+                  }}
+                  onPromptChange={setPrompt}
+                  onChooseOwn={chooseOwn}
+                  onRemoveOwn={removeOwn}
+                  onPickTemplate={pickTemplate}
+                  onPreviewTemplate={(entry) => setTemplateWindow({ preview: entry })}
+                  onOpenUpload={openUpload}
+                  onRestoreTemplate={(entry) => void bringBack(entry)}
+                  onPickModel={pickModel}
+                  onPickDetail={pickDetail}
+                  onWithDesignChange={setWithDesign}
+                  onToggleAutoAdvance={toggleAutoAdvance}
+                  onPartModeChange={setPartMode}
+                  onPickStylePreset={pickStylePreset}
+                  onChangeCustomStylePrompt={changeCustomStylePrompt}
+                  onUpdateComposerOverride={updateComposerOverride}
+                  onReviewProgressChange={setComposerVlmProgress}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  onSubmitSingle={() => void submitSingle()}
+                />
               )}
             </section>
           )}
@@ -2638,7 +2452,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
 
             {revisiting && activeView && urls && <section className="rs-step rs-revisit" data-reskin-peek={revisiting} aria-label={`${REVISIT_NAMES[revisiting]}（回看）`}>
               <header className="rs-revisit-head"><strong>{REVISIT_NAMES[revisiting]}</strong><small>只看，不会重新发送 · 点图可放大</small><div className="rs-spacer" /><button type="button" className="rs-quiet" onClick={() => setRevisiting(null)}>收起</button></header>
-              {revisiting === 'design' ? urls.design ? <div className="rs-design"><img src={urls.design} alt="设定图" className="rs-zoomable" title="点击查看大图" onClick={() => openLightbox(urls.design, '设定图')} /></div> : <p className="rs-notice">这次换皮没有设定图。</p>
+              {revisiting === 'design' ? urls.design ? <div className="rs-design"><img src={urls.design} alt="三视图" className="rs-zoomable" title="点击查看大图" onClick={() => openLightbox(urls.design, '三视图')} /></div> : <p className="rs-notice">这次换皮没有三视图。</p>
                 : revisiting === 'pose' ? renderPosePair(false)
                   : renderSheetTrioList(false)}
             </section>}
@@ -2648,385 +2462,261 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
             {(currentProblem || currentNotice) && <section className="rs-status" role="status">
               {currentProblem && <div className="rs-problem" role="alert"><p>{currentProblem.text}</p>
                 {currentProblem.action === 'settings' && <button type="button" className="rs-quiet" onClick={() => setSettingsOpen(true)}>去接口设置</button>}
-                {currentProblem.action === 'retry' && canStart && <button type="button" className="rs-quiet" onClick={() => void submitSingle({ withDesign: false, autoAdvance: false, focusNew: true })}>重试</button>}
+                {currentProblem.action === 'retry' && (Boolean(selectedRunId) || canStart) && <button type="button" className="rs-quiet" onClick={() => void retryCurrentProblem()}>重试</button>}
               </div>}
               {currentNotice && (currentNotice === RESUME_NOTICE
                 ? <p className="rs-notice rs-notice-live"><LoaderCircle size={14} className="rs-spin" aria-hidden="true" /><span>{currentNotice}</span></p>
                 : <p className="rs-notice">{currentNotice}</p>)}
             </section>}
 
-            {!showView && isCurrentGenBusy && currentActiveGen && <GeneratingStage active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} inputSheets={currentActiveGen.kind === 'generate' ? urls?.sheets : undefined} activePrompts={liveGeneratingPrompts} onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />}
+            {!showView && isCurrentGenBusy && currentActiveGen && <GeneratingStage active={currentActiveGen} progress={currentProgress} inputSheets={currentActiveGen.kind === 'generate' ? urls?.sheets : undefined} activePrompts={liveGeneratingPrompts} onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />}
 
-            {showView && activeView && urls && viewAt === 'design' && <section className="rs-step-stack" data-reskin-step="design" aria-label="设定图">
-              <div className="rs-stage-card">
-                <header className="rs-stage-head">
-                  <div className="rs-stage-title-row">
-                    <h2 className="rs-step-title">{runName} · 设定图</h2>
-                    {renderSkinBadge(activeView.record)}
-                  </div>
-                  <small>{designGenerating ? `正在生成新的设定图${activeModelSuffix} · 已用时 ${formatClock(elapsedSec)}` : stepVlmProgress ? '视觉 AI 正在看图审核优化重画提示词，完成后自动解锁重画按钮' : '确认三视图造型后再生成同姿势图'}</small>
-                </header>
-                {urls.design && earlyFailure(activeView.record, 'design') && <p className="rs-notice" role="status">这次没画成：{earlyFailure(activeView.record, 'design')}下面是上一张设定图，可以再画一次。</p>}
-                <div className="rs-design rs-image-frame">{earlyUrl
-                  ? <>
-                    <img key={earlyUrl} src={earlyUrl} alt="设定图" className="rs-zoomable rs-image-reveal" title="点击查看大图" onClick={() => { if (!designGenerating && !stepVlmProgress) openLightbox(earlyUrl, `${runFullTitle} · 设定图`); }} />
-                    {designGenerating && currentActiveGen
-                      ? <GeneratingOverlay active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />
-                      : stepVlmProgress
-                        ? <VlmReviewingOverlay progress={stepVlmProgress} subject="设定图重画" />
-                        : null}
-                  </>
-                  : designGenerating && currentActiveGen
-                    ? <GeneratingCanvas active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} className="rs-gen-design-slot" onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} onPauseAuto={currentTask?.autoAdvance ? () => reskinTaskManager.pauseAutoAdvance(selectedRunId) : undefined} />
-                    : stepVlmProgress
-                      ? <VlmReviewingCanvas progress={stepVlmProgress} subject="设定图" className="rs-gen-design-slot" />
-                      : <p className="rs-notice">设定图没有画成{earlyFailure(activeView.record, 'design') ? `：${earlyFailure(activeView.record, 'design')}` : '。'}可以再画一次，或者返回修改。</p>}</div>
-              </div>
-              <div className="rs-side-card rs-stack-controls"
-                onPaste={(event) => {
-                  const file = firstImage(event.clipboardData?.files);
-                  if (!file || panelBusy) return;
-                  event.preventDefault(); event.nativeEvent.stopPropagation(); chooseEarlyRef('design', file);
-                }}>
-                <div className="rs-section-head">
-                  <strong>设定图调整</strong>
-                  {earlyChoice || <small>不满意可补充说明或上传参考图重画，也可以直接替换</small>}
-                </div>
-                {renderActiveRunStyleBox('run-design')}
-                <div className="rs-repaint-note">
-                  <textarea value={earlyNotes.design} disabled={panelBusy} maxLength={300} rows={2} aria-label="设定图修改要求" data-reskin-prompt-input="step-design" placeholder={activeView.record.hasWeaponReference ? '修改要求（可以不填），比如：袖子更宽，手里拿的是毛笔' : '修改要求（可以不填），比如：袖子更宽，发饰改成银色'} onChange={(event) => setEarlyNotes((notes) => ({ ...notes, design: event.target.value }))} />
-                  <div className="rs-part-reference" data-dragging={earlyRefDragging === 'design' || undefined}
-                    onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); if (!panelBusy) setEarlyRefDragging('design'); }}
-                    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEarlyRefDragging((cur) => (cur === 'design' ? null : cur)); }}
-                    onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setEarlyRefDragging(null); chooseEarlyRef('design', firstImage(event.dataTransfer?.files)); }}>
-                    {earlyRefUrls.design
-                      ? <figure><img src={earlyRefUrls.design} alt="设定图参考图" data-reskin-design-reference-preview />
-                        <button type="button" className="rs-picture-remove" aria-label="移除设定图参考图" disabled={panelBusy} onClick={() => clearEarlyRef('design')}><X size={14} /></button></figure>
-                      : <button type="button" className="rs-quiet" data-reskin-design-reference disabled={panelBusy} onClick={() => earlyRefInputs.design.current?.click()}><ImagePlus size={15} />参考图（可选）</button>}
-                    <input ref={earlyRefInputs.design} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传设定图参考图" data-reskin-design-reference-input disabled={panelBusy}
-                      onChange={(event) => { chooseEarlyRef('design', event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                    <small>只对这次重画生效，可上传服饰、武器、发型或细节参考图（支持拖入或 Ctrl+V 粘贴）。</small>
-                  </div>
-                </div>
-                {designUpcomingPrompt && (
-                  <PromptPreviewBox
-                    scope="step-design"
-                    items={[designUpcomingPrompt]}
-                    sentItems={designSentPrompts}
-                    overrides={runDraftPrompts}
-                    onChangeOverride={updateRunDraftPrompt}
-                    reviewImages={designReviewImages}
-                    onReviewProgressChange={setStepVlmProgress}
-                    disabled={panelBusy}
-                    heading="再画一次 · 即将发送给生图模型的提示词"
-                    sentTabLabel="当前设定图已发送"
-                  />
+            {showView && activeView && urls && viewAt === 'design' && (
+              <DesignStepView
+                activeView={activeView}
+                urls={urls}
+                runName={runName}
+                runFullTitle={runFullTitle}
+                skinBadge={renderSkinBadge(activeView.record)}
+                styleBox={renderActiveRunStyleBox('run-design')}
+                designGenerating={designGenerating}
+                currentActiveGen={currentActiveGen}
+                currentProgress={currentProgress}
+                activeModelSuffix={activeModelSuffix}
+                stepVlmProgress={stepVlmProgress}
+                earlyUrl={earlyUrl}
+                earlyChoice={earlyChoice}
+                earlyIndex={earlyIndex}
+                activeEarlyBlob={activeEarlyBlob}
+                earlyNote={earlyNotes.design}
+                earlyRefUrl={earlyRefUrls.design}
+                earlyRefDragging={earlyRefDragging === 'design'}
+                earlyRefInput={earlyRefInputs.design}
+                earlyReplaceInput={earlyReplaceInputs.design}
+                designUpcomingPrompt={designUpcomingPrompt}
+                designSentPrompts={designSentPrompts}
+                runDraftPrompts={runDraftPrompts}
+                designReviewImages={designReviewImages}
+                panelBusy={panelBusy}
+                canCancel={canCancel}
+                isAutoAdvance={Boolean(currentTask?.autoAdvance)}
+                hasGenerated={hasGenerated}
+                hasCompletedOnce={hasCompletedOnce}
+                fakeSuffix={fakeSuffix}
+                onCancelRun={() => void cancelRun(selectedRunId)}
+                onPauseAuto={() => reskinTaskManager.pauseAutoAdvance(selectedRunId)}
+                onOpenLightbox={openLightbox}
+                onDownloadBlob={downloadBlobFile}
+                onSetEarlyNote={(text) => setRunEarlyNote(activeView.record.runId, 'design', text)}
+                onSetDragging={(drag) => setEarlyRefDragging(drag ? 'design' : (cur) => (cur === 'design' ? null : cur))}
+                onChooseEarlyRef={(file) => chooseEarlyRef('design', file)}
+                onClearEarlyRef={() => clearEarlyRef('design')}
+                onDraftPromptChange={makeRunDraftPromptUpdater(activeView.record.runId)}
+                onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                onJumpToStep={jumpToStep}
+                onBackToComposer={() => void backToComposer()}
+                onDrawEarly={() => void drawEarly('design')}
+                onReplaceEarly={(file) => replaceEarly('design', file)}
+                onAutoContinue={startAutoContinue}
+                onAcceptDesign={(idx) => void edit(() => acceptDesign(activeView.record.runId, idx))}
+              />
+            )}
+
+            {showView && activeView && urls && viewAt === 'pose' && (
+              <PoseStepView
+                activeView={activeView}
+                urls={urls}
+                runName={runName}
+                runFullTitle={runFullTitle}
+                skinBadge={renderSkinBadge(activeView.record)}
+                styleBox={renderActiveRunStyleBox('run-pose')}
+                posePicture={posePicture}
+                poseHead={poseHead}
+                poseGenerating={poseGenerating}
+                currentActiveGen={currentActiveGen}
+                currentProgress={currentProgress}
+                activeModelSuffix={activeModelSuffix}
+                stepVlmProgress={stepVlmProgress}
+                currentWorking={currentWorking}
+                earlyUrl={earlyUrl}
+                earlyChoice={earlyChoice}
+                earlyIndex={earlyIndex}
+                activeEarlyBlob={activeEarlyBlob}
+                activePoseLineage={activePoseLineage}
+                poseRedrawMode={poseRedrawMode}
+                priorPoseNotes={priorPoseNotes}
+                activePoseVersionText={activePoseVersionText}
+                earlyNote={earlyNotes.pose}
+                earlyRefUrl={earlyRefUrls.pose}
+                earlyRefDragging={earlyRefDragging === 'pose'}
+                earlyRefInput={earlyRefInputs.pose}
+                earlyReplaceInput={earlyReplaceInputs.pose}
+                poseUpcomingPrompt={poseUpcomingPrompt}
+                poseSentPrompts={poseSentPrompts}
+                runDraftPrompts={runDraftPrompts}
+                poseReviewImages={poseReviewImages}
+                poseQaStatus={poseQaStatus}
+                poseQaAudit={poseQaAudit}
+                poseQaError={poseQaError}
+                panelBusy={panelBusy}
+                canCancel={canCancel}
+                isAutoAdvance={Boolean(currentTask?.autoAdvance)}
+                hasDesignRequest={hasRequest('design')}
+                hasGenerated={hasGenerated}
+                hasCompletedOnce={hasCompletedOnce}
+                fakeSuffix={fakeSuffix}
+                onCancelRun={() => void cancelRun(selectedRunId)}
+                onPauseAuto={() => reskinTaskManager.pauseAutoAdvance(selectedRunId)}
+                onOpenLightbox={openLightbox}
+                onDownloadBlob={downloadBlobFile}
+                onTurnHead={(idx, turn) => void edit(() => turnPoseHead(activeView.record.runId, idx, turn))}
+                onSelectRedrawMode={(mode, applyPrior) => {
+                  const targetRunId = activeView.record.runId;
+                  reskinTaskManager.setDraftPrompt(targetRunId, 'pose', null);
+                  setPoseRedrawModeByRun((prev) => ({ ...prev, [targetRunId]: mode }));
+                  if (applyPrior) {
+                    setRunEarlyNote(targetRunId, 'pose', priorPoseNotes.join('；'));
+                  }
+                }}
+                onRerunPoseQa={() => {
+                  if (!poseQaKey) return;
+                  setPoseQaManualReq((prev) => ({ key: poseQaKey, seq: prev.seq + 1 }));
+                }}
+                onApplyPoseQaFix={(fixPrompt, action) => {
+                  const targetRunId = activeView.record.runId;
+                  reskinTaskManager.setDraftPrompt(targetRunId, 'pose', null);
+                  setPoseRedrawModeByRun((prev) => ({ ...prev, [targetRunId]: action }));
+                  setRunEarlyNote(targetRunId, 'pose', fixPrompt);
+                }}
+                onSetEarlyNote={(text) => setRunEarlyNote(activeView.record.runId, 'pose', text)}
+                onSetDragging={(drag) => setEarlyRefDragging(drag ? 'pose' : (cur) => (cur === 'pose' ? null : cur))}
+                onChooseEarlyRef={(file) => chooseEarlyRef('pose', file)}
+                onClearEarlyRef={() => clearEarlyRef('pose')}
+                onDraftPromptChange={makeRunDraftPromptUpdater(activeView.record.runId)}
+                onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                onReturnToDesign={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'design') : backToDesign(activeView.record.runId)))}
+                onJumpToStep={jumpToStep}
+                onDrawEarly={() => void drawEarly('pose')}
+                onReplaceEarly={(file) => replaceEarly('pose', file)}
+                onAutoContinue={startAutoContinue}
+                onAcceptPose={(idx) => void edit(() => acceptPose(activeView.record.runId, idx), false, { where: 'pose', text: '正在照同姿势图算衣服加宽，排部件版，要几秒…' })}
+              />
+            )}
+
+            {showView && activeView && urls && viewAt === 'sheets' && (
+              <SheetsStepView
+                activeView={activeView}
+                urls={urls}
+                runName={runName}
+                runFullTitle={runFullTitle}
+                runPartMode={runPartMode}
+                skinBadge={renderSkinBadge(activeView.record)}
+                styleBox={renderActiveRunStyleBox('run-sheets')}
+                panelBusy={panelBusy}
+                currentWorking={currentWorking}
+                stepVlmProgress={stepVlmProgress}
+                hoveredSheetSlot={hoveredSheetSlot}
+                onHoverSlot={setHoveredSheetSlot}
+                onOpenLightbox={openLightbox}
+                onDownloadBlob={downloadBlobFile}
+                canChangeWiden={canChangeWiden}
+                widen={widen}
+                widenChoice={widenChoice}
+                widenOn={widenOn}
+                growthText={growthText}
+                growthPercent={growthPercent}
+                typedGrowth={typedGrowth()}
+                widenText={widenText}
+                redrawnCount={redrawnCount}
+                viewHasTemplateWeapons={viewHasTemplateWeapons}
+                needsSetup={needsSetup}
+                sheetsNeedRegenerate={sheetsNeedRegenerate}
+                regenerateSheetsCount={regenerateSheetsCount}
+                regenerateWeaponsCount={regenerateWeaponsCount}
+                pendingSheets={pendingSheets}
+                pendingWeapons={pendingWeapons}
+                fakeSuffix={fakeSuffix}
+                canReturnToPose={canReturnToPose}
+                hasDesignRequest={hasRequest('design')}
+                hasGenerated={hasGenerated}
+                hasCompletedOnce={hasCompletedOnce}
+                sheetsUpcomingPrompts={sheetsUpcomingPrompts}
+                allRunSentPrompts={allRunSentPrompts}
+                runDraftPrompts={runDraftPrompts}
+                sheetsReviewImages={sheetsReviewImages}
+                onSetPartMode={(nextMode) => {
+                  reskinTaskManager.clearDraftPrompts(activeView.record.runId);
+                  edit(() => setReskinPartMode(activeView.record.runId, nextMode), false, {
+                    where: 'mode',
+                    text: nextMode === 'free' ? '正在切换为按皮肤全新生成，重新排部件版…' : '正在切回沿用模板轮廓，重新排部件版…',
+                  });
+                }}
+                onUpdateSlotAlignment={(patch) => {
+                  const targetRunId = activeView.record.runId;
+                  reskinTaskManager.clearDraftPrompts(targetRunId);
+                  edit(
+                    () => updateReskinSlotAlignment(targetRunId, patch),
+                    false,
+                    { where: 'widen', text: '正在按对齐调整重新排布纯轮廓部件版与提示词…' },
+                  );
+                }}
+                onRunVlmSlotAlignment={(opts) => {
+                  const targetRunId = activeView.record.runId;
+                  reskinTaskManager.clearDraftPrompts(targetRunId);
+                  edit(
+                    () => rerunReskinVlmSlotAlignment(targetRunId, opts),
+                    false,
+                    { where: 'widen', text: '正在调用视觉模型对比新皮肤与模板槽位结构…' },
+                  );
+                }}
+                onSaveSheetPartOverride={(regionName, editedBlob, baselineBlob) => (
+                  runAwaitableSheetPartEdit((targetRunId) => saveReskinSheetPartOverride(targetRunId, regionName, editedBlob, baselineBlob))
                 )}
-                <div className="rs-step-actions rs-stack-actions">
-                  {hasGenerated
-                    ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => jumpToStep(hasCompletedOnce ? 'done' : 'preview')}><Undo2 size={15} />{hasCompletedOnce ? '返回完成页' : '返回预览'}</button>
-                    : <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => void backToComposer()}><Undo2 size={15} />返回修改</button>}
-                  <button type="button" className="rs-quiet" data-generating={designGenerating || undefined} disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => void drawEarly('design')}>
-                    {designGenerating
-                      ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在生成…</>
-                      : stepVlmProgress
-                        ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                        : <><RotateCcw size={15} />再画一次</>}
-                  </button>
-                  <button type="button" className="rs-quiet" data-reskin-design-replace disabled={panelBusy} title="直接上传本地设定图（不发请求，可随时切回之前版本）" onClick={() => earlyReplaceInputs.design.current?.click()}>
-                    <Upload size={15} />直接替换
-                  </button>
-                  <input ref={earlyReplaceInputs.design} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传替换设定图" data-reskin-design-replace-input disabled={panelBusy}
-                    onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) replaceEarly('design', file); }} />
-                  {activeEarlyBlob && <button type="button" className="rs-quiet" data-reskin-design-download disabled={panelBusy} title="下载当前设定图，可在外部改好后再直接替换" onClick={() => downloadBlobFile(activeEarlyBlob, `${runFullTitle}-设定图.png`)}>
-                    <Download size={15} />下载设定图
-                  </button>}
-                  {stepVlmProgress ? <VlmReviewingInlineStatus progress={stepVlmProgress} /> : <p className="rs-cost">再画一次将发送 1 次生图请求，约 1 分钟；直接替换不发请求{fakeSuffix}</p>}
-                  {earlyUrl && <button type="button" className="rs-quiet" data-reskin-auto-continue disabled={panelBusy || Boolean(stepVlmProgress)} title="从当前设定图起自动推进同姿势图、部件版与贴回" onClick={startAutoContinue}><Zap size={14} />自动直出后续</button>}
-                  <button type="button" className="rs-send" disabled={panelBusy || !earlyUrl || Boolean(stepVlmProgress)} onClick={() => void edit(() => acceptDesign(activeView.record.runId, earlyIndex))}>满意，下一步<ArrowRight size={16} /></button>
-                </div>
-              </div>
-            </section>}
-
-            {showView && activeView && urls && viewAt === 'pose' && <section className="rs-step-stack" data-reskin-step="pose" aria-label="同姿势图">
-              <div className="rs-stage-card">
-                <header className="rs-stage-head">
-                  <div className="rs-stage-title-row">
-                    <h2 className="rs-step-title">{runName} · 同姿势图</h2>
-                    {renderSkinBadge(activeView.record)}
-                  </div>
-                  <small>{poseGenerating ? `正在生成同姿势图${activeModelSuffix} · 已用时 ${formatClock(elapsedSec)}` : stepVlmProgress ? '视觉 AI 正在看图审核优化提示词，完成后自动解锁生图按钮' : '左右对比模板姿势与生成角色'}</small>
-                </header>
-                {earlyFailure(activeView.record, 'pose') && <p className="rs-notice" role="status">这次没画成：{earlyFailure(activeView.record, 'pose')}{urls.pose ? '下面是上一张同姿势图，可以再画一次。' : '可以再画一次。'}</p>}
-                {renderPosePair(true)}
-              </div>
-              <div className="rs-side-card rs-stack-controls"
-                onPaste={(event) => {
-                  const file = firstImage(event.clipboardData?.files);
-                  if (!file || panelBusy) return;
-                  event.preventDefault(); event.nativeEvent.stopPropagation(); chooseEarlyRef('pose', file);
-                }}>
-                <div className="rs-section-head">
-                  <strong>同姿势图核对</strong>
-                  {earlyChoice || <small>{urls.pose ? '满意后每个部件都会照右边这张图来画' : '生成和模板同姿势的角色图，手里不画武器；也可直接上传替换'}</small>}
-                </div>
-                {renderActiveRunStyleBox('run-pose')}
-                {urls.pose && earlyIndex !== undefined && <div className="rs-pose-head is-inline">
-                  <button type="button" className="rs-quiet" data-reskin-turn-head aria-pressed={Boolean(poseHead?.turn)} disabled={panelBusy} onClick={() => void edit(() => turnPoseHead(activeView.record.runId, earlyIndex, !poseHead?.turn))}><FlipHorizontal2 size={15} />头左右翻转</button>
-                  <small>{poseHeadText(poseHead)}</small>
-                </div>}
-                <p className="rs-pose-hint">{urls.pose ? '对比一下姿势、脸和衣服。满意后，每个部件都会照右边这张图来画。' : activeView.record.hasWeaponReference ? '把设定图里的角色画成和模板一样的姿势，方便对比，后面的部件也照它来画。手里不画武器，武器在后面的步骤里按武器图画。' : '把设定图里的角色画成和模板一样的姿势，方便对比，后面的部件也照它来画。手里不画武器，默认沿用模板原版武器。'}</p>
-                <div className="rs-repaint-note">
-                  <textarea value={earlyNotes.pose} disabled={panelBusy} maxLength={300} rows={2} aria-label="同姿势图修改要求" data-reskin-prompt-input="step-pose" placeholder="修改要求（可以不填），比如：表情改成微笑、手画成爪子、保留腰间红符牌" onChange={(event) => setEarlyNotes((notes) => ({ ...notes, pose: event.target.value }))} />
-                  <div className="rs-part-reference" data-dragging={earlyRefDragging === 'pose' || undefined}
-                    onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); if (!panelBusy) setEarlyRefDragging('pose'); }}
-                    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEarlyRefDragging((cur) => (cur === 'pose' ? null : cur)); }}
-                    onDrop={(event) => { event.preventDefault(); event.stopPropagation(); setEarlyRefDragging(null); chooseEarlyRef('pose', firstImage(event.dataTransfer?.files)); }}>
-                    {earlyRefUrls.pose
-                      ? <figure><img src={earlyRefUrls.pose} alt="同姿势图参考图" data-reskin-pose-reference-preview />
-                        <button type="button" className="rs-picture-remove" aria-label="移除同姿势图参考图" disabled={panelBusy} onClick={() => clearEarlyRef('pose')}><X size={14} /></button></figure>
-                      : <button type="button" className="rs-quiet" data-reskin-pose-reference disabled={panelBusy} onClick={() => earlyRefInputs.pose.current?.click()}><ImagePlus size={15} />参考图（可选）</button>}
-                    <input ref={earlyRefInputs.pose} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传同姿势图参考图" data-reskin-pose-reference-input disabled={panelBusy}
-                      onChange={(event) => { chooseEarlyRef('pose', event.target.files?.[0] ?? null); event.target.value = ''; }} />
-                    <small>只对这次生成/重画生效，可上传服饰、脸部或细节参考图（支持拖入或 Ctrl+V 粘贴）。</small>
-                  </div>
-                </div>
-                {currentWorking?.where === 'pose' && <p className="rs-working" role="status" data-reskin-working><LoaderCircle size={14} aria-hidden="true" />{currentWorking.text}</p>}
-                {poseUpcomingPrompt && (
-                  <PromptPreviewBox
-                    scope="step-pose"
-                    items={[poseUpcomingPrompt]}
-                    sentItems={poseSentPrompts}
-                    overrides={runDraftPrompts}
-                    onChangeOverride={updateRunDraftPrompt}
-                    reviewImages={poseReviewImages}
-                    onReviewProgressChange={setStepVlmProgress}
-                    disabled={panelBusy}
-                    heading={urls.pose ? '再画一次 · 即将发送给生图模型的提示词' : '生成同姿势图 · 即将发送给生图模型的提示词'}
-                    sentTabLabel="当前同姿势图已发送"
-                  />
+                onResetSheetPartOverride={(regionName) => (
+                  runAwaitableSheetPartEdit((targetRunId) => resetReskinSheetPartOverride(targetRunId, regionName))
                 )}
-                <div className="rs-step-actions rs-stack-actions">
-                  {hasRequest('design')
-                    ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'design') : backToDesign(activeView.record.runId)))}><Undo2 size={15} />返回设定图</button>
-                    : hasGenerated
-                      ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => jumpToStep(hasCompletedOnce ? 'done' : 'preview')}><Undo2 size={15} />{hasCompletedOnce ? '返回完成页' : '返回预览'}</button>
-                      : null}
-                  {urls.pose && <button type="button" className="rs-quiet" data-generating={poseGenerating || undefined} disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => void drawEarly('pose')}>
-                    {poseGenerating
-                      ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在生成…</>
-                      : stepVlmProgress
-                        ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                        : <><RotateCcw size={15} />再画一次</>}
-                  </button>}
-                  <button type="button" className="rs-quiet" data-reskin-pose-replace disabled={panelBusy} title="直接上传本地同姿势图（不发请求，需与模板同姿势，可随时切回之前版本）" onClick={() => earlyReplaceInputs.pose.current?.click()}>
-                    <Upload size={15} />直接替换
-                  </button>
-                  <input ref={earlyReplaceInputs.pose} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label="上传替换同姿势图" data-reskin-pose-replace-input disabled={panelBusy}
-                    onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) replaceEarly('pose', file); }} />
-                  {activeEarlyBlob && <button type="button" className="rs-quiet" data-reskin-pose-download disabled={panelBusy} title="下载当前同姿势图，可在外部改好后再直接替换" onClick={() => downloadBlobFile(activeEarlyBlob, `${runFullTitle}-同姿势图.png`)}>
-                    <Download size={15} />下载当前图
-                  </button>}
-                  {stepVlmProgress ? <VlmReviewingInlineStatus progress={stepVlmProgress} /> : <p className="rs-cost">{urls.pose ? '再画一次将发送' : '将发送'} 1 次生图请求，约 1 分钟；直接替换不发请求{fakeSuffix}</p>}
-                  {!urls.pose && <button type="button" className="rs-send" data-generating={poseGenerating || undefined} disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => void drawEarly('pose')}>
-                    {poseGenerating
-                      ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在生成…</>
-                      : stepVlmProgress
-                        ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿中，请稍候…</>
-                        : <>生成同姿势图<ArrowRight size={16} /></>}
-                  </button>}
-                  {earlyUrl && <button type="button" className="rs-quiet" data-reskin-auto-continue disabled={panelBusy || Boolean(stepVlmProgress)} title="自动排部件版、生成全部部件并进入贴回预览" onClick={startAutoContinue}><Zap size={14} />自动直出后续</button>}
-                  <button type="button" className="rs-send" disabled={panelBusy || !earlyUrl || Boolean(stepVlmProgress)} onClick={() => void edit(() => acceptPose(activeView.record.runId, earlyIndex), false, { where: 'pose', text: '正在照同姿势图算衣服加宽，排部件版，要几秒…' })}>
-                    {currentWorking?.where === 'pose' ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在整理…</> : <>满意，下一步<ArrowRight size={16} /></>}
-                  </button>
-                </div>
-              </div>
-            </section>}
+                onToggleWiden={(enabled) => changeWiden({ enabled })}
+                onGrowthDraftChange={(text) => setGrowthDraft({ key: growthKey, text })}
+                onApplyWidenGrowth={() => changeWiden({})}
+                onDraftPromptChange={makeRunDraftPromptUpdater(activeView.record.runId)}
+                onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                onReturnToPose={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'pose') : backToPose(activeView.record.runId)))}
+                onJumpToStep={jumpToStep}
+                onBackToComposer={() => void backToComposer()}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onGenerate={() => void generate()}
+                onStartAutoContinue={startAutoContinue}
+              />
+            )}
 
-            {showView && activeView && urls && viewAt === 'sheets' && <section className="rs-step-stack" data-reskin-step="sheets" aria-label="第 1 步：部件版">
-              <div className="rs-stage-card" data-working={(currentWorking?.where === 'widen' || currentWorking?.where === 'mode') || undefined}>
-                <header className="rs-stage-head">
-                  <div className="rs-stage-title-row">
-                    <h2 className="rs-step-title">{runName} · 部件版</h2>
-                    {renderSkinBadge(activeView.record)}
-                  </div>
-                  <small>{currentWorking?.where === 'widen' || currentWorking?.where === 'mode' ? currentWorking.text : stepVlmProgress ? '视觉 AI 正在逐张审核优化部件版提示词，完成后自动解锁开始生成按钮' : !activeView.record.hasWeaponReference && viewHasTemplateWeapons ? `将重画 ${redrawnCount} 个部件，武器、特效和坐骑保持原样` : `将重画 ${redrawnCount} 个部件，特效和坐骑保持原样`}</small>
-                </header>
-                {stepVlmProgress && <VlmReviewingStageBanner progress={stepVlmProgress} subject="部件版" />}
-                {renderSheetTrioList(true)}
-              </div>
-              <div className="rs-side-card rs-step-text rs-stack-controls">
-                <div className="rs-section-head"><strong>生成设置</strong></div>
-                {renderActiveRunStyleBox('run-sheets')}
-                {canChangeWiden && <div className="rs-mode-row">
-                  <span>部件生成方式</span>
-                  <div className="rs-segment" role="group" aria-label="部件生成方式" data-reskin-step-part-mode>
-                    <button type="button" aria-pressed={runPartMode === 'template'} disabled={panelBusy} onClick={() => { if (runPartMode !== 'template') { reskinTaskManager.clearDraftPrompts(activeView.record.runId); edit(() => setReskinPartMode(activeView.record.runId, 'template'), false, { where: 'mode', text: '正在切回沿用模板轮廓，重新排部件版…' }); } }}>沿用模板轮廓</button>
-                    <button type="button" aria-pressed={runPartMode === 'free'} disabled={panelBusy} onClick={() => { if (runPartMode !== 'free') { reskinTaskManager.clearDraftPrompts(activeView.record.runId); edit(() => setReskinPartMode(activeView.record.runId, 'free'), false, { where: 'mode', text: '正在切换为按三视图全新生成，重新排部件版…' }); } }}>按三视图全新生成</button>
-                  </div>
-                  {currentWorking?.where === 'mode' && <p className="rs-working" role="status" data-reskin-working><LoaderCircle size={14} aria-hidden="true" />{currentWorking.text}</p>}
-                </div>}
-                {runPartMode === 'free' && activeView.record.dualDomain
-                  ? <p className="rs-mode-hint">历史双域记录：共 {activeView.record.sheetCount} 张双域画布。</p>
-                  : runPartMode === 'free' && <p className="rs-mode-hint">1:1 姿势拆解纯轮廓模式：{activeView.record.pose != null ? '已将已确认的皮肤同姿势图按模板骨骼部件拆解切片，' : ''}全部 {redrawnCount} 个槽位均按拆解后的部件转为纯色轮廓并在上方标注对应部位（不含旧模板花纹、不预印局部彩图），AI 将参照同姿势图与三视图完整重画每个部件并沿用原模板骨骼与多骨柔体链动作。{activeView.record.design == null ? '本次没有设定图，将直接照角色图/同姿势图生成。' : ''}</p>}
-                {runPartMode === 'free' && activeView.record.pose != null && activeView.clothChainCount > 0 && <p className="rs-cloth-chain-note" data-reskin-cloth-chain-note>已识别模板自带 {activeView.clothChainCount} 条柔体布料链，飘带/衣摆将按完整件重画并沿用全动作甩动。</p>}
-                {runPartMode === 'free' && !activeView.record.dualDomain && canChangeWiden && (
-                  <SlotAlignmentCard
-                    plan={activeView.record.slotAlignment}
-                    slots={activeView.alignmentSlots}
-                    disabled={panelBusy}
-                    vlmBusy={currentWorking?.where === 'widen' && currentWorking.text.includes('视觉')}
-                    onUpdatePlan={(patch) => {
-                      const targetRunId = activeView.record.runId;
-                      reskinTaskManager.clearDraftPrompts(targetRunId);
-                      edit(
-                        () => updateReskinSlotAlignment(targetRunId, patch),
-                        false,
-                        { where: 'widen', text: '正在按对齐调整重新排布纯轮廓部件版与提示词…' },
-                      );
-                    }}
-                    onRunVlm={(opts) => {
-                      const targetRunId = activeView.record.runId;
-                      reskinTaskManager.clearDraftPrompts(targetRunId);
-                      edit(
-                        () => rerunReskinVlmSlotAlignment(targetRunId, opts),
-                        false,
-                        { where: 'widen', text: '正在调用视觉模型对比新皮肤与模板槽位结构…' },
-                      );
-                    }}
-                  />
-                )}
-                {runPartMode === 'free' && Boolean(activeView.record.autoHiddenRegions?.length) && <p className="rs-auto-hidden-note" data-reskin-auto-hidden-note>已自动跳过同姿势图中不存在的 {activeView.record.autoHiddenRegions!.length} 个多余模板件（{activeView.record.autoHiddenRegions!.join('、')}），生成后将自动隐藏，可随时一键恢复或重画。</p>}
-                {Boolean(widen?.heads?.length) && <p className="rs-widen-none">{runPartMode === 'free' ? '头部轮廓已按同姿势图的实际发型与头饰提取拆解，不受旧模板头部轮廓限制。' : '头部已经换成同姿势图里的样子，发型不受模板轮廓限制。'}</p>}
-                {runPartMode !== 'free' && widenChoice && (canChangeWiden || widenOn) && <div className="rs-widen" data-reskin-widen={widenChoice}>
-                  {canChangeWiden && <label className="rs-design-toggle"><input type="checkbox" data-reskin-widen-toggle checked={widenOn} disabled={panelBusy} onChange={(event) => changeWiden({ enabled: event.target.checked })} />{widenChoice === 'pose' ? '衣服跟着变宽' : '衣服加宽'}</label>}
-                  {canChangeWiden && <label className="rs-growth" title={widenChoice === 'pose' ? '照同姿势图加宽时，每个部件最多往外长出自身大小的百分之几' : '每个衣服部件四周往外长出自身大小的百分之几'}>{widenChoice === 'pose' ? '最多扩展' : '扩展'}
-                    <input type="text" inputMode="numeric" aria-label="扩展比例" data-reskin-growth value={growthText} disabled={panelBusy} maxLength={4}
-                      onChange={(event) => setGrowthDraft({ key: growthKey, text: event.target.value })} onKeyDown={(event) => { if (event.key === 'Enter' && growthText !== String(growthPercent) && typedGrowth() !== null) changeWiden({}); }} />%
-                    {growthText !== String(growthPercent) && <button type="button" className="rs-quiet" data-reskin-growth-apply disabled={panelBusy || typedGrowth() === null} onClick={() => changeWiden({})}>应用</button>}
-                  </label>}
-                  <small>{widenText}</small>
-                  {currentWorking?.where === 'widen' && <p className="rs-working" role="status" data-reskin-working><LoaderCircle size={14} aria-hidden="true" />{currentWorking.text}</p>}
-                </div>}
-                {runPartMode !== 'free' && widen && !widenChoice && widen.reason !== 'ok' && <p className="rs-widen-none">{WIDEN_TEXT[widen.reason]}</p>}
-                <PromptPreviewBox
-                  scope="step-sheets"
-                  items={sheetsUpcomingPrompts}
-                  sentItems={allRunSentPrompts}
-                  overrides={runDraftPrompts}
-                  onChangeOverride={updateRunDraftPrompt}
-                  reviewImages={sheetsReviewImages}
-                  onReviewProgressChange={setStepVlmProgress}
-                  disabled={panelBusy}
-                  heading={sheetsNeedRegenerate ? '重新生成部件版 · 即将发送给生图模型的提示词' : '开始生成部件版 · 即将发送给生图模型的提示词'}
-                  sentTabLabel="前序步骤已发送"
-                />
-                <div className="rs-step-actions rs-stack-actions">
-                  {canReturnToPose
-                    ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'pose') : backToPose(activeView.record.runId)))}><Undo2 size={15} />返回同姿势图</button>
-                    : hasGenerated && hasRequest('design')
-                      ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => jumpToStep('design')}><Undo2 size={15} />返回设定图</button>
-                      : hasGenerated
-                        ? <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => jumpToStep(hasCompletedOnce ? 'done' : 'preview')}><Undo2 size={15} />{hasCompletedOnce ? '返回完成页' : '返回预览'}</button>
-                        : <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => void backToComposer()}><Undo2 size={15} />返回修改</button>}
-                  {stepVlmProgress
-                    ? <VlmReviewingInlineStatus progress={stepVlmProgress} />
-                    : <p className="rs-cost">{sheetsNeedRegenerate
-                      ? `当前部件版已生成；点「重新生成」将发送 ${requestCountText(regenerateSheetsCount, regenerateWeaponsCount)}，约 ${regenerateSheetsCount + regenerateWeaponsCount} 分钟（旧版本会保留）${fakeSuffix}`
-                      : `将发送 ${requestCountText(pendingSheets, pendingWeapons)}，约 ${pendingSheets + pendingWeapons} 分钟${fakeSuffix}`}</p>}
-                  {needsSetup && !activeView.record.fake
-                    ? <button type="button" className="rs-send" onClick={() => setSettingsOpen(true)}>先配置接口</button>
-                    : sheetsNeedRegenerate
-                      ? <>
-                        <button type="button" className="rs-quiet" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => void generate()}>
-                          {stepVlmProgress ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />AI 审稿中…</> : <><RotateCcw size={15} />重新生成</>}
-                        </button>
-                        <button type="button" className="rs-send" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => jumpToStep('generated')}>查看当前结果<ArrowRight size={16} /></button>
-                      </>
-                      : <>
-                        <button type="button" className="rs-quiet" data-reskin-auto-continue disabled={panelBusy || Boolean(stepVlmProgress)} title="生成完成后直接进入贴回预览" onClick={startAutoContinue}><Zap size={14} />直出到预览</button>
-                        <button type="button" className="rs-send" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => void generate()}>
-                          {stepVlmProgress
-                            ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿中{stepVlmProgress.totalCount > 1 ? `（${Math.min(stepVlmProgress.totalCount, stepVlmProgress.doneCount + 1)}/${stepVlmProgress.totalCount}）` : ''}…</>
-                            : <>{hasGenerated ? '重新生成' : '开始生成'}<ArrowRight size={16} /></>}
-                        </button>
-                      </>}
-                </div>
-              </div>
-            </section>}
-
-            {showView && activeView && urls && viewAt === 'generated' && <section className="rs-split" data-reskin-step="generated" aria-label="第 2 步：生成">
-              <div className="rs-split-stage">
-                <header className="rs-stage-head">
-                  <div className="rs-stage-title-row">
-                    <h2 className="rs-step-title">{runName}</h2>
-                    {renderSkinBadge(activeView.record)}
-                  </div>
-                  <small>{isRepainting ? `正在重画选中的部件${activeModelSuffix} · 已用时 ${formatClock(elapsedSec)}` : '对照输入底图与当前结果，在右侧挑选需局部重画的部件'}</small>
-                </header>
-                <div className="rs-sheet-pairs">{urls.sheets.map((sheet, index) => {
-                  const effectiveTab = generatedRefTab === 'pose' && !sheet.poseDecomposed
-                    ? 'ai'
-                    : generatedRefTab === 'template' && !sheet.templateOriginal
-                      ? 'ai'
-                      : generatedRefTab;
-                  const leftSrc = effectiveTab === 'pose'
-                    ? sheet.poseDecomposed
-                    : effectiveTab === 'template'
-                      ? sheet.templateOriginal
-                      : sheet.original;
-                  const leftTitle = effectiveTab === 'pose'
-                    ? '姿势图拆解部件图'
-                    : effectiveTab === 'template'
-                      ? '模板原始部件图'
-                      : 'AI 纯轮廓底图';
-                  const leftTransparent = effectiveTab !== 'ai';
-                  return <div key={sheet.original || index} className="rs-sheet-pair">
-                  <figure>
-                    <div className={`rs-image-frame rs-gen-ref-frame${leftTransparent ? ' is-checker' : ''}`}>
-                      <img src={leftSrc} alt={`部件版 ${index + 1} ${leftTitle}`} className="rs-zoomable" title="点击查看大图" onClick={() => openLightbox(leftSrc, `部件版 ${index + 1} · ${leftTitle}`, leftTransparent)} />
-                    </div>
-                    <figcaption className="rs-sheet-caption">
-                      <span>{leftTitle}</span>
-                      {(sheet.poseDecomposed || sheet.templateOriginal) && (
-                        <span className="rs-sheet-ref-tabs" role="group" aria-label="左侧对照底图切换">
-                          <button type="button" className="rs-quiet" aria-pressed={effectiveTab === 'ai'} onClick={() => setGeneratedRefTab('ai')}>纯轮廓底图</button>
-                          {sheet.poseDecomposed && <button type="button" className="rs-quiet" aria-pressed={effectiveTab === 'pose'} onClick={() => setGeneratedRefTab('pose')}>姿势拆解图</button>}
-                          {sheet.templateOriginal && <button type="button" className="rs-quiet" aria-pressed={effectiveTab === 'template'} onClick={() => setGeneratedRefTab('template')}>模板原部件</button>}
-                        </span>
-                      )}
-                    </figcaption>
-                  </figure>
-                  <figure>
-                    <div className="rs-image-frame">
-                      <img key={sheet.current} src={sheet.current} alt={`部件版 ${index + 1} 当前结果`} className="rs-zoomable rs-image-reveal" title="点击查看大图" onClick={() => { if (!isRepainting) openLightbox(sheet.current, `部件版 ${index + 1} · 当前结果`); }} />
-                      {isRepainting && currentActiveGen && <GeneratingOverlay active={currentActiveGen} progress={currentProgress} elapsedSec={elapsedSec} compact onCancel={canCancel ? () => void cancelRun(selectedRunId) : undefined} />}
-                    </div>
-                    <figcaption className="rs-sheet-caption">
-                      <span>{isRepainting ? '当前结果 · 正在重画中…' : '当前结果'}</span>
-                      {!activeView.readOnly && activeView.sheets[index]?.current && <span className="rs-sheet-caption-actions">
-                        <button type="button" className="rs-quiet" aria-label={`下载部件版 ${index + 1} 当前结果`} disabled={panelBusy} onClick={() => downloadBlobFile(activeView.sheets[index].current!, `${runFullTitle}-部件版${index + 1}-当前结果.png`)}><Download size={13} />下载</button>
-                        <button type="button" className="rs-quiet" data-reskin-sheet-replace={index} aria-label={`直接替换部件版 ${index + 1}`} disabled={panelBusy} title="在外部改好整张部件版后直接上传替换（不发请求，可随时撤销）" onClick={() => sheetReplaceInputs.current[index]?.click()}><Upload size={13} />直接替换整张</button>
-                        <input ref={(element) => { sheetReplaceInputs.current[index] = element; }} className="rs-file" type="file" accept="image/png,image/jpeg,image/webp" tabIndex={-1} aria-label={`上传替换部件版 ${index + 1}`} data-reskin-sheet-replace-input={index} disabled={panelBusy}
-                          onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) replaceSheet(index, file); }} />
-                      </span>}
-                    </figcaption>
-                  </figure>
-                </div>;
-                })}</div>
-              </div>
-              <div className="rs-split-side">
-                {renderActiveRunStyleBox('run-generated')}
-                {panel}
-                {explodedPanel}
-                {runHistoryPromptsBox}
-                <div className="rs-sticky-dock"><div className="rs-step-actions rs-sticky-actions">
-                  {!activeView.readOnly && <button type="button" className="rs-quiet" disabled={panelBusy} onClick={() => jumpToStep('sheets')}><Undo2 size={15} />返回上一步</button>}
-                  <div className="rs-spacer" />
-                  <button type="button" className="rs-send" disabled={panelBusy} onClick={() => void edit(() => setReskinCheckpoint(activeView.record.runId, 'preview'))}>满意，下一步<ArrowRight size={16} /></button>
-                </div></div>
-              </div>
-            </section>}
+            {showView && activeView && urls && viewAt === 'generated' && (
+              <GeneratedStepView
+                activeView={activeView}
+                urls={urls}
+                runName={runName}
+                runFullTitle={runFullTitle}
+                skinBadge={renderSkinBadge(activeView.record)}
+                styleBox={renderActiveRunStyleBox('run-generated')}
+                generatedRefTab={generatedRefTab}
+                onGeneratedRefTabChange={setGeneratedRefTab}
+                isRepainting={isRepainting}
+                currentActiveGen={currentActiveGen}
+                currentProgress={currentProgress}
+                activeModelSuffix={activeModelSuffix}
+                canCancel={canCancel}
+                onCancelRun={() => void cancelRun(selectedRunId)}
+                panelBusy={panelBusy}
+                sheetReplaceInputs={sheetReplaceInputs}
+                onOpenLightbox={openLightbox}
+                onDownloadBlob={downloadBlobFile}
+                onReplaceSheet={replaceSheet}
+                panel={panel}
+                explodedPanel={explodedPanel}
+                runHistoryPromptsBox={runHistoryPromptsBox}
+                onJumpToStep={jumpToStep}
+                onAcceptGenerated={() => void edit(() => setReskinCheckpoint(activeView.record.runId, 'preview'))}
+              />
+            )}
 
             {showView && activeView && urls && (viewAt === 'preview' || viewAt === 'done') && <section className="rs-result rs-split" data-reskin-result data-reskin-step={viewAt} aria-label={viewAt === 'preview' ? '第 3 步：贴回预览' : '换皮结果'}>
               {players}

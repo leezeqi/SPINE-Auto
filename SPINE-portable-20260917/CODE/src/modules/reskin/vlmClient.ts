@@ -9,7 +9,7 @@ import {
   normalizeVlmCalibrationPatch,
   type CalibrationContactPartItem,
 } from './core/calibrationSheet.ts';
-import type { RgbaImage } from './core/contracts.ts';
+import type { PoseVisualAudit, RgbaImage } from './core/contracts.ts';
 import type { VlmRigCalibrationPatch } from './core/rigProfiler.ts';
 import {
   sanitizeAndEnforceSlotAlignment,
@@ -54,12 +54,17 @@ export type VlmPromptReviewResponse =
   | { ok: true; verdict: VlmPromptReviewVerdict; modelId: string; modelLabel: string; fromCache?: boolean }
   | { ok: false; code: string; httpStatus?: number };
 
+export type VlmPoseResultAuditResponse =
+  | { ok: true; audit: PoseVisualAudit; modelId: string; modelLabel: string; fromCache?: boolean }
+  | { ok: false; code: string; httpStatus?: number };
+
 const VLM_THUMB_MAX_SIDE = 640;
 const MAX_REVIEW_CACHE_ENTRIES = 120;
 const blobThumbCache = new WeakMap<Blob, Promise<EncodedVlmThumbnail | null>>();
 let blobSeq = 0;
 const blobFallbackIds = new WeakMap<Blob, string>();
 const promptReviewCache = new Map<string, { verdict: VlmPromptReviewVerdict; modelId: string; modelLabel: string }>();
+const poseResultAuditCache = new Map<string, { audit: PoseVisualAudit; modelId: string; modelLabel: string }>();
 
 const VLM_AUTO_REVIEW_STORAGE_KEY = 'spine.reskin.vlmPromptAutoReview';
 const VLM_SELECTED_MODEL_STORAGE_KEY = 'spine.reskin.vlmPromptModelId';
@@ -296,6 +301,9 @@ export async function requestVlmSlotAlignment(input: {
       boneName: s.boneName,
       idleActive: s.idleActive,
       canOmit: s.canOmit,
+      ...(s.screenSide ? { screenSide: s.screenSide } : {}),
+      ...(s.handGripRole ? { handGripRole: s.handGripRole } : {}),
+      ...(s.handPartnerRegions?.length ? { handPartnerRegions: s.handPartnerRegions } : {}),
     }));
 
     const sendReq = () => fetch('/api/provider/vlm-analyze', {
@@ -472,6 +480,114 @@ export async function requestVlmPromptReview(input: {
       if (oldestKey !== undefined) promptReviewCache.delete(oldestKey);
     }
     promptReviewCache.set(cacheKey, entry);
+    return { ok: true, ...entry };
+  } catch (error) {
+    if ((error as { name?: string } | null)?.name === 'AbortError' || input.signal?.aborted) {
+      return { ok: false, code: 'VLM_ABORTED' };
+    }
+    return { ok: false, code: 'VLM_OFFLINE' };
+  }
+}
+
+export async function requestVlmPoseResultAudit(input: {
+  modelId?: string;
+  templateGuideBlob: Blob;
+  targetCharacterBlob: Blob;
+  generatedPoseBlob: Blob;
+  userPrompt?: string;
+  hasWeaponReference?: boolean;
+  bypassCache?: boolean;
+  signal?: AbortSignal;
+}): Promise<VlmPoseResultAuditResponse> {
+  if (input.signal?.aborted) return { ok: false, code: 'VLM_ABORTED' };
+  const [tplThumb, targetThumb, genThumb] = await Promise.all([
+    encodeBlobForVlm(input.templateGuideBlob),
+    encodeBlobForVlm(input.targetCharacterBlob),
+    encodeBlobForVlm(input.generatedPoseBlob),
+  ]);
+  if (input.signal?.aborted) return { ok: false, code: 'VLM_ABORTED' };
+  if (!tplThumb || !targetThumb || !genThumb) {
+    return { ok: false, code: 'VLM_IMAGE_ENCODE_FAILED' };
+  }
+
+  const cacheKey = [
+    input.modelId ?? 'auto',
+    tplThumb.fingerprint,
+    targetThumb.fingerprint,
+    genThumb.fingerprint,
+    (input.userPrompt ?? '').trim(),
+    input.hasWeaponReference ? '1' : '0',
+  ].join('|');
+
+  if (!input.bypassCache) {
+    const hit = poseResultAuditCache.get(cacheKey);
+    if (hit) {
+      return { ok: true, ...hit, fromCache: true };
+    }
+  }
+
+  try {
+    const payload = JSON.stringify({
+      ...(input.modelId ? { modelId: input.modelId } : {}),
+      task: 'pose-result-audit',
+      images: [
+        { label: '图1：原模板待机图（用于对照是否发生模板服饰/盔甲/五官串穿）', pngBase64: tplThumb.pngBase64 },
+        { label: '图2：目标角色设定图或参考图（目标角色外貌真值）', pngBase64: targetThumb.pngBase64 },
+        { label: '图3：刚生成的同姿势成图（待验收结果）', pngBase64: genThumb.pngBase64 },
+      ],
+      context: {
+        userPrompt: input.userPrompt ?? '',
+        hasWeaponReference: Boolean(input.hasWeaponReference),
+      },
+    });
+    const sendAnalyze = () => fetch('/api/provider/vlm-analyze', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      signal: input.signal,
+      body: payload,
+    });
+
+    let res = await sendAnalyze();
+    let body = await res.json().catch(() => null) as {
+      ok?: boolean;
+      code?: string;
+      httpStatus?: number;
+      modelId?: string;
+      modelLabel?: string;
+      data?: PoseVisualAudit;
+    } | null;
+
+    if (
+      !input.signal?.aborted
+      && (res.status === 401 || body?.code === 'VLM_NOT_CONFIGURED' || body?.code === 'VLM_CREDENTIAL_REQUIRED')
+    ) {
+      await syncApiSettingsToHost();
+      if (input.signal?.aborted) return { ok: false, code: 'VLM_ABORTED' };
+      res = await sendAnalyze();
+      body = await res.json().catch(() => null);
+    }
+
+    if (!res.ok || !body?.ok || !body.data) {
+      return { ok: false, code: body?.code ?? `HTTP_${res.status}`, httpStatus: body?.httpStatus };
+    }
+
+    const modelLabel = body.modelLabel ?? '';
+    const audit: PoseVisualAudit = {
+      ...body.data,
+      modelLabel,
+      auditedAt: new Date().toISOString(),
+    };
+    const entry = {
+      audit,
+      modelId: body.modelId ?? '',
+      modelLabel,
+    };
+    if (poseResultAuditCache.size >= MAX_REVIEW_CACHE_ENTRIES) {
+      const oldestKey = poseResultAuditCache.keys().next().value;
+      if (oldestKey !== undefined) poseResultAuditCache.delete(oldestKey);
+    }
+    poseResultAuditCache.set(cacheKey, entry);
     return { ok: true, ...entry };
   } catch (error) {
     if ((error as { name?: string } | null)?.name === 'AbortError' || input.signal?.aborted) {

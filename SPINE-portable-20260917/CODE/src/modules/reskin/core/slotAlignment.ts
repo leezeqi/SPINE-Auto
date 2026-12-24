@@ -19,6 +19,12 @@ import { ATLAS_MAX_SIDE } from './atlasWrite.ts';
 import { isCoreAnatomy, isHead } from './bodyParts.ts';
 import { classifyParts } from './classify.ts';
 import type { PartPlacement, SheetPlan } from './contracts.ts';
+import {
+  analyzeHandTopology,
+  buildLiveAttachmentIndex,
+  type HandGripRole,
+  type ScreenSide,
+} from './handTopology.ts';
 import { buildTemplateRigProfile } from './rigProfiler.ts';
 import { buildSlotLabels, chineseSlotLabelOf } from './slotLabels.ts';
 
@@ -40,6 +46,24 @@ export type SlotAbsorptionRule = {
   excludeRegions?: string[];
 };
 
+export type SlotTrimRule = {
+  /** Template `regionName` whose original silhouette extends far beyond the new skin's actual part (e.g. knee-length wide sleeve vs short sleeve). */
+  regionName: string;
+  /** Upright screen-space edge(s) (`top`/`bottom`/`left`/`right`, max 2 non-opposite edges) to trim away from the oversized template silhouette. */
+  trimEdges: SlotAlignmentDirection[];
+  /** Share of the slot's upright screen span along each listed edge to trim (`0.15`..`0.82`, clamped strictly with core bone-joint protection). */
+  trimRatio: number;
+  /** Short Chinese reason (<= 48 chars). */
+  reason: string;
+};
+
+export type SlotHandRoleSummary = {
+  role: HandGripRole;
+  side: 'left' | 'right' | null;
+  screenSide: ScreenSide | null;
+  partnerRegions?: string[];
+};
+
 export type SlotAlignmentPlan = {
   schemaVersion: 1;
   /** Pose request index (`record.pose`) this plan was computed for (`null` when no pose image). */
@@ -52,10 +76,14 @@ export type SlotAlignmentPlan = {
   omittedRegions: string[];
   /** Extra skin features absorbed into existing host regions with expanded boxes & prompt directives. */
   absorptions: SlotAbsorptionRule[];
+  /** Oversized retained template slots whose decomposed silhouette is trimmed down to match smaller skin garments. */
+  trims?: SlotTrimRule[];
   /** Per-region drawing hints (e.g. bare arm for short sleeves, or under-layer closure when front hem is omitted). */
   regionNotes?: Record<string, string>;
   /** Explicit user toggles (`'keep' | 'omit'`) preserved when merging or re-running analysis. */
   userRegionOverrides?: Record<string, 'keep' | 'omit'>;
+  /** Deterministic skeleton-derived hand grip role, anatomical side, and pose screen side per hand region. */
+  handRoles?: Record<string, SlotHandRoleSummary>;
 };
 
 export type TemplateAlignmentSlotDescriptor = {
@@ -73,6 +101,12 @@ export type TemplateAlignmentSlotDescriptor = {
   canOmit: boolean;
   /** Representative primary region when multiple `ALT`/`BK` swap regions share a decorative `switchGroup`. */
   primaryGroupRegion: string;
+  /** Viewer screen side in idle pose (`left` / `center` / `right`) for aligning with empty-handed pose image. */
+  screenSide?: ScreenSide;
+  /** Deterministic hand grip role (`free_hand` / `single_grip` / `dual_grip_back` / `dual_grip_front`). */
+  handGripRole?: HandGripRole;
+  /** Paired palm/front-finger partner region(s) when `handGripRole` is part of a dual-layer weapon grip. */
+  handPartnerRegions?: string[];
 };
 
 export const EXPAND_TIER_SHARE: Record<SlotAlignmentExpandTier, number> = {
@@ -81,12 +115,23 @@ export const EXPAND_TIER_SHARE: Record<SlotAlignmentExpandTier, number> = {
   generous: 0.65,
 };
 
+export const SLOT_TRIM_MIN_RATIO = 0.15;
+export const SLOT_TRIM_MAX_RATIO = 0.82;
+
 const VALID_EXPAND_TIERS = new Set<SlotAlignmentExpandTier>(['compact', 'standard', 'generous']);
 const VALID_DIRECTIONS = new Set<SlotAlignmentDirection>(['top', 'bottom', 'left', 'right']);
+const TRIM_FORBIDDEN_ROLES = new Set<TemplateAnatomyRole>([
+  'head', 'face_swap', 'l_hand', 'r_hand', 'l_foot', 'r_foot',
+]);
+
+/** Returns true when a character slot may safely have oversized template edges trimmed (blocks head/face/hands/feet/weapons). */
+export function canTrimAlignmentSlot(desc: Pick<TemplateAlignmentSlotDescriptor, 'lane' | 'anatomyRole'>): boolean {
+  return desc.lane === 'character' && !TRIM_FORBIDDEN_ROLES.has(desc.anatomyRole);
+}
 
 /** Labels that represent optional/removable decorative or outer-garment layers when core anatomy exists underneath. */
-const DECORATIVE_OR_OUTER_LABEL_RE = /\b(?:CAPE|WING|RIBBON|SASH|SHLDR|SHOULDER|HIP GUARD|HIP-GD|FRONT HEM|FR-HEM|BELT|HELMET|EARRING|EAR|ORNAMENT|ORNMNT|BEARD|COLLAR|VEIL|HAIR VEIL|BACK HAIR|BK-HAIR|BK-HR|HAIR|SLEEVE|TAIL|TOP)\b/u;
-const SKIRT_OR_PANTS_LABEL_RE = /\b(?:SKIRT|SKRT|PANTS)\b/u;
+const DECORATIVE_OR_OUTER_LABEL_RE = /\b(?:CAPE|WING|RIBBON|SASH|SHLDR|SHOULDER|HIP GUARD|HIP-GD|FRONT HEM|FR-HEM|INNER HEM|IN-HEM|BK SKIRT|BK-SKRT|BELT|HELMET|EARRING|EAR|ORNAMENT|ORNMNT|BEARD|COLLAR|LAPEL|CHEST ARMOR|CH-ARM|LEG ARMOR|LG-ARM|BRACER|BRCR|VEIL|HAIR VEIL|BACK HAIR|BK-HAIR|BK-HR|HAIR|TAIL|TOP)\b/u;
+const SKIRT_OR_PANTS_LABEL_RE = /\b(?:SKIRT|SKRT|BK-SKRT|INNER HEM|IN-HEM|PANTS)\b/u;
 const CORE_LIMB_OR_TORSO_ROLES = new Set<TemplateAnatomyRole>([
   'head',
   'torso',
@@ -126,8 +171,10 @@ export function describeTemplateAlignmentSlots(input: {
 }): TemplateAlignmentSlotDescriptor[] {
   const { template, doc } = input;
   const profile = input.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+  const liveIndex = buildLiveAttachmentIndex(doc, profile.idleAnimation, profile.idleReferenceTime);
+  const handTopo = analyzeHandTopology({ template, doc, rigProfile: profile, liveIndex });
   const classified = classifyParts(template).filter((p) => p.lane === 'character' || p.lane === 'weapon');
-  const labels = input.labels ?? buildSlotLabels(template, classified);
+  const labels = input.labels ?? buildSlotLabels(template, classified, undefined, undefined, handTopo);
   const runtimeParts = new Map((template.runtimeSets[0]?.parts ?? []).map((p) => [p.regionName, p]));
 
   // Check if the template has dedicated thigh/shin core leg parts; on robed rigs with NO thigh/shin parts
@@ -138,6 +185,20 @@ export function describeTemplateAlignmentSlots(input: {
     const lbl = labels.get(p.regionName) ?? role?.label ?? '';
     if (role && ['l_thigh', 'r_thigh', 'l_shin', 'r_shin'].includes(role.anatomyRole)) return true;
     return /\b(?:THIGH|SHIN|LEG)\b/u.test(lbl) && !/\bSKIRT\/LEG\b/u.test(lbl);
+  });
+
+  // Check whether separate non-sleeve forearm slots exist per side so integral wide sleeves (`232李儒`, `205张让`) lock against omission while overlay sleeves (`6020貂蝉`) remain omittable.
+  const hasLeftForearm = classified.some((p) => {
+    if (p.lane !== 'character') return false;
+    const role = profile.partRoles[p.regionName];
+    const lbl = labels.get(p.regionName) ?? role?.label ?? '';
+    return role?.anatomyRole === 'l_forearm' || /^L\s+(?:FOREARM|F-ARM)\b/u.test(lbl);
+  });
+  const hasRightForearm = classified.some((p) => {
+    if (p.lane !== 'character') return false;
+    const role = profile.partRoles[p.regionName];
+    const lbl = labels.get(p.regionName) ?? role?.label ?? '';
+    return role?.anatomyRole === 'r_forearm' || /^R\s+(?:FOREARM|F-ARM)\b/u.test(lbl);
   });
 
   // Track primary active representative per `(anatomyRole)` so if a template has only 1 torso/limb region it is strictly locked,
@@ -155,8 +216,9 @@ export function describeTemplateAlignmentSlots(input: {
   // First pass: collect raw entries so we can assign `primaryGroupRegion` cleanly across `switchGroup`s.
   const rawEntries = classified.map((part) => {
     const origPart = runtimeParts.get(part.regionName);
-    const primaryUse = origPart?.attachmentUses[0];
-    const slotObj = doc.slots[primaryUse?.slotIndex ?? -1];
+    const livePrimary = liveIndex.primaryUseOf(part.regionName);
+    const fallbackUse = origPart?.attachmentUses[0];
+    const slotObj = doc.slots[livePrimary?.slotIndex ?? fallbackUse?.slotIndex ?? -1];
     const boneIdx = slotObj?.bone ?? -1;
     const boneObj = boneIdx >= 0 ? doc.bones[boneIdx] : undefined;
     const parentObj = boneObj && boneObj.parent >= 0 ? doc.bones[boneObj.parent] : undefined;
@@ -166,16 +228,41 @@ export function describeTemplateAlignmentSlots(input: {
     const kind: TemplatePartKind = role?.kind ?? (part.lane === 'weapon' ? 'weapon' : isHead(template, part.regionName) ? 'head' : 'body');
     const anatomyRole: TemplateAnatomyRole = role?.anatomyRole ?? (part.lane === 'weapon' ? 'weapon' : kind === 'head' ? 'head' : 'torso');
     const idleActive = role?.idleHint?.active ?? (!label.startsWith('ALT ') && !label.startsWith('BK '));
+    const handInfo = part.lane === 'character' ? handTopo.get(part.regionName) : undefined;
 
     let canOmit = false;
     if (part.lane === 'weapon') {
-      // Weapon slots can be omitted only when the user did NOT upload a dedicated weapon reference.
-      canOmit = !input.hasWeaponReference;
+      // Never auto-omit template weapons into 0-alpha blanks; when no weapon reference is uploaded, template weapon stays intact by default.
+      canOmit = false;
+    } else if (handInfo) {
+      // Both free hands and single/dual-layer gripping hands are core hand slots and must NEVER be blanked out.
+      canOmit = false;
     } else if (kind === 'head' || anatomyRole === 'head' || isHead(template, part.regionName) || /\bHEAD\b/u.test(label)) {
       canOmit = false;
     } else if (part.regionName === firstActiveSkirtRegion) {
       canOmit = false;
-    } else if (kind === 'ornament' || anatomyRole === 'ornament' || anatomyRole === 'cape' || anatomyRole === 'ribbon' || anatomyRole === 'back_hair' || anatomyRole === 'front_hair' || anatomyRole === 'shoulder_armor') {
+    } else if (anatomyRole === 'l_sleeve' || anatomyRole === 'r_sleeve' || /\bSLEEVE\b/u.test(label)) {
+      const isLeftSleeve = anatomyRole === 'l_sleeve' || /^L\s+/u.test(label);
+      const isRightSleeve = anatomyRole === 'r_sleeve' || /^R\s+/u.test(label);
+      const integral = role?.isCoreAnatomy === true
+        || (isLeftSleeve && !hasLeftForearm)
+        || (isRightSleeve && !hasRightForearm);
+      canOmit = !integral;
+    } else if (
+      kind === 'ornament'
+      || anatomyRole === 'ornament'
+      || anatomyRole === 'cape'
+      || anatomyRole === 'wing'
+      || anatomyRole === 'tail'
+      || anatomyRole === 'ribbon'
+      || anatomyRole === 'back_hair'
+      || anatomyRole === 'front_hair'
+      || anatomyRole === 'shoulder_armor'
+      || anatomyRole === 'bracer'
+      || anatomyRole === 'collar'
+      || anatomyRole === 'chest_armor'
+      || anatomyRole === 'leg_armor'
+    ) {
       canOmit = true;
     } else if (DECORATIVE_OR_OUTER_LABEL_RE.test(label)) {
       canOmit = true;
@@ -190,6 +277,11 @@ export function describeTemplateAlignmentSlots(input: {
       canOmit = /\b(?:ARMOR|HIP|HEM|CAPE|RIBBON|SASH)\b/u.test(label);
     }
 
+    const screenSide: ScreenSide | undefined = handInfo?.screenSide
+      ?? (role?.idleHint?.active
+        ? (role.idleHint.nx < -0.05 ? 'left' : role.idleHint.nx > 0.05 ? 'right' : 'center')
+        : undefined);
+
     return {
       regionName: part.regionName,
       lane: part.lane as 'character' | 'weapon',
@@ -202,6 +294,9 @@ export function describeTemplateAlignmentSlots(input: {
       idleActive,
       switchGroup: role?.switchGroup,
       canOmit,
+      ...(screenSide ? { screenSide } : {}),
+      ...(handInfo ? { handGripRole: handInfo.role } : {}),
+      ...(handInfo?.partnerRegions.length ? { handPartnerRegions: handInfo.partnerRegions } : {}),
     };
   });
 
@@ -417,6 +512,41 @@ export function sanitizeAndEnforceSlotAlignment(
     }
   }
 
+  const trims: SlotTrimRule[] = [];
+  const trimmedSeen = new Set<string>();
+  const rawTrims = Array.isArray(obj.trims) ? obj.trims : [];
+  for (const item of rawTrims) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rn = resolveRegion(rec.regionName);
+    if (!rn || trimmedSeen.has(rn) || omittedSet.has(rn)) continue;
+    const desc = byRegion.get(rn);
+    if (!desc || !canTrimAlignmentSlot(desc)) continue;
+    const rawEdges = Array.isArray(rec.trimEdges)
+      ? rec.trimEdges.filter((d): d is SlotAlignmentDirection => typeof d === 'string' && VALID_DIRECTIONS.has(d as SlotAlignmentDirection))
+      : [];
+    let verticalEdge: SlotAlignmentDirection | null = null;
+    let horizontalEdge: SlotAlignmentDirection | null = null;
+    const trimEdges: SlotAlignmentDirection[] = [];
+    for (const edge of rawEdges) {
+      if (edge === 'top' || edge === 'bottom') {
+        if (!verticalEdge) { verticalEdge = edge; trimEdges.push(edge); }
+      } else if (!horizontalEdge) {
+        horizontalEdge = edge;
+        trimEdges.push(edge);
+      }
+      if (trimEdges.length >= 2) break;
+    }
+    if (!trimEdges.length) continue;
+    const rawRatio = typeof rec.trimRatio === 'number' ? rec.trimRatio : Number(rec.trimRatio);
+    const clampedRatio = Number.isFinite(rawRatio) ? Math.min(SLOT_TRIM_MAX_RATIO, Math.max(SLOT_TRIM_MIN_RATIO, rawRatio)) : 0.42;
+    const trimRatio = Math.round(clampedRatio * 100) / 100;
+    const reason = sanitizeText(rec.reason, 48) || '新皮肤该部位较原模板更短更窄';
+    trimmedSeen.add(rn);
+    trims.push({ regionName: rn, trimEdges, trimRatio, reason });
+    if (trims.length >= 10) break;
+  }
+
   const omittedRegions = [...omittedSet].sort();
   const autoSummary = summarizeAlignmentPlan(omittedRegions.length, absorptions.length);
   const rawSummary = sanitizeText(obj.summary, 90);
@@ -425,6 +555,18 @@ export function sanitizeAndEnforceSlotAlignment(
       ? obj.source
       : options.defaultSource ?? 'local-fallback'
   );
+
+  const handRoles: Record<string, SlotHandRoleSummary> = {};
+  for (const desc of descriptors) {
+    if (!desc.handGripRole || omittedSet.has(desc.regionName)) continue;
+    const side = desc.anatomyRole === 'l_hand' ? 'left' : desc.anatomyRole === 'r_hand' ? 'right' : null;
+    handRoles[desc.regionName] = {
+      role: desc.handGripRole,
+      side,
+      screenSide: desc.screenSide ?? null,
+      ...(desc.handPartnerRegions?.length ? { partnerRegions: [...desc.handPartnerRegions] } : {}),
+    };
+  }
 
   return {
     schemaVersion: 1,
@@ -437,8 +579,10 @@ export function sanitizeAndEnforceSlotAlignment(
     summary: source === 'user-edited' || !rawSummary ? autoSummary.summary : rawSummary,
     omittedRegions,
     absorptions,
+    ...(trims.length ? { trims } : {}),
     ...(Object.keys(regionNotes).length ? { regionNotes } : {}),
     ...(Object.keys(userRegionOverrides).length ? { userRegionOverrides } : {}),
+    ...(Object.keys(handRoles).length ? { handRoles } : {}),
   };
 }
 
@@ -493,10 +637,12 @@ export function slotAlignmentSheetNote(
   sheetPlan: SheetPlan,
   alignment: SlotAlignmentPlan | null | undefined,
   allLabels?: Readonly<Record<string, string>> | ReadonlyMap<string, string>,
+  options?: { skipEditRegions?: ReadonlySet<string> },
 ): string {
   if (!alignment) return '';
   const slotByRegion = new Map(sheetPlan.slots.map((s) => [s.regionName, s]));
   if (!slotByRegion.size) return '';
+  const skip = options?.skipEditRegions;
 
   const labelOf = (regionName: string): string => {
     const slotLbl = slotByRegion.get(regionName)?.label;
@@ -515,6 +661,7 @@ export function slotAlignmentSheetNote(
   // 1. Case 2: Absorbed extra skin features (positive merge instruction on host sheet + negative exclusion on neighbor sheet).
   for (const rule of alignment.absorptions) {
     const hostOnSheet = slotByRegion.has(rule.hostRegion);
+    if (hostOnSheet && skip?.has(rule.hostRegion)) continue;
     const hostLbl = labelOf(rule.hostRegion);
     const hostCn = chineseSlotLabelOf(hostLbl);
     const exclOnSheet = (rule.excludeRegions ?? [])
@@ -536,17 +683,62 @@ export function slotAlignmentSheetNote(
     }
   }
 
+  // 1b. Case 4: Oversized retained template slots trimmed down to match smaller new-skin garments.
+  for (const rule of alignment.trims ?? []) {
+    if (!slotByRegion.has(rule.regionName) || skip?.has(rule.regionName)) continue;
+    const lbl = labelOf(rule.regionName);
+    const cn = chineseSlotLabelOf(lbl);
+    const dirCn = rule.trimEdges
+      .map((d) => (d === 'top' ? '上方' : d === 'bottom' ? '下方' : d === 'left' ? '左侧' : '右侧'))
+      .join('与');
+    lines.push(
+      `【轮廓缩减】${lbl}（${cn}）槽位已按新皮肤实际尺寸裁去多余的${dirCn}外扩/垂摆区（${rule.reason}），请仅按图1缩减后的紧凑轮廓绘制，严禁补回原模板的宽大垂摆。`,
+    );
+  }
+
   // 2. Per-region notes (short-sleeve bare-limb conversion, under-layer seam closure after omitting outer armor/hem).
   if (alignment.regionNotes) {
     const seenNotes = new Set<string>();
     for (const [regionName, note] of Object.entries(alignment.regionNotes)) {
-      if (!slotByRegion.has(regionName) || !note) continue;
+      if (!slotByRegion.has(regionName) || skip?.has(regionName) || !note) continue;
       const lbl = labelOf(regionName);
       const cn = chineseSlotLabelOf(lbl);
       const key = `${lbl}:${note}`;
       if (seenNotes.has(key)) continue;
       seenNotes.add(key);
       lines.push(`${lbl}（${cn}）槽位要求：${note}。`);
+    }
+  }
+
+  // 3. Deterministic anatomical L/R + pose screen-side + single/dual-layer grip preservation directives.
+  if (alignment.handRoles) {
+    const locLabel = (side: 'left' | 'right' | null, screenSide: ScreenSide | null): string => {
+      const anat = side === 'left' ? '人物左手' : side === 'right' ? '人物右手' : '手部';
+      const scr = screenSide === 'left'
+        ? '（对应同姿势图画面左侧）'
+        : screenSide === 'right'
+          ? '（对应同姿势图画面右侧）'
+          : screenSide === 'center'
+            ? '（对应同姿势图画面中部）'
+            : '';
+      return `${anat}${scr}`;
+    };
+    for (const slot of sheetPlan.slots) {
+      const info = alignment.handRoles[slot.regionName];
+      if (!info) continue;
+      const lbl = labelOf(slot.regionName);
+      const loc = locLabel(info.side, info.screenSide);
+      if (info.role === 'free_hand') {
+        lines.push(`${lbl}：${loc}，非握持自由手，按目标角色自身手型自由绘制。`);
+      } else if (info.role === 'single_grip') {
+        lines.push(`${lbl}：${loc}，握持武器手，严格保持图1浅色手指线稿的握柄姿态与中心握点，但手部粗细、指型与手套/护甲形态按目标角色重绘（勿画武器本体；若与同姿势空手图手势不同，握法以图1为准）。`);
+      } else if (info.role === 'dual_grip_back') {
+        const partnerLbls = (info.partnerRegions ?? []).map((r) => labelOf(r)).join('、');
+        lines.push(`${lbl}：${loc}，双层握持掌心后层（垫在武器握柄后方${partnerLbls ? `，与前层 ${partnerLbls} 夹持武器` : ''}），保持图1浅色引导的掌心/虎口朝向与握点，按目标角色手部形态与材质重绘，勿画武器本体或重复画前层扣指。`);
+      } else if (info.role === 'dual_grip_front') {
+        const partnerLbls = (info.partnerRegions ?? []).map((r) => labelOf(r)).join('、');
+        lines.push(`${lbl}：${loc}，双层握持前层手指（压在武器握柄正面${partnerLbls ? `，须与后层 ${partnerLbls} 指型材质一致` : ''}），仅绘制图1浅色引导中扣压握柄的卷曲手指与指节（勿画整只手掌或武器本体）。`);
+      }
     }
   }
 

@@ -207,17 +207,24 @@ export function planPaperDollSheets(
       supersededTemplateRegions.push(regionName);
       continue;
     }
-    if (role.anatomyRole === 'cape') {
+    if (role.anatomyRole === 'cape' || role.anatomyRole === 'wing') {
       supersededTemplateRegions.push(regionName);
       continue;
     }
-    if (role.anatomyRole === 'ribbon') {
+    if (role.anatomyRole === 'ribbon' || role.anatomyRole === 'tail') {
       supersededTemplateRegions.push(regionName);
       continue;
     }
     if (role.anatomyRole === 'skirt') {
       if (unifiedSkirt) addZoneRegion('skirt', regionName);
       else supersededTemplateRegions.push(regionName);
+      continue;
+    }
+    if (role.anatomyRole === 'leg_armor') {
+      if (/^(?:zuo|l[_-]|left)/iu.test(regionName)) addZoneRegion('l_thigh', regionName);
+      else if (/^(?:you|r[_-]|right)/iu.test(regionName)) addZoneRegion('r_thigh', regionName);
+      else if (unifiedSkirt) addZoneRegion('skirt', regionName);
+      else addZoneRegion('torso', regionName);
       continue;
     }
 
@@ -232,10 +239,15 @@ export function planPaperDollSheets(
         else if (/^(?:you|r[_-]|right)/iu.test(regionName)) addZoneRegion('r_upper_arm', regionName);
         else addZoneRegion('torso', regionName);
         break;
+      case 'collar':
+      case 'chest_armor':
+        addZoneRegion('torso', regionName);
+        break;
       case 'l_upper_arm':
         addZoneRegion('l_upper_arm', regionName);
         break;
       case 'l_forearm':
+      case 'l_sleeve':
         addZoneRegion('l_forearm', regionName);
         break;
       case 'l_hand':
@@ -245,7 +257,13 @@ export function planPaperDollSheets(
         addZoneRegion('r_upper_arm', regionName);
         break;
       case 'r_forearm':
+      case 'r_sleeve':
         addZoneRegion('r_forearm', regionName);
+        break;
+      case 'bracer':
+        if (/^(?:zuo|l[_-]|left)/iu.test(regionName)) addZoneRegion('l_forearm', regionName);
+        else if (/^(?:you|r[_-]|right)/iu.test(regionName)) addZoneRegion('r_forearm', regionName);
+        else addZoneRegion('torso', regionName);
         break;
       case 'r_hand':
         addZoneRegion('r_hand', regionName);

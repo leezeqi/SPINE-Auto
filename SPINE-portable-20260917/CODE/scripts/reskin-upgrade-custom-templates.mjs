@@ -50,10 +50,12 @@ for (const tpl of templates) {
 
   const wasAutoTopology = !tpl.custom?.rigProfile || tpl.custom.rigProfile.calibratedBy === 'auto-topology';
   const cleanForCalibration = wasAutoTopology
-    ? { ...tpl, custom: { ...tpl.custom, rigProfile: undefined, labels: undefined } }
+    ? { ...tpl, custom: { ...tpl.custom, rigProfile: undefined, labels: undefined, faces: undefined } }
     : tpl;
   const calibrated = calibrateTemplateDraft(cleanForCalibration, doc);
-  const preserveFaces = tpl.custom?.faces && tpl.custom.faces !== 'other' ? tpl.custom.faces : calibrated.faces;
+  const preserveFaces = wasAutoTopology
+    ? calibrated.faces
+    : (tpl.custom?.faces && tpl.custom.faces !== 'other' ? tpl.custom.faces : calibrated.faces);
   const mergedLabels = wasAutoTopology
     ? calibrated.labels
     : { ...calibrated.labels, ...(tpl.custom?.labels ?? {}) };

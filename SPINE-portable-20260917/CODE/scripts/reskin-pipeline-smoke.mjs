@@ -5,7 +5,7 @@ import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { fakeRepaintSheet } from '../src/modules/reskin/core/fakeRepaint.ts';
 import { cutRequest, finishReskin, prepareReskin, sheetSizes } from '../src/modules/reskin/core/pipeline.ts';
 import { recoverParts } from '../src/modules/reskin/core/recover.ts';
-import { FREE_MIN_SCALE } from '../src/modules/reskin/core/sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE } from '../src/modules/reskin/core/sheet.ts';
 import { buildSlotLabels } from '../src/modules/reskin/core/slotLabels.ts';
 import { firstGenerationSkippedWeapons, freePartsPreviewMap } from '../src/modules/reskin/requestPlan.ts';
 import { loadDistTemplate, makeImage, pixelAt, runTests } from './reskin-test-lib.mjs';
@@ -257,18 +257,27 @@ await runTests({
     const labels = buildSlotLabels(diaochan.template, classifyParts(diaochan.template));
     const freeParts = freePartsPreviewMap(diaochan.template);
     const skipRegions = firstGenerationSkippedWeapons(diaochan.template, 'free', true);
-    const oneSheet = prepareReskin({
+    const splitSheets = prepareReskin({
       template: diaochan.template, pagePma: diaochan.loadPagePma(), originals: diaochan.loadOriginals(),
       heads: true, partMode: 'free', freeParts, skipRegions, labels,
     });
-    assert.equal(oneSheet.sheets.length, 1, '6020貂蝉 fits on 1 free sheet without over-splitting');
+    const expectedCount = Math.ceil(freeParts.size / FREE_MAX_SLOTS_PER_SHEET);
+    assert.equal(splitSheets.sheets.length, expectedCount, `6020貂蝉 splits cleanly into ${expectedCount} spacious free sheets`);
+    assert.ok(splitSheets.sheets.every((s) => !s.detailLossWarning && s.scale >= FREE_MIN_SCALE && s.slots.length <= FREE_MAX_SLOTS_PER_SHEET), 'spacious sheets stay above FREE_MIN_SCALE and <= FREE_MAX_SLOTS_PER_SHEET');
+
+    // Explicit maxSlotsPerSheet override packs onto 1 sheet when resolution permits.
+    const oneSheet = prepareReskin({
+      template: diaochan.template, pagePma: diaochan.loadPagePma(), originals: diaochan.loadOriginals(),
+      heads: true, partMode: 'free', freeParts, skipRegions, labels, maxSlotsPerSheet: 60,
+    });
+    assert.equal(oneSheet.sheets.length, 1, '6020貂蝉 fits on 1 free sheet when maxSlotsPerSheet=60');
     assert.equal(oneSheet.sheets[0].detailLossWarning, false);
     assert.ok(oneSheet.sheets[0].scale >= FREE_MIN_SCALE, `scale ${oneSheet.sheets[0].scale} >= ${FREE_MIN_SCALE}`);
 
-    // Explicit minScale override splits into balanced sheets.
+    // Explicit minScale + maxSlotsPerSheet override splits into balanced sheets.
     const forcedTwo = prepareReskin({
       template: diaochan.template, pagePma: diaochan.loadPagePma(), originals: diaochan.loadOriginals(),
-      heads: true, partMode: 'free', freeParts, skipRegions, labels, minScale: 1.5,
+      heads: true, partMode: 'free', freeParts, skipRegions, labels, minScale: 1.5, maxSlotsPerSheet: 60,
     });
     assert.equal(forcedTwo.sheets.length, 2, 'high minScale splits into 2 sheets');
     assert.equal(forcedTwo.sheets[0].slots.length, forcedTwo.sheets[1].slots.length, 'forced 2-sheet split balances 24/24 slots');

@@ -10,6 +10,10 @@ import {
 } from '../src/modules/reskin/core/calibrationSheet.ts';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { detectClothChains } from '../src/modules/reskin/core/clothChains.ts';
+import { cutFreePart, FREE_GUIDE_DISTANCE, renderGripPoseGuidePart } from '../src/modules/reskin/core/freePart.ts';
+import { analyzeHandTopology } from '../src/modules/reskin/core/handTopology.ts';
+import { channelDistance, createImage, parseHexColor } from '../src/modules/reskin/core/image.ts';
+import { KEY_NEAR } from '../src/modules/reskin/core/keying.ts';
 import { calibrateTemplateDraft } from '../src/modules/reskin/core/partKinds.ts';
 import { buildTemplateRigProfile } from '../src/modules/reskin/core/rigProfiler.ts';
 import { buildSlotLabels, chineseSlotLabelOf, slotLabelOf } from '../src/modules/reskin/core/slotLabels.ts';
@@ -332,6 +336,13 @@ await runTests({
     }
     for (const { template, doc } of loadUploadedTemplates()) {
       const cal = calibrateTemplateDraft({ ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } }, doc);
+      if (cal.rigProfile.coreBones.lHand !== undefined && cal.rigProfile.coreBones.rHand !== undefined) {
+        assert.notEqual(
+          cal.rigProfile.coreBones.lHand,
+          cal.rigProfile.coreBones.rHand,
+          `${template.templateKey} lHand and rHand must never collide on one bone`,
+        );
+      }
       const upgraded = { ...template, custom: { ...template.custom, kinds: cal.kinds, labels: undefined, rigProfile: cal.rigProfile } };
       const parts = classifyParts(upgraded);
       const labels = buildSlotLabels(upgraded, parts);
@@ -340,6 +351,123 @@ await runTests({
       for (const lbl of charLabels) {
         const cn = chineseSlotLabelOf(lbl);
         assert.ok(!/[A-Z]{2,}/u.test(cn), `${template.templateKey} untranslated Chinese label: ${lbl} -> ${cn}`);
+      }
+    }
+
+    // Verify dead leftover attachments and swapped L/R hand labels are fixed across problem custom templates.
+    const customByKey = new Map(loadUploadedTemplates().map((u) => [u.template.templateKey, u]));
+    const checkHandRole = (tplKey, regionName, expectedAnatomyRole, expectedLabelPrefix) => {
+      const item = customByKey.get(tplKey);
+      if (!item) return;
+      const cal = calibrateTemplateDraft({ ...item.template, custom: { ...item.template.custom, rigProfile: undefined, labels: undefined } }, item.doc);
+      const upgraded = { ...item.template, custom: { ...item.template.custom, kinds: cal.kinds, labels: undefined, rigProfile: cal.rigProfile } };
+      const handTopo = analyzeHandTopology({ template: upgraded, doc: item.doc, rigProfile: cal.rigProfile });
+      const labels = buildSlotLabels(upgraded, classifyParts(upgraded), undefined, undefined, handTopo);
+      assert.equal(cal.rigProfile.partRoles[regionName]?.anatomyRole, expectedAnatomyRole, `${tplKey}:${regionName} anatomyRole`);
+      assert.ok((labels.get(regionName) ?? '').startsWith(expectedLabelPrefix), `${tplKey}:${regionName} label=${labels.get(regionName)} expected prefix ${expectedLabelPrefix}`);
+    };
+    checkHandRole('6009沙摩柯', 'youshou_z', 'r_hand', 'R HAND');
+    checkHandRole('6009沙摩柯', 'zuoshou_z', 'l_hand', 'L HAND');
+    checkHandRole('6009沙摩柯', 'sho', 'l_hand', 'L FINGERS');
+    checkHandRole('224李傕', 'youshou_z', 'r_hand', 'R HAND');
+    checkHandRole('224李傕', 'zuoshou_z', 'l_hand', 'L HAND');
+    checkHandRole('6006华雄', 'youshou_zz', 'r_hand', 'R HAND');
+    checkHandRole('6006华雄', 'zuoshou_z', 'l_hand', 'L HAND');
+    checkHandRole('6017典韦', 'youshouce1', 'r_hand', 'R FINGERS');
+    checkHandRole('6017典韦', 'youshouce2', 'r_hand', 'R HAND');
+    checkHandRole('6017典韦', 'zuoshou1', 'l_hand', 'L FINGERS');
+    checkHandRole('6017典韦', 'zuoshou2', 'l_hand', 'L HAND');
+    checkHandRole('225于禁', 'youshouzhang1', 'r_hand', 'R HAND');
+    checkHandRole('225于禁', 'zuoshouzhang1', 'l_hand', 'L HAND');
+    checkHandRole('227长戟兵', 'zuoshou_c', 'l_hand', 'L HAND');
+    checkHandRole('227长戟兵', 'zuozhi1_c', 'l_hand', 'L FINGERS');
+    checkHandRole('227长戟兵', 'shou1', 'r_hand', 'R HAND');
+    checkHandRole('227长戟兵', 'shou11', 'r_hand', 'R FINGERS');
+    checkHandRole('6007李典', 'sho1', 'r_hand', 'R HAND');
+    checkHandRole('6007李典', 'zhen_zuoshuo', 'l_hand', 'L HAND');
+    checkHandRole('223刺客兵', 'sho1', 'r_hand', 'R FINGERS');
+    checkHandRole('223刺客兵', 'sho2', 'r_hand', 'R HAND');
+    checkHandRole('223刺客兵', 'zhen_zuoshuo', 'l_hand', 'L HAND');
+  },
+
+  gripPoseGuideRendersSubKeyMonochromeLineworkAndKeysOutCleanly() {
+    const bgHex = '#22cc44';
+    const bg = parseHexColor(bgHex);
+    const src = createImage(40, 40);
+    // Broad barbarian hand with dark finger creases and bright knuckles
+    for (let y = 6; y < 34; y += 1) {
+      for (let x = 6; x < 34; x += 1) {
+        const isCrease = y === 15 || y === 22;
+        const rgb = isCrease ? [55, 38, 32] : [228, 186, 158];
+        src.rgba.set([...rgb, 255], (y * 40 + x) * 4);
+      }
+    }
+    const guide = renderGripPoseGuidePart(src, bgHex, false);
+    const tones = new Set();
+    let minShift = Infinity;
+    let maxShift = 0;
+    for (let i = 0; i < 40 * 40; i += 1) {
+      const dist = channelDistance(guide.rgba, i * 4, bg);
+      if (dist > 0) {
+        minShift = Math.min(minShift, dist);
+        maxShift = Math.max(maxShift, dist);
+        tones.add(`${guide.rgba[i * 4]},${guide.rgba[i * 4 + 1]},${guide.rgba[i * 4 + 2]}`);
+      }
+    }
+    assert.ok(minShift >= 18 && maxShift <= FREE_GUIDE_DISTANCE && maxShift < KEY_NEAR, `guide channelDistance in [18, 44]: [${minShift}, ${maxShift}]`);
+    assert.ok(tones.size >= 2, `grip guide preserves finger shading contrast (${tones.size} tones)`);
+
+    // Simulate slender target hand painted ONLY in center [12..28, 10..30] while outer pixels remain untouched guide -> keyOut strips outer guide cleanly!
+    const sheet = createImage(60, 60, [...bg, 255]);
+    for (let y = 0; y < 40; y += 1) {
+      for (let x = 0; x < 40; x += 1) {
+        sheet.rgba.set(guide.rgba.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4), ((10 + y) * 60 + (10 + x)) * 4);
+      }
+    }
+    for (let y = 10; y < 30; y += 1) {
+      for (let x = 12; x < 28; x += 1) {
+        sheet.rgba.set([240, 208, 192, 255], ((10 + y) * 60 + (10 + x)) * 4);
+      }
+    }
+    const cut = cutFreePart({ regionName: 'sho', x: 10, y: 10, width: 40, height: 40 }, sheet, bg, src);
+    assert.equal(cut.suspect, false, 'slender repainted grip hand is not flagged suspect');
+    assert.equal(cut.image.rgba[(7 * 40 + 7) * 4 + 3], 0, 'untouched guide pixel near old broad contour keys out to 0 alpha');
+    assert.equal(cut.image.rgba[(20 * 40 + 20) * 4 + 3], 255, 'newly painted slender hand core stays solid');
+  },
+
+  garmentTaxonomyWideSleevesAndUploadedLiRuLabels() {
+    const check = (templateId, expected) => {
+      const loaded = loadDistTemplate(templateId);
+      const doc = readSkel(loaded.readBytes(loaded.runtime.skeletonPath));
+      const profile = buildTemplateRigProfile({ template: loaded.template, doc });
+      const labels = buildSlotLabels({ ...loaded.template, custom: { ...loaded.template.custom, rigProfile: profile } }, classifyParts(loaded.template));
+      for (const [region, pattern] of expected) {
+        assert.match(labels.get(region) ?? '', pattern, `${templateId}:${region} label`);
+      }
+    };
+    check('500魔神张飞', [['z_datuijia1', /LEG ARMOR/u], ['z_sheng1', /RIBBON/u]]);
+    check('506魔神张角', [['00z_36', /L SLEEVE/u], ['00z_44', /R SLEEVE/u]]);
+
+    const liru = loadUploadedTemplates().find((u) => u.template.templateId === 'custom-3242dab39074');
+    if (liru) {
+      const profile = buildTemplateRigProfile({ template: liru.template, doc: liru.doc });
+      const parts = classifyParts(liru.template);
+      const labels = buildSlotLabels({ ...liru.template, custom: { ...liru.template.custom, rigProfile: profile } }, parts);
+      assert.equal(labels.get('yxiaobi'), 'R SLEEVE');
+      assert.equal(labels.get('zxiaobi'), 'L SLEEVE');
+      assert.equal(labels.get('shen'), 'TORSO');
+      assert.equal(labels.get('yi'), 'LAPEL');
+      assert.equal(labels.get('yi3'), 'INNER HEM');
+      const torsoCount = parts.filter((p) => p.lane === 'character' && labels.get(p.regionName) === 'TORSO').length;
+      assert.equal(torsoCount, 1, 'exactly one canonical TORSO label on 232李儒');
+    }
+
+    for (const { template, doc } of loadUploadedTemplates()) {
+      const isAuto = !template.custom?.rigProfile || template.custom.rigProfile.calibratedBy === 'auto-topology';
+      if (isAuto) {
+        assert.equal(template.custom?.rigProfile?.facing ?? 'right', 'right', `${template.templateKey} saved auto-profile facing must be right`);
+        const cal = calibrateTemplateDraft(template, doc);
+        assert.equal(cal.rigProfile.facing, 'right', `${template.templateKey} calibrated facing must default to right`);
       }
     }
   },

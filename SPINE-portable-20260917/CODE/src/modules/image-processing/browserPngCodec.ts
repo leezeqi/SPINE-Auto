@@ -108,6 +108,7 @@ export function encodeBrowserRgbaPng(input: {
   width: number;
   height: number;
   rgba: Uint8Array | Uint8ClampedArray;
+  level?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 }): Uint8Array {
   const expectedLength = checkedRgbaLength(input.width, input.height);
   if (!(input.rgba instanceof Uint8Array) && !(input.rgba instanceof Uint8ClampedArray)) {
@@ -132,7 +133,7 @@ export function encodeBrowserRgbaPng(input: {
   return concatBytes([
     PNG_SIGNATURE,
     makeChunk('IHDR', ihdr),
-    makeChunk('IDAT', zlibSync(raw, { level: 9 })),
+    makeChunk('IDAT', zlibSync(raw, { level: input.level ?? 2 })),
     makeChunk('IEND', new Uint8Array()),
   ]);
 }

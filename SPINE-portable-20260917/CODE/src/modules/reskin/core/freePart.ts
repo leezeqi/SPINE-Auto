@@ -126,6 +126,72 @@ export function renderPureSilhouettePart(
   return out;
 }
 
+/**
+ * Renders a weapon-gripping hand as a monochrome background-shifted finger-pose linework/shading guide
+ * whose L-infinity distance from `backgroundHex` stays strictly inside `[18, FREE_GUIDE_DISTANCE]` (`<= 44 < KEY_NEAR = 48`).
+ * Exposes exact finger curl, thumb opposition, and grip center while stripping old skin colors and letting
+ * any untouched padding/outer edges key out cleanly for slender target hands.
+ */
+export function renderGripPoseGuidePart(
+  source: RgbaImage,
+  backgroundHex: string,
+  transparentBackground = false,
+): RgbaImage {
+  const background = parseHexColor(backgroundHex);
+  const { width, height, rgba } = source;
+  const out = transparentBackground ? createImage(width, height) : createImage(width, height, [...background, 255]);
+  const total = width * height;
+  const solid = new Uint8Array(total);
+  const luma = new Float32Array(total);
+  const solidLumas: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    const idx = i * 4;
+    if (rgba[idx + 3] < 64) continue;
+    solid[i] = 1;
+    const lum = (0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2]) / 255;
+    luma[i] = lum;
+    solidLumas.push(lum);
+  }
+  if (!solidLumas.length) return out;
+  solidLumas.sort((a, b) => a - b);
+  const lo = solidLumas[Math.floor(solidLumas.length * 0.05)];
+  const hi = solidLumas[Math.min(solidLumas.length - 1, Math.floor(solidLumas.length * 0.95))];
+  const span = Math.max(0.15, hi - lo);
+  const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = y * width + x;
+      if (!solid[at]) continue;
+      const normLuma = clamp01((luma[at] - lo) / span);
+      let isRim = false;
+      let edgeMag = 0;
+      for (let oy = -1; oy <= 1; oy += 1) {
+        const ny = y + oy;
+        for (let ox = -1; ox <= 1; ox += 1) {
+          if (ox === 0 && oy === 0) continue;
+          const nx = x + ox;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height || !solid[ny * width + nx]) {
+            isRim = true;
+          } else {
+            const diff = Math.abs(luma[ny * width + nx] - luma[at]);
+            if (diff > edgeMag) edgeMag = diff;
+          }
+        }
+      }
+      const darkness = clamp01((1 - normLuma) * 0.65 + clamp01(edgeMag * 2.4) * 0.55 + (isRim ? 0.35 : 0));
+      const shift = Math.max(18, Math.min(FREE_GUIDE_DISTANCE, Math.round(18 + darkness * 26)));
+      const tone = guideToneOf(background, shift);
+      const to = at * 4;
+      out.rgba[to] = tone[0];
+      out.rgba[to + 1] = tone[1];
+      out.rgba[to + 2] = tone[2];
+      out.rgba[to + 3] = 255;
+    }
+  }
+  return out;
+}
+
 function maskBitAt(mask: Mask, x: number, y: number, width: number, height: number): boolean {
   const mx = mask.width === width ? x : Math.min(mask.width - 1, Math.max(0, Math.floor(((x + 0.5) * mask.width) / width)));
   const my = mask.height === height ? y : Math.min(mask.height - 1, Math.max(0, Math.floor(((y + 0.5) * mask.height) / height)));
@@ -224,6 +290,7 @@ export function cutFreePart(slot: SheetSlot, result: RgbaImage, background: [num
   despillOutline(keyed, background);
   bleedEdges(keyed, background);
   keepEnclosed(keyed, window, background, null, true);
+  despillOutline(keyed, background, 3);
   polishCutoutEdges(keyed, window, background);
   const image = resizeRgba(keyed, expected.width, expected.height);
   let both = 0, either = 0, drawnCount = 0, expectedCount = 0;
@@ -245,28 +312,50 @@ export function freeSheetSlotNote(plan: SheetPlan): string {
   const labels = [...new Set(plan.slots.map((slot) => slot.label).filter((label): label is string => Boolean(label)))];
   if (labels.length < 2) return '';
   const notes: string[] = [];
+  const hasTorso = labels.some((label) => /\bTORSO\b/u.test(label));
   const separateFromTorso = labels.filter((label) => (
-    label === 'L SHOULDER' || label === 'R SHOULDER' || label.startsWith('SHLDR') || label === 'BELT' || label === 'FRONT HEM' || /\bSKIRT\b/u.test(label)
+    label === 'L SHOULDER'
+    || label === 'R SHOULDER'
+    || label.startsWith('SHLDR')
+    || label === 'BELT'
+    || /\b(?:FRONT HEM|FR-HEM|SKIRT|SKRT|BK-SKRT|INNER HEM|IN-HEM|HIP GUARD|HIP-GD|CHEST ARMOR|CH-ARM|COLLAR|LAPEL|CAPE|WING)\b/u.test(label)
   ));
-  if (labels.includes('TORSO') && separateFromTorso.length) {
-    notes.push(`本张画布已单独列出 ${separateFromTorso.join('、')} 槽位：TORSO（躯干）槽位仅绘制胸腹主衣身，不要重复画出这些部件。`);
+  if (hasTorso && separateFromTorso.length) {
+    const hasSeparateCollarOrLapel = separateFromTorso.some((label) => /\b(?:COLLAR|LAPEL)\b/u.test(label));
+    const neckSolidSuffix = hasSeparateCollarOrLapel
+      ? '，但 TORSO 顶部颈部肤色与内领打底仍须画实闭合、严禁掏空露背景'
+      : '';
+    notes.push(`本张画布已单独列出 ${separateFromTorso.join('、')} 槽位：TORSO（躯干）槽位仅绘制胸腹主衣身，不要重复画出这些部件${neckSolidSuffix}。`);
   }
-  if (labels.includes('BELT') && labels.some((label) => label === 'FRONT HEM' || /\bSKIRT\b/u.test(label))) {
+  const hasBelt = labels.some((label) => /\bBELT\b/u.test(label));
+  const hasSkirtOrHem = labels.some((label) => /\b(?:FRONT HEM|FR-HEM|SKIRT|SKRT|BK-SKRT|INNER HEM|IN-HEM)\b/u.test(label));
+  if (hasBelt && hasSkirtOrHem) {
     notes.push('BELT（腰带）槽位仅绘制腰带/腰封本体，不要重复画出裙摆或前摆。');
   }
-  const hasShinOrLeg = labels.some((label) => /\b(?:SHIN|LEG)\b/u.test(label));
-  const hasFoot = labels.some((label) => /\b(?:FOOT|BOOT)\b/u.test(label));
+  const hasShinOrLeg = labels.some((label) => /\b(?:SHIN|LEG|F-LEG|H-LEG)\b/u.test(label));
+  const hasFoot = labels.some((label) => /\b(?:FOOT|BOOT|HOOF)\b/u.test(label));
   if (hasShinOrLeg && hasFoot) {
     notes.push('SHIN/LEG（小腿/腿）槽位仅绘制下肢或裤腿（不含鞋脚），FOOT/BOOT（脚/鞋）槽位仅绘制鞋靴或脚部。');
   }
-  const hasForearm = labels.some((label) => /\bFOREARM\b/u.test(label));
-  const hasHand = labels.some((label) => /\bHAND\b/u.test(label));
+  const hasForearm = labels.some((label) => /\b(?:FOREARM|F-ARM)\b/u.test(label));
+  const hasHand = labels.some((label) => /\b(?:HAND|FINGERS|FNGR)\b/u.test(label));
   if (hasForearm && hasHand) {
-    notes.push('FOREARM（小臂）槽位仅绘制手臂/衣袖（不含手掌），HAND（手）槽位仅绘制手部/腕口。');
+    notes.push('FOREARM（小臂）槽位仅绘制手臂/衣袖（不含手掌），HAND/FINGERS（手/指）槽位仅绘制手部/腕口。');
   }
   const hasSleeve = labels.some((label) => /\bSLEEVE\b/u.test(label));
   if (hasForearm && hasSleeve) {
     notes.push('FOREARM（小臂）槽位仅绘制手臂主体，SLEEVE（垂袖）槽位仅绘制下垂袖摆，不要重复画出袖口或饰品。');
+  } else if (hasSleeve) {
+    notes.push(
+      `SLEEVE（广袖/衣袖）槽位仅绘制宽大衣袖与袖口布料（严禁把垂袖画成裸露小臂，也严禁在袖口内多画出一只手或拳头）${hasHand ? '，HAND/FINGERS（手/指）槽位单独绘制手部。' : '。'}`,
+    );
+  }
+  const hasBracer = labels.some((label) => /\b(?:BRACER|BRCR)\b/u.test(label));
+  if (hasBracer && hasHand) {
+    notes.push('BRACER（护腕）槽位仅绘制腕甲/护腕本体，勿画手掌。');
+  }
+  if (labels.some((label) => /\b(?:LEG ARMOR|LG-ARM)\b/u.test(label))) {
+    notes.push('LEG ARMOR（腿甲）槽位仅绘制护腿甲片，勿重复画大腿主裤腿。');
   }
   const hasClothRibbon = labels.some((label) => /\b(?:SASH|RIBBON|CAPE)\b/u.test(label));
   if (hasClothRibbon) {
@@ -275,6 +364,9 @@ export function freeSheetSlotNote(plan: SheetPlan): string {
         ? '在 SASH/RIBBON/CAPE（飘带/绶带/披风）槽位中，请将零碎布片合并为 1–2 条带圆润腰部连接根部的连续飘带，严禁在 SHIN/LEG/FOREARM 槽位上重复画出飘带。'
         : '在 SASH/RIBBON/CAPE（飘带/绶带/披风）槽位中，请将零碎布片合并为 1–2 条带圆润腰部连接根部的连续飘带。',
     );
+  }
+  if (labels.some((label) => /\b(?:WING|TAIL)\b/u.test(label))) {
+    notes.push('WING/TAIL（羽翼/尾部）槽位请绘出完整连续的羽翼或尾部轮廓，严禁重复画在躯干或腿部槽位上。');
   }
   if (labels.some((label) => label.startsWith('BK ') || label.startsWith('ALT '))) {
     notes.push('带有 BK 或 ALT 前缀的槽位是同一部位的背面或动作切换帧——请按该槽位引导朝向绘制目标角色对应的背面或备用视角完整单件。');

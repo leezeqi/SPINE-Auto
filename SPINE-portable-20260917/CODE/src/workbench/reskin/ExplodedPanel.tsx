@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Download, ImagePlus, Layers, LoaderCircle, RotateCcw, Scissors, Upload, X } from 'lucide-react';
 import type { ReskinPromptPreviewItem, ReskinReferenceRole } from '../../modules/reskin/promptPreview';
 import type { ReskinExplodedView } from '../../modules/reskin/runner';
-import { activeModelDisplay, formatClock, GeneratingCanvas, GeneratingInlineStatus, GeneratingOverlay, VlmReviewingCanvas, VlmReviewingInlineStatus, VlmReviewingOverlay, type ActiveGeneration, type GenerationProgress, type VlmReviewLiveProgress } from './GeneratingFeedback';
-import { PromptPreviewBox } from './PromptPreviewBox';
+import { activeModelDisplay, formatClock, GeneratingCanvas, GeneratingInlineStatus, GeneratingOverlay, LiveElapsedClock, VlmReviewingCanvas, VlmReviewingInlineStatus, VlmReviewingOverlay, type ActiveGeneration, type GenerationProgress, type VlmReviewLiveProgress } from './GeneratingFeedback';
+import { blobObjectId, PromptPreviewBox } from './PromptPreviewBox';
 
 type Props = {
   exploded: ReskinExplodedView[];
@@ -12,7 +12,7 @@ type Props = {
   busy: boolean;
   fake: boolean;
   errorText: string;
-  generatingState?: { active: ActiveGeneration; progress: GenerationProgress | null; elapsedSec: number; onCancel?: () => void } | null;
+  generatingState?: { active: ActiveGeneration; progress: GenerationProgress | null; elapsedSec?: number; onCancel?: () => void } | null;
   previewPromptFor?: (note: string, hasReference: boolean) => ReskinPromptPreviewItem;
   sentPrompts?: readonly ReskinPromptPreviewItem[];
   onGenerate: (note: string, reference: Blob | null, customPrompt?: string | null) => Promise<boolean>;
@@ -81,7 +81,7 @@ export function ExplodedPanel({ exploded, hasDesign, hasWeapon, busy, fake, erro
   const active = exploded.find((entry) => entry.index === pickedIndex) ?? exploded.at(-1) ?? null;
   const activeUrls = active ? urls[active.index] : null;
   const previewUrl = activeUrls ? (showRaw || !activeUrls.transparent ? activeUrls.raw : activeUrls.transparent) : '';
-  const sourceText = `${hasDesign ? '本次的设定图（三视图）' : '上传的角色图（配合三视图效果更好）'}${hasWeapon ? '和武器图' : ''}`;
+  const sourceText = `${hasDesign ? '本次的三视图' : '上传的角色图（配合三视图效果更好）'}${hasWeapon ? '和武器图' : ''}`;
   const explodedReviewImages = useMemo(() => ({
     byRole: {
       ...reviewBaseBlobs,
@@ -137,7 +137,7 @@ export function ExplodedPanel({ exploded, hasDesign, hasWeapon, busy, fake, erro
           <Layers size={16} aria-hidden="true" />
           <strong>整张全新自由拆件图</strong>
           {isGenerating && generatingState
-            ? <small className="rs-exploded-live"><LoaderCircle size={12} className="rs-spin" aria-hidden="true" />正在生成中{generatingModelInfo ? ` · ${generatingModelInfo.text}` : ''} · {formatClock(generatingState.elapsedSec)}</small>
+            ? <small className="rs-exploded-live"><LoaderCircle size={12} className="rs-spin" aria-hidden="true" />正在生成中{generatingModelInfo ? ` · ${generatingModelInfo.text}` : ''} · {generatingState.elapsedSec !== undefined ? formatClock(generatingState.elapsedSec) : <LiveElapsedClock startedAt={generatingState.active.startedAt} />}</small>
             : <small>{active ? `已生成 ${exploded.length} 张` : '可选 · 独立散件（不绑定原骨骼）'}</small>}
         </span>
         <ChevronDown size={16} className="rs-exploded-chevron" aria-hidden="true" />
@@ -212,6 +212,7 @@ export function ExplodedPanel({ exploded, hasDesign, hasWeapon, busy, fake, erro
 
       {previewPromptFor && (
         <PromptPreviewBox
+          ownerKey={`exploded:${active?.index ?? 'new'}:${blobObjectId(reference)}`}
           scope="exploded"
           compact
           items={[previewPromptFor(note, Boolean(reference))]}

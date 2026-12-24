@@ -5,7 +5,7 @@ import type { PoseAuditReport } from '../../modules/reskin/core/poseConsistency.
 import type { ReskinPromptPreviewItem, ReskinReferenceRole } from '../../modules/reskin/promptPreview';
 import type { ReskinPartView } from '../../modules/reskin/runner';
 import { GeneratingInlineStatus, VlmReviewingInlineStatus, type ActiveGeneration, type GenerationProgress, type VlmReviewLiveProgress } from './GeneratingFeedback';
-import { PromptPreviewBox } from './PromptPreviewBox';
+import { blobObjectId, PromptPreviewBox } from './PromptPreviewBox';
 
 type Props = {
   parts: ReskinPartView[];
@@ -45,17 +45,17 @@ type Props = {
   onWeapon: (change: { size?: number; turn?: number }) => boolean;
   /** Where the two sliders stand now, also before it is saved. */
   onWeaponMove: (change: { size?: number; turn?: number }) => void;
-  /** 头部大小 (%), 头部高低 (% of the template head's height, upwards) and 头部旋转 (degrees clockwise) while a head with its own outline is in use; null hides the sliders. */
-  head: { size: number; rise: number; turn: number } | null;
-  onHead: (change: { size?: number; rise?: number; turn?: number }) => boolean;
+  /** 头部大小 (%), 头部高低 (% of the template head's height, upwards), 头部左右 (% of the template head's width, rightwards) and 头部旋转 (degrees clockwise) while a head with its own outline is in use; null hides the sliders. */
+  head: { size: number; rise: number; shift: number; turn: number } | null;
+  onHead: (change: { size?: number; rise?: number; shift?: number; turn?: number }) => boolean;
   /** Live draft positions of the head sliders while dragging, before saving. */
-  onHeadMove?: (change: { size?: number; rise?: number; turn?: number }) => void;
+  onHeadMove?: (change: { size?: number; rise?: number; shift?: number; turn?: number }) => void;
   /** The moving preview is on this step's screen, so what the sliders do can be seen at once. */
   previewing: boolean;
   /** Regions actively being repainted right now, so their part tiles animate while generating. */
   repaintingRegions?: string[];
   /** Live repaint progress state while a repaint request is in flight. */
-  repaintProgress?: { active: ActiveGeneration; progress: GenerationProgress | null; elapsedSec: number } | null;
+  repaintProgress?: { active: ActiveGeneration; progress: GenerationProgress | null; elapsedSec?: number } | null;
   /** Local idle-vs-pose consistency audit report (flags parts deviating from the approved pose image). */
   poseAudit?: PoseAuditReport | null;
   /** Non-core template regions automatically detected as absent in the approved pose image and hidden locally. */
@@ -141,7 +141,7 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
   function clearReference() { setReference(null); if (referenceInput.current) referenceInput.current.value = ''; }
   const uploadInput = useRef<HTMLInputElement>(null);
   const chosen = parts.filter((part) => selected.has(part.regionName)).map((part) => part.regionName);
-  const overrideScopeKey = `${partMode}:${chosen.join('\0')}`;
+  const overrideScopeKey = `${partMode}:${blobObjectId(reference)}:${chosen.join('\0')}`;
   const [syncedOverrideScope, setSyncedOverrideScope] = useState(overrideScopeKey);
   if (syncedOverrideScope !== overrideScopeKey) {
     setSyncedOverrideScope(overrideScopeKey);
@@ -274,6 +274,8 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
           text={(value) => `头部大小：${value}%`} hint={`头已经自动对齐模板的大小和脖子，这里再微调，不发请求${later}`} />
         <SavedSlider name="头部高低" value={head.rise} min={-30} max={30} step={1} disabled={busy} onSave={(rise) => onHead({ rise })} onMove={onHeadMove && ((rise) => onHeadMove({ rise }))}
           text={(value) => `头部高低：${value > 0 ? `往上 ${value}%` : value < 0 ? `往下 ${-value}%` : '不动'}`} hint="头和脖子没接上，就往下移一点；单独成块的发髻、发冠、耳坠不跟着动" />
+        <SavedSlider name="头部左右" value={head.shift} min={-30} max={30} step={1} disabled={busy} onSave={(shift) => onHead({ shift })} onMove={onHeadMove && ((shift) => onHeadMove({ shift }))}
+          text={(value) => `头部左右：${value > 0 ? `往右 ${value}%` : value < 0 ? `往左 ${-value}%` : '不动'}`} hint={`头和脖子左右没对齐时微调，单独成块的发髻、发冠、耳坠不跟着动${later}`} />
         <SavedSlider name="头部旋转" value={head.turn} min={-45} max={45} step={1} disabled={busy} onSave={(turn) => onHead({ turn })} onMove={onHeadMove && ((turn) => onHeadMove({ turn }))}
           text={(value) => `头部旋转：${value > 0 ? `顺时针 ${value}°` : value < 0 ? `逆时针 ${-value}°` : '不转'}`} hint={`绕着下巴和脖子连接处转，所有动作一起变，不发请求${later}`} />
       </>}
@@ -403,12 +405,12 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
         <span>重画方式</span>
         <div className="rs-segment" role="group" aria-label="重画方式" data-reskin-repaint-mode>
           <button type="button" aria-pressed={partMode === 'template'} disabled={busy} onClick={() => setPartMode('template')}>沿用模板轮廓</button>
-          <button type="button" aria-pressed={partMode === 'free'} disabled={busy} onClick={() => setPartMode('free')}>按三视图全新生成</button>
+          <button type="button" aria-pressed={partMode === 'free'} disabled={busy} onClick={() => setPartMode('free')}>按皮肤全新生成</button>
         </div>
       </div>
       <textarea value={note} disabled={busy} maxLength={300} rows={2} aria-label="修改要求" data-reskin-prompt-input="repaint" placeholder="修改要求（可以不填），比如：拂尘的毛改成金色，手柄改成黑檀木" onChange={(event) => setNote(event.target.value)} />
       <small>{partMode === 'free'
-        ? `高度还原模式${chosen.length ? `（已选中 ${freeSelectedCount} 个可自由重画的部件）` : ''}：衣服、手脚、头发、配饰都会去掉原图细节并留白重画（自动稳住手腕、脚踝接口不脱节）${reshaping ? '；武器按参考图换形' : weaponSelected ? '；武器未传参考图时按模板轮廓改色（上传参考图可换形）' : ''}。${hasDesign ? '' : '当前没有设定图，将用角色图/同姿势图生成，配合设定图效果更好。'}`
+        ? `高度还原模式${chosen.length ? `（已选中 ${freeSelectedCount} 个可自由重画的部件）` : ''}：衣服、手脚、头发、配饰都会去掉原图细节并留白重画（自动稳住手腕、脚踝接口不脱节）${reshaping ? '；武器按参考图换形' : weaponSelected ? '；武器未传参考图时按模板轮廓改色（上传参考图可换形）' : ''}。${hasDesign ? '' : '当前没有三视图，将用角色图/同姿势图生成，配合三视图效果更好。'}`
         : reshaping
           ? '武器会按参考图重画，形状可以和模板不一样；其他部件只能改颜色、材质、花纹和细节，头还可以改发型。'
           : weaponSelected
@@ -434,6 +436,7 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
 
     {previewPromptsFor && (
       <PromptPreviewBox
+        ownerKey={`repaint:${overrideScopeKey}`}
         scope="repaint"
         compact
         items={upcomingPrompts}

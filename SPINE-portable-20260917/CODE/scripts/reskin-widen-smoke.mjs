@@ -12,7 +12,7 @@ import { extractMeshBoneChain } from '../src/modules/reskin/core/clothChains.ts'
 import { partUses, widenInPlace } from '../src/modules/reskin/core/widenSkeleton.ts';
 import { canWiden, isHead, isOrnament, templateFacing } from '../src/modules/reskin/core/bodyParts.ts';
 import { headPlacement, layInto } from '../src/modules/reskin/core/headPicture.ts';
-import { adjustHead, fitHead, fitInBox, headGauge, headTurnInImage, isHeadMirrored, placeHead, placeHeadInBox } from '../src/modules/reskin/core/headFit.ts';
+import { adjustHead, fitHead, fitInBox, headGauge, headShiftInImage, headTurnInImage, isHeadMirrored, placeHead, placeHeadInBox } from '../src/modules/reskin/core/headFit.ts';
 import { largestCircle } from '../src/modules/reskin/core/distance.ts';
 import { resizeRgba } from '../src/modules/reskin/core/resample.ts';
 import { poseMaps, shownRegions, slotsOnHead } from '../src/modules/reskin/core/poseGeometry.ts';
@@ -945,6 +945,83 @@ await runTests({
     assert.ok(canvas.width >= meshTurned.placement.width && canvas.height >= meshTurned.placement.height);
   },
 
+  headShiftsHorizontallyIn1xAnd2xWithRotationAndMirror() {
+    const { doc, images } = posedTemplate('205张让'), original = images.get('tou'), gauge = headGauge('205张让', doc, 'tou', original), placement = headPlacement(original);
+    const [cx, cy] = gauge.chin;
+    const plume = makeImage(placement.width, placement.height, (x, y) => {
+      const px = x + placement.offsetX + 0.5, py = y + placement.offsetY + 0.5;
+      if (Math.hypot(px - cx, py - cy) <= 4) return [240, 40, 40, 255];
+      if (Math.abs(px - cx) <= 3 && py >= cy - 60 && py < cy - 10) return [40, 120, 240, 255];
+      return [0, 0, 0, 0];
+    });
+    const centroid = (placed, sc, pick) => {
+      let sx = 0, sy = 0, n = 0;
+      for (let y = 0; y < placed.image.height; y += 1) for (let x = 0; x < placed.image.width; x += 1) {
+        const idx = (y * placed.image.width + x) * 4;
+        if (placed.image.rgba[idx + 3] > 128 && pick(placed.image.rgba[idx], placed.image.rgba[idx + 2])) {
+          sx += placed.placement.offsetX + (x + 0.5) / sc;
+          sy += placed.placement.offsetY + (y + 0.5) / sc;
+          n += 1;
+        }
+      }
+      assert.ok(n > 0, 'pixels found');
+      return [sx / n, sy / n];
+    };
+    assert.equal(adjustHead(null, gauge.chin, original, 100, 0, 0, 0), null, 'zero adjustments keep null fit');
+
+    const fitShift = adjustHead(null, gauge.chin, original, 100, 0, 0, 10);
+    assert.ok(fitShift && fitShift.scale === 1 && Math.abs(fitShift.dx - 0.1 * original.width) < 1e-9 && fitShift.dy === 0);
+    const shift1x = placeHead(plume, placement, fitShift, 1);
+    const shift2x = placeHead(plume, placement, fitShift, 2);
+    assert.deepEqual(shift2x.placement, shift1x.placement, '1x and 2x share placement on horizontal shift');
+    const shiftChin1x = centroid(shift1x, 1, (r, b) => r > 180 && b < 100);
+    const shiftChin2x = centroid(shift2x, 2, (r, b) => r > 180 && b < 100);
+    assert.ok(Math.hypot(shiftChin1x[0] - (cx + 0.1 * original.width), shiftChin1x[1] - cy) < 1.2, `shiftChin1x ${shiftChin1x}`);
+    assert.ok(Math.hypot(shiftChin2x[0] - (cx + 0.1 * original.width), shiftChin2x[1] - cy) < 1.0, `shiftChin2x ${shiftChin2x}`);
+
+    const fitCombo = adjustHead(null, gauge.chin, original, 115, 5, 30, -12);
+    const expectedPivot = [cx - 0.12 * original.width, cy - 0.05 * original.height];
+    assert.ok(fitCombo && fitCombo.turn === 30 && Math.abs(fitCombo.pivot[0] - expectedPivot[0]) < 1e-9 && Math.abs(fitCombo.pivot[1] - expectedPivot[1]) < 1e-9);
+    const combo1x = placeHead(plume, placement, fitCombo, 1);
+    const combo2x = placeHead(plume, placement, fitCombo, 2);
+    assert.deepEqual(combo2x.placement, combo1x.placement, '1x and 2x share placement on combined fit');
+    const chin1x = centroid(combo1x, 1, (r, b) => r > 180 && b < 100);
+    const tip1x = centroid(combo1x, 1, (r, b) => b > 180 && r < 100);
+    const chin2x = centroid(combo2x, 2, (r, b) => r > 180 && b < 100);
+    const tip2x = centroid(combo2x, 2, (r, b) => b > 180 && r < 100);
+    assert.ok(Math.hypot(chin1x[0] - expectedPivot[0], chin1x[1] - expectedPivot[1]) < 1.5, `combo chin1x ${chin1x} vs ${expectedPivot}`);
+    assert.ok(Math.hypot(chin2x[0] - expectedPivot[0], chin2x[1] - expectedPivot[1]) < 1.0, `combo chin2x ${chin2x} vs ${expectedPivot}`);
+    const angleDeg = Math.atan2(tip1x[0] - chin1x[0], -(tip1x[1] - chin1x[1])) * 180 / Math.PI;
+    assert.ok(Math.abs(angleDeg - 30) < 2.0, `clockwise 30° expected, got ${angleDeg.toFixed(2)}°`);
+    assert.ok(Math.hypot(tip2x[0] - tip1x[0], tip2x[1] - tip1x[1]) < 0.8, '2x matches 1x geometry');
+    const boxedCombo = placeHeadInBox(plume, placement, fitCombo);
+    const cropped = readRect(
+      layInto(combo1x.image, { width: 600, height: 600, offsetX: -200 - combo1x.placement.offsetX, offsetY: -200 - combo1x.placement.offsetY }),
+      200 + placement.offsetX,
+      200 + placement.offsetY,
+      placement.width,
+      placement.height,
+    );
+    let diff = 0;
+    for (let at = 3; at < boxedCombo.rgba.length; at += 4) if (Math.abs(cropped.rgba[at] - boxedCombo.rgba[at]) > 40) diff += 1;
+    assert.ok(diff < 0.005 * placement.width * placement.height, `placeHeadInBox combo diff ${diff}`);
+
+    // Mirroring keeps screen-right consistent across mirrored attachments (6020貂蝉 tou_b).
+    assert.equal(headShiftInImage(doc, 'tou', original, 15), 15);
+    const dc = posedTemplate('6020貂蝉');
+    assert.equal(headShiftInImage(dc.doc, 'daiji', dc.images.get('daiji'), 15), 15);
+    assert.equal(headShiftInImage(dc.doc, 'tou_b', dc.images.get('tou_b'), 15), -15);
+    assert.equal(headShiftInImage(dc.doc, 'tou_b', dc.images.get('tou_b'), 0), 0);
+
+    // Mesh head (217双刀兵) handles extreme combined shift + rise + scale + turn without clipping.
+    const meshTpl = posedTemplate('217双刀兵'), meshOrig = meshTpl.images.get('head'), meshGauge = headGauge('217双刀兵', meshTpl.doc, 'head', meshOrig), meshBox = headPlacement(meshOrig);
+    for (const [sz, r, t, sh] of [[160, 30, 45, 30], [160, -30, -45, -30]]) {
+      const placedMesh = placeHead(layInto(meshOrig, meshBox), meshBox, adjustHead(null, meshGauge.chin, meshOrig, sz, r, t, sh));
+      const canvasCopy = widenInPlace(structuredClone(meshTpl.doc), 'head', meshOrig, placedMesh);
+      assert.ok(canvasCopy.width >= placedMesh.placement.width && canvasCopy.height >= placedMesh.placement.height);
+    }
+  },
+
   warmWhiteBeardsAreNoFaces() {
     // The templates' own white-haired heads with a warm tint, right-sized and in place: they stay there.
     for (const id of ['6018董卓', '501魔神诸葛亮', '216火攻兵1', '主角2', '6019甄姬']) {
@@ -1216,5 +1293,40 @@ await runTests({
     // An 'other' custom template never auto-flips even in auto mode.
     const otherRes = straightenHead({ template: customTemplate('other'), doc, frame, pose: plain, originals: images }, { turn: false, mode: 'auto' });
     assert.equal(otherRes, null);
+  },
+
+  paleSmallFaceInBigFluffyHairIsEnlargedOntoChin() {
+    const posed = posedTemplate('205张让'), { doc, images } = posed, original = images.get('tou');
+    const customRight = {
+      ...posed.template,
+      templateId: 'custom-pale-hair-test',
+      custom: {
+        name: '测试',
+        code: '',
+        createdAt: '',
+        updatedAt: '',
+        kinds: { tou: 'head' },
+        idleAnimation: 'idle',
+        faces: 'right',
+        selfCheck: { ok: true, maxAlphaDelta: 0, maxRgbDelta: 0, failedRegions: [] },
+        weapon: { ok: false, reason: 'no-weapon' },
+      },
+    };
+    const gauge = headGauge(customRight, doc, 'tou', original);
+    assert.ok(gauge && gauge.faceSize && gauge.faceSize > 0, 'custom template headGauge measures faceSize');
+    const placement = headPlacement(original);
+    const bigHairR = 1.15 * gauge.radius;
+    const smallPaleR = (0.68 * gauge.faceSize) / Math.sqrt(Math.PI);
+    const [cx, cy] = gauge.chin;
+    const paleSkin = [242, 224, 222];
+    const darkHair = [60, 42, 34];
+    const bigHairSmallFace = makeImage(placement.width, placement.height, (x, y) => {
+      const px = x + placement.offsetX, py = y + placement.offsetY;
+      if (Math.hypot(px - cx, py - (cy - 0.9 * smallPaleR)) <= smallPaleR) return [...paleSkin, 255];
+      if (Math.hypot(px - (cx - 0.1 * gauge.skull), py - (cy - 1.85 * gauge.skull)) <= bigHairR) return [...darkHair, 255];
+      return [0, 0, 0, 0];
+    });
+    const fit = fitHead(bigHairSmallFace, placement, gauge);
+    assert.ok(fit && fit.scale > 1.2, `expected big-hair small-pale-face enlargement > 1.2 (got ${fit?.scale})`);
   },
 });

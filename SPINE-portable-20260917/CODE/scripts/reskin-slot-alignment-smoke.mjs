@@ -4,12 +4,26 @@
 // VLM `slot-topology-alignment` Host Protocol, and Zero-Drift Prompt Previews.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { freePlacement } from '../src/modules/reskin/core/freePart.ts';
+import { analyzeHandTopology } from '../src/modules/reskin/core/handTopology.ts';
+import { createImage } from '../src/modules/reskin/core/image.ts';
+import { buildRigPoseFrame } from '../src/modules/reskin/core/mannequinGuide.ts';
 import { prepareReskin } from '../src/modules/reskin/core/pipeline.ts';
+import {
+  decomposePoseToTemplateParts,
+  patchSingleSlotOnSheets,
+  renderPureSilhouetteSheet,
+  renderTransparentPartsSheet,
+} from '../src/modules/reskin/core/poseDecompose.ts';
+import { fakePoseImage } from '../src/modules/reskin/core/poseImage.ts';
 import { buildTemplateRigProfile } from '../src/modules/reskin/core/rigProfiler.ts';
+import { weaponSlots } from '../src/modules/reskin/core/weaponSkeleton.ts';
 import {
   applySlotAlignmentPlacements,
+  canTrimAlignmentSlot,
   describeTemplateAlignmentSlots,
   sanitizeAndEnforceSlotAlignment,
   slotAlignmentSheetNote,
@@ -21,7 +35,7 @@ import {
 } from '../src/modules/reskin/promptPreview.ts';
 import { readSkel } from '../src/modules/reskin/skel/codec.ts';
 import { createVlmAnalysisHost } from './host-modules/vlmAnalysisHost.mjs';
-import { loadDistTemplate, runTests } from './reskin-test-lib.mjs';
+import { codeRoot, loadDistTemplate, runTests } from './reskin-test-lib.mjs';
 
 await runTests({
   case1ExactOneToOneMatchProducesCleanBaseline() {
@@ -91,11 +105,11 @@ await runTests({
       ),
       labels,
     });
-    const note = slotAlignmentSheetNote(prepared.sheets[0], plan, labels);
+    const note = prepared.sheets.map((sheet) => slotAlignmentSheetNote(sheet, plan, labels)).join('\n');
     assert.match(note, /左肩兽首肩甲/u);
     assert.match(note, /L UP-ARM（左大臂）/u);
     assert.match(note, /向上\/左扩展区延伸/u);
-    assert.match(note, /严禁在 TORSO（躯干）槽位重复画出/u);
+    assert.match(note, /TORSO（躯干）槽位严禁重复(?:画出|绘制)/u);
 
     const fakeRecord = {
       runId: 'run-align-test',
@@ -137,8 +151,9 @@ await runTests({
     };
     const previews = buildSheetsStepPromptPreviews({ record: fakeRecord, template: loaded.template });
     assert.equal(previews.length, prepared.sheets.length);
-    assert.match(previews[0].finalPrompt, /左肩兽首肩甲/u);
-    assert.ok(previews[0].finalPrompt.length < 4000, 'sheet prompt stays well within model limit');
+    const allPrompts = previews.map((p) => p.finalPrompt).join('\n');
+    assert.match(allPrompts, /左肩兽首肩甲/u);
+    assert.ok(previews.every((p) => p.finalPrompt.length < 4000), 'sheet prompt stays well within model limit');
 
     const repaintPreviews = buildRepaintPromptPreviews({
       record: fakeRecord,
@@ -338,5 +353,314 @@ await runTests({
     assert.deepEqual(enforced.omittedRegions, ['jianjia2', 'jianjia3']);
     assert.equal(enforced.absorptions[0].hostRegion, 'xiashen');
     assert.equal(enforced.absorptions[0].feature, '高领披肩');
+  },
+
+  defaultWeaponNeverAutoOmittedWithoutReferenceAndHandRolesCompileCleanly() {
+    const shuangdao = loadDistTemplate('217双刀兵');
+    const sdDoc = readSkel(shuangdao.readBytes(shuangdao.runtime.skeletonPath));
+    const sdSlots = describeTemplateAlignmentSlots({
+      template: shuangdao.template,
+      doc: sdDoc,
+      hasWeaponReference: false,
+    });
+    const wpnDesc = sdSlots.find((s) => s.lane === 'weapon');
+    assert.ok(wpnDesc, '217双刀兵 weapon slot descriptor exists');
+    assert.equal(wpnDesc.canOmit, false, 'weapon slot can NEVER be auto-omitted when no weapon reference is given');
+
+    // Even if VLM tries to omit the weapon slot (`wuqi`), sanitizeAndEnforceSlotAlignment rejects omitting it!
+    const guarded = sanitizeAndEnforceSlotAlignment(
+      { source: 'vlm', omittedRegions: [wpnDesc.regionName, 'zuoshou', 'youshou'] },
+      sdSlots,
+      { poseIndex: 1 },
+    );
+    assert.equal(guarded.omittedRegions.includes(wpnDesc.regionName), false, 'weapon blocked from omittedRegions');
+    assert.equal(guarded.omittedRegions.includes('zuoshou'), false, 'left grip hand blocked from omittedRegions');
+    assert.equal(guarded.omittedRegions.includes('youshou'), false, 'right grip hand blocked from omittedRegions');
+    assert.equal(guarded.handRoles?.zuoshou?.role, 'single_grip');
+    assert.equal(guarded.handRoles?.youshou?.role, 'single_grip');
+
+    // Dual-layer grip prompt note on `6020貂蝉` (`zuoshou` palm behind fan, `zuozhi` front fingers over fan)
+    const diaochan = loadDistTemplate('6020貂蝉');
+    const dcDoc = readSkel(diaochan.readBytes(diaochan.runtime.skeletonPath));
+    const dcTopo = analyzeHandTopology({ template: diaochan.template, doc: dcDoc });
+    const dcLabels = buildSlotLabels(diaochan.template, classifyParts(diaochan.template), undefined, undefined, dcTopo);
+    const dcSlots = describeTemplateAlignmentSlots({ template: diaochan.template, doc: dcDoc, labels: dcLabels });
+    const dcPlan = sanitizeAndEnforceSlotAlignment(null, dcSlots, { poseIndex: 0 });
+    assert.equal(dcPlan.handRoles?.zuoshou?.role, 'dual_grip_back');
+    assert.equal(dcPlan.handRoles?.zuozhi?.role, 'dual_grip_front');
+    assert.equal(dcPlan.handRoles?.youshou?.role, 'free_hand');
+    const dcNote = slotAlignmentSheetNote(
+      {
+        sheetIndex: 0,
+        width: 1024,
+        height: 1536,
+        scale: 1,
+        backgroundColor: '#22cc44',
+        detailLossWarning: false,
+        slots: ['zuoshou', 'zuozhi', 'youshou'].map((rn, idx) => ({
+          regionName: rn,
+          x: idx * 100,
+          y: 40,
+          width: 80,
+          height: 80,
+          label: dcLabels.get(rn),
+        })),
+      },
+      dcPlan,
+      dcLabels,
+    );
+    assert.match(dcNote, /双层握持掌心后层/u);
+    assert.match(dcNote, /双层握持前层手指/u);
+    assert.match(dcNote, /非握持自由手/u);
+    assert.match(dcNote, /人物左手/u);
+    assert.match(dcNote, /人物右手/u);
+  },
+
+  shamokeCustomTemplateResolvesDeadAttachmentAndDualGripIfPresent() {
+    const shamokeDir = path.resolve(codeRoot, '..', 'assets', 'templates', 'custom-4ad1a11c2fae');
+    const currentFile = path.join(shamokeDir, 'current.json');
+    if (!fs.existsSync(currentFile)) return;
+    const tpl = JSON.parse(fs.readFileSync(currentFile, 'utf8'));
+    const skelPath = path.join(shamokeDir, 'files', ...tpl.runtimeSets[0].skeletonPath.split('/'));
+    const doc = readSkel(new Uint8Array(fs.readFileSync(skelPath)));
+    const rigProfile = buildTemplateRigProfile({ template: tpl, doc });
+    const upgraded = {
+      ...tpl,
+      custom: {
+        ...tpl.custom,
+        kinds: Object.fromEntries(Object.entries(rigProfile.partRoles).map(([k, v]) => [k, v.kind])),
+        labels: undefined,
+        rigProfile,
+      },
+    };
+    const handTopo = analyzeHandTopology({ template: upgraded, doc, rigProfile });
+    const labels = buildSlotLabels(upgraded, classifyParts(upgraded), undefined, undefined, handTopo);
+    const descriptors = describeTemplateAlignmentSlots({
+      template: upgraded,
+      doc,
+      rigProfile,
+      labels,
+      hasWeaponReference: false,
+    });
+    const byRn = new Map(descriptors.map((d) => [d.regionName, d]));
+    assert.equal(byRn.get('youshou_z')?.label, 'R HAND');
+    assert.equal(byRn.get('youshou_z')?.handGripRole, 'free_hand');
+    assert.equal(byRn.get('youshou_z')?.screenSide, 'left');
+    assert.equal(byRn.get('zuoshou_z')?.label, 'L HAND');
+    assert.equal(byRn.get('zuoshou_z')?.handGripRole, 'dual_grip_back');
+    assert.equal(byRn.get('zuoshou_z')?.screenSide, 'right');
+    assert.equal(byRn.get('sho')?.label, 'L FINGERS');
+    assert.equal(byRn.get('sho')?.handGripRole, 'dual_grip_front');
+    assert.equal(byRn.get('sho')?.screenSide, 'right');
+    assert.equal(byRn.get('wuqi')?.canOmit, false);
+  },
+
+  case4OversizedTemplatePartTrimsSanitizeProtectJointsAndShrinkDecomposedSilhouette() {
+    const shuangdao = loadDistTemplate('217双刀兵');
+    const sdDoc = readSkel(shuangdao.readBytes(shuangdao.runtime.skeletonPath));
+    const sdParts = classifyParts(shuangdao.template);
+    const sdLabels = buildSlotLabels(shuangdao.template, sdParts);
+    const sdSlots = describeTemplateAlignmentSlots({ template: shuangdao.template, doc: sdDoc, labels: sdLabels });
+
+    // 1. `sanitizeAndEnforceSlotAlignment` validates `trims`, clamps ratios, drops opposite edges,
+    //    and blocks forbidden/omitted slots (HEAD / HAND / FOOT / WEAPON).
+    const plan = sanitizeAndEnforceSlotAlignment(
+      {
+        source: 'vlm',
+        omittedRegions: ['jianjia2'],
+        absorptions: [{ feature: '护臂菱晶', hostRegion: 'zuoxiaobi', expandTier: 'compact', directions: ['right'] }],
+        trims: [
+          { regionName: 'zuoxiaobi', trimEdges: ['bottom', 'top', 'right'], trimRatio: 0.92, reason: '模板大广袖远长于新皮肤短袖与护臂' },
+          { regionName: 'head', trimEdges: ['bottom'], trimRatio: 0.5, reason: '非法裁头' },
+          { regionName: 'youshou', trimEdges: ['bottom'], trimRatio: 0.4, reason: '非法裁手' },
+          { regionName: 'jiao1', trimEdges: ['bottom'], trimRatio: 0.4, reason: '非法裁脚' },
+          { regionName: 'jianjia2', trimEdges: ['bottom'], trimRatio: 0.5, reason: '已省略槽位' },
+        ],
+        regionNotes: {
+          zuoxiaobi: '改短广袖',
+          xiashen: '胸甲绘制完整',
+        },
+      },
+      sdSlots,
+      { poseIndex: 1 },
+    );
+
+    assert.equal(plan.trims?.length, 1);
+    assert.deepEqual(plan.trims?.[0], {
+      regionName: 'zuoxiaobi',
+      trimEdges: ['bottom', 'right'],
+      trimRatio: 0.82,
+      reason: '模板大广袖远长于新皮肤短袖与护臂',
+    });
+
+    // 2. Normal sheet emits `【轮廓缩减】`, while focused repaint with `skipEditRegions` suppresses conflicting rules on edited slot only.
+    const normalNote = slotAlignmentSheetNote(
+      {
+        sheetIndex: 0,
+        width: 1024,
+        height: 1024,
+        scale: 1,
+        backgroundColor: '#21d921',
+        slots: [
+          { regionName: 'zuoxiaobi', x: 20, y: 40, width: 100, height: 120, label: sdLabels.get('zuoxiaobi') },
+          { regionName: 'xiashen', x: 160, y: 40, width: 140, height: 160, label: sdLabels.get('xiashen') },
+        ],
+        detailLossWarning: false,
+      },
+      plan,
+      sdLabels,
+    );
+    assert.match(normalNote, /【轮廓缩减】/u);
+    assert.match(normalNote, /【多出结构合并】/u);
+    assert.match(normalNote, /改短广袖/u);
+    assert.match(normalNote, /胸甲绘制完整/u);
+
+    const skippedEditNote = slotAlignmentSheetNote(
+      {
+        sheetIndex: 0,
+        width: 1024,
+        height: 1024,
+        scale: 1,
+        backgroundColor: '#21d921',
+        slots: [
+          { regionName: 'zuoxiaobi', x: 20, y: 40, width: 100, height: 120, label: sdLabels.get('zuoxiaobi') },
+          { regionName: 'xiashen', x: 160, y: 40, width: 140, height: 160, label: sdLabels.get('xiashen') },
+        ],
+        detailLossWarning: false,
+      },
+      plan,
+      sdLabels,
+      { skipEditRegions: new Set(['zuoxiaobi']) },
+    );
+    assert.equal(skippedEditNote.includes('【轮廓缩减】'), false);
+    assert.equal(skippedEditNote.includes('护臂菱晶'), false);
+    assert.equal(skippedEditNote.includes('改短广袖'), false);
+    assert.match(skippedEditNote, /胸甲绘制完整/u);
+
+    // 3. `decomposePoseToTemplateParts` with `slotTrims` trims excess bottom pixels from `zuoxiaobi`
+    //    while preserving the upper/bone-joint half cleanly.
+    const originals = shuangdao.loadOriginals();
+    const placements = new Map(sdParts.filter((p) => p.lane === 'character').map((p) => [p.regionName, freePlacement(p.region)]));
+    const frame = buildRigPoseFrame(shuangdao.template, sdDoc, originals, {
+      canvasSize: 1024,
+      hiddenSlotIndices: new Set(weaponSlots(shuangdao.template, sdDoc)),
+    }).frame;
+    const pose = fakePoseImage(frame.guide, createImage(128, 128, [86, 112, 168, 255]), '#21d921');
+
+    const untrimmed = decomposePoseToTemplateParts({
+      template: shuangdao.template,
+      doc: sdDoc,
+      frame,
+      pose,
+      templateOriginals: originals,
+      placements,
+      targetRegions: new Set(['zuoxiaobi']),
+    }).decomposedParts.get('zuoxiaobi');
+    const trimmed = decomposePoseToTemplateParts({
+      template: shuangdao.template,
+      doc: sdDoc,
+      frame,
+      pose,
+      templateOriginals: originals,
+      placements,
+      targetRegions: new Set(['zuoxiaobi']),
+      slotTrims: [{ regionName: 'zuoxiaobi', trimEdges: ['bottom'], trimRatio: 0.48, reason: '修身短袖' }],
+    }).decomposedParts.get('zuoxiaobi');
+    assert.ok(untrimmed && trimmed);
+
+    const splitHalfPixels = (img) => {
+      let top = 0;
+      let bottom = 0;
+      for (let y = 0; y < img.height; y += 1) {
+        for (let x = 0; x < img.width; x += 1) {
+          if (img.rgba[(y * img.width + x) * 4 + 3] < 64) continue;
+          if (y < img.height * 0.55) top += 1;
+          else bottom += 1;
+        }
+      }
+      return { top, bottom };
+    };
+    const uPx = splitHalfPixels(untrimmed);
+    const tPx = splitHalfPixels(trimmed);
+    assert.ok(tPx.bottom < uPx.bottom * 0.72, `expected bottom trim on zuoxiaobi (trimmed=${tPx.bottom} vs untrimmed=${uPx.bottom})`);
+    assert.ok(tPx.top >= uPx.top * 0.70 && tPx.top > 50, `expected upper core anatomy preserved (trimmedTop=${tPx.top} vs untrimmedTop=${uPx.top})`);
+  },
+
+  case5SingleSlotPatchUpdatesOnlyTargetSlotOnPoseAndSilhouetteSheets() {
+    assert.equal(canTrimAlignmentSlot({ lane: 'character', anatomyRole: 'r_sleeve' }), true);
+    assert.equal(canTrimAlignmentSlot({ lane: 'character', anatomyRole: 'torso' }), true);
+    assert.equal(canTrimAlignmentSlot({ lane: 'character', anatomyRole: 'head' }), false);
+    assert.equal(canTrimAlignmentSlot({ lane: 'character', anatomyRole: 'r_hand' }), false);
+    assert.equal(canTrimAlignmentSlot({ lane: 'character', anatomyRole: 'l_foot' }), false);
+    assert.equal(canTrimAlignmentSlot({ lane: 'weapon', anatomyRole: 'weapon' }), false);
+
+    const plan = {
+      sheetIndex: 0,
+      width: 220,
+      height: 160,
+      scale: 1,
+      backgroundColor: '#21d921',
+      labelBand: LABEL_BAND_PX,
+      slots: [
+        { regionName: 'yxiaobi', x: 16, y: 40, width: 64, height: 80, label: 'R SLEEVE' },
+        { regionName: 'xiashen', x: 112, y: 40, width: 72, height: 80, label: 'TORSO' },
+      ],
+      detailLossWarning: false,
+    };
+
+    const fullSleeve = createImage(64, 80, [110, 90, 180, 255]);
+    const fullTorso = createImage(72, 80, [190, 140, 90, 255]);
+    const poseSheet = renderTransparentPartsSheet(plan, new Map([
+      ['yxiaobi', fullSleeve],
+      ['xiashen', fullTorso],
+    ]));
+    const silhouetteSheet = renderPureSilhouetteSheet(plan, new Map([
+      ['yxiaobi', fullSleeve],
+      ['xiashen', fullTorso],
+    ]));
+
+    // Erase the lower half of `yxiaobi` (y >= 40) while preserving upper pixels.
+    const croppedSleeve = createImage(64, 80, [110, 90, 180, 255]);
+    for (let y = 40; y < 80; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const idx = (y * 64 + x) * 4;
+        croppedSleeve.rgba.fill(0, idx, idx + 4);
+      }
+    }
+
+    const patched = patchSingleSlotOnSheets(plan, poseSheet, silhouetteSheet, 'yxiaobi', croppedSleeve);
+    assert.ok(patched);
+
+    // 1. Target slot upper pixels stay solid and lower erased pixels become transparent on Panel 2
+    //    and exact `#21d921` background `(33, 217, 33, 255)` on Panel 3.
+    const topTargetIdx = ((40 + 10) * plan.width + (16 + 10)) * 4;
+    const botTargetIdx = ((40 + 60) * plan.width + (16 + 10)) * 4;
+    assert.equal(patched.poseSheet.rgba[topTargetIdx + 3], 255, 'upper target pose pixels preserved');
+    assert.equal(patched.poseSheet.rgba[botTargetIdx + 3], 0, 'erased bottom pose pixels cleared to alpha=0');
+    assert.notEqual(patched.silhouetteSheet.rgba[topTargetIdx], 33, 'upper target silhouette pixels remain filled');
+    assert.deepEqual(
+      [...patched.silhouetteSheet.rgba.subarray(botTargetIdx, botTargetIdx + 4)],
+      [33, 217, 33, 255],
+      'erased bottom silhouette pixels restored to clean pure sheet background',
+    );
+
+    // 2. Sibling slot (`xiashen`) AND label band above `yxiaobi` remain 100% bit-identical.
+    for (let y = 0; y < plan.height; y += 1) {
+      for (let x = 0; x < plan.width; x += 1) {
+        const inTarget = x >= 16 && x < 80 && y >= 40 && y < 120;
+        if (inTarget) continue;
+        const p = (y * plan.width + x) * 4;
+        assert.deepEqual(
+          [...patched.poseSheet.rgba.subarray(p, p + 4)],
+          [...poseSheet.rgba.subarray(p, p + 4)],
+          `poseSheet outside target slot changed at (${x},${y})`,
+        );
+        assert.deepEqual(
+          [...patched.silhouetteSheet.rgba.subarray(p, p + 4)],
+          [...silhouetteSheet.rgba.subarray(p, p + 4)],
+          `silhouetteSheet outside target slot (sibling or label band) changed at (${x},${y})`,
+        );
+      }
+    }
   },
 });

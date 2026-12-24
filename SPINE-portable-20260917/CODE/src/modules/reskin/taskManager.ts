@@ -14,11 +14,16 @@ import {
 } from './messages';
 import {
   acceptDesign, acceptPose, cancelReskinRun, deleteReskinRun, drawPose, generateDesign, generateExplodedSheet,
-  generateReskinRun, prepareReskinRun, redrawDesign, repaintReskinParts, setReskinCheckpoint, setReskinMeta,
-  type ReskinModelChoice, type ReskinStage,
+  generateReskinRun, prepareReskinRun, redrawDesign, repaintReskinParts, savePoseVisualAudit, setReskinCheckpoint,
+  setReskinMeta, type ReskinModelChoice, type ReskinStage,
 } from './runner';
-import { getRun } from './storage';
-import { splitKey, templateLabel } from './templateLibrary';
+import { guideNoWeaponOf } from './runner/capture.ts';
+import { poseBlob } from './runner/state.ts';
+import { blobKey, getBlob, getRun } from './storage';
+import { findRunTemplate, splitKey, templateLabel } from './templateLibrary';
+import {
+  listVlmModelChoices, readPreferredVlmModelId, readVlmAutoReviewEnabled, requestVlmPoseResultAudit,
+} from './vlmClient';
 
 export type LiveTaskKind = 'prepare' | 'design' | 'pose' | 'generate' | 'repaint' | 'exploded' | 'edit';
 export type LiveProgress = { stage: ReskinStage; detail?: { sheet: number; of: number } };
@@ -106,6 +111,41 @@ const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
   generateDesign: (runId, choice, onProgress, customPrompt) => generateDesign(runId, choice, onProgress, undefined, null, customPrompt),
   acceptDesign,
   drawPose: (runId, note, choice, onProgress, customPrompt) => drawPose(runId, note, choice, onProgress, undefined, null, customPrompt),
+  auditPose: async (runId, poseIndex) => {
+    try {
+      const record = await getRun(runId);
+      if (!record || record.fake || !readVlmAutoReviewEnabled()) return null;
+      const req = record.requests[poseIndex];
+      if (!req || req.kind !== 'pose' || req.status !== 'received' || req.uploaded) return null;
+      const choices = await listVlmModelChoices();
+      if (!choices.length) return null;
+      const preferred = readPreferredVlmModelId();
+      const chosen = (preferred ? choices.find((c) => c.id === preferred || c.remoteModelId === preferred) : undefined)
+        ?? choices.find((c) => c.activeForTools)
+        ?? choices[0];
+      const template = await findRunTemplate(record.templateId, record.templateVersion);
+      if (!template) return null;
+      const [templateGuideBlob, targetBlob, generatedPoseBlob] = await Promise.all([
+        guideNoWeaponOf(runId, template).catch(() => null),
+        record.design != null ? getBlob(blobKey.result(runId, record.design)) : getBlob(blobKey.reference(runId)),
+        poseBlob(record, poseIndex),
+      ]);
+      if (!templateGuideBlob || !targetBlob || !generatedPoseBlob) return null;
+      const res = await requestVlmPoseResultAudit({
+        modelId: chosen.id,
+        templateGuideBlob,
+        targetCharacterBlob: targetBlob,
+        generatedPoseBlob,
+        userPrompt: record.userPrompt,
+        hasWeaponReference: Boolean(record.hasWeaponReference),
+      });
+      if (!res.ok) return null;
+      await savePoseVisualAudit(runId, poseIndex, res.audit);
+      return res.audit;
+    } catch {
+      return null;
+    }
+  },
   acceptPose,
   generateReskinRun: (runId, choice, onProgress, customPrompts) => generateReskinRun(runId, choice, onProgress, undefined, customPrompts),
   setReskinCheckpoint,
@@ -492,6 +532,10 @@ export class ReskinTaskManager {
           detail: `总用时 ${elapsed} · 可直接对比动作、局部重画或导出 Spine`,
         });
         this.#pushBackgroundAlert(runId, label, 'done', '自动直出完成', `用时 ${elapsed}，点击查看贴回预览`);
+      } else if (outcome.status === 'paused-pose-qa') {
+        const qaText = outcome.poseQaSummary ? `（${outcome.poseQaSummary}）` : '';
+        this.setNotice(runId, `同姿势图未通过视觉 AI 验收${qaText}，已暂停等你核对或彻底重抽。`);
+        this.#pushBackgroundAlert(runId, label, 'warn', '同姿势图质检未通过', outcome.poseQaSummary || '点击核对或彻底重抽');
       } else if (outcome.status === 'paused-manual') {
         this.setNotice(runId, '已转为分步把关，请核对当前步骤后继续。');
         this.#pushBackgroundAlert(runId, label, 'warn', '已转为分步把关', '点击核对当前结果');
@@ -532,13 +576,14 @@ export class ReskinTaskManager {
     hadPicture: boolean;
     extraRef?: Blob | null;
     customPrompt?: string | null;
+    basePoseIndex?: number | null;
   }): Promise<{ ok: boolean; record: ReskinRunRecord | null }> {
     const custom = input.customPrompt !== undefined
       ? input.customPrompt
       : this.#draftPrompts[input.runId]?.[input.step];
     return this.#runEarlyTask(
       input.runId, input.step, input.note, input.choice, input.fake, input.displayLabel,
-      input.hadPicture, input.extraRef ?? null, false, false, custom,
+      input.hadPicture, input.extraRef ?? null, false, false, custom, input.basePoseIndex ?? null,
     );
   }
 
@@ -554,10 +599,11 @@ export class ReskinTaskManager {
     initialDesign: boolean,
     fromOwnDesign = false,
     customPrompt?: string | null,
+    basePoseIndex: number | null = null,
   ): Promise<{ ok: boolean; record: ReskinRunRecord | null }> {
     if (this.#tasks[runId]) return { ok: false, record: null };
     const startedAt = Date.now();
-    const subject = step === 'design' ? '设定图' : '同姿势图';
+    const subject = step === 'design' ? '三视图' : '同姿势图';
     this.clearMessages(runId);
     this.#setTask(runId, {
       runId,
@@ -586,7 +632,7 @@ export class ReskinTaskManager {
           record = await redrawDesign(runId, note, choice, onProgress, undefined, extraRef, customPrompt);
         }
       } else {
-        record = await drawPose(runId, note, choice, onProgress, undefined, extraRef, customPrompt);
+        record = await drawPose(runId, note, choice, onProgress, undefined, extraRef, customPrompt, basePoseIndex);
       }
 
       if (this.#deleted.has(runId)) return { ok: false, record: null };
@@ -603,7 +649,7 @@ export class ReskinTaskManager {
         const detail = step === 'design'
           ? `用时 ${elapsed} · 请核对三视图造型，满意后点「满意，下一步」`
           : fromOwnDesign
-            ? `用时 ${elapsed} · 已沿用你上传的设定图（省去设定图生成），满意后点「满意，下一步」`
+            ? `用时 ${elapsed} · 已沿用你上传的三视图（省去三视图生成），满意后点「满意，下一步」`
             : `用时 ${elapsed} · 请左右核对姿势与外观，满意后点「满意，下一步」`;
         this.setOutcome(runId, {
           tone: 'done',

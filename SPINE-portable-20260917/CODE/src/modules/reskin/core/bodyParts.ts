@@ -48,9 +48,9 @@ const KEPT_NAME = /(?:^|[_/\d])(?:tou|lian|head|cemian)\d*(?:$|_)|shou|(?:^|[_/]
 const FOREARM_WRIST_NAME = /xiaobi|qianbi|xiabi|shouwan|forearm|lower[_-]?arm|wrist|(?:^|[_/])(?:you|zuo|y|z)wan(?=$|[_/\d])/iu;
 /** Core anatomical torso/upper-arm/leg patterns (never auto-marked absent in free mode; excludes armor plates like tuijia/xiongjia). */
 const CORE_BODY_NAME = /shenti|xiashen|qugan|(?:^|[_/])(?:[a-z]+_)?shen\d*$|torso|(?<![a-z])body(?=$|[_/\d])|dabi|shangbi|(?:^|[_/])(?:you|zuo|y|z)bi(?:$|[_/\d])|(?:^|[_/])bi\d*$|up[_-]?arm|upper[_-]?arm|(?:da|xiao|you|zuo|y|z)?tui(?!jia)|thigh|shin|calf|(?:^|[_/])(?:l_|r_|left_|right_)?leg\d*(?:$|_)|jiao/iu;
-const EXTREMITY_LABEL = /\b(?:HEAD|HAND|FOOT|BOOT|SHOE|FOREARM|WRIST)\b/iu;
-const CORE_ANATOMY_LABEL = /\b(?:TORSO|CHEST|BODY|UP-ARM|FOREARM|ARM|THIGH|SHIN|LEG|HAND|FOOT|BOOT|SHOE|HEAD)\b/iu;
-const NON_CORE_LABEL = /\b(?:SHLDR|SHOULDER|ARMOR|HIP GUARD|CAPE|RIBBON|EARRING|HAIR|ORNAMENT|SKIRT|HEM|BELT)\b/iu;
+const EXTREMITY_LABEL = /\b(?:HEAD|HAND|FINGERS|FNGR|PALM|FOOT|BOOT|SHOE|FOREARM|F-ARM|WRIST|BRACER|BRCR)\b/iu;
+const CORE_ANATOMY_LABEL = /\b(?:TORSO|CHEST|BODY|UP-ARM|FOREARM|F-ARM|ARM|THIGH|SHIN|LEG|HAND|FINGERS|FNGR|PALM|FOOT|BOOT|SHOE|HEAD)\b/iu;
+const NON_CORE_LABEL = /\b(?:SHLDR|SHOULDER|ARMOR|CHEST ARMOR|CH-ARM|LEG ARMOR|LG-ARM|HIP GUARD|HIP-GD|CAPE|WING|TAIL|RIBBON|EARRING|EAR|HAIR|ORNAMENT|ORNMNT|SKIRT|SKRT|BK-SKRT|INNER HEM|IN-HEM|HEM|FR-HEM|BELT|BRACER|BRCR|LAPEL|COLLAR)\b/iu;
 
 const reviewedLabelOf = (rules: TemplateRules, regionName: string): string | undefined => (
   typeof rules === 'string'
@@ -130,7 +130,7 @@ export function isExtremityForOutsideGrowth(rules: TemplateRules, regionName: st
   if (isHead(rules, regionName) || isJointAnchor(rules, regionName)) return true;
   const role = rigRoleOf(rules, regionName);
   if (role) {
-    return ['l_forearm', 'r_forearm', 'l_hand', 'r_hand', 'l_foot', 'r_foot', 'head', 'face_swap'].includes(role.anatomyRole);
+    return ['l_forearm', 'r_forearm', 'l_hand', 'r_hand', 'l_foot', 'r_foot', 'head', 'face_swap', 'bracer'].includes(role.anatomyRole);
   }
   const label = reviewedLabelOf(rules, regionName);
   if (label && EXTREMITY_LABEL.test(label)) return true;

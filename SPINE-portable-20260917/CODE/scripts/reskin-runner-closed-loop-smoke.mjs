@@ -205,8 +205,11 @@ export async function loadTemplateRuntime() { throw new Error('WEBGL_RUNTIME_NOT
 `);
 
 const vlmClientShimUrl = dataModuleUrl(`
+export function readPreferredVlmModelId() { return ''; }
+export function readVlmAutoReviewEnabled() { return false; }
 export async function listVlmModelChoices() { return []; }
 export async function requestVlmCrossStructureAudit() { return { ok: false, code: 'VLM_OFFLINE' }; }
+export async function requestVlmSlotAlignment() { return { ok: false, code: 'VLM_OFFLINE' }; }
 `);
 
 const bindingManifestShimUrl = dataModuleUrl(`
@@ -230,24 +233,31 @@ export async function receiveWorkflowGeneration() { throw new Error('NOT_MOCKED'
 export async function cancelWorkflowGeneration() { return false; }
 `);
 
-const runnerFilePath = path.resolve(codeRoot, 'src/modules/reskin/runner.ts');
+const reskinModuleRoot = path.resolve(codeRoot, 'src/modules/reskin');
+const runnerShimByTarget = new Map([
+  [path.resolve(codeRoot, 'src/modules/reskin/storage'), storageShimUrl],
+  [path.resolve(codeRoot, 'src/modules/reskin/templateFiles'), templateFilesShimUrl],
+  [path.resolve(codeRoot, 'src/modules/reskin/templateLibrary'), templateLibraryShimUrl],
+  [path.resolve(codeRoot, 'src/modules/image-processing/browserImageInput'), browserImageInputShimUrl],
+  [path.resolve(codeRoot, 'src/modules/frame-capture/browserCapture'), noopCaptureShimUrl],
+  [path.resolve(codeRoot, 'src/modules/template-index/staticTemplateRepository'), staticRepoShimUrl],
+  [path.resolve(codeRoot, 'src/modules/reskin/vlmClient'), vlmClientShimUrl],
+  [path.resolve(codeRoot, 'src/domain/api-settings/dmxImageBindingManifest'), bindingManifestShimUrl],
+  [path.resolve(codeRoot, 'src/modules/workflow-generation'), workflowGenShimUrl],
+  [path.resolve(codeRoot, 'src/modules/workflow-generation/readScheduler'), workflowGenShimUrl],
+]);
 
 module.registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'fflate') return { url: fflateUrl, shortCircuit: true };
     if (specifier === 'pixi.js') return { url: pixiShimUrl, shortCircuit: true };
     const parentPath = context.parentURL?.startsWith('file:') ? fileURLToPath(context.parentURL) : '';
-    if (parentPath === runnerFilePath) {
-      if (specifier === './storage') return { url: storageShimUrl, shortCircuit: true };
-      if (specifier === './templateFiles') return { url: templateFilesShimUrl, shortCircuit: true };
-      if (specifier === './templateLibrary') return { url: templateLibraryShimUrl, shortCircuit: true };
-      if (specifier === '../image-processing/browserImageInput') return { url: browserImageInputShimUrl, shortCircuit: true };
-      if (specifier === '../frame-capture/browserCapture') return { url: noopCaptureShimUrl, shortCircuit: true };
-      if (specifier === '../template-index/staticTemplateRepository') return { url: staticRepoShimUrl, shortCircuit: true };
-      if (specifier === './vlmClient') return { url: vlmClientShimUrl, shortCircuit: true };
-      if (specifier === '../../domain/api-settings/dmxImageBindingManifest.ts') return { url: bindingManifestShimUrl, shortCircuit: true };
-      if (specifier === '../workflow-generation') return { url: workflowGenShimUrl, shortCircuit: true };
-      if (specifier === '../workflow-generation/readScheduler') return { url: workflowGenShimUrl, shortCircuit: true };
+    const inReskinModule = parentPath === path.join(reskinModuleRoot, 'runner.ts')
+      || parentPath.startsWith(`${path.join(reskinModuleRoot, 'runner')}${path.sep}`);
+    if (inReskinModule && specifier.startsWith('.')) {
+      const targetNoExt = path.resolve(path.dirname(parentPath), specifier).replace(/\.(?:tsx?|mjs|js)$/u, '');
+      const shimUrl = runnerShimByTarget.get(targetNoExt);
+      if (shimUrl) return { url: shimUrl, shortCircuit: true };
     }
     // Resolve extensionless relative `.ts` imports cleanly inside `src/`
     if (specifier.startsWith('.') && !path.extname(specifier) && parentPath) {
@@ -268,6 +278,7 @@ const { encodeBrowserRgbaPng, decodeBrowserRgbaPng } = await import('../src/modu
 const { extractOriginalPart } = await import('../src/modules/reskin/core/atlasPage.ts');
 const { classifyParts } = await import('../src/modules/reskin/core/classify.ts');
 const { isHead } = await import('../src/modules/reskin/core/bodyParts.ts');
+const { analyzeHandTopology, gripHandRegionsFromTopology } = await import('../src/modules/reskin/core/handTopology.ts');
 const { polishCutoutEdges } = await import('../src/modules/reskin/core/headPicture.ts');
 const { alignHeadFacingToPose } = await import('../src/modules/reskin/core/headFit.ts');
 const { channelDistance, createImage, parseHexColor } = await import('../src/modules/reskin/core/image.ts');
@@ -359,11 +370,22 @@ await runTests({
     assert.equal(sheetReqs.every((r) => !r.dualDomainKind && r.partMode === 'free'), true);
     assert.equal(sheetReqs.every((r) => isNeutralStudioBackground(r.plan.backgroundColor) === false), true, 'Free sheets must use high-saturation palette-disjoint chroma background so gray/white faces, blindfolds & armor never suffer X-ray holes');
 
-    // Weapon-gripping hands must stay locked to their gripping fist silhouette (excluded from freeParts), while empty hands/feet open up!
+    // All hands open up with grip-centered symmetric padding (`freeParts`), using role-specific room (`dual_grip_front` tighter than palm/free hand).
     if (tpl.templateId === '6020貂蝉') {
       const mergedFree = Object.assign({}, ...sheetReqs.map((r) => r.freeParts ?? {}));
-      assert.equal('zuoshou' in mergedFree, false, 'Fan-gripping left hand zuoshou stays locked to grip silhouette');
-      assert.equal('youshou' in mergedFree, true, 'Empty right dancing hand youshou opens up freely');
+      const dcDoc = readSkel(getLoadedTemplate(tpl.templateId).readBytes(tpl.runtimeSets[0].skeletonPath));
+      const dcTopo = analyzeHandTopology({ template: tpl, doc: dcDoc });
+      assert.equal(dcTopo.get('zuoshou')?.role, 'dual_grip_back');
+      assert.equal(dcTopo.get('zuozhi')?.role, 'dual_grip_front');
+      assert.equal(dcTopo.get('youshou')?.role, 'free_hand');
+      assert.equal('zuoshou' in mergedFree && 'zuozhi' in mergedFree && 'youshou' in mergedFree, true, 'All hands enter freeParts so morphology is unlocked around grip center');
+      for (const hName of ['zuoshou', 'zuozhi', 'youshou']) {
+        assert.ok(mergedFree[hName].offsetX < 0 && mergedFree[hName].offsetY < 0 && mergedFree[hName].offsetX === mergedFree[hName].offsetY, `${hName} uses symmetric grip-centered padding`);
+      }
+      const origOf = (rn) => expectedCharParts.find((c) => c.regionName === rn).region;
+      assert.equal(-mergedFree.zuozhi.offsetX, Math.max(6, Math.ceil(0.12 * Math.max(origOf('zuozhi').originalWidth, origOf('zuozhi').originalHeight))));
+      assert.equal(-mergedFree.zuoshou.offsetX, Math.max(8, Math.ceil(0.18 * Math.max(origOf('zuoshou').originalWidth, origOf('zuoshou').originalHeight))));
+      assert.ok(-mergedFree.youshou.offsetX >= Math.max(10, Math.ceil(0.22 * Math.max(origOf('youshou').originalWidth, origOf('youshou').originalHeight))), 'free_hand keeps at least 0.22x symmetric room and may expand for pose silhouette');
     }
 
     const expectedAutoHidden = tpl.templateId === '6020貂蝉'
@@ -532,10 +554,17 @@ await runTests({
         let outImg;
         if (req.outputKind === 'reskin-design') {
           outImg = fakeDesignSheet(charImg, wpnImg, bgHex);
-        } else if (req.outputKind === 'reskin-pose') {
+        } else if (req.outputKind === 'reskin-pose' || req.outputKind === 'reskin-pose-master') {
           const guideBytes = input.resolveArtifact(req.references[0].artifactRef).bytes;
           const guideDecoded = decodeBrowserRgbaPng(new Uint8Array(guideBytes));
-          assert.equal(guideDecoded.rgba[3], 0, 'Template pose guide must be the transparent-background weaponless template character, not a solid-bg mannequin');
+          const isOpaquePaperOrGray = guideDecoded.rgba[3] === 255 && (
+            (guideDecoded.rgba[0] === 238 && guideDecoded.rgba[1] === 240 && guideDecoded.rgba[2] === 243)
+            || (guideDecoded.rgba[0] === 128 && guideDecoded.rgba[1] === 128 && guideDecoded.rgba[2] === 128)
+          );
+          assert.ok(
+            isOpaquePaperOrGray || guideDecoded.rgba[3] === 0,
+            'Free-mode pose guide must use neutral studio-paper (#eef0f3), studio-gray (#808080), or transparent 1:1 pose guide',
+          );
           outImg = fakePoseImage(
             { width: guideDecoded.width, height: guideDecoded.height, rgba: new Uint8Array(guideDecoded.rgba) },
             charImg,
@@ -701,8 +730,9 @@ await runTests({
     if (tpl.templateId === '217双刀兵') {
       const freeSheets = liveView.record.requests.filter((r) => r.kind === 'sheet');
       const mergedFree = Object.assign({}, ...freeSheets.map((r) => r.freeParts ?? {}));
-      assert.equal('youshou' in mergedFree, false, '217双刀兵 sword-gripping right hand stays locked to closed-fist grip');
-      assert.equal('zuoshou' in mergedFree, false, '217双刀兵 sword-gripping left hand stays locked to closed-fist grip');
+      assert.equal('youshou' in mergedFree && 'zuoshou' in mergedFree, true, '217双刀兵 sword-gripping hands enter freeParts with grip-centered padding');
+      assert.ok(mergedFree.youshou.offsetX < 0 && mergedFree.youshou.offsetX === mergedFree.youshou.offsetY);
+      assert.ok(mergedFree.zuoshou.offsetX < 0 && mergedFree.zuoshou.offsetX === mergedFree.zuoshou.offsetY);
       assert.equal('jiao1' in mergedFree && 'jiao2' in mergedFree, true, '217双刀兵 footwear opens up freely');
     }
     assert.equal(liveView.qaReport?.ok, true);
@@ -814,6 +844,8 @@ await runTests({
     assert.equal(poseDecDecoded.rgba[3], 0, 'Comparison image 2 has transparent background');
 
     const sheetBg = parseHexColor(headSheetReq.plan.backgroundColor);
+    const dbDoc = readSkel(getLoadedTemplate(dualBladeTpl.templateId).readBytes(dualBladeTpl.runtimeSets[0].skeletonPath));
+    const dbGripHands = gripHandRegionsFromTopology(analyzeHandTopology({ template: dualBladeTpl, doc: dbDoc }));
     for (const slot of headSheetReq.plan.slots) {
       let tplOpaque = 0;
       let poseOpaque = 0;
@@ -840,7 +872,11 @@ await runTests({
       assert.ok(poseOpaque > 10, `Slot ${slot.regionName} has pose-decomposed pixels on Sheet 2`);
       assert.ok(silhouettePixels > 10, `Slot ${slot.regionName} has pure silhouette pixels on Sheet 3`);
       assert.equal(leakedFullColorPixels, 0, `Slot ${slot.regionName} has zero leaked full-color pixels on Sheet 3`);
-      assert.equal(seenSilhouetteRgb.size, 1, `Slot ${slot.regionName} silhouette on Sheet 3 uses 100% uniform pure solid color`);
+      if (dbGripHands.has(slot.regionName)) {
+        assert.ok(seenSilhouetteRgb.size >= 2, `Grip hand slot ${slot.regionName} renders multi-tone finger-pose guide on Sheet 3 (colors=${seenSilhouetteRgb.size})`);
+      } else {
+        assert.equal(seenSilhouetteRgb.size, 1, `Slot ${slot.regionName} silhouette on Sheet 3 uses 100% uniform pure solid color`);
+      }
 
       // Verify part label pill is drawn strictly above the slot silhouette on Sheet 3.
       let labelInkPixels = 0;
@@ -868,8 +904,8 @@ await runTests({
     assert.ok(upgradedView.sheets[sheetViewIdx].poseDecomposed, 'Legacy waiting run auto-synthesized Sheet 2');
     assert.equal(
       upgradedView.record.requests[headSheetIdx].sheetLayoutRules,
-      2,
-      'Legacy waiting run stamped sheetLayoutRules = 2 after auto-upgrade',
+      3,
+      'Legacy waiting run stamped sheetLayoutRules = 3 after auto-upgrade',
     );
 
     // Inject a synthetic sheet result where `head` was drawn mirrored (facing LEFT) while body parts were painted normally,
@@ -902,6 +938,49 @@ await runTests({
       faceSideBias(finalHeadDecoded) > 2,
       `Expected runner to auto-align mirrored HEAD to Pose Image's RIGHT facing, got bias=${faceSideBias(finalHeadDecoded).toFixed(2)}`,
     );
+  },
+
+  async runnerPoseLocalEditRedrawPreservesSelectedBasePoseAndRerollOption() {
+    const { collectPriorPoseNotes } = await import('../src/modules/reskin/promptPreview.ts');
+    const tpl = catalogTemplates.find((t) => t.templateId === '6019甄姬') ?? catalogTemplates[0];
+    const refImg = createImage(128, 128, [88, 122, 198, 255]);
+    const refBlob = new Blob([encodeBrowserRgbaPng(refImg)], { type: 'image/png' });
+
+    let rec = await runner.prepareReskinRun({
+      template: tpl,
+      reference: refBlob,
+      userPrompt: '蓝白仙裙高马尾少女',
+      choice: null,
+      fake: true,
+      design: true,
+      partMode: 'free',
+    });
+    rec = await runner.generateDesign(rec.runId, null, () => undefined);
+    rec = await runner.acceptDesign(rec.runId);
+
+    // 1. Initial Pose (index 1) -> from scratch (`basePose` undefined, `mannequinPose` omitted in 1:1 free mode)
+    rec = await runner.drawPose(rec.runId, '', null, () => undefined);
+    assert.equal(rec.requests[1].kind, 'pose');
+    assert.equal(rec.requests[1].mannequinPose, undefined);
+    assert.equal(rec.requests[1].basePose, undefined);
+    assert.equal(rec.requests[1].finalPrompt?.includes('待局部修改的当前同姿势基线图'), false);
+
+    // 2. Local edit on Pose 1 (`basePoseIndex: 1`) -> attaches Pose 1 as `图2` (`reskin-pose-image`)
+    rec = await runner.drawPose(rec.runId, '头发和头都分离了，需要接一下', null, () => undefined, undefined, null, null, 1);
+    assert.equal(rec.requests[2].basePose, 1);
+    assert.equal(rec.requests[2].mannequinPose, undefined);
+    assert.ok(rec.requests[2].finalPrompt?.includes('图2：待局部修改的当前同姿势基线图'));
+    assert.ok(rec.requests[2].finalPrompt?.includes('修改要求：头发和头都分离了，需要接一下'));
+
+    // 3. Switch back to Pose 1 (`basePoseIndex: 1`) after Pose 2 -> still locks onto Pose 1 (`basePose === 1`), and accumulates prior notes
+    rec = await runner.drawPose(rec.runId, '右手改成纤细手指', null, () => undefined, undefined, null, null, 1);
+    assert.equal(rec.requests[3].basePose, 1);
+    assert.deepEqual(collectPriorPoseNotes(rec), ['头发和头都分离了，需要接一下', '右手改成纤细手指']);
+
+    // 4. Full reroll (`basePoseIndex: null`) -> omits `reskin-pose-image` and draws cleanly from mannequin + design
+    rec = await runner.drawPose(rec.runId, '头发和头都分离了，需要接一下；右手改成纤细手指', null, () => undefined, undefined, null, null, null);
+    assert.equal(rec.requests[4].basePose, undefined);
+    assert.equal(rec.requests[4].finalPrompt?.includes('待局部修改的当前同姿势基线图'), false);
   },
 });
 

@@ -1,7 +1,7 @@
 // Short uppercase ASCII anatomical labels for free-shape parts sheets, rendered with a tiny pure-TS 5×7
 // bitmap font so Node smoke tests and browsers produce identical sheets with zero font/DOM dependencies.
 import type { StaticTemplate, TemplatePartKind } from '../../template-index/staticTemplateContracts.ts';
-import { isHead, templateIdOf, type TemplateRules } from './bodyParts.ts';
+import { isHead, templateFacing, templateIdOf, type TemplateRules } from './bodyParts.ts';
 import type { ClothChainInfo } from './clothChains.ts';
 import type { RgbaImage, SheetSlot } from './contracts.ts';
 import { parseHexColor } from './image.ts';
@@ -247,6 +247,10 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
   },
 };
 
+export function templateLabelOverrideOf(templateId: string, regionName: string): string | undefined {
+  return TEMPLATE_LABEL_OVERRIDES[templateId]?.[regionName];
+}
+
 export type AnatomicalHint = {
   /** Normalized vertical center inside the character (0 = head top, 1 = feet bottom). */
   ny: number;
@@ -257,8 +261,10 @@ export type AnatomicalHint = {
 /** Common preset labels offered during upload review (users may also type any custom ASCII label). */
 export const SLOT_LABEL_PRESETS = [
   'HEAD', 'HAIR', 'FACE', 'EARRING', 'BEARD',
-  'TORSO', 'ARMOR', 'SHLDR', 'CAPE', 'BELT', 'FRONT HEM', 'SKIRT', 'PANTS', 'RIBBON',
-  'L UP-ARM', 'R UP-ARM', 'L FOREARM', 'R FOREARM', 'L HAND', 'R HAND', 'L SLEEVE', 'R SLEEVE',
+  'TORSO', 'COLLAR', 'LAPEL', 'ARMOR', 'CHEST ARMOR', 'SHLDR', 'CAPE', 'WING', 'TAIL', 'BELT',
+  'FRONT HEM', 'BK SKIRT', 'INNER HEM', 'SKIRT', 'PANTS', 'RIBBON', 'LEG ARMOR',
+  'L UP-ARM', 'R UP-ARM', 'L FOREARM', 'R FOREARM', 'L BRACER', 'R BRACER', 'BRACER',
+  'L HAND', 'R HAND', 'L SLEEVE', 'R SLEEVE',
   'L THIGH', 'R THIGH', 'L SHIN', 'R SHIN', 'L LEG', 'R LEG', 'L FOOT', 'R FOOT',
   'HIP GUARD', 'WEAPON',
 ] as const;
@@ -322,11 +328,13 @@ function guessByName(lower: string): string | null {
   if (/toukui|helmet|maozi|guan\d*$|toushi|tuoshi|tou_long|longtou|^chi\d*$/u.test(stripped)) return withSwitch('HELMET');
   if (/maomao|maoling|houmao|^mao\d*$|lingzi|yijing|qianjing|weijin|houjing|toujing|collar/u.test(stripped)) return withSwitch('COLLAR');
   if (/sanjiaoku|neiku|briefs/u.test(stripped)) return withSwitch('WAIST');
-  if (/xiaobi|qianbi|xiabi|xiaozuobi|xiaoyoubi|(?:zuo|zou|you)wan\d*$|huwan|shoubi|shoubijia|bijia|(?:^|[_])xb[zy]?\d*$|forearm/u.test(stripped)) return withSwitch(`${side}FOREARM`);
+  if (/huwan|shoubijia|bijia|zhuwan|bracer|armguard/u.test(stripped)) return withSwitch(`${side}BRACER`);
+  if (/xiaobi|qianbi|xiabi|xiaozuobi|xiaoyoubi|(?:zuo|zou|you)wan\d*$|shoubi|(?:^|[_])xb[zy]?\d*$|forearm/u.test(stripped)) return withSwitch(`${side}FOREARM`);
   if (/dabi|shangbi|dazuobi|dayoubi|zoushangbi|gebo|(?:^|[_])(?:zuo|zou|you)bi\d*$|^bi\d*$|(?:^|[_])db[zy]?\d*$|uparm|upperarm/u.test(stripped)) return withSwitch(`${side}UP-ARM`);
   if (/(?:shouzhang|shoukuijia|zuoshuo|zoushou|bushou|(?<!qun)(?:zuo|zou|you)?zhi\d*$|shou\d*|sho\d*|hand)/u.test(stripped) && (!/jian|jia/u.test(stripped) || /shoukuijia/u.test(stripped))) return withSwitch(`${side}HAND`);
   if (/(?:^|[_/\d-])(?:left|right|zuo|zou|you|l|r|qian|hou|bk|fr|z|y)?jian(?:jia\d*|bang\d*|mao\d*|qian\d*|\d*)$|hujian|shoulder|pauldron/u.test(stripped)) return withSwitch(`${side}SHLDR${num}`);
   if (/wuqi|wuqibing|wq\d*$|(?<![a-z])jian(?![a-z])|jiandao|dao(?![a-z])|qiang|gong|fu(?![a-z])|(?:^|[_/])zhang\d*(?:$|_)|(?:^|[_/])shan(?:zi)?\d*(?:$|_)|fuchen|fazhang|dizi|jiubei|tieqiu|tielian|sanbing|weapon|sword|blade|spear|bow|fan|staff/u.test(stripped) && !/jianjia|yaodai|yaidai|jia\d/u.test(stripped)) return 'WEAPON';
+  if (/tuijia|hujia/u.test(stripped)) return withSwitch(`${side}LEG ARMOR`);
   if (/datui|liaodatui|(?:^|[_])dt[zy]?\d*$|thigh/u.test(stripped)) return withSwitch(`${side}THIGH`);
   if (/xiaotui|xia0tui|xiaoyui|(?:^|[_])(?:zuo|you)ku\d*$|(?:^|[_])xt[zy]?\d*$|shin|calf/u.test(stripped)) return withSwitch(`${side}SHIN`);
   if (/(?:^|[_/])(?:zuo|zou|you|z|y|l|r)?tui\d*$|leg/u.test(stripped) && !/tuijia/u.test(stripped)) return withSwitch(`${side}LEG`);
@@ -336,18 +344,20 @@ function guessByName(lower: string): string | null {
   if (/^(?:dang|dangbu|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|xiabai_zhong)\d*$/u.test(stripped)) return withSwitch('FRONT HEM');
   if (/xiabai|xiaba|yibai|daba|qunbai|qunzi|qunhou|qunzhi|qun|tunbu|^tun\d*$|^kua\d*$|houyi|youyi|zuoyi|dianbu|youbu|zuobu|skirt|hem/u.test(stripped)) return withSwitch(`${side}SKIRT`);
   if (/yaodai|yaidai|yaofeng|yaobu|pidai|^yao\d*$|belt/u.test(stripped)) return withSwitch('BELT');
-  if (/pifeng|doupeng|cape|cloak|pibai|chibang|wing/u.test(stripped)) return withSwitch('CAPE');
+  if (/chibang|wing/u.test(stripped)) return withSwitch(`${side}WING`);
+  if (/pifeng|doupeng|cape|cloak|pibai/u.test(stripped)) return withSwitch('CAPE');
   if (/houfa|fahou|tuofa|fawei|bianzi|mawei/u.test(stripped)) return withSwitch(`BACK HAIR${num}`);
   if (/sansha\d*$/u.test(stripped)) return withSwitch(`HAIR VEIL${num}`);
   if (/toufa|binfa|toufadi|fasheng|toulh|erfa|yumao|liuhai|tf\d+|fa\d*|hair/u.test(stripped)) return withSwitch(`HAIR${num}`);
   if (/erdai|erhuan|touerhuan|erzhui|ershi|earring/u.test(stripped)) return withSwitch(`${side}EARRING`);
   if (/huzi|beard/u.test(stripped)) return withSwitch('BEARD');
   if (/xiuzi|yixiu|xiu|sleeve/u.test(stripped)) return withSwitch(`${side}SLEEVE`);
-  if (/xiongjia|xiojia/u.test(stripped)) return withSwitch('ARMOR');
-  if (/shenti|shengti|shangsheng|shangshen|xiashen|shangyi|gaiyi|houyifu|shenzi|(?:^|[_])st\d*$|qugan|xiong|shen|yifu|torso|chest|body|robe|coat/u.test(stripped)) return withSwitch('TORSO');
+  if (/xiongjia|xiojia/u.test(stripped)) return withSwitch('CHEST ARMOR');
+  if (/shenti|shengti|shangsheng|shangshen|xiashen|shangyi|gaiyi|houyifu|shenzi|(?:^|[_])st\d*$|qugan|xiong|(?<![a-z])shen(?!g(?!ti))|yifu|torso|chest|body|robe|coat/u.test(stripped)) return withSwitch('TORSO');
   if (/(?:^|[_/])(?:kuzi|kuz|kuy|pants)\d*$/u.test(stripped)) return withSwitch('PANTS');
-  if (/piaodai|zhopiaodai|zuiopiao|zuopiao|youpiao|shidai|yidai|houdai|qiandai|toudai|daizi|diaosheng|^dai\d*$|weiba|ribbon|sash/u.test(stripped)) return withSwitch(`${side}RIBBON`);
-  if (/tuijia|hujia|jia\d*|armor|armour/u.test(stripped)) return withSwitch(`${side}ARMOR${num}`);
+  if (/weiba|tail/u.test(stripped)) return withSwitch('TAIL');
+  if (/piaodai|zhopiaodai|zuiopiao|zuopiao|youpiao|shidai|yidai|houdai|qiandai|toudai|daizi|diaosheng|(?<![a-z])sheng\d*$|^dai\d*$|ribbon|sash/u.test(stripped)) return withSwitch(`${side}RIBBON`);
+  if (/jia\d*|armor|armour/u.test(stripped)) return withSwitch(`${side}ARMOR${num}`);
   if (/^(?:biao|lian)\d*$/u.test(stripped)) return withSwitch(`FACE${num}`);
   return null;
 }
@@ -495,6 +505,12 @@ const SIDE_PREFIX_RE = /^(?:L|R|CTR)\s+/u;
 
 function compactLabelWords(text: string): string {
   return text
+    .replace(/\bCHEST ARMOR\b/gu, 'CH-ARM')
+    .replace(/\bLEG ARMOR\b/gu, 'LG-ARM')
+    .replace(/\bBRACER\b/gu, 'BRCR')
+    .replace(/\bBK SKIRT\b/gu, 'BK-SKRT')
+    .replace(/\bINNER HEM\b/gu, 'IN-HEM')
+    .replace(/\bHORSE HEAD\b/gu, 'H-HEAD')
     .replace(/\bHIP GUARD\b/gu, 'HIP-GD')
     .replace(/\bFRONT HEM\b/gu, 'FR-HEM')
     .replace(/\bBACK HAIR\b/gu, 'BK-HR')
@@ -510,6 +526,7 @@ function compactLabelWords(text: string): string {
     .replace(/\bARM\/SHLDR\b/gu, 'SHLDR')
     .replace(/\bSHOULDER\b/gu, 'SHLDR')
     .replace(/\bFOREARM\b/gu, 'F-ARM')
+    .replace(/\bFINGERS\b/gu, 'FNGR')
     .replace(/\bORNAMENT\b/gu, 'ORNMNT')
     .replace(/\bEARRING\b/gu, 'EAR');
 }
@@ -572,6 +589,7 @@ function disambiguateDuplicateLabels(
   characterRegions: string[],
   hints: ReadonlyMap<string, AnatomicalHint>,
   reviewedLabels?: Readonly<Record<string, string>>,
+  facing: 'right' | 'left' | null = null,
 ): void {
   const groups = new Map<string, string[]>();
   for (const regionName of characterRegions) {
@@ -628,12 +646,19 @@ function disambiguateDuplicateLabels(
       const spanX = maxNx - minNx;
       const midX = (minNx + maxNx) / 2;
       const stem = rawLabel.replace(SIDE_PREFIX_RE, '').trim() || rawLabel;
+      const isAnatomicalPairedLimb = /\b(?:HAND|FINGERS|FNGR|FOREARM|F-ARM|UP-ARM|THIGH|SHIN|FOOT|BOOT)\b/u.test(stem);
       const sideBuckets = new Map<string, string[]>();
       if (spanX >= 0.16) {
         for (const r of active) {
           const nx = hints.get(r)!.nx;
           let prefix: string;
-          if (active.length === 2) {
+          if (isAnatomicalPairedLimb && facing === 'right') {
+            if (active.length === 2) {
+              prefix = nx <= midX ? 'R' : 'L';
+            } else {
+              prefix = nx < midX - 0.08 ? 'R' : nx > midX + 0.08 ? 'L' : 'CTR';
+            }
+          } else if (active.length === 2) {
             prefix = nx <= midX ? 'L' : 'R';
           } else {
             prefix = nx < midX - 0.08 ? 'L' : nx > midX + 0.08 ? 'R' : 'CTR';
@@ -694,12 +719,22 @@ function disambiguateDuplicateLabels(
   }
 }
 
+function replaceHandWithFingers(label: string): string {
+  const m = /^(.*)\bHAND\b(.*)$/u.exec(label.trim());
+  if (!m) return label;
+  const prefix = m[1].trim();
+  const suffix = m[2].trim();
+  const nextBase = suffix ? `FINGERS ${suffix}` : 'FINGERS';
+  return sanitizeSlotLabel(labelWithPrefix(nextBase, prefix));
+}
+
 /** Builds labels for every redrawn part of a template, promoting generic armor/opaque cloth-chain slots to side-aware cloth labels and disambiguating duplicate character labels spatially when pose hints are present. */
 export function buildSlotLabels(
   template: StaticTemplate,
   parts: Array<{ regionName: string; lane: string }>,
   hints?: ReadonlyMap<string, AnatomicalHint>,
   clothChains?: ReadonlyMap<string, ClothChainInfo>,
+  handTopology?: ReadonlyMap<string, { role: string }>,
 ): Map<string, string> {
   const labels = new Map<string, string>();
   const characterRegions: string[] = [];
@@ -733,12 +768,20 @@ export function buildSlotLabels(
         label = chain.side === 'left' ? 'L SASH/HEM' : chain.side === 'right' ? 'R SASH/HEM' : 'SASH/HEM';
       }
     }
+    if (
+      part.lane === 'character'
+      && handTopology?.get(part.regionName)?.role === 'dual_grip_front'
+      && !reviewedLabels?.[part.regionName]
+      && /\bHAND\b/u.test(label)
+    ) {
+      label = replaceHandWithFingers(label);
+    }
     labels.set(part.regionName, label);
     if (part.lane === 'character') characterRegions.push(part.regionName);
   }
 
   if (characterRegions.length > 1) {
-    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels);
+    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels, templateFacing(template));
   }
   return labels;
 }
@@ -765,6 +808,13 @@ export function chineseSlotLabelOf(label: string): string {
   } else if (rest.startsWith('CTR ') || rest.startsWith('C ')) {
     prefix += '中';
     rest = rest.replace(/^(?:CTR|C)\s+/u, '').trim();
+  }
+  if (rest.startsWith('BK ') && !prefix.includes('背面')) {
+    prefix += '背面';
+    rest = rest.slice(3).trim();
+  } else if (rest.startsWith('ALT ') && !prefix.includes('备用')) {
+    prefix += '备用';
+    rest = rest.slice(4).trim();
   }
 
   let suffix = '';
@@ -797,8 +847,17 @@ export function chineseSlotLabelOf(label: string): string {
     EAR: '耳饰',
     BEARD: '胡须',
     COLLAR: '领口',
+    LAPEL: '衣襟',
+    OVERLAY: '外搭衣片',
+    OVRLY: '外搭衣片',
     TORSO: '躯干',
     ARMOR: '护甲',
+    'CHEST ARMOR': '胸甲',
+    'CH-ARM': '胸甲',
+    'LEG ARMOR': '腿甲',
+    'LG-ARM': '腿甲',
+    BRACER: '护腕',
+    BRCR: '护腕',
     'ARM/ARMOR': '手臂/护甲',
     SHLDR: '肩部',
     SHOULDER: '肩部',
@@ -813,6 +872,10 @@ export function chineseSlotLabelOf(label: string): string {
     'HIP/HEM': '胯部/下摆',
     'FRONT HEM': '前下摆',
     'FR-HEM': '前下摆',
+    'INNER HEM': '内下摆',
+    'IN-HEM': '内下摆',
+    'BK SKIRT': '后裙摆',
+    'BK-SKRT': '后裙摆',
     'SASH/HEM': '飘带/下摆',
     'LEG/HEM': '腿部/下摆',
     SKIRT: '裙摆',
@@ -831,11 +894,23 @@ export function chineseSlotLabelOf(label: string): string {
     'F-ARM': '小臂',
     SLEEVE: '衣袖',
     HAND: '手部',
+    FINGERS: '手指',
+    FNGR: '手指',
+    PALM: '手掌',
     THIGH: '大腿',
     SHIN: '小腿',
     LEG: '腿部',
     FOOT: '脚/鞋',
     BOOT: '靴/鞋',
+    SADDLE: '马鞍',
+    MANE: '鬃毛',
+    REINS: '缰绳',
+    'F-LEG': '前腿',
+    'H-LEG': '后腿',
+    HOOF: '蹄',
+    'HORSE HEAD': '马头',
+    'H-HEAD': '马头',
+    BODY: '躯身',
     WEAPON: '武器',
     PART: '部件',
   };

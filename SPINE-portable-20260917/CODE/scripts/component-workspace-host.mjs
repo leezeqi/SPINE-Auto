@@ -20,13 +20,9 @@ import { ComponentPackageExporter } from '../src/modules/component-export/atomic
 import { DraftArtifactStore } from '../src/modules/skin-drafts/artifactStore.ts';
 import { GenerationEvidenceStore } from '../src/modules/provider/evidence.ts';
 import { extractPngRegion } from '../src/modules/provider/contextBoard.ts';
-import { DMXAPI_OPERATION_PROFILES, dmxapiProfileForBinding } from '../src/modules/provider/profiles.ts';
-import { buildCallableEndpoint, modelListPathCandidates, supportsDmxImageExecution } from '../src/domain/api-settings/providerEndpoint.ts';
-import { DMX_IMAGE_BINDINGS, DMX_IMAGE_MANIFEST_REVISION, resolveDmxImageBinding } from '../src/domain/api-settings/dmxImageBindingManifest.ts';
-import { imageDetailOptions } from '../src/domain/api-settings/imageDetail.ts';
-import { hasDmxRequestCodec } from '../src/modules/provider/requestCodec.ts';
-import { hasDmxResultCodec } from '../src/modules/provider/resultCodec.ts';
-import { ProviderCanaryStore, projectProviderStatus } from '../src/modules/provider/status.ts';
+import { DMXAPI_OPERATION_PROFILES } from '../src/modules/provider/profiles.ts';
+import { DMX_IMAGE_MANIFEST_REVISION } from '../src/domain/api-settings/dmxImageBindingManifest.ts';
+import { ProviderCanaryStore } from '../src/modules/provider/status.ts';
 import { DmxApiImagesAdapter } from '../src/modules/provider/adapter.ts';
 import { createDmxHostImageAdapter, resolveDmxWorkflowBackground } from '../src/modules/provider/dmxHostImageAdapter.ts';
 import { ProviderGenerationService } from '../src/modules/provider/generationService.ts';
@@ -41,13 +37,15 @@ import { RotatingJobLogger } from '../src/modules/jobs/logger.ts';
 import { JobExecutor, recoverWorkspaceJobs } from '../src/modules/jobs/executor.ts';
 import { normalizeImportedImage, normalizeProviderImage } from './host/image-normalizer.mjs';
 import { createThumbnailPng } from '../src/modules/image-processing/thumbnail.ts';
-import { createGuardedProviderFetch, resolvePinnedProviderTarget } from './host/provider-network-guard.mjs';
+import { createGuardedProviderFetch } from './host/provider-network-guard.mjs';
 import { RoleProductionExportRecovery } from '../src/modules/role-production-export/recovery.ts';
 import { evaluateLegacyBoundary, parseProductHostMode } from '../src/modules/role-production-host/legacyBoundary.ts';
 import { createWorkspaceHealth } from '../src/modules/role-production-host/health.ts';
 import { createRoleProductionApi } from './host/role-production-api.mjs';
 import { ProviderConfigProjectionStore } from './host/provider-config-projection-store.mjs';
 import { modelListTargetAllowed, normalizeEndpointOrigin } from './host/provider-endpoint-binding.mjs';
+import { createProviderConfigProjectionHost, parseSanitizedProviderConfigs } from './host-modules/providerConfigProjectionHost.mjs';
+import { createRoleProductionAssetsHost } from './host-modules/roleProductionAssetsHost.mjs';
 import { createLocalWorkflowGenerationHost } from './host-modules/localWorkflowGenerationHost.mjs';
 import { createTemplateLibraryHost, TEMPLATE_LIBRARY_API, TEMPLATE_LIBRARY_MAX_BODY_BYTES } from './host-modules/templateLibraryHost.mjs';
 import { createSpineProjectHost, SPINE_PROJECT_API, SPINE_PROJECT_MAX_BODY_BYTES } from './host-modules/spineProjectHost.mjs';
@@ -74,11 +72,21 @@ const productWorkspaceTestRoot = process.env.COMPONENT_WORKSPACE_PRODUCT_ROOT?.t
 delete process.env.COMPONENT_WORKSPACE_PRODUCT_ROOT;
 const roleProductionPreviewRoot = fs.realpathSync(path.resolve(projectRoot, '..', 'assets', 'backup'));
 const roleProductionTemplateIds = new Set(['216火攻兵1', '217双刀兵', '222短刀兵', '500魔神张飞', '501魔神诸葛亮', '505魔神马超', '506魔神张角', '6013孙尚香', '6014蔡文姬', '6018董卓', '6019甄姬', '6020貂蝉', '6025关羽', '6028吕布', '主角1', '主角2']);
-let roleProductionPreviewCaptures = new Map();
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('COMPONENT_WORKSPACE_PORT is invalid');
 if (!fs.existsSync(path.join(staticRoot, 'index.html'))) throw new Error('dist/index.html is missing; run the private build first');
 const staticRealRoot = fs.realpathSync(staticRoot);
+const {
+  safeStaticPath,
+  indexPreviewCaptures,
+  resolveRoleProductionPreviewAsset,
+  resolveRoleProductionRuntimeAsset,
+} = createRoleProductionAssetsHost({
+  staticRealRoot,
+  roleProductionPreviewRoot,
+  roleProductionTemplateIds,
+  productHostMode,
+});
 const resources = ResourceRegistry.fromManifest(
   process.env.COMPONENT_WORKSPACE_RESOURCE_MANIFEST?.trim() || null,
   process.env.COMPONENT_WORKSPACE_RESOURCE_ROOT?.trim() || null,
@@ -95,6 +103,28 @@ delete process.env.COMPONENT_WORKSPACE_JOB_ROOT;
 const providerConfigProjectionStore = new ProviderConfigProjectionStore(path.join(jobRoot, 'provider-config-projection'));
 let providerConfigProjectionState = providerConfigProjectionStore.load(parseSanitizedProviderConfigs);
 const sessions = new ProcessSessionStore(bootstrapToken, providerConfigProjectionState.projection);
+const providerCanaries = new ProviderCanaryStore(path.join(jobRoot, 'provider-canary'));
+for (const profile of DMXAPI_OPERATION_PROFILES) providerCanaries.ensurePending(profile.profileId);
+const {
+  runtimeProviderProfile,
+  sameRuntimeSelection,
+  projectSanitizedProviderConfigs,
+  projectConfiguredProviderStatus,
+  projectProviderModelChoices,
+  configuredProviderCandidates,
+  roleProductionProviderProjection,
+  executeRoleProductionProviderImage,
+  parseProviderModelListRequest,
+  fetchProviderModelListFromHost,
+  assertPublicProviderEndpoint,
+} = createProviderConfigProjectionHost({
+  sessions,
+  providerCanaries,
+  getProjectionState: () => providerConfigProjectionState,
+  guardedProviderFetch,
+  allowLocalProviderFixture,
+  normalizeProviderPng,
+});
 const localWorkflowGeneration = createLocalWorkflowGenerationHost({
   root: path.join(jobRoot, 'local-workflow-generation'), templateRoot: roleProductionPreviewRoot, normalizeOutput: normalizeProviderPng,
   validateSelection: async (sessionHash, request) => {
@@ -133,8 +163,6 @@ const jobs = new JobRepository(jobRoot, drafts);
 const jobLocks = new JobLockManager(path.join(jobRoot, 'locks'));
 const jobLogger = new RotatingJobLogger(path.join(jobRoot, 'logs'));
 const jobExecutor = new JobExecutor(jobs, jobLocks, jobLogger);
-const providerCanaries = new ProviderCanaryStore(path.join(jobRoot, 'provider-canary'));
-for (const profile of DMXAPI_OPERATION_PROFILES) providerCanaries.ensurePending(profile.profileId);
 const startupRecovery = recoverWorkspaceJobs({ repository: jobs, locks: jobLocks });
 const templates = new TemplateCatalogService(projectRoot);
 const draftMappings = new DraftMappingStore(drafts, (templateKey, mappingRevisionId) => templates.mappingRevision(templateKey, mappingRevisionId));
@@ -158,7 +186,7 @@ try {
   const runtimeInputs = loadRoleProductionRuntimeInputs({ projectRoot, allowUnavailableCaptures: productHostMode === 'role-production-v3' });
   const foundation = runtimeInputs.gate;
   const profiles = runtimeInputs.profileArtifacts.map((artifact) => parseTemplateProductionProfile(JSON.parse(artifact.bytes.toString('utf8'))));
-  roleProductionPreviewCaptures = indexRoleProductionPreviewCaptures(runtimeInputs, profiles);
+  indexPreviewCaptures(runtimeInputs, profiles);
   const productWorkspace = productWorkspaceTestRoot
     ? openProductWorkspaceForWrite({ mode: 'test-build', authorization: TEST_BUILD_WORKSPACE_AUTHORIZATION, root: productWorkspaceTestRoot })
     : openProductWorkspaceForWrite({ mode: 'local-product', authorization: LOCAL_PRODUCT_WORKSPACE_AUTHORIZATION });
@@ -176,7 +204,7 @@ try {
     },
   });
   if (productHostMode === 'role-production-v3') roleProductionApi = createRoleProductionApi({ projectRoot, workspace: productWorkspace, foundation, taskRoot: path.join(productWorkspace.root, 'execution'), exportRoot: roleExportRoot, listLegacyDrafts: (options) => drafts.listDrafts(options), resolveProviderProjection: roleProductionProviderProjection, executeProviderImage: executeRoleProductionProviderImage });
-  if (roleProductionApi?.ready) roleProductionPreviewCaptures = indexRoleProductionPreviewCaptures(roleProductionApi.runtime.runtimeInputs, profiles);
+  if (roleProductionApi?.ready) indexPreviewCaptures(roleProductionApi.runtime.runtimeInputs, profiles);
 } catch (error) {
   productImageGenerationError = typeof error?.code === 'string' ? error.code : 'PRODUCT_IMAGE_RUNTIME_UNAVAILABLE';
   productImageGenerationRecoveryAction = typeof error?.recoveryAction === 'string' ? error.recoveryAction : 'rebuild-role-production-runtime-inputs';
@@ -639,402 +667,6 @@ async function prepareGenerationContext(draftId, body, sessionHash) {
   return { ...legacyPrepared, providerSelection: selection, runtimePin: { selection, profile, productContext } };
 }
 
-async function runtimeProviderProfile(value, operation, sessionHash) {
-  const selection = value;
-  if (!selection || typeof selection !== 'object' || Array.isArray(selection)) throw safeError(400, 'PROVIDER_SELECTION_INVALID');
-  const selectionKeys = ['providerId', 'providerProfileId', 'localModelId', 'remoteModelId', 'providerConfigRevision', 'manifestRevision', 'operationProfileId', 'bindingId', 'requestCodecId', 'resultCodecId'];
-  exactBodyKeys(selection, selectionKeys, selectionKeys);
-  for (const key of selectionKeys.filter((key) => key !== 'providerConfigRevision')) if (typeof selection[key] !== 'string' || !selection[key].trim() || selection[key].length > 200 || /[\r\n]/u.test(selection[key])) throw safeError(400, 'PROVIDER_SELECTION_INVALID');
-  if (!Number.isSafeInteger(selection.providerConfigRevision) || selection.providerConfigRevision < 0) throw safeError(400, 'PROVIDER_SELECTION_INVALID');
-  if (selection.manifestRevision !== DMX_IMAGE_MANIFEST_REVISION) throw safeError(409, 'PROVIDER_MANIFEST_STALE');
-  const binding = resolveDmxImageBinding(selection.remoteModelId.trim(), operation);
-  if (!binding || binding.bindingId !== selection.bindingId || binding.disposition !== 'product-target') throw safeError(400, 'PROVIDER_MODEL_BINDING_UNAVAILABLE');
-  if (selection.operationProfileId !== binding.apiOperationProfileId || selection.requestCodecId !== binding.requestCodecId || selection.resultCodecId !== binding.resultCodecId) throw safeError(400, 'PROVIDER_SELECTION_OPERATION_MISMATCH');
-  if (!hasDmxRequestCodec(binding.requestCodecId) || !hasDmxResultCodec(binding.resultCodecId)) throw safeError(400, 'PROVIDER_MODEL_CODEC_UNAVAILABLE');
-  const provider = sessions.readProviderConfig(sessionHash, selection.providerId);
-  if (!provider || !provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl) || provider.profileId !== selection.providerProfileId || provider.configRevision !== selection.providerConfigRevision) throw safeError(409, 'PROVIDER_CONFIG_STALE');
-  const model = provider.models.find((entry) => entry.localModelId === selection.localModelId);
-  if (!model || model.remoteModelId !== binding.exactRemoteModelId || !model.enabled || !model.activeForTools || !model.indexed) throw safeError(409, 'PROVIDER_MODEL_CONFIG_STALE');
-  let endpoint;
-  const expectedPath = binding.path.replace('{model}', binding.exactRemoteModelId);
-  try { endpoint = new URL(buildCallableEndpoint(provider.baseUrl, expectedPath, provider.profileId)); } catch { throw safeError(400, 'PROVIDER_CONFIG_ENDPOINT_INVALID'); }
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash || !endpoint.pathname.endsWith(expectedPath)) throw safeError(400, 'PROVIDER_CONFIG_ENDPOINT_UNSUPPORTED');
-  const normalized = { providerId: selection.providerId.trim(), providerProfileId: selection.providerProfileId.trim(), localModelId: selection.localModelId.trim(), remoteModelId: selection.remoteModelId.trim(), providerConfigRevision: selection.providerConfigRevision, manifestRevision: selection.manifestRevision.trim(), operationProfileId: selection.operationProfileId.trim(), bindingId: selection.bindingId.trim(), requestCodecId: selection.requestCodecId.trim(), resultCodecId: selection.resultCodecId.trim() };
-  return { selection: normalized, binding, profile: dmxapiProfileForBinding(binding, { providerId: normalized.providerId, endpoint: endpoint.toString() }) };
-}
-
-function sameRuntimeSelection(left, right) {
-  if (!left || typeof left !== 'object' || Array.isArray(left)) return false;
-  const keys = ['providerId', 'providerProfileId', 'localModelId', 'remoteModelId', 'providerConfigRevision', 'manifestRevision', 'operationProfileId', 'bindingId', 'requestCodecId', 'resultCodecId'];
-  return Object.keys(left).length === keys.length && keys.every((key) => Object.hasOwn(left, key) && left[key] === right[key]);
-}
-
-function parseSanitizedProviderConfigs(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-  exactBodyKeys(body, ['defaultProviderId', 'providers'], ['providers']);
-  if (!Array.isArray(body.providers) || body.providers.length > 64) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-  const providerIds = new Set();
-  const providers = body.providers.map((provider) => {
-    if (!provider || typeof provider !== 'object' || Array.isArray(provider)) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-    const keys = ['providerId', 'profileId', 'name', 'baseUrl', 'enabled', 'configRevision', 'models'];
-    exactBodyKeys(provider, keys, keys);
-    for (const key of ['providerId', 'profileId', 'name', 'baseUrl']) if (typeof provider[key] !== 'string' || provider[key].length > (key === 'baseUrl' ? 2048 : 200) || /[\r\n]/u.test(provider[key])) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-    const providerId = provider.providerId.trim();
-    if (!providerId || providerIds.has(providerId) || !['dmxapi', 'openai-compatible', 'gemini', 'custom'].includes(provider.profileId) || typeof provider.enabled !== 'boolean' || !Number.isSafeInteger(provider.configRevision) || provider.configRevision < 0 || !Array.isArray(provider.models) || provider.models.length > 1000) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-    providerIds.add(providerId);
-      const modelIds = new Set();
-      const models = provider.models.map((model) => {
-        if (!model || typeof model !== 'object' || Array.isArray(model)) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        const modelKeys = ['localModelId', 'remoteModelId', 'enabled', 'activeForTools', 'indexed'];
-        exactBodyKeys(model, [...modelKeys, 'displayName', 'verificationState', 'category', 'requiresProtocolReview', 'operationProfileId', 'authStrategy'], modelKeys);
-        for (const key of ['localModelId', 'remoteModelId']) if (typeof model[key] !== 'string' || !model[key].trim() || model[key].length > 200 || /[\r\n]/u.test(model[key])) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (model.displayName !== undefined && (typeof model.displayName !== 'string' || model.displayName.length > 200 || /[\r\n]/u.test(model.displayName))) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (modelIds.has(model.localModelId) || typeof model.enabled !== 'boolean' || typeof model.activeForTools !== 'boolean' || typeof model.indexed !== 'boolean') throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        modelIds.add(model.localModelId);
-        if (model.verificationState !== undefined && (typeof model.verificationState !== 'string' || model.verificationState.length > 100)) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (model.category !== undefined && !['image', 'reasoning_multimodal', 'video', 'audio'].includes(model.category)) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (model.requiresProtocolReview !== undefined && typeof model.requiresProtocolReview !== 'boolean') throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (model.operationProfileId !== undefined && (typeof model.operationProfileId !== 'string' || model.operationProfileId.length > 120 || /[\r\n]/u.test(model.operationProfileId))) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        if (model.authStrategy !== undefined && (typeof model.authStrategy !== 'string' || model.authStrategy.length > 80 || /[\r\n]/u.test(model.authStrategy))) throw safeError(400, 'PROVIDER_CONFIG_SYNC_INVALID');
-        return {
-          localModelId: model.localModelId.trim(),
-          remoteModelId: model.remoteModelId.trim(),
-          displayName: model.displayName?.trim() || model.remoteModelId.trim(),
-          enabled: model.enabled,
-          activeForTools: model.activeForTools,
-          indexed: model.indexed,
-          ...(model.verificationState === undefined ? {} : { verificationState: model.verificationState }),
-          ...(model.category === undefined ? {} : { category: model.category }),
-          ...(model.requiresProtocolReview === undefined ? {} : { requiresProtocolReview: model.requiresProtocolReview }),
-          ...(model.operationProfileId === undefined ? {} : { operationProfileId: model.operationProfileId.trim() }),
-          ...(model.authStrategy === undefined ? {} : { authStrategy: model.authStrategy.trim() }),
-        };
-      });
-    return { providerId, profileId: provider.profileId, name: provider.name.trim(), baseUrl: provider.baseUrl.trim(), enabled: provider.enabled, configRevision: provider.configRevision, models };
-  });
-  const defaultProviderId = body.defaultProviderId === undefined || body.defaultProviderId === null ? null : typeof body.defaultProviderId === 'string' ? body.defaultProviderId.trim() : '';
-  if (defaultProviderId !== null && (!defaultProviderId || !providerIds.has(defaultProviderId))) throw safeError(400, 'PROVIDER_DEFAULT_SELECTION_INVALID');
-  return { defaultProviderId, providers };
-}
-
-function projectSanitizedProviderConfigs(sessionHash) {
-  const providers = sessions.providerConfigs(sessionHash);
-  const source = ['loaded', 'saved'].includes(providerConfigProjectionState.status) ? 'durable-sanitized-projection' : providers.length ? 'process-session' : 'empty';
-  return {
-    schemaVersion: 'provider-config-projection-1',
-    synchronized: true,
-    source,
-    projectionRevision: providerConfigProjectionState.revision,
-    manifestRevision: DMX_IMAGE_MANIFEST_REVISION,
-    providerCount: providers.length,
-    defaultProviderId: sessions.defaultProviderId(sessionHash),
-    providers,
-  };
-}
-
-function projectConfiguredProviderStatus(sessionHash) {
-  const profiles = sessions.providerConfigs(sessionHash).flatMap((provider) => {
-    if (!supportsDmxImageExecution(provider.profileId, provider.baseUrl)) return [];
-    const credential = sessions.credentialStatus(sessionHash, provider.providerId);
-    return provider.models.flatMap((model) => DMX_IMAGE_BINDINGS
-      .filter((binding) => binding.exactRemoteModelId === model.remoteModelId && binding.productOperation !== null)
-      .map((binding) => ({
-        providerId: provider.providerId,
-        localModelId: model.localModelId,
-        exactRemoteModelId: model.remoteModelId,
-        bindingId: binding.bindingId,
-        manifestRevision: DMX_IMAGE_MANIFEST_REVISION,
-        requestCodecId: binding.requestCodecId,
-        resultCodecId: binding.resultCodecId,
-        fixtureState: hasDmxRequestCodec(binding.requestCodecId) && hasDmxResultCodec(binding.resultCodecId) ? 'fixture_verified' : 'blocked',
-        liveState: 'not_observed',
-        status: projectProviderStatus({ canary: providerCanaries.ensurePending(binding.bindingId), credentialConfigured: credential.configured, userDisabled: !provider.enabled || !model.enabled || !model.activeForTools || !model.indexed || binding.disposition !== 'product-target' }),
-      })));
-  });
-  return { schemaVersion: 'provider-status-list-2', manifestRevision: DMX_IMAGE_MANIFEST_REVISION, profiles, canaryIsAdvisory: true, realRequestIssued: false };
-}
-
-function projectProviderModelChoices(sessionHash, operation) {
-  if (!['text-to-image', 'image-edit'].includes(operation)) throw safeError(400, 'PROVIDER_OPERATION_UNSUPPORTED');
-  const choices = configuredProviderCandidates(sessionHash, operation).map((candidate) => candidate.choice);
-  const available = new Set(choices.map(choice => `${choice.providerId}\0${choice.localModelId}`));
-  const unavailable = sessions.providerConfigs(sessionHash).flatMap(provider => provider.models.flatMap(model => {
-    // Legacy projections lack category: only an exact image binding identifies
-    // those safely. New projections include unadapted image models as well.
-    const binding = resolveDmxImageBinding(model.remoteModelId, operation);
-    if (model.category !== 'image' && !(model.category === undefined && binding)) return [];
-    if (available.has(`${provider.providerId}\0${model.localModelId}`)) return [];
-    const reason = !provider.enabled ? '中转站已停用'
-      : binding?.disposition === 'blocking-conflict' ? '调用协议存在适配冲突'
-      : model.requiresProtocolReview ? '调用协议待确认'
-      : !supportsDmxImageExecution(provider.profileId, provider.baseUrl) ? '当前中转站尚未接入生图执行'
-      : !binding || binding.disposition !== 'product-target' ? '尚未适配当前生成方式'
-      : !model.indexed ? '模型索引未确认'
-      : !model.enabled || !model.activeForTools ? '尚未生效，请在 API 与模型中检查' : '当前不可选';
-    return [{ providerId: provider.providerId, providerName: provider.name, localModelId: model.localModelId, remoteModelId: model.remoteModelId, modelName: model.displayName || model.remoteModelId, reason }];
-  }));
-  return {
-    schemaVersion: 'provider-model-choices-1',
-    operation,
-    source: ['loaded', 'saved'].includes(providerConfigProjectionState.status) ? 'durable-sanitized-projection' : 'process-session',
-    choices,
-    unavailable,
-    realRequestIssued: false,
-  };
-}
-
-function configuredProviderCandidates(sessionHash, operation) {
-  if (!['text-to-image', 'image-edit'].includes(operation)) throw safeError(400, 'PROVIDER_OPERATION_UNSUPPORTED');
-  const defaultProviderId = sessions.defaultProviderId(sessionHash);
-  return sessions.providerConfigs(sessionHash).flatMap((provider) => {
-    if (!provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl)) return [];
-    return provider.models.flatMap((model) => {
-      if (!model.enabled || !model.activeForTools || !model.indexed) return [];
-      if (model.requiresProtocolReview || (model.category !== undefined && model.category !== 'image')) return [];
-      const binding = resolveDmxImageBinding(model.remoteModelId, operation);
-      if (!binding || binding.disposition !== 'product-target') return [];
-      const codecReady = hasDmxRequestCodec(binding.requestCodecId) && hasDmxResultCodec(binding.resultCodecId);
-      const credentialConfigured = sessions.credentialStatus(sessionHash, provider.providerId).configured;
-      const projection = {
-        requestMode: 'live',
-        providerId: provider.providerId,
-        providerProfileId: provider.profileId,
-        providerConfigRevision: provider.configRevision,
-        exactRemoteModelId: binding.exactRemoteModelId,
-        bindingId: binding.bindingId,
-        manifestRevision: DMX_IMAGE_MANIFEST_REVISION,
-        operation,
-        requestCodecId: binding.requestCodecId,
-        resultCodecId: binding.resultCodecId,
-        adapterStatus: codecReady ? 'implemented' : 'unsupported',
-        capabilities: {
-          operations: [operation],
-          maxReferenceCount: binding.maxReferenceCount,
-          supportsMask: false,
-          // The legacy production adapter does not forward background selection.
-          supportsAlpha: null,
-          supportedSizes: binding.supportedSizes.filter((size) => ['1024x1024', '1536x1024', '1024x1536'].includes(size)).sort(),
-          supportedOutputFormats: ['png'],
-          maxBatchCount: 1,
-        },
-        pricing: { pricePerRequestMicros: null, currency: null, pricingRevision: null },
-      };
-      return [{
-        projection,
-        choice: {
-          id: `${provider.providerId}:${provider.configRevision}:${DMX_IMAGE_MANIFEST_REVISION}:${binding.bindingId}:${model.localModelId}`,
-          label: `${model.displayName || model.remoteModelId} · ${provider.name}`,
-          providerId: provider.providerId,
-          providerProfileId: provider.profileId,
-          providerName: provider.name,
-          modelName: model.displayName || model.remoteModelId,
-          localModelId: model.localModelId,
-          remoteModelId: model.remoteModelId,
-          providerConfigRevision: provider.configRevision,
-          manifestRevision: DMX_IMAGE_MANIFEST_REVISION,
-          operationProfileId: binding.apiOperationProfileId,
-          bindingId: binding.bindingId,
-          requestCodecId: binding.requestCodecId,
-          resultCodecId: binding.resultCodecId,
-          credentialConfigured,
-          capabilities: { maxReferenceCount: binding.maxReferenceCount, supportedSizes: binding.supportedSizes.filter((size) => ['auto', '1024x1024', '1536x1024', '1024x1536'].includes(size)).sort(), supportsAlpha: binding.supportsAlpha, maxBatchCount: 1, ...imageDetailOptions(binding.exactRemoteModelId) },
-          verificationState: model.verificationState ?? 'unverified',
-        },
-        credentialConfigured,
-        defaultProvider: provider.providerId === defaultProviderId,
-      }];
-    });
-  }).sort((left, right) => Number(right.defaultProvider) - Number(left.defaultProvider)
-    || left.projection.providerId.localeCompare(right.projection.providerId, 'en')
-    || left.projection.exactRemoteModelId.localeCompare(right.projection.exactRemoteModelId, 'en')
-    || left.choice.localModelId.localeCompare(right.choice.localModelId, 'en'));
-}
-
-function roleProductionProviderProjection(sessionHash, operation, requestedSelection = null) {
-  const candidates = configuredProviderCandidates(sessionHash, operation).filter((candidate) => candidate.credentialConfigured);
-  if (requestedSelection !== null) {
-    if (!requestedSelection || typeof requestedSelection !== 'object' || Array.isArray(requestedSelection)) return null;
-    const keys = Object.keys(requestedSelection);
-    if (keys.length !== 2 || !keys.includes('providerId') || !keys.includes('exactRemoteModelId')) return null;
-    const matches = candidates.filter((candidate) => candidate.projection.providerId === requestedSelection.providerId && candidate.projection.exactRemoteModelId === requestedSelection.exactRemoteModelId);
-    return matches.length === 1 ? matches[0].projection : null;
-  }
-  return candidates[0]?.projection ?? null;
-}
-
-async function executeRoleProductionProviderImage(sessionHash, input) {
-  const adapter = await prepareRoleProductionProviderAdapter(sessionHash, input);
-  return adapter.execute({ request: input.request, signal: input.signal, onOutputReceived: input.onOutputReceived });
-}
-
-async function prepareRoleProductionProviderAdapter(sessionHash, input) {
-  const snapshot = input.selection; let phase = 'selection';
-  try {
-    phase = 'provider-config';
-    const provider = sessions.readProviderConfig(sessionHash, snapshot.providerId);
-    const model = provider?.models.find((entry) => entry.remoteModelId === snapshot.exactRemoteModelId && entry.enabled && entry.activeForTools && entry.indexed);
-    if (!provider || !provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl) || provider.profileId !== snapshot.providerProfileId || provider.configRevision !== snapshot.providerConfigRevision || !model) throw Object.assign(new Error('PROVIDER_CONFIG_STALE'), { code: 'PROVIDER_CONFIG_STALE' });
-    const runtimeSelection = { providerId: snapshot.providerId, providerProfileId: snapshot.providerProfileId, localModelId: model.localModelId, remoteModelId: snapshot.exactRemoteModelId, providerConfigRevision: snapshot.providerConfigRevision, manifestRevision: snapshot.manifestRevision, operationProfileId: resolveDmxImageBinding(snapshot.exactRemoteModelId, snapshot.operation)?.apiOperationProfileId ?? '', bindingId: snapshot.bindingId, requestCodecId: snapshot.requestCodecId, resultCodecId: snapshot.resultCodecId };
-    phase = 'runtime-profile';
-    const current = await runtimeProviderProfile(runtimeSelection, snapshot.operation, sessionHash);
-    phase = 'credential';
-    const credential = sessions.readCredential(sessionHash, snapshot.providerId);
-    if (!credential) throw Object.assign(new Error('PROVIDER_CREDENTIAL_REQUIRED'), { code: 'PROVIDER_CREDENTIAL_REQUIRED' });
-    phase = 'endpoint-guard';
-    await assertPublicProviderEndpoint(new URL(current.profile.endpoint));
-    phase = 'adapter';
-    return createDmxHostImageAdapter({ binding: current.binding, profile: current.profile, credential, resolveArtifact: input.resolveArtifact, fetchImpl: createGuardedProviderFetch({ allowLocalFixture: allowLocalProviderFixture, onProviderIssued: input.markProviderIssued }), normalizePng: normalizeProviderPng });
-  } catch (error) {
-    const code = typeof error?.code === 'string' ? error.code : typeof error?.safeCode === 'string' ? error.safeCode : `PROVIDER_CONTEXT_${phase.replaceAll('-', '_').toUpperCase()}_FAILED`;
-    throw Object.assign(error instanceof Error ? error : new Error(code), { code, outcomeKnown: true, diagnosticPhase: phase, diagnosticName: error instanceof Error ? error.name.slice(0, 80) : typeof error, diagnosticMessage: error instanceof Error ? error.message.slice(0, 240) : String(error).slice(0, 240) });
-  }
-}
-
-function parseProviderModelListRequest(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  exactBodyKeys(body, ['providerId', 'baseUrl', 'profileId', 'modelListContract', 'configRevision'], ['providerId', 'baseUrl', 'profileId', 'modelListContract', 'configRevision']);
-  if (typeof body.providerId !== 'string' || !body.providerId.trim() || body.providerId.length > 200 || /[\r\n]/u.test(body.providerId)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  if (typeof body.baseUrl !== 'string' || !body.baseUrl.trim() || body.baseUrl.length > 2048 || /[\r\n]/u.test(body.baseUrl)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  if (!['dmxapi', 'openai-compatible', 'gemini', 'custom'].includes(body.profileId)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  if (!Number.isSafeInteger(body.configRevision) || body.configRevision < 0) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  const contract = body.modelListContract;
-  if (!contract || typeof contract !== 'object' || Array.isArray(contract)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  exactBodyKeys(contract, ['contractId', 'method', 'path', 'modelsUrl', 'authStrategy', 'headers', 'responseShape', 'transportPolicy'], ['method', 'path', 'authStrategy', 'headers', 'responseShape']);
-  if (!['GET', 'POST'].includes(contract.method) || typeof contract.path !== 'string' || contract.path.length > 2048 || !Array.isArray(contract.headers) || contract.headers.length > 16) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  for (const header of contract.headers) {
-    if (!header || typeof header !== 'object' || Array.isArray(header)) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-    exactBodyKeys(header, ['name', 'valueSource', 'value'], ['name', 'valueSource']);
-    if (typeof header.name !== 'string' || header.name.length > 200 || typeof header.valueSource !== 'string' || (header.value !== undefined && (typeof header.value !== 'string' || header.value.length > 512 || /[\r\n]/u.test(header.value)))) throw safeError(400, 'PROVIDER_MODEL_LIST_INPUT_INVALID');
-  }
-  return {
-    providerId: body.providerId.trim(),
-    baseUrl: body.baseUrl.trim(),
-    profileId: body.profileId,
-    modelListContract: contract,
-    configRevision: body.configRevision,
-  };
-}
-
-async function fetchProviderModelListFromHost(input, credential) {
-  let result;
-  // Same order as the browser client: on a missing path or a web page, try the next candidate.
-  for (const path of modelListPathCandidates(input.baseUrl, input.modelListContract)) {
-    result = await fetchProviderModelListPath({ ...input, modelListContract: { ...input.modelListContract, path } }, credential);
-    if (result.ok || !(result.error.code === 'INVALID_JSON' || [404, 405].includes(result.error.status))) break;
-  }
-  return result;
-}
-
-async function fetchProviderModelListPath(input, credential) {
-  const startedAt = Date.now();
-  let requestedUrl;
-  try { requestedUrl = resolveProviderModelListUrl(input.baseUrl, input.modelListContract); }
-  catch (error) { return hostModelListFailure(input, 'UNSAFE_TARGET', error instanceof Error ? error.message : '模型列表地址无效。'); }
-  let headers;
-  try { headers = buildProviderModelListHeaders(input.modelListContract.headers, credential); }
-  catch (error) { return hostModelListFailure(input, 'UNSAFE_TARGET', error instanceof Error ? error.message : '模型列表请求头无效。', requestedUrl); }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
-  try {
-    const upstream = await guardedProviderFetch(requestedUrl, {
-      method: input.modelListContract.method,
-      headers,
-      signal: controller.signal,
-      redirect: 'error',
-      cache: 'no-store',
-    });
-    if (!upstream.ok) {
-      const code = upstream.status === 401 ? 'AUTH_FAILED' : upstream.status === 403 ? 'FORBIDDEN' : upstream.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR';
-      return hostModelListFailure(input, code, `Provider 返回 HTTP ${upstream.status}。`, requestedUrl, upstream.status);
-    }
-    const declared = Number(upstream.headers.get('content-length') ?? '');
-    if (Number.isFinite(declared) && declared > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
-    const bytes = new Uint8Array(await upstream.arrayBuffer());
-    if (bytes.byteLength > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
-    let payload;
-    try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
-    catch { return hostModelListFailure(input, 'INVALID_JSON', 'Provider 返回的内容不是合法 JSON。', requestedUrl); }
-    const parsed = parseProviderModelListPayload(payload, input.modelListContract.responseShape);
-    if (!parsed.ok) return hostModelListFailure(input, 'INVALID_RESPONSE_SHAPE', parsed.message, requestedUrl);
-    return { ok: true, value: { providerId: input.providerId, configRevision: input.configRevision, requestedUrl, models: parsed.models, warnings: parsed.warnings, receivedAt: new Date().toISOString(), latencyMs: Math.max(0, Date.now() - startedAt) } };
-  } catch (error) {
-    const unsafe = error?.safeCode?.startsWith('PROVIDER_SELECTION_ENDPOINT_') || error?.safeCode === 'PROVIDER_REDIRECT_POLICY_INVALID';
-    return hostModelListFailure(input, unsafe ? 'UNSAFE_TARGET' : error?.name === 'AbortError' ? 'TIMEOUT' : 'BROWSER_NETWORK_BLOCKED', error?.name === 'AbortError' ? '请求超过 15 秒限制。' : unsafe ? 'Provider 地址未通过安全校验。' : '宿主未收到 Provider 响应。', requestedUrl);
-  } finally { clearTimeout(timeout); }
-}
-
-function resolveProviderModelListUrl(baseUrl, contract) {
-  const base = new URL(baseUrl);
-  const explicit = typeof contract.modelsUrl === 'string' ? contract.modelsUrl.trim() : '';
-  if (explicit) {
-    const target = new URL(explicit, base);
-    if (target.origin !== base.origin || target.username || target.password || target.search || target.hash) throw new Error('模型列表地址必须与中转站同源。');
-    return target.toString().replace(/\/$/u, '');
-  }
-  const pathValue = contract.path.trim() || '/models';
-  const controlledPath = pathValue.startsWith('/') ? pathValue : `/${pathValue}`;
-  const basePath = base.pathname.replace(/\/+$/u, '');
-  const baseVersion = basePath.match(/^(.*?)(\/v\d+(?:beta)?)(?:\/.*)?$/iu);
-  const pathVersion = controlledPath.match(/^(\/v\d+(?:beta)?)(\/.*)?$/iu);
-  const pathname = pathVersion
-    ? baseVersion
-      ? `${baseVersion[1]}${controlledPath}`
-      : `${basePath}${controlledPath}`
-    : baseVersion
-      ? `${baseVersion[1]}${baseVersion[2]}${controlledPath}`
-      : `${basePath}${controlledPath}`;
-  const target = new URL(base.toString());
-  target.pathname = pathname.replace(/\/{2,}/gu, '/') || '/';
-  target.search = '';
-  target.hash = '';
-  return target.toString().replace(/\/$/u, '');
-}
-
-function buildProviderModelListHeaders(templates, credential) {
-  const headers = {};
-  for (const template of templates) {
-    const name = template.name.trim();
-    if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/u.test(name) || /^(?:cookie|set-cookie|proxy-authorization)$/iu.test(name)) throw new Error('模型列表合同包含不允许的请求头。');
-    if (!['api-key', 'bearer-api-key', 'user-input', 'static'].includes(template.valueSource)) throw new Error('模型列表合同包含未知请求头来源。');
-    const value = template.valueSource === 'api-key' ? credential : template.valueSource === 'bearer-api-key' ? `Bearer ${credential}` : String(template.value ?? '');
-    if (/^[\r\n]|[\r\n]/u.test(value)) throw new Error('模型列表请求头不能包含换行。');
-    if (value) headers[name] = value;
-  }
-  return headers;
-}
-
-function parseProviderModelListPayload(payload, shape) {
-  let records = null;
-  if (shape === 'openai-model-list') records = payload && typeof payload === 'object' && !Array.isArray(payload) && Array.isArray(payload.data) ? payload.data : null;
-  else if (shape === 'array') records = Array.isArray(payload) ? payload : payload && typeof payload === 'object' && Array.isArray(payload.models) ? payload.models : null;
-  else if (shape === 'custom') records = payload && typeof payload === 'object' && Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : null;
-  if (!records) return { ok: false, message: 'Provider 返回结构不符合模型列表合同。' };
-  const warnings = [];
-  const seen = new Set();
-  const models = [];
-  for (const record of records) {
-    const remoteModelId = typeof record === 'string' ? record.trim() : record && typeof record === 'object' && typeof record.id === 'string' ? record.id.trim() : '';
-    if (!remoteModelId || remoteModelId.length > 512 || /[\p{Cc}\p{Cs}\u2028\u2029]/u.test(remoteModelId)) { warnings.push('发现无效模型 ID，已忽略。'); continue; }
-    if (seen.has(remoteModelId)) continue;
-    seen.add(remoteModelId);
-    const displayName = record && typeof record === 'object' && typeof record.name === 'string' ? record.name.trim() : '';
-    models.push(displayName ? { remoteModelId, displayName } : { remoteModelId });
-  }
-  if (records.length > 0 && models.length === 0) return { ok: false, message: 'Provider 返回结构中没有有效模型 ID。' };
-  models.sort((left, right) => left.remoteModelId.localeCompare(right.remoteModelId));
-  return { ok: true, models, warnings };
-}
-
-function hostModelListFailure(input, code, message, requestedUrl = input.baseUrl, status) {
-  let parsed;
-  try { parsed = new URL(requestedUrl); } catch { parsed = null; }
-  return { ok: false, error: { code, message: String(message).slice(0, 240), providerId: input.providerId, configRevision: input.configRevision, ...(status === undefined ? {} : { status }), ...(parsed ? { origin: parsed.origin, path: parsed.pathname } : {}), occurredAt: new Date().toISOString() } };
-}
-
-async function assertPublicProviderEndpoint(endpoint) {
-  await resolvePinnedProviderTarget(endpoint, { allowLocalFixture: allowLocalProviderFixture });
-}
-
 function validateOriginAndJson(request, response, requestId) {
   if (request.headers.origin !== expectedOrigin) {
     json(response, 403, { error: { code: 'ORIGIN_REJECTED', requestId } }); return true;
@@ -1076,94 +708,6 @@ async function readJsonBody(request, maxBytes) {
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); }
   catch { throw safeError(400, 'JSON_INVALID'); }
-}
-
-function safeStaticPath(relativePath) {
-  const resolved = path.resolve(staticRealRoot, relativePath);
-  const relative = path.relative(staticRealRoot, resolved);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
-  if (fs.existsSync(resolved)) {
-    const real = fs.realpathSync(resolved);
-    const realRelative = path.relative(staticRealRoot, real);
-    if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) return null;
-    return real;
-  }
-  return resolved;
-}
-
-function resolveRoleProductionPreviewAsset(pathname) {
-  const match = /^\/role-production-preview-assets\/([^/]+)\/(runtime|component-shoulder|frame\/([^/]+))$/u.exec(pathname);
-  if (!match) return null;
-  let templateId;
-  try { templateId = decodeURIComponent(match[1]); }
-  catch { return null; }
-  if (!roleProductionTemplateIds.has(templateId)) return null;
-  if (match[2] === 'runtime') return roleProductionPreviewCaptures.get(templateId)?.runtime ?? null;
-  if (match[3]) {
-    let framePresetId;
-    try { framePresetId = decodeURIComponent(match[3]); }
-    catch { return null; }
-    return roleProductionPreviewCaptures.get(templateId)?.frames.get(framePresetId) ?? null;
-  }
-  if (match[2] === 'component-shoulder' && templateId !== '主角2') return null;
-  const relativeSegments = ['images', 'ctm_xiongjia.png'];
-  const templateRoot = path.resolve(roleProductionPreviewRoot, templateId);
-  const filename = path.resolve(templateRoot, ...relativeSegments);
-  const relative = path.relative(templateRoot, filename);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || !fs.existsSync(filename)) return null;
-  const stat = fs.lstatSync(filename);
-  if (!stat.isFile() || stat.isSymbolicLink()) return null;
-  const real = fs.realpathSync(filename);
-  const realRelative = path.relative(roleProductionPreviewRoot, real);
-  if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) return null;
-  return { filename: real, size: stat.size, assetRevision: null };
-}
-
-function resolveRoleProductionRuntimeAsset(pathname) {
-  const match = /^\/role-production-runtime-assets\/([^/]+)\/(skeleton|atlas|texture)$/u.exec(pathname);
-  if (!match) return null;
-  let templateId;
-  try { templateId = decodeURIComponent(match[1]); }
-  catch { return null; }
-  if (!roleProductionTemplateIds.has(templateId)) return null;
-  const exportRoot = path.resolve(roleProductionPreviewRoot, templateId, 'export');
-  if (!fs.existsSync(exportRoot) || fs.lstatSync(exportRoot).isSymbolicLink()) return null;
-  const suffix = match[2] === 'skeleton' ? '.skel.bytes' : match[2] === 'atlas' ? '.atlas.txt' : '.png';
-  const candidates = fs.readdirSync(exportRoot, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && !entry.isSymbolicLink() && entry.name.endsWith(suffix));
-  if (candidates.length !== 1) return null;
-  const filename = path.resolve(exportRoot, candidates[0].name);
-  const relative = path.relative(exportRoot, filename);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
-  const real = fs.realpathSync(filename);
-  const realRelative = path.relative(roleProductionPreviewRoot, real);
-  if (!realRelative || realRelative.startsWith('..') || path.isAbsolute(realRelative)) return null;
-  const stat = fs.lstatSync(real);
-  return {
-    filename: real,
-    size: stat.size,
-    mediaType: match[2] === 'skeleton' ? 'application/octet-stream' : match[2] === 'atlas' ? 'text/plain; charset=utf-8' : 'image/png',
-  };
-}
-
-function indexRoleProductionPreviewCaptures(runtimeInputs, profiles) {
-  const bytesByHash = new Map(runtimeInputs.captureArtifacts.map((artifact) => [artifact.sha256, artifact.bytes]));
-  const sourceByTemplate = new Map(runtimeInputs.captureSource.templates.map((entry) => [entry.templateId, entry]));
-  const indexed = new Map();
-  for (const profile of profiles) {
-    const source = sourceByTemplate.get(profile.templateId);
-    const capture = source?.captures.find((entry) => profile.framePresets.some((frame) => frame.framePresetId === entry.framePresetId && frame.visibility === 'visible') && bytesByHash.has(entry.artifacts.color.sha256));
-    const bytes = capture ? bytesByHash.get(capture.artifacts.color.sha256) : null;
-    if (!bytes && productHostMode !== 'role-production-v3') throw new Error(`ROLE_PRODUCTION_PREVIEW_CAPTURE_MISSING:${profile.templateId}`);
-    const frames = new Map();
-    for (const preset of profile.framePresets) {
-      const frameCapture = source?.captures.find((entry) => entry.framePresetId === preset.framePresetId);
-      const frameBytes = frameCapture ? bytesByHash.get(frameCapture.artifacts.color.sha256) : null;
-      if (frameCapture && frameBytes) frames.set(preset.framePresetId, { bytes: frameBytes, size: frameBytes.length, assetRevision: frameCapture.captureSpec.captureSpecHash });
-    }
-    indexed.set(profile.templateId, { runtime: bytes ? { bytes, size: bytes.length, assetRevision: profile.profileRevision } : null, frames });
-  }
-  return indexed;
 }
 
 function serveStatic(request, response, relativePath) {

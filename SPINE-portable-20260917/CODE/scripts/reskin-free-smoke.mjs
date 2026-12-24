@@ -12,7 +12,7 @@ import { encodeStrictRgbaPng } from '../src/modules/image-processing/pngCodec.ts
 import { canWiden, isCoreAnatomy, isExtremityForOutsideGrowth, isFreeShapeCandidate, isHead, isJointAnchor } from '../src/modules/reskin/core/bodyParts.ts';
 import {
   adaptiveFreePlacement, canApplyAbsentMask, cutFreePart, extractExplodedSheet, fakeExplodedSheet, fakeRepaintFreeSheet,
-  FREE_CLOTH_MAX_ROOM, FREE_GUIDE_DISTANCE, freePlacement, freeSheetSlotNote, planExplodedRequest, renderFreePlaceholder, renderFreePoseSlot,
+  FREE_CLOTH_MAX_ROOM, FREE_GUIDE_DISTANCE, FREE_SHEET_MAX_COUNT, freePlacement, freeSheetSlotNote, planExplodedRequest, renderFreePlaceholder, renderFreePoseSlot,
 } from '../src/modules/reskin/core/freePart.ts';
 import {
   classifyFreeCutoutEdges, dropMaskSpecks, extractFreePartsFromPose, FREE_OUTSIDE_REACH_SHARE, limitFreeOutside,
@@ -23,9 +23,10 @@ import { KEY_NEAR } from '../src/modules/reskin/core/keying.ts';
 import { cutRequest, prepareReskin, sheetSizes } from '../src/modules/reskin/core/pipeline.ts';
 import { assessSheet } from '../src/modules/reskin/core/recover.ts';
 import { resumePlan } from '../src/modules/reskin/core/revisions.ts';
-import { FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets, renderSheet } from '../src/modules/reskin/core/sheet.ts';
+import { decomposePoseToTemplateParts } from '../src/modules/reskin/core/poseDecompose.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets, renderSheet } from '../src/modules/reskin/core/sheet.ts';
 import { auditTemplateParts, buildSlotLabels, drawSlotLabel, LABEL_BAND_PX, slotLabelOf } from '../src/modules/reskin/core/slotLabels.ts';
-import { estimateFirstGenerationSheets, firstGenerationRequests, firstGenerationSkippedWeapons, reshapedWeaponOf } from '../src/modules/reskin/requestPlan.ts';
+import { estimateFirstGenerationSheets, firstGenerationRequests, firstGenerationSkippedWeapons, freePartsPreviewMap, reshapedWeaponOf } from '../src/modules/reskin/requestPlan.ts';
 import { compileWorkflowPrompt, STYLE_LOCK_PROMPT, WORKFLOW_REFERENCE_RULE_VERSION } from '../src/modules/workflow-generation/prompts.ts';
 import { reskinRolePosition } from '../src/modules/workflow-generation/reskinReferenceShapes.ts';
 import { createLocalWorkflowGenerationHost } from './host-modules/localWorkflowGenerationHost.mjs';
@@ -461,7 +462,15 @@ await runTests({
       ruleVersion: WORKFLOW_REFERENCE_RULE_VERSION,
     });
     assert.ok(/HAND（手）与 FOOT（脚\/鞋）槽位/u.test(compiled) && /手腕或脚踝/u.test(compiled), 'free sheet prompt guides hand/foot styling and joint alignment');
+    assert.match(compiled, /TORSO（躯干）顶部颈部与领口衔接区须完整画实/u);
+    assert.match(compiled, /严禁在 V 领或圆领内部留出纯色背景空洞/u);
     assert.ok(compiled.length + 800 <= 4000, `combined prompt too long: ${compiled.length}`);
+
+    const collarNote = freeSheetSlotNote({
+      ...plan,
+      slots: [...plan.slots, { regionName: 'yi', x: 520, y: 0, width: 60, height: 60, label: 'LAPEL' }],
+    });
+    assert.match(collarNote, /TORSO 顶部颈部肤色与内领打底仍须画实闭合、严禁掏空露背景/u);
 
     // Small hand/foot cutouts (e.g. 16x12 at 1x -> 32x24 at 2x = 768px origTotal, ~300px drawn) stay kept rather than falling back.
     const smallFoot = createImage(40, 40);
@@ -676,28 +685,33 @@ await runTests({
     assert.deepEqual(exclExt.placements.get('jia1'), baseExt.placements.get('jia1'), 'excludeOutsideMask prevents jia1 from expanding into excluded ribbon');
     assert.deepEqual(exclExt.placements.get('zuojiao'), baseExt.placements.get('zuojiao'), 'excludeOutsideMask prevents zuojiao from expanding into excluded ribbon');
 
-    // 3. Free mode sheet planning avoids over-splitting dense 1-sheet templates, keeps 主角2 <= 3 balanced sheets, and supports skipRegions.
+    // 3. Free mode sheet planning uses spacious per-sheet caps, splits crowded sheets cleanly, and supports skipRegions.
     assert.equal(FREE_MIN_SHORT_SIDE, 24);
     assert.equal(FREE_MIN_SCALE, 0.75);
+    assert.equal(FREE_MAX_SLOTS_PER_SHEET, 16);
     for (const templateId of listDistTemplateIds()) {
       const tmpl = loadDistTemplate(templateId).template;
       const skipWpn = firstGenerationSkippedWeapons(tmpl, 'free', true);
+      const freeSlotCount = sheetSizes(tmpl, freePartsPreviewMap(tmpl), skipWpn.size ? skipWpn : undefined).length;
+      const expectedMinSheets = Math.min(FREE_SHEET_MAX_COUNT, Math.max(1, Math.ceil(freeSlotCount / FREE_MAX_SLOTS_PER_SHEET)));
       const plans = estimateFirstGenerationSheets(tmpl, 'free', skipWpn.size ? skipWpn : undefined);
       assert.ok(plans.every((p) => !p.detailLossWarning), `${templateId}: no detailLossWarning in free mode`);
       assert.ok(plans.every((p) => p.scale >= FREE_MIN_SCALE), `${templateId}: scale >= ${FREE_MIN_SCALE}`);
-      if (templateId === '主角2') {
-        assert.ok(plans.length >= 2 && plans.length <= 3, `主角2 free mode stays <= 3 sheets (got ${plans.length})`);
+      assert.ok(plans.length >= expectedMinSheets, `${templateId}: free mode uses >= ${expectedMinSheets} sheets for ${freeSlotCount} slots (got ${plans.length})`);
+      assert.ok(plans.every((p) => p.slots.length <= FREE_MAX_SLOTS_PER_SHEET || plans.length === FREE_SHEET_MAX_COUNT), `${templateId}: <= ${FREE_MAX_SLOTS_PER_SHEET} slots/sheet`);
+      if (plans.length > 1) {
         const counts = plans.map((p) => p.slots.length);
-        assert.ok(Math.max(...counts) - Math.min(...counts) <= 4, `主角2 free mode balanced slot counts (${counts.join('/')})`);
+        assert.ok(Math.max(...counts) - Math.min(...counts) <= 4, `${templateId} free mode balanced slot counts (${counts.join('/')})`);
         const fills = plans.map((p) => p.slots.reduce((sum, s) => sum + s.width * s.height, 0) / (p.width * p.height));
-        assert.ok(fills.every((f) => f >= 0.45) && Math.max(...fills) - Math.min(...fills) <= 0.12, `主角2 free mode balanced fill (${fills.map((f) => f.toFixed(3)).join('/')})`);
-      } else {
-        assert.equal(plans.length, 1, `${templateId}: fits cleanly on 1 free parts sheet (got ${plans.length})`);
+        assert.ok(fills.every((f) => f >= 0.22), `${templateId} free mode healthy fill (${fills.map((f) => f.toFixed(3)).join('/')})`);
+        if (templateId === '主角2') {
+          assert.ok(fills.every((f) => f >= 0.45) && Math.max(...fills) - Math.min(...fills) <= 0.12, `主角2 free mode balanced fill (${fills.map((f) => f.toFixed(3)).join('/')})`);
+        }
       }
     }
     const diaochan = loadDistTemplate('6020貂蝉').template;
     const diaochanPlans = estimateFirstGenerationSheets(diaochan, 'free', firstGenerationSkippedWeapons(diaochan, 'free', true));
-    assert.deepEqual(firstGenerationRequests(diaochan, diaochanPlans.length, true), { sheets: 1, weapon: 1, total: 2 });
+    assert.deepEqual(firstGenerationRequests(diaochan, diaochanPlans.length, true), { sheets: diaochanPlans.length, weapon: 1, total: diaochanPlans.length + 1 });
     const wpn = reshapedWeaponOf(loaded.template);
     assert.ok(wpn, '217双刀兵 has reshapable weapon');
     const skip = new Set([wpn, ...modExt.absentRegions]);
@@ -1018,5 +1032,85 @@ await runTests({
     }
     assert.equal(ext6020.absentRegions.has('youshou'), false, 'core hand anchor is never marked absent');
     assert.equal(ext6020.absentRegions.has('shenti'), false, 'core torso is never marked absent');
+  },
+
+  belowChinLongHairIsolationRoutesToBackHairAndEnclosedPocketDrops() {
+    // 1. Below-chin long-hair isolation: dark-brown hair draping from head sides over/outside sleeves
+    // routes cleanly to `BACK HAIR` (`00z_56`) without polluting `R SLEEVE` (`00z_44`).
+    const t506 = loadDistTemplate('506魔神张角');
+    const skel506 = t506.readBytes(t506.runtime.skeletonPath);
+    const doc506 = readSkel(skel506);
+    const orig506 = t506.loadOriginals();
+    let page506 = null;
+    const all506 = new Map(t506.runtime.parts.map((p) => [p.regionName, orig506.get(p.regionName) ?? extractOriginalPart(page506 ??= t506.loadPagePma(), p.region)]));
+    const frame506 = renderIdle(skel506, all506, { hiddenSlots: weaponSlots(t506.template, doc506) });
+    const headSlot = partUses(doc506, 'bu_0')[0].slot + 1;
+    const rSleeveSlot = partUses(doc506, '00z_44')[0].slot + 1;
+    const backHairSlot = partUses(doc506, '00z_56')[0].slot + 1;
+    let hMinX = 1024, hMaxX = 0, hMinY = 1024, hMaxY = 0;
+    let rsMaxX = 0, rsMinY = 1024, rsMaxY = 0;
+    for (let y = 0; y < 1024; y += 1) for (let x = 0; x < 1024; x += 1) {
+      const s = frame506.slotAt[y * 1024 + x];
+      if (s === headSlot) { hMinX = Math.min(hMinX, x); hMaxX = Math.max(hMaxX, x); hMinY = Math.min(hMinY, y); hMaxY = Math.max(hMaxY, y); }
+      if (s === rSleeveSlot) { rsMaxX = Math.max(rsMaxX, x); rsMinY = Math.min(rsMinY, y); rsMaxY = Math.max(rsMaxY, y); }
+    }
+    const hCx = (hMinX + hMaxX) / 2;
+    const hW = Math.max(1, hMaxX - hMinX + 1);
+    const hairRgb = [68, 44, 34];
+    const robeRgb = [50, 95, 210];
+    const skinRgb = [235, 210, 198];
+    const bgGreen = [33, 217, 33];
+    const poseHair = makeImage(1024, 1024, (x, y) => {
+      const at = (y * 1024 + x) * 4;
+      // Add an external hanging dark-brown lock next to right head edge extending behind/outside R SLEEVE.
+      const inOuterHairStream = (
+        x >= Math.round(hCx + 0.25 * hW) && x <= Math.min(1020, rsMaxX + 26)
+        && y >= Math.round(hMinY + 0.55 * (hMaxY - hMinY)) && y <= Math.min(1020, Math.round(rsMinY + 0.85 * (rsMaxY - rsMinY)))
+        && (frame506.slotAt[y * 1024 + x] === 0 || frame506.slotAt[y * 1024 + x] === backHairSlot)
+      );
+      if (inOuterHairStream) return [...hairRgb, 255];
+      if (frame506.guide.rgba[at + 3] < 128) return [...bgGreen, 255];
+      const s = frame506.slotAt[y * 1024 + x];
+      if (s === headSlot) {
+        return Math.abs(x - hCx) >= 0.22 * hW ? [...hairRgb, 255] : [...skinRgb, 255];
+      }
+      if (s === backHairSlot) return [...hairRgb, 255];
+      return [...robeRgb, 255];
+    });
+    const placements506 = new Map();
+    for (const p of classifyParts(t506.template)) {
+      if (p.lane === 'character') placements506.set(p.regionName, freePlacement(p.region));
+    }
+    const dec = decomposePoseToTemplateParts({
+      template: t506.template, doc: doc506, frame: frame506, pose: poseHair, templateOriginals: all506, placements: placements506,
+    });
+    assert.equal(dec.matched, true, 'synthetic long-hair 506 pose aligns cleanly');
+    const decRSleeve = dec.decomposedParts.get('00z_44');
+    assert.ok(decRSleeve, '00z_44 R SLEEVE decomposed');
+    let brownPixelsInRSleeve = 0;
+    for (let i = 0; i < decRSleeve.width * decRSleeve.height; i += 1) {
+      if (decRSleeve.rgba[i * 4 + 3] >= 128 && channelDistance(decRSleeve.rgba, i * 4, hairRgb) < 18) brownPixelsInRSleeve += 1;
+    }
+    assert.equal(brownPixelsInRSleeve, 0, 'R SLEEVE absorbs zero dark-brown below-chin hair pixels');
+
+    // 2. Enclosed thin magenta background pocket (inside AA halo) is keyed out while enclosed jewel at dist=45 stays solid.
+    const slotBg = [255, 0, 255];
+    const slotImg = createImage(120, 120, [...slotBg, 255]);
+    const expectedSlot = createImage(60, 60);
+    for (let y = 12; y < 88; y += 1) for (let x = 12; x < 88; x += 1) {
+      const distRim = Math.hypot(x - 36, y - 48);
+      if (distRim < 2.2) slotImg.rgba.set([248, 8, 248, 255], (y * 120 + x) * 4);
+      else if (distRim < 4.4) slotImg.rgba.set([180, 35, 180, 255], (y * 120 + x) * 4);
+      else if (Math.hypot(x - 66, y - 48) < 3.5) slotImg.rgba.set([210, 45, 210, 255], (y * 120 + x) * 4);
+      else slotImg.rgba.set([72, 48, 42, 255], (y * 120 + x) * 4);
+    }
+    for (let y = 6; y < 44; y += 1) for (let x = 6; x < 44; x += 1) {
+      expectedSlot.rgba.set([72, 48, 42, 255], (y * 60 + x) * 4);
+    }
+    const freeCut = cutFreePart({ regionName: 'houfa', x: 10, y: 10, width: 80, height: 80 }, slotImg, slotBg, expectedSlot);
+    const pocketAlpha = freeCut.image.rgba[(Math.round((48 - 10) * 60 / 80) * 60 + Math.round((36 - 10) * 60 / 80)) * 4 + 3];
+    const jewelAlpha = freeCut.image.rgba[(Math.round((48 - 10) * 60 / 80) * 60 + Math.round((66 - 10) * 60 / 80)) * 4 + 3];
+    assert.ok(pocketAlpha < 128, `enclosed chroma pocket removed (alpha=${pocketAlpha})`);
+    assert.equal(jewelAlpha, 255, 'enclosed jewel at dist=45 preserved at alpha=255');
   },
 });

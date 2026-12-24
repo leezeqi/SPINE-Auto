@@ -799,8 +799,8 @@ export async function runReskinChecks({ print, only, frameHost }) {
   const enabled = (name) => until(() => frame.buttons(name).find((button) => !button.disabled), 30_000, `${name} enabled`);
   /** 设定图 and 同姿势图 through the page (the checkbox is ticked), up to ①. */
   const passDesignAndPose = async () => {
-    (await enabled('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
+    (await enabled('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
     (await enabled('满意，下一步')).click();
     await frame.wait('[data-reskin-step="pose"] img[alt="模板姿势"]', 60_000);
     (await enabled('生成同姿势图')).click();
@@ -856,7 +856,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await frame.goto('/?reskinFake=1');
     await frame.wait('[data-reskin-recent] button');
     frame.$('[data-reskin-recent] button').click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 30_000);
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 30_000);
     await frame.waitText('这次没画成');
   });
   await check('pageRetryNeverSendsDesign', async () => {
@@ -1055,12 +1055,12 @@ export async function runReskinChecks({ print, only, frameHost }) {
   await check('pageDesignFlow', async () => {
     await startComposer('205张让');
     await setPartModeUi('沿用模板轮廓');
-    await frame.waitText('先生成设定图和同姿势图（推荐，多 2 次请求）');
+    await frame.waitText('先生成三视图和同姿势图（推荐，多 2 次请求）');
     await setDesignChecked(true);
     await frame.waitText('将发送 1 次生图请求，约 1 分钟');
-    (await enabled('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
-    assert(['设定图', '同姿势图'].every((label) => frame.$('[data-reskin-steps]')?.textContent.includes(label)), 'the step bar shows 设定图 and 同姿势图');
+    (await enabled('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
+    assert(['三视图', '同姿势图'].every((label) => frame.$('[data-reskin-steps]')?.textContent.includes(label)), 'the step bar shows 设定图 and 同姿势图');
     (await enabled('满意，下一步')).click();
     // The template's pose is there to compare with; nothing is sent until 生成同姿势图 is clicked.
     await frame.wait('[data-reskin-step="pose"] img[alt="模板姿势"]', 60_000);
@@ -1084,8 +1084,8 @@ export async function runReskinChecks({ print, only, frameHost }) {
     frame.setValue(await until(() => { const box = frame.byLabel('同姿势图修改要求'); return box && !box.disabled ? box : null; }, 30_000, 'note box'), '再瘦一点');
     (await enabled('再画一次')).click();
     await until(async () => (await storage.listRuns()).some((run) => !before.has(run.runId) && run.requests.filter((r) => r.kind === 'pose' && r.status === 'received').length === 2), 60_000, 'second pose image');
-    (await enabled('返回设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 30_000);
+    (await enabled('返回三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 30_000);
     const run = (await storage.listRuns()).find((entry) => !before.has(entry.runId));
     assert(run.requests.filter((r) => r.kind === 'design').length === 1 && run.requests.filter((r) => r.kind === 'pose').length === 2 && run.requests[2].note === '再瘦一点', run.requests.map((r) => r.kind).join(','));
   });
@@ -1113,12 +1113,12 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await frame.wait('[data-reskin-weapon-preview]');
     (await until(() => frame.$('[data-reskin-design-toggle]'), 5000, 'design checkbox')).click();
     const before = await runIds();
-    (await frame.waitButton('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
-    frame.setValue(frame.byLabel('设定图修改要求'), '袖子更宽');
+    (await frame.waitButton('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
+    frame.setValue(frame.byLabel('三视图修改要求'), '袖子更宽');
     (await frame.waitButton('再画一次')).click();
     await until(async () => (await storage.listRuns()).some((run) => !before.has(run.runId) && run.requests.filter((r) => r.kind === 'design' && r.status === 'received').length === 2), 60_000, 'second design received');
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 30_000);
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 30_000);
     // The redraw finishes on the page a moment after storage has it: wait until the button is usable again.
     (await until(() => frame.buttons('返回修改').find((button) => !button.disabled), 30_000, '返回修改 enabled')).click();
     await until(() => !frame.$('[data-reskin-step="design"]'), 5000, 'back at the composer');
@@ -1299,7 +1299,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     const stepButton = (step) => until(() => { const button = frame.$(`[data-reskin-step-jump="${step}"]`); return button && !button.disabled ? button : null; }, 30_000, `step ${step} clickable`);
     await frame.waitText('生成（等你确认）', 30_000);
     (await stepButton('design')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 10_000);
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 10_000);
     (await stepButton('pose')).click();
     await frame.wait('[data-reskin-step="pose"] img[alt="同姿势图"]', 10_000);
     assert(frame.$('[data-reskin-step="pose"] img[alt="模板姿势"]'), 'compared with the template again');
@@ -1348,7 +1348,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(afterAbandon.status === 'done' && !afterAbandon.requests.some((r) => r.kind === 'sheet' && r.status === 'pending'), 'abandoned draft wave cleaned up');
     // Now click back to Step 1 (design), redraw design -> draw new pose -> accept -> regenerate Round 2 -> complete again.
     (await stepButton('design')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 30_000);
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 30_000);
     (await enabled('再画一次')).click();
     await until(async () => (await run()).requests.filter((r) => r.kind === 'design' && r.status === 'received').length === 2, 60_000, 'second design drawn');
     (await enabled('满意，下一步')).click();
@@ -1879,14 +1879,14 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await startComposer('205张让');
     (await until(() => frame.$('[data-reskin-design-toggle]'), 5000, 'design checkbox')).click();
     const before = await runIds(), run = async () => (await storage.listRuns()).find((entry) => !before.has(entry.runId));
-    (await enabled('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
+    (await enabled('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
     assert(frame.buttons('第 1 张').length === 0, 'nothing to choose with one picture');
     (await enabled('再画一次')).click();
     const first = await until(() => frame.buttons('第 1 张').find((button) => !button.disabled), 60_000, '第 1 张');
     assert(frame.buttons('第 2 张')[0].getAttribute('aria-pressed') === 'true', 'the newest is shown');
-    const shown = () => frame.$('[data-reskin-step="design"] img[alt="设定图"]')?.src;
-    assert(shown() && !frame.doc.body.innerText.includes('设定图没有画成'), 'never says the sheet is missing while its address is made');
+    const shown = () => frame.$('[data-reskin-step="design"] img[alt="三视图"]')?.src;
+    assert(shown() && !frame.doc.body.innerText.includes('三视图没有画成'), 'never says the sheet is missing while its address is made');
     await sleep(300);
     const newest = shown();
     first.click();
@@ -1944,16 +1944,19 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(aiHash !== tplHash, 'faceless AI pose guide replaces the template head/face');
     assert(roles.join() === 'reskin-assembly-guide,reskin-design-sheet' && hashes[0] === aiHash && hashes[1] === await workflowBlobHash(design), roles.join());
     const [tplImg, aiImg] = await Promise.all([imageOf(template205), imageOf(aiPoseGuide)]);
-    let tplColour = 0, aiBodyColour = 0, upperDiff = 0;
+    let tplColour = 0, aiBodySolid = 0, aiBodyHueBleed = 0, upperDiff = 0;
     for (let i = 0; i < tplImg.rgba.length; i += 4) {
       if (tplImg.rgba[i + 3] > 200 && tplImg.rgba[i] - tplImg.rgba[i + 2] > 30) tplColour += 1;
-      if (aiImg.rgba[i + 3] > 200 && aiImg.rgba[i] - aiImg.rgba[i + 2] > 30) aiBodyColour += 1;
+      if (aiImg.rgba[i + 3] > 200) {
+        aiBodySolid += 1;
+        if (Math.abs(aiImg.rgba[i] - aiImg.rgba[i + 2]) > 30) aiBodyHueBleed += 1;
+      }
       const pxIdx = i >> 2, y = Math.floor(pxIdx / tplImg.width);
       if (y < tplImg.height * 0.48 && (Math.abs(tplImg.rgba[i] - aiImg.rgba[i]) + Math.abs(tplImg.rgba[i + 1] - aiImg.rgba[i + 1]) + Math.abs(tplImg.rgba[i + 2] - aiImg.rgba[i + 2]) + Math.abs(tplImg.rgba[i + 3] - aiImg.rgba[i + 3])) > 32) {
         upperDiff += 1;
       }
     }
-    assert(tplColour > 5000 && aiBodyColour > 2000 && upperDiff > 2000, `UI colour=${tplColour}, AI body=${aiBodyColour}, head replaced=${upperDiff}`);
+    assert(tplColour > 5000 && aiBodySolid > 15000 && aiBodyHueBleed === 0 && upperDiff > 2000, `UI colour=${tplColour}, AI plaster solid=${aiBodySolid}, hueBleed=${aiBodyHueBleed}, head replaced=${upperDiff}`);
   });
   await check('headTakesTheNewOutline', async () => {
     const deps = robeDeps();
@@ -2021,12 +2024,15 @@ export async function runReskinChecks({ print, only, frameHost }) {
     record = await runner.setReskinHead(record.runId, { size: 100, rise: 10 });
     const higher = await headBox(record.runId), moved = Math.hypot(higher.after.x - fitted.after.x, higher.after.y - fitted.after.y);
     assert(record.headRise === 10 && Math.abs(higher.after.width - fitted.after.width) < 0.01 && Math.abs(moved - 0.1 * regionSize('205张让', 'tou')[1]) < 1.5, `moved ${moved}`);
-    record = await runner.setReskinHead(record.runId, { size: 999, rise: -99, turn: 99 });
-    assert(record.headSize === 160 && record.headRise === -30 && record.headTurn === 45, `${record.headSize} ${record.headRise} ${record.headTurn}`);
-    record = await runner.setReskinHead(record.runId, { size: 100, rise: 0, turn: -15 });
+    record = await runner.setReskinHead(record.runId, { size: 100, rise: 0, shift: 10 });
+    const shifted = await headBox(record.runId), movedX = Math.hypot(shifted.after.x - fitted.after.x, shifted.after.y - fitted.after.y);
+    assert(record.headShift === 10 && Math.abs(shifted.after.width - fitted.after.width) < 0.01 && Math.abs(movedX - 0.1 * regionSize('205张让', 'tou')[0]) < 1.5, `movedX ${movedX}`);
+    record = await runner.setReskinHead(record.runId, { size: 999, rise: -99, shift: -99, turn: 99 });
+    assert(record.headSize === 160 && record.headRise === -30 && record.headShift === -30 && record.headTurn === 45, `${record.headSize} ${record.headRise} ${record.headShift} ${record.headTurn}`);
+    record = await runner.setReskinHead(record.runId, { size: 100, rise: 0, shift: 0, turn: -15 });
     const turned = await headBox(record.runId);
     assert(record.headTurn === -15 && !same([...turned.view.runtime.skeleton], [...fitted.view.runtime.skeleton]), 'head rotation updates output');
-    record = await runner.setReskinHead(record.runId, { size: 100, rise: 0, turn: 0 });
+    record = await runner.setReskinHead(record.runId, { size: 100, rise: 0, shift: 0, turn: 0 });
     const back = await headBox(record.runId);
     assert(same([...back.view.runtime.skeleton], [...fitted.view.runtime.skeleton]), 'back to the automatic fit');
     // A run finished by the version before: its output still has the floating head. Opening it puts that right, without a request.
@@ -2052,13 +2058,13 @@ export async function runReskinChecks({ print, only, frameHost }) {
     const slider = (name) => until(() => { const element = frame.$(`[data-reskin-slider="${name}"]`); return element && !element.disabled ? element : null; }, 30_000, `${name} enabled`);
     const run = async () => (await storage.listRuns()).find((entry) => !before.has(entry.runId));
     await slider('头部大小');
-    await frame.waitText('头部大小：100%'); await frame.waitText('头部高低：不动'); await frame.waitText('头部旋转：不转');
-    // All three moved in one go: saved cleanly.
-    frame.setValue(await slider('头部大小'), '120'); frame.setValue(frame.$('[data-reskin-slider="头部高低"]'), '-5'); frame.setValue(frame.$('[data-reskin-slider="头部旋转"]'), '12');
-    await frame.waitText('头部大小：120%', 3000); await frame.waitText('头部高低：往下 5%', 3000); await frame.waitText('头部旋转：顺时针 12°', 3000);
-    await until(async () => { const now = await run(); return now.headSize === 120 && now.headRise === -5 && now.headTurn === 12; }, 30_000, 'all three saved');
+    await frame.waitText('头部大小：100%'); await frame.waitText('头部高低：不动'); await frame.waitText('头部左右：不动'); await frame.waitText('头部旋转：不转');
+    // All four moved in one go: saved cleanly.
+    frame.setValue(await slider('头部大小'), '120'); frame.setValue(frame.$('[data-reskin-slider="头部高低"]'), '-5'); frame.setValue(frame.$('[data-reskin-slider="头部左右"]'), '8'); frame.setValue(frame.$('[data-reskin-slider="头部旋转"]'), '12');
+    await frame.waitText('头部大小：120%', 3000); await frame.waitText('头部高低：往下 5%', 3000); await frame.waitText('头部左右：往右 8%', 3000); await frame.waitText('头部旋转：顺时针 12°', 3000);
+    await until(async () => { const now = await run(); return now.headSize === 120 && now.headRise === -5 && now.headShift === 8 && now.headTurn === 12; }, 30_000, 'all four saved');
     await slider('头部旋转');
-    assert(frame.doc.body.innerText.includes('头部大小：120%') && frame.doc.body.innerText.includes('头部高低：往下 5%') && frame.doc.body.innerText.includes('头部旋转：顺时针 12°'), 'all three stay');
+    assert(frame.doc.body.innerText.includes('头部大小：120%') && frame.doc.body.innerText.includes('头部高低：往下 5%') && frame.doc.body.innerText.includes('头部左右：往右 8%') && frame.doc.body.innerText.includes('头部旋转：顺时针 12°'), 'all four stay');
   });
   /** 张让 himself on a plain background, his head cut off and laid on again the wrong way round and a quarter too small: what the model drew on the latest real run. */
   const wrongHead = async (runId, { turned = true, scale = 0.75 } = {}) => {
@@ -2118,8 +2124,8 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await startComposer('205张让');
     (await until(() => frame.$('[data-reskin-design-toggle]'), 5000, 'design checkbox')).click();
     const before = await runIds(), run = async () => (await storage.listRuns()).find((entry) => !before.has(entry.runId));
-    (await enabled('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
+    (await enabled('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
     (await enabled('满意，下一步')).click();
     await frame.wait('[data-reskin-step="pose"] img[alt="模板姿势"]', 60_000);
     (await enabled('生成同姿势图')).click();
@@ -2234,8 +2240,8 @@ export async function runReskinChecks({ print, only, frameHost }) {
     (await enabled('满意，完成')).click();
     await frame.wait('[data-reskin-step="done"]', 60_000);
     (await enabled('再来一次')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 30_000);
-    await frame.waitText('设定图沿用上次的，不用重新生成');
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 30_000);
+    await frame.waitText('三视图沿用上次的，不用重新生成');
   });
   await check('pageWidenToggle', async () => {
     await startComposer('205张让');

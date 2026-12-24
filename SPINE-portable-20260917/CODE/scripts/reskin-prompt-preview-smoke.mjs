@@ -14,6 +14,8 @@ import { repaintPrompt } from '../src/modules/reskin/core/revisions.ts';
 import {
   composeOriginalStyleAnchorImage,
   DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
+  DARK_COMIC_CHIBI_4H_PART_REPAINT_STYLE_PROMPT,
+  DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT,
   DARK_COMIC_CHIBI_4H_WEAPON_STYLE_PROMPT,
   DEFAULT_UI_STYLE_PRESET_ID,
   resolveReskinStylePrompt,
@@ -25,6 +27,7 @@ import {
   buildExplodedPromptPreview,
   buildPoseStepPromptPreview,
   buildRepaintPromptPreviews,
+  buildRepaintSheetPromptText,
   buildRunSentPromptItems,
   buildSheetsStepPromptPreviews,
 } from '../src/modules/reskin/promptPreview.ts';
@@ -33,7 +36,7 @@ import {
   promptReviewSignature,
   sanitizeVlmVisualGuidance,
 } from '../src/modules/reskin/promptReview.ts';
-import { createVlmAnalysisHost } from './host-modules/vlmAnalysisHost.mjs';
+import { createVlmAnalysisHost, normalizePoseResultAudit } from './host-modules/vlmAnalysisHost.mjs';
 import { reasoningModelProtocolForRemoteModel } from '../src/domain/api-settings/reasoningModelProtocolRegistry.ts';
 import { codeRoot, runTests } from './reskin-test-lib.mjs';
 
@@ -183,7 +186,7 @@ await runTests({
     });
     assert.equal(designNext.finalPrompt, expectedDesign.finalPrompt);
 
-    // Pose step in free mode uses reskin-pose (template pose image reference) and strips weapon clause ("手里拿毛笔") via poseDesignNote!
+    // Free mode Pose step now uses `reskin-pose` (desaturated grayscale faceless template guide) and strips weapon clause ("手里拿毛笔") via poseDesignNote!
     const poseNext = buildPoseStepPromptPreview({
       record,
       note: '表情微笑',
@@ -204,6 +207,54 @@ await runTests({
       ],
     });
     assert.equal(poseNext.finalPrompt, expectedPose.finalPrompt);
+    assert.ok(poseNext.finalPrompt.includes('朝向画面右侧') && poseNext.finalPrompt.includes('双脚鞋尖'), 'pose prompt locks full-body right facing including toes');
+    assert.ok(poseNext.finalPrompt.length < 3200, `pose prompt length (${poseNext.finalPrompt.length}) < 3200`);
+
+    // Local-edit pose redraw (`basePoseIndex`) attaches `reskin-pose-image` as `图2` and matches `planWorkflowGeneration`!
+    const recordWithPose = {
+      ...record,
+      requests: [
+        ...record.requests,
+        {
+          kind: 'pose',
+          design: 0,
+          group: 0,
+          plan: { sheetIndex: 0, width: 1024, height: 1024, scale: 1, backgroundColor: '#22aa88', slots: [], detailLossWarning: false },
+          note: '马尾接到后脑发髻上',
+          operationId: 'op-p1',
+          finalPrompt: 'sent-pose-1',
+          status: 'received',
+          errorCode: null,
+          suspects: [],
+          aspectMismatch: false,
+        },
+      ],
+    };
+    const localEditPose = buildPoseStepPromptPreview({
+      record: recordWithPose,
+      note: '右手改成纤细手掌',
+      hasExtraReference: false,
+      backgroundColor: '#22aa88',
+      isRedraw: true,
+      basePoseIndex: 1,
+    });
+    assert.deepEqual(
+      localEditPose.images.map((i) => i.role),
+      ['reskin-assembly-guide', 'reskin-pose-image', 'reskin-design-sheet'],
+    );
+    const expectedLocalEdit = planWorkflowGeneration({
+      projectId: 'reskin-r1',
+      outputKind: 'reskin-pose',
+      intent: 'new',
+      userPrompt: '蓝金古风侠客\n设定图已经按这个要求改过，要保持：袖子改宽\n修改要求：右手改成纤细手掌',
+      parameters: { size: '1024x1024', background: 'solid', backgroundColor: '#22aa88', quality: 'auto' },
+      references: [
+        ref('guide', 'reskin-assembly-guide', 'composed', 1),
+        ref('base-pose', 'reskin-pose-image', 'generated', 2),
+        ref('design', 'reskin-design-sheet', 'generated', 3),
+      ],
+    });
+    assert.equal(localEditPose.finalPrompt, expectedLocalEdit.finalPrompt);
   },
 
   'sheets step, repaint, exploded, and run history previews match planWorkflowGeneration'() {
@@ -314,6 +365,7 @@ await runTests({
       hasPartReference: false,
       templateSizes: sizes,
       freeSizes: sizes,
+      slotLabels: { xiashen: 'TORSO' },
       backgroundColor: '#22d922',
     });
     assert.equal(repaintPreviews.length, 1);
@@ -321,7 +373,14 @@ await runTests({
       projectId: 'reskin-r2',
       outputKind: 'reskin-sheet-free',
       intent: 'new',
-      userPrompt: repaintPrompt('玄甲刺客', '护心镜改成暗金色'),
+      userPrompt: buildRepaintSheetPromptText({
+        userPrompt: '玄甲刺客',
+        note: '护心镜改成暗金色',
+        plan: { sheetIndex: 0, width: 1024, height: 1536, scale: 1, backgroundColor: '#22d922', labelBand: 24, slots: [{ regionName: 'xiashen', x: 24, y: 48, width: 200, height: 240, label: 'TORSO' }], detailLossWarning: false },
+        labels: { xiashen: 'TORSO' },
+        hasPartReference: false,
+        outputKind: 'reskin-sheet-free',
+      }),
       parameters: { size: '1024x1536', background: 'solid', backgroundColor: '#22d922', quality: 'auto' },
       references: [
         ref('s-rep', 'reskin-parts-sheet', 'composed', 1),
@@ -331,6 +390,58 @@ await runTests({
       ],
     });
     assert.equal(repaintPreviews[0].finalPrompt, expectedRepaint.finalPrompt);
+    assert.ok(repaintPreviews[0].finalPrompt.includes('最高权威'), 'focused repaint edit sets user edit/reference as highest authority');
+    assert.equal(repaintPreviews[0].finalPrompt.includes('HEAD 槽位保持'), false, 'non-head repaint omits irrelevant HEAD instructions');
+    assert.equal(repaintPreviews[0].finalPrompt.includes('HAND/FINGERS/FOOT'), false, 'non-hand repaint omits irrelevant HAND/FOOT instructions');
+    assert.ok(repaintPreviews[0].finalPrompt.length < 1400, `focused repaint prompt stays concise (${repaintPreviews[0].finalPrompt.length})`);
+
+    // Explicit edit note also suppresses conflicting historical slotAlignment absorptions/trims on edited slot,
+    // while switching to a non-head concise style lock when stylePresetId='dark-comic-chibi-4h'.
+    const styledAlignedRecord = {
+      ...record,
+      stylePresetId: 'dark-comic-chibi-4h',
+      slotAlignment: {
+        schemaVersion: 1,
+        poseIndex: 1,
+        source: 'vlm',
+        verdict: 'skin_has_more',
+        summary: 'test',
+        omittedRegions: [],
+        absorptions: [{ id: 'a1', feature: '胸口虎头徽', hostRegion: 'xiashen', expandTier: 'standard', directions: ['bottom'] }],
+        trims: [{ regionName: 'xiashen', trimEdges: ['bottom'], trimRatio: 0.3, reason: '短款修身' }],
+        regionNotes: { xiashen: '务必画满胸甲下缘' },
+      },
+    };
+    const editWithNote = buildRepaintPromptPreviews({
+      record: styledAlignedRecord,
+      template,
+      selectedRegions: ['xiashen'],
+      partMode: 'free',
+      note: '不需要下方多余衣摆',
+      hasPartReference: true,
+      templateSizes: sizes,
+      freeSizes: sizes,
+      slotLabels: { xiashen: 'TORSO' },
+      backgroundColor: '#22d922',
+    });
+    assert.ok(editWithNote[0].finalPrompt.includes(DARK_COMIC_CHIBI_4H_PART_REPAINT_STYLE_PROMPT), 'non-head repaint uses compact part style lock');
+    assert.equal(editWithNote[0].finalPrompt.includes('胸口虎头徽'), false, 'explicit repaint edit suppresses conflicting absorption note on edited slot');
+    assert.equal(editWithNote[0].finalPrompt.includes('务必画满胸甲下缘'), false, 'explicit repaint edit suppresses conflicting regionNote on edited slot');
+    assert.equal(editWithNote[0].finalPrompt.includes('【轮廓缩减】'), false, 'explicit repaint edit suppresses prior trim note on edited slot');
+
+    const plainReroll = buildRepaintPromptPreviews({
+      record: styledAlignedRecord,
+      template,
+      selectedRegions: ['xiashen'],
+      partMode: 'free',
+      note: '',
+      hasPartReference: false,
+      templateSizes: sizes,
+      freeSizes: sizes,
+      slotLabels: { xiashen: 'TORSO' },
+      backgroundColor: '#22d922',
+    });
+    assert.ok(plainReroll[0].finalPrompt.includes('胸口虎头徽'), 'plain reroll without edit keeps slotAlignment directives');
 
     const explodedPreview = buildExplodedPromptPreview({
       record,
@@ -382,17 +493,14 @@ await runTests({
   },
 
   'PromptPreviewBox and reskin workbench panels have zero inline style attributes (strict CSP style-src self)'() {
-    for (const rel of [
-      'GeneratingFeedback.tsx',
-      'PromptPreviewBox.tsx',
-      'StylePresetBox.tsx',
-      'RepaintPanel.tsx',
-      'ExplodedPanel.tsx',
-      'BatchComposer.tsx',
-      'ReskinPage.tsx',
-    ]) {
+    const reskinUiDir = path.join(codeRoot, 'src', 'workbench', 'reskin');
+    const tsxFiles = fs
+      .readdirSync(reskinUiDir)
+      .filter((name) => name.endsWith('.tsx') && name !== 'TemplateEditor.tsx');
+    assert.ok(tsxFiles.length >= 10, `expected split reskin workbench tsx files, found ${tsxFiles.length}`);
+    for (const rel of tsxFiles) {
       const tsx = fs.readFileSync(
-        path.join(codeRoot, 'src', 'workbench', 'reskin', rel),
+        path.join(reskinUiDir, rel),
         'utf8',
       );
       assert.equal(/style=\{\{/u.test(tsx), false, `${rel} must not contain inline style={{}}`);
@@ -635,32 +743,48 @@ await runTests({
     // Design step contains 【画风与比例锁定】 with 4头身 + thick black outlines + negative rules
     assert.ok(designItem.finalPrompt.includes(`【画风与比例锁定】\n${DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT}`));
 
-    // Pose step attaches 图3: reskin-style-anchor (original FLUX character style anchor) and matches planWorkflowGeneration byte-for-byte
+    // Pose step attaches 图1: reskin-assembly-guide, 图2: reskin-design-sheet (omitting competing full-body reskin-style-anchor) while keeping skeleton-faithful pose style lock!
     assert.deepEqual(
       poseItem.images.map((i) => i.role),
-      ['reskin-assembly-guide', 'reskin-design-sheet', 'reskin-style-anchor'],
+      ['reskin-assembly-guide', 'reskin-design-sheet'],
     );
+    assert.ok(poseItem.finalPrompt.includes(`【画风与比例锁定】\n${DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT}`));
+    assert.equal(poseItem.finalPrompt.includes('严禁2～3头身大头短腿娃娃'), false, 'pose step must not conflict with squat template proportions');
     const expectedPose = planWorkflowGeneration({
       projectId: 'reskin-style-test',
       outputKind: 'reskin-pose',
       intent: 'new',
       userPrompt: '黑耳狐妖侠客',
-      reskinStylePrompt: DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
+      reskinStylePrompt: DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT,
       parameters: { size: '1024x1024', background: 'solid', backgroundColor: '#22d922', quality: 'auto' },
       references: [
         ref('guide', 'reskin-assembly-guide', 'composed', 1),
         ref('design', 'reskin-design-sheet', 'generated', 2),
-        ref('orig-anchor', 'reskin-style-anchor', 'composed', 3),
       ],
     });
     assert.equal(poseItem.finalPrompt, expectedPose.finalPrompt);
+
+    // Template-mode pose step also uses DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT without 4头身 conflict
+    const tplPosePreview = buildComposerPromptPreviews({
+      template,
+      userPrompt: '黑耳狐妖侠客',
+      partMode: 'template',
+      withDesign: true,
+      autoAdvance: true,
+      hasWeaponReference: false,
+      initialBackgroundColor: '#22b822',
+      stylePresetId: DEFAULT_UI_STYLE_PRESET_ID,
+    }).items.find((i) => i.outputKind === 'reskin-pose');
+    assert.ok(tplPosePreview?.finalPrompt.includes(`【画风与比例锁定】\n${DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT}`));
+    assert.equal(tplPosePreview?.finalPrompt.includes('严禁2～3头身大头短腿娃娃'), false);
 
     // Sheet 1 ALSO attaches 图4: reskin-style-anchor so Hop 3 never washes out thick comic outlines
     assert.deepEqual(
       sheet1Item.images.map((i) => i.role),
       ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-style-anchor'],
     );
-    assert.ok(sheet1Item.finalPrompt.includes('【画风与比例锁定】'));
+    assert.ok(sheet1Item.finalPrompt.includes(`【画风与比例锁定】\n${DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT}`));
+    assert.equal(sheet1Item.finalPrompt.includes('严禁2～3头身大头短腿娃娃'), false);
     assert.ok(sheet1Item.finalPrompt.length + 800 <= 4000, `sheet1 prompt within 4000 budget: ${sheet1Item.finalPrompt.length}`);
 
     // Weapon step uses weapon-specific style prompt (no character 4-heads-tall / face text)
@@ -692,16 +816,18 @@ await runTests({
       path.join(codeRoot, 'src', 'workbench', 'reskin', name),
       'utf8',
     );
-    const reskinPage = readReskinUi('ReskinPage.tsx');
+    const singleComposerPanel = readReskinUi('SingleComposerPanel.tsx');
+    const designStepView = readReskinUi('DesignStepView.tsx');
+    const poseStepView = readReskinUi('PoseStepView.tsx');
     const repaintPanel = readReskinUi('RepaintPanel.tsx');
     const explodedPanel = readReskinUi('ExplodedPanel.tsx');
     const batchComposer = readReskinUi('BatchComposer.tsx');
     const stylePresetBox = readReskinUi('StylePresetBox.tsx');
     const previewBox = readReskinUi('PromptPreviewBox.tsx');
 
-    assert.ok(reskinPage.includes('data-reskin-prompt-input="single-composer"'));
-    assert.ok(reskinPage.includes('data-reskin-prompt-input="step-design"'));
-    assert.ok(reskinPage.includes('data-reskin-prompt-input="step-pose"'));
+    assert.ok(singleComposerPanel.includes('data-reskin-prompt-input="single-composer"'));
+    assert.ok(designStepView.includes('data-reskin-prompt-input="step-design"'));
+    assert.ok(poseStepView.includes('data-reskin-prompt-input="step-pose"'));
     assert.ok(repaintPanel.includes('data-reskin-prompt-input="repaint"'));
     assert.ok(explodedPanel.includes('data-reskin-prompt-input="exploded"'));
     assert.ok(batchComposer.includes('data-reskin-prompt-input="batch-composer"'));
@@ -716,7 +842,7 @@ await runTests({
     );
   },
 
-  async 'separate skin portrait + uploaded design sheet ALWAYS attaches original skin face anchor on Pose step & faceless dummy head strips template face across all 17 templates'() {
+  async 'free-mode Pose step omits competing full-body style anchor & desaturated grayscale faceless dummy head strips hue/face while preserving contrast across all 17 templates'() {
     const composerWithOwnDesign = buildComposerPromptPreviews({
       template,
       userPrompt: '',
@@ -733,11 +859,16 @@ await runTests({
     assert.equal(composerWithOwnDesign.items[0].outputKind, 'reskin-pose');
     assert.deepEqual(
       composerWithOwnDesign.items[0].images.map((i) => i.role),
-      ['reskin-assembly-guide', 'reskin-design-sheet', 'reskin-style-anchor'],
+      ['reskin-assembly-guide', 'reskin-design-sheet'],
     );
-    assert.ok(composerWithOwnDesign.items[0].finalPrompt.includes('原始皮肤特写'));
 
-    const { buildRigPoseFrame, overlayFacelessPoseDummyHead, poseGuideHeadHiddenSlots } = await import('../src/modules/reskin/core/mannequinGuide.ts');
+    const {
+      buildRigPoseFrame,
+      overlayFacelessPoseDummyHead,
+      POSE_GUIDE_PAPER_HEX,
+      poseGuideHeadHiddenSlots,
+    } = await import('../src/modules/reskin/core/mannequinGuide.ts');
+    const { channelDistance, parseHexColor } = await import('../src/modules/reskin/core/image.ts');
     const { readSkel } = await import('../src/modules/reskin/skel/codec.ts');
     const { weaponSlots } = await import('../src/modules/reskin/core/weaponSkeleton.ts');
     const { loadDistTemplate } = await import('./reskin-test-lib.mjs');
@@ -767,10 +898,20 @@ await runTests({
 
       let headlessSolid = 0;
       let facelessSolid = 0;
+      let addedDummyHead = 0;
+      let erasedOrphanScraps = 0;
+      let bodyHueBleed = 0;
       let diffVsFull = 0;
       for (let i = 0; i < faceless.rgba.length; i += 4) {
-        if (headlessPose.frame.guide.rgba[i + 3] >= 128) headlessSolid += 1;
-        if (faceless.rgba[i + 3] >= 128) facelessSolid += 1;
+        const hadBody = headlessPose.frame.guide.rgba[i + 3] >= 128;
+        const hasOut = faceless.rgba[i + 3] >= 128;
+        if (hadBody) headlessSolid += 1;
+        if (hasOut) {
+          facelessSolid += 1;
+          if (Math.abs(faceless.rgba[i] - faceless.rgba[i + 2]) > 22) bodyHueBleed += 1;
+        }
+        if (!hadBody && hasOut) addedDummyHead += 1;
+        if (hadBody && !hasOut) erasedOrphanScraps += 1;
         const delta = Math.abs(fullPose.frame.guide.rgba[i] - faceless.rgba[i])
           + Math.abs(fullPose.frame.guide.rgba[i + 1] - faceless.rgba[i + 1])
           + Math.abs(fullPose.frame.guide.rgba[i + 2] - faceless.rgba[i + 2])
@@ -778,9 +919,148 @@ await runTests({
         if (delta > 32) diffVsFull += 1;
       }
       assert.ok(headlessSolid > 500, `${entry.templateId}: body pose must remain visible (${headlessSolid})`);
-      assert.ok(facelessSolid > headlessSolid + 400, `${entry.templateId}: faceless Loomis dummy head must be drawn (${facelessSolid} vs ${headlessSolid})`);
+      assert.ok(facelessSolid > 500 && addedDummyHead > 400, `${entry.templateId}: faceless Q-chibi dummy head must be drawn (added=${addedDummyHead}, total=${facelessSolid})`);
+      assert.equal(bodyHueBleed, 0, `${entry.templateId}: desaturated pose guide must strip template costume hue bleed (${bodyHueBleed})`);
+      if (entry.templateId === '6019甄姬') {
+        assert.ok(erasedOrphanScraps > 100, `6019甄姬 floating head-tassel orphan islands must be stripped (${erasedOrphanScraps})`);
+      }
       assert.ok(diffVsFull > 500, `${entry.templateId}: template face must be replaced (${diffVsFull})`);
     }
+
+    // Desaturated grayscale preserves internal anatomical/ink contrast while eliminating hue,
+    // `backgroundHex` composites onto opaque studio paper (#eef0f3), and quadruped_creature skips humanoid head overlay.
+    const sampleTpl = catalog.templates[0];
+    const sampleLoaded = loadDistTemplate(sampleTpl.templateId);
+    const sampleSkelPath = path.join(codeRoot, 'dist', 'template-assets', sampleTpl.templateId, sampleTpl.version, ...sampleTpl.runtimeSets[0].skeletonPath.split('/'));
+    const sampleDoc = readSkel(new Uint8Array(fs.readFileSync(sampleSkelPath)));
+    const sampleOriginals = sampleLoaded.loadOriginals();
+    const { buildTemplateRigProfile } = await import('../src/modules/reskin/core/rigProfiler.ts');
+    const sampleProfile = buildTemplateRigProfile({ template: sampleTpl, doc: sampleDoc });
+    const samplePose = buildRigPoseFrame(sampleTpl, sampleDoc, sampleOriginals, {
+      canvasSize: 512,
+      hiddenSlotIndices: new Set([...weaponSlots(sampleTpl, sampleDoc), ...poseGuideHeadHiddenSlots(sampleTpl, sampleDoc)]),
+    });
+    const monoTransparent = overlayFacelessPoseDummyHead(samplePose.frame.guide, { template: sampleTpl, doc: sampleDoc, originals: sampleOriginals });
+    let minBodyLuma = 255;
+    let maxBodyLuma = 0;
+    for (let i = 0; i < monoTransparent.rgba.length; i += 4) {
+      if (samplePose.frame.guide.rgba[i + 3] < 128 || monoTransparent.rgba[i + 3] < 128) continue;
+      assert.ok(Math.abs(monoTransparent.rgba[i] - monoTransparent.rgba[i + 2]) <= 16, 'body pixel must remain neutral cool gray');
+      const luma = 0.299 * monoTransparent.rgba[i] + 0.587 * monoTransparent.rgba[i + 1] + 0.114 * monoTransparent.rgba[i + 2];
+      minBodyLuma = Math.min(minBodyLuma, luma);
+      maxBodyLuma = Math.max(maxBodyLuma, luma);
+    }
+    assert.ok(maxBodyLuma - minBodyLuma >= 60, `desaturated pose guide must preserve internal anatomical ink contrast (range=${(maxBodyLuma - minBodyLuma).toFixed(1)})`);
+
+    const paperGuide = overlayFacelessPoseDummyHead(samplePose.frame.guide, {
+      template: sampleTpl,
+      doc: sampleDoc,
+      originals: sampleOriginals,
+      backgroundHex: POSE_GUIDE_PAPER_HEX,
+    });
+    const paperRgb = parseHexColor(POSE_GUIDE_PAPER_HEX);
+    assert.deepEqual([...paperGuide.rgba.subarray(0, 4)], [...paperRgb, 255], 'top-left corner is opaque studio paper');
+    const bottomRightAt = (paperGuide.rgba.length - 4);
+    assert.deepEqual([...paperGuide.rgba.subarray(bottomRightAt, bottomRightAt + 4)], [...paperRgb, 255], 'bottom-right corner is opaque studio paper');
+    let solidPaperForeground = 0;
+    for (let i = 0; i < paperGuide.rgba.length; i += 4) {
+      assert.equal(paperGuide.rgba[i + 3], 255, 'opaque studio paper canvas has alpha=255 everywhere');
+      if (channelDistance(paperGuide.rgba, i, paperRgb) > 18) solidPaperForeground += 1;
+    }
+    assert.ok(solidPaperForeground > 5000, `studio-paper guide preserves distinct foreground pixels (${solidPaperForeground})`);
+
+    const quadGray = overlayFacelessPoseDummyHead(samplePose.frame.guide, {
+      template: sampleTpl,
+      doc: sampleDoc,
+      originals: sampleOriginals,
+      rigProfile: { ...sampleProfile, archetype: 'quadruped_creature' },
+    });
+    let quadAdded = 0;
+    for (let i = 0; i < quadGray.rgba.length; i += 4) {
+      if (samplePose.frame.guide.rgba[i + 3] < 16 && quadGray.rgba[i + 3] >= 16) quadAdded += 1;
+    }
+    assert.equal(quadAdded, 0, 'quadruped_creature must not get a humanoid dummy head overlaid');
+  },
+
+  'normalizePoseResultAudit enforces hard fail + reroll guardrails for template bleed and anatomy defects'() {
+    // 1. Even if VLM returns status='pass', templateBleed=true forces fail + reroll + actionable fixPrompt
+    const bleedForced = normalizePoseResultAudit({
+      status: 'pass',
+      templateBleed: true,
+      anatomyDefect: false,
+      recommendedAction: 'accept',
+      summary: '看起来通过',
+      defects: [{ kind: 'template_bleed', severity: 'high', detail: '下半身仍保留原模板绿色鳞甲与靴子' }],
+      fixPrompt: '',
+    });
+    assert.equal(bleedForced.status, 'fail');
+    assert.equal(bleedForced.templateBleed, true);
+    assert.equal(bleedForced.recommendedAction, 'reroll');
+    assert.ok(bleedForced.fixPrompt.includes('绿色鳞甲'));
+
+    // 2. High-severity double_limbs forces fail + reroll
+    const doubleForced = normalizePoseResultAudit({
+      status: 'warn',
+      templateBleed: false,
+      anatomyDefect: false,
+      recommendedAction: 'edit',
+      summary: '肩部有轻微重影',
+      defects: [{ kind: 'double_limbs', severity: 'high', detail: '模板肩膀上方叠出第二对红袖肩膀' }],
+      fixPrompt: '',
+    });
+    assert.equal(doubleForced.status, 'fail');
+    assert.equal(doubleForced.anatomyDefect, true);
+    assert.equal(doubleForced.recommendedAction, 'reroll');
+    assert.ok(doubleForced.fixPrompt.includes('第二对红袖肩膀'));
+
+    // 3. Opposite facing (explicit flag, facing_mismatch defect, or pose_mismatch citing opposite facing) forces fail + reroll
+    const facingFlagged = normalizePoseResultAudit({
+      status: 'warn',
+      templateBleed: false,
+      anatomyDefect: false,
+      facingMismatch: true,
+      recommendedAction: 'edit',
+      summary: '人物朝左',
+      defects: [],
+      fixPrompt: '',
+    });
+    assert.equal(facingFlagged.status, 'fail');
+    assert.equal(facingFlagged.facingMismatch, true);
+    assert.equal(facingFlagged.recommendedAction, 'reroll');
+    assert.ok(facingFlagged.fixPrompt.includes('朝向画面右侧'));
+
+    const facingDefectText = normalizePoseResultAudit({
+      status: 'warn',
+      templateBleed: false,
+      anatomyDefect: false,
+      poseMismatch: true,
+      recommendedAction: 'edit',
+      summary: '姿态略有偏差',
+      defects: [{ kind: 'pose_mismatch', severity: 'medium', detail: '角色面部与身体朝向画面左侧，与模板朝右相反' }],
+      fixPrompt: '',
+    });
+    assert.equal(facingDefectText.status, 'fail');
+    assert.equal(facingDefectText.facingMismatch, true);
+    assert.equal(facingDefectText.recommendedAction, 'reroll');
+
+    // 4. Clean pass clears defects and fixPrompt
+    const cleanPass = normalizePoseResultAudit({
+      status: 'pass',
+      templateBleed: false,
+      anatomyDefect: false,
+      facingMismatch: false,
+      poseMismatch: false,
+      identityDrift: false,
+      recommendedAction: 'accept',
+      summary: '姿势对齐且人物特征完整',
+      defects: [],
+      fixPrompt: '不应保留',
+    });
+    assert.equal(cleanPass.status, 'pass');
+    assert.equal(cleanPass.facingMismatch, false);
+    assert.equal(cleanPass.recommendedAction, 'accept');
+    assert.deepEqual(cleanPass.defects, []);
+    assert.equal(cleanPass.fixPrompt, '');
   },
 
   async 'all React TSX components obey Rules of Hooks via TypeScript AST (no conditional or post-early-return hooks)'() {

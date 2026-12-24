@@ -362,8 +362,8 @@ export async function runUploadChecks({ check, frame, runner, storage, template,
   await check('pageEarlyStepReferenceAndReplace', async () => {
     await startComposer('205张让');
     (await until(() => frame.$('[data-reskin-design-toggle]'), 5000, 'design checkbox')).click();
-    (await enabled('生成设定图')).click();
-    await frame.wait('[data-reskin-step="design"] img[alt="设定图"]', 60_000);
+    (await enabled('生成三视图')).click();
+    await frame.wait('[data-reskin-step="design"] img[alt="三视图"]', 60_000);
     const sampleBytes = encode({ width: 128, height: 96, rgba: (() => { const a = new Uint8Array(128 * 96 * 4); for (let i = 0; i < a.length; i += 4) a.set([180, 90, 40, 255], i); return a; })() });
     // Design step: broken ref reports error & keeps preview; valid ref clears after redraw; direct replace adds 我上传的.
     frame.setFile('[data-reskin-design-reference-input]', new Uint8Array([1, 2, 3]), 'broken.png');
@@ -376,7 +376,7 @@ export async function runUploadChecks({ check, frame, runner, storage, template,
     await until(() => !frame.$('[data-reskin-design-reference-preview]'), 60_000, 'design ref cleared after redraw');
     frame.setFile('[data-reskin-design-replace-input]', sampleBytes, 'my-design.png');
     await until(() => frame.buttons('我上传的').find((b) => b.getAttribute('aria-pressed') === 'true'), 30_000, 'uploaded design active');
-    await frame.waitText('已直接替换设定图', 10_000);
+    await frame.waitText('已直接替换三视图', 10_000);
     (await enabled('满意，下一步')).click();
     // Pose step: attach ref for first generation, then direct replace pose image.
     await frame.wait('[data-reskin-step="pose"] img[alt="模板姿势"]', 60_000);

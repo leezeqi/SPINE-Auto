@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Check,
-  CheckCircle2,
   ChevronDown,
   Copy,
   Eye,
@@ -15,11 +13,8 @@ import {
   Settings2,
   Sparkles,
 } from 'lucide-react';
-import type { ReskinPromptPreviewItem, ReskinReferenceRole } from '../../modules/reskin/promptPreview';
-import {
-  applyVisualReviewToPrompt,
-  type VlmPromptReviewVerdict,
-} from '../../modules/reskin/promptReview';
+import type { ReskinPromptPreviewItem } from '../../modules/reskin/promptPreview';
+import { applyVisualReviewToPrompt } from '../../modules/reskin/promptReview';
 import {
   listVlmModelChoices,
   readPreferredVlmModelId,
@@ -30,41 +25,29 @@ import {
   type VlmModelChoice,
 } from '../../modules/reskin/vlmClient';
 import type { VlmReviewLiveProgress } from './GeneratingFeedback';
+import { PromptItemDetail } from './PromptItemDetail';
+import {
+  blobObjectId,
+  copyTextToClipboard,
+  matchesPromptInputScope,
+  promptKeyOf,
+  resolveEntryReviewBlobs,
+  stripHexForBaselineCompare,
+  vlmErrorText,
+  type PromptReviewImageMap,
+  type SlotReviewState,
+} from './promptPreviewHelpers';
 
-export type PromptReviewImageMap = {
-  /** Shared role -> Blob map across items in this box (e.g. character, weapon, design, pose, assembly-guide). */
-  byRole?: Partial<Record<ReskinReferenceRole, Blob | null | undefined>>;
-  /** Per-slotKey (`'sheet:0'`, `'weapon:0'`, etc.) role -> Blob overrides. */
-  bySlotRole?: Readonly<Record<string, Partial<Record<ReskinReferenceRole, Blob | null | undefined>>>>;
-  /** Optional previous output Blob per slotKey for redraw/find-flaws comparison. */
-  previousOutputBySlot?: Readonly<Record<string, Blob | null | undefined>>;
-  /**
-   * `'immediate'` (default): auto-runs VLM review as soon as images & prompt settle.
-   * `'on-note-or-manual'`: on optional redraw panels where a result already exists, auto-runs when user types a note/ref, or on manual click.
-   */
-  autoTriggerMode?: 'immediate' | 'on-note-or-manual';
-  /** True when user typed a redraw note or attached an extra reference image on an optional redraw step. */
-  hasRedrawIntent?: boolean;
-  /** Opens API Settings so user can add/enable a VLM reasoning model. */
-  onOpenSettings?: () => void;
-};
-
-type SlotReviewState =
-  | { status: 'reviewing'; basePrompt: string; runToken?: number }
-  | {
-    status: 'done';
-    basePrompt: string;
-    verdict: VlmPromptReviewVerdict;
-    modelLabel: string;
-  }
-  | {
-    status: 'error';
-    basePrompt: string;
-    code: string;
-    message: string;
-  };
+export {
+  blobObjectId,
+  matchesPromptInputScope,
+  promptKeyOf,
+  type PromptReviewImageMap,
+} from './promptPreviewHelpers';
 
 type Props = {
+  /** Stable task/item identity (`runId`, `batchItemId`, or composer media scope) isolating VLM reviews & overrides across tasks. */
+  ownerKey?: string;
   /** Primary prompt items (for pre-generation: the exact prompt(s) about to be sent). */
   items: readonly ReskinPromptPreviewItem[];
   /** Optional already-sent prompt item(s) for the current step/run, switchable via a secondary mode pill. */
@@ -95,305 +78,8 @@ type Props = {
   scope?: string;
 };
 
-export const promptKeyOf = (item: Pick<ReskinPromptPreviewItem, 'id' | 'slotKey'>): string => item.slotKey ?? item.id;
-
-export function matchesPromptInputScope(target: EventTarget | null, scope?: string): target is HTMLElement {
-  if (!scope || !(target instanceof Element)) return false;
-  const el = target.closest('[data-reskin-prompt-input]');
-  if (!(el instanceof HTMLElement)) return false;
-  const raw = el.getAttribute('data-reskin-prompt-input') ?? '';
-  if (raw === '*' || raw === scope) return true;
-  return raw.split(',').map((part) => part.trim()).includes(scope);
-}
-
-const SYNTHETIC_CANVAS_ROLES = new Set<ReskinReferenceRole>([
-  'reskin-parts-sheet',
-  'reskin-weapon-canvas',
-  'reskin-style-anchor',
-]);
-
-function resolveEntryReviewBlobs(
-  entry: ReskinPromptPreviewItem,
-  reviewImages?: PromptReviewImageMap,
-  allowFallbackCharacter = false,
-): {
-  attached: Array<{ label: string; blob: Blob }>;
-  missingCoreRoles: ReskinReferenceRole[];
-  hasPreviousAttempt: boolean;
-} {
-  if (!reviewImages) {
-    return { attached: [], missingCoreRoles: entry.images.map((i) => i.role), hasPreviousAttempt: false };
-  }
-  const key = promptKeyOf(entry);
-  const attached: Array<{ label: string; blob: Blob }> = [];
-  const missingCoreRoles: ReskinReferenceRole[] = [];
-
-  for (const img of entry.images) {
-    const blob = reviewImages.bySlotRole?.[key]?.[img.role] ?? reviewImages.byRole?.[img.role] ?? null;
-    if (blob) {
-      attached.push({ label: `图${img.index}：${img.label} (${img.role})`, blob });
-    } else if (!SYNTHETIC_CANVAS_ROLES.has(img.role)) {
-      missingCoreRoles.push(img.role);
-    }
-  }
-
-  if (allowFallbackCharacter && attached.length === 0) {
-    const charBlob = reviewImages.byRole?.['reskin-target-character'] ?? reviewImages.byRole?.['reskin-design-sheet'] ?? null;
-    if (charBlob) {
-      attached.push({ label: '角色主参考图（用于提前预审特征）', blob: charBlob });
-    }
-    const wpnBlob = reviewImages.byRole?.['reskin-target-weapon'] ?? null;
-    if (wpnBlob) {
-      attached.push({ label: '武器参考图（用于提前预审器物）', blob: wpnBlob });
-    }
-  }
-
-  const prevBlob = reviewImages.previousOutputBySlot?.[key] ?? null;
-  let hasPreviousAttempt = false;
-  if (prevBlob) {
-    attached.push({ label: '上次生成结果图（供对比找茬修正）', blob: prevBlob });
-    hasPreviousAttempt = true;
-  }
-
-  return { attached, missingCoreRoles, hasPreviousAttempt };
-}
-
-function vlmErrorText(code: string, httpStatus?: number): string {
-  if (code === 'VLM_NOT_CONFIGURED') return '尚未添加视觉推理模型（VLM）';
-  if (code === 'VLM_CREDENTIAL_REQUIRED') return '视觉推理模型缺少 API Key';
-  if (code === 'VLM_TIMEOUT') return '视觉审稿超时，已保留原提示词';
-  if (code === 'VLM_UPSTREAM_HTTP_ERROR') return `视觉模型请求返回 HTTP ${httpStatus ?? '错误'}，已保留原提示词`;
-  if (code === 'VLM_RESPONSE_NOT_JSON') return '视觉模型返回格式异常，已保留原提示词';
-  if (code === 'VLM_NO_IMAGES' || code === 'VLM_IMAGE_ENCODE_FAILED') return '请先上传参考图后再执行视觉审稿';
-  return `视觉审稿暂不可用（${code}），已保留原提示词`;
-}
-
-function stripHexForBaselineCompare(prompt: string): string {
-  return prompt.replace(/统一使用均匀纯色\s*#[0-9a-f]{6}\s*背景/giu, '统一使用均匀纯色 #HEX 背景').trim();
-}
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback below
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', 'true');
-    area.className = 'rs-file';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
-function PromptItemDetail({
-  item,
-  overrideValue,
-  aiOptimizedPrompt,
-  reviewState,
-  editable,
-  disabled = false,
-  compact = false,
-  inDialog = false,
-  onChange,
-  onAdoptOriginal,
-  onApplyAiOptimized,
-}: {
-  item: ReskinPromptPreviewItem;
-  overrideValue?: string;
-  aiOptimizedPrompt?: string | null;
-  reviewState?: SlotReviewState;
-  editable: boolean;
-  disabled?: boolean;
-  compact?: boolean;
-  inDialog?: boolean;
-  onChange?: (next: string | null) => void;
-  onAdoptOriginal?: () => void;
-  onApplyAiOptimized?: () => void;
-}) {
-  const effectiveText = overrideValue !== undefined ? overrideValue : item.finalPrompt;
-  const hasAiVersion = Boolean(aiOptimizedPrompt && aiOptimizedPrompt !== item.finalPrompt);
-  const isExactAiOptimized = editable && hasAiVersion && overrideValue === aiOptimizedPrompt;
-  const isManualEdited = editable && overrideValue !== undefined && overrideValue !== item.finalPrompt && !isExactAiOptimized;
-  const isUsingOriginalDespiteAi = editable && hasAiVersion && overrideValue === undefined;
-
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { setCopied(false); }, [effectiveText]);
-
-  const handleCopy = async () => {
-    if (await copyTextToClipboard(effectiveText)) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    }
-  };
-
-  return (
-    <div
-      className="rs-prompt-detail"
-      data-compact={compact || undefined}
-      data-dialog={inDialog || undefined}
-      data-edited={isManualEdited || isExactAiOptimized || undefined}
-      data-ai-optimized={isExactAiOptimized || undefined}
-    >
-      <div className="rs-prompt-meta-row">
-        <strong className="rs-prompt-item-title">{item.title}</strong>
-        <div className="rs-prompt-specs">
-          {isExactAiOptimized && (
-            <span className="rs-prompt-ai-pill" title="视觉 AI 已根据参考图特征自动补充防翻车约束">
-              <Sparkles size={11} aria-hidden="true" />视觉 AI 已优化
-            </span>
-          )}
-          {isManualEdited && hasAiVersion && (
-            <span className="rs-prompt-edited-pill">AI 优化 + 已手动微调</span>
-          )}
-          {isManualEdited && !hasAiVersion && (
-            <span className="rs-prompt-edited-pill">已手动修改</span>
-          )}
-          <span className="rs-prompt-spec">{item.size}</span>
-          <span className="rs-prompt-spec" title={item.backgroundApproximate ? '实际发送前会按输入图颜色自动挑一个不冲突的纯色抠图底色并自动同步色号' : '本次纯色背景色号'}>
-            底色 {item.backgroundColor}{item.backgroundApproximate ? '（自动避色）' : ''}
-          </span>
-          {item.modelLabel && <span className="rs-prompt-spec">模型 {item.modelLabel}</span>}
-          {isManualEdited && hasAiVersion && onApplyAiOptimized && (
-            <button
-              type="button"
-              className="rs-prompt-mini-btn is-ai"
-              disabled={disabled}
-              title="恢复为视觉 AI 自动优化后的提示词"
-              onClick={onApplyAiOptimized}
-            >
-              <Sparkles size={11} aria-hidden="true" />恢复 AI 优化版
-            </button>
-          )}
-          {isUsingOriginalDespiteAi && onApplyAiOptimized && (
-            <button
-              type="button"
-              className="rs-prompt-mini-btn is-ai"
-              disabled={disabled}
-              title="应用视觉 AI 优化后的提示词"
-              onClick={onApplyAiOptimized}
-            >
-              <Sparkles size={11} aria-hidden="true" />采用 AI 优化版
-            </button>
-          )}
-          {(isExactAiOptimized || isManualEdited) && (onAdoptOriginal || onChange) && (
-            <button
-              type="button"
-              className="rs-prompt-mini-btn is-reset"
-              disabled={disabled}
-              title="恢复为系统按规则生成的原提示词（不含视觉 AI 补充与手动修改）"
-              onClick={() => (onAdoptOriginal ? onAdoptOriginal() : onChange?.(null))}
-            >
-              <RotateCcw size={11} aria-hidden="true" />{hasAiVersion ? '采用原提示词' : '恢复默认'}
-            </button>
-          )}
-          {inDialog && (
-            <button type="button" className="rs-prompt-mini-btn" onClick={() => void handleCopy()}>
-              {copied ? <><Check size={12} aria-hidden="true" />已复制</> : <><Copy size={12} aria-hidden="true" />复制本条</>}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {editable && reviewState?.status === 'done' && reviewState.verdict.status === 'optimized' && (
-        <div className="rs-vlm-verdict-card" data-tone="optimized" role="status">
-          <div className="rs-vlm-verdict-head">
-            <Sparkles size={13} aria-hidden="true" />
-            <strong>视觉 AI 审稿优化：{reviewState.verdict.summary}</strong>
-            {reviewState.modelLabel && <span className="rs-vlm-model-tag">{reviewState.modelLabel}</span>}
-          </div>
-          {reviewState.verdict.issues.length > 0 && (
-            <ul className="rs-vlm-issues">
-              {reviewState.verdict.issues.map((issue, i) => (
-                <li key={i}>{issue}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {editable && reviewState?.status === 'done' && reviewState.verdict.status === 'pass' && (
-        <div className="rs-vlm-verdict-card" data-tone="pass" role="status">
-          <div className="rs-vlm-verdict-head">
-            <CheckCircle2 size={13} aria-hidden="true" />
-            <span>视觉 AI 审核通过：{reviewState.verdict.summary}（保持原提示词）</span>
-            {reviewState.modelLabel && <span className="rs-vlm-model-tag">{reviewState.modelLabel}</span>}
-          </div>
-        </div>
-      )}
-
-      {editable && reviewState?.status === 'error' && (
-        <div className="rs-vlm-verdict-card" data-tone="warn" role="status">
-          <div className="rs-vlm-verdict-head">
-            <AlertCircle size={13} aria-hidden="true" />
-            <span>{reviewState.message}</span>
-          </div>
-        </div>
-      )}
-
-      {item.images.length > 0 && (
-        <div className="rs-prompt-images" aria-label="附图对应关系">
-          <span className="rs-prompt-sub-label">附图对应：</span>
-          {item.images.map((img) => (
-            <span key={img.index} className="rs-prompt-img-chip" title={img.role}>
-              <b>图{img.index}</b>
-              <span>{img.label}</span>
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="rs-prompt-raw-wrap">
-        <div className="rs-prompt-raw-head">
-          <span className="rs-prompt-sub-label">
-            {editable
-              ? (isManualEdited
-                ? `发送时将使用你二次编辑后的中文提示词（${effectiveText.length.toLocaleString()} 字）：`
-                : isExactAiOptimized
-                  ? `发送时将使用视觉 AI 优化后的提示词（${effectiveText.length.toLocaleString()} 字 · 可继续二次修改）：`
-                  : `发送给生图模型的完整中文提示词（${effectiveText.length.toLocaleString()} 字 · 发送前可直接修改）：`)
-              : `实际已发送给生图模型的完整提示词（${effectiveText.length.toLocaleString()} 字）：`}
-          </span>
-        </div>
-        {editable ? (
-          <>
-            <textarea
-              className="rs-prompt-editor"
-              aria-label={`${item.title} 提示词编辑`}
-              data-reskin-prompt-editor={promptKeyOf(item)}
-              data-reskin-final-prompt={item.outputKind}
-              disabled={disabled}
-              rows={inDialog ? 16 : compact ? 6 : 8}
-              spellCheck={false}
-              value={effectiveText}
-              onChange={(event) => {
-                const next = event.target.value;
-                onChange?.(next === item.finalPrompt ? null : next);
-              }}
-            />
-            {!effectiveText.trim() && (
-              <small className="rs-prompt-empty-warn">提示词当前为空，发送时会自动回退为默认提示词；也可点击「恢复默认」。</small>
-            )}
-          </>
-        ) : (
-          <pre className="rs-prompt-raw" data-reskin-final-prompt={item.outputKind}>{effectiveText}</pre>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function PromptPreviewBox({
+  ownerKey,
   items,
   sentItems,
   overrides,
@@ -433,8 +119,11 @@ export function PromptPreviewBox({
   const [liveProgress, setLiveProgress] = useState<VlmReviewLiveProgress | null>(null);
 
   // Refs prevent `slotReviews` state updates from re-triggering or self-aborting the auto-review `useEffect`!
+  const effectiveOwnerKey = ownerKey ?? '';
+  const ownerKeyRef = useRef(effectiveOwnerKey);
+  ownerKeyRef.current = effectiveOwnerKey;
   const completedSigByKeyRef = useRef<Record<string, string>>({});
-  const lastAutoAppliedRef = useRef<Record<string, { baseSkeleton: string; appliedText: string }>>({});
+  const lastAutoAppliedRef = useRef<Record<string, { ownerKey: string; imageSig: string; baseSkeleton: string; appliedText: string }>>({});
   const dismissedAiRef = useRef<Record<string, string>>({});
   dismissedAiRef.current = dismissedAiKeys;
   const overridesRef = useRef(overrides);
@@ -452,6 +141,21 @@ export function PromptPreviewBox({
   const activeRunTokenRef = useRef(0);
   const activeReviewDepKeyRef = useRef('');
   const inFlightSigByKeyRef = useRef<Record<string, string>>({});
+
+  // Immediately purge per-task VLM verdicts, auto-applied trackers, and in-flight reviews whenever `ownerKey` switches.
+  const [syncedOwnerKey, setSyncedOwnerKey] = useState(effectiveOwnerKey);
+  if (syncedOwnerKey !== effectiveOwnerKey) {
+    setSyncedOwnerKey(effectiveOwnerKey);
+    activeRunTokenRef.current += 1;
+    activeRunControllerRef.current?.abort();
+    activeRunControllerRef.current = null;
+    inFlightSigByKeyRef.current = {};
+    completedSigByKeyRef.current = {};
+    lastAutoAppliedRef.current = {};
+    if (Object.keys(slotReviews).length > 0) setSlotReviews({});
+    if (Object.keys(dismissedAiKeys).length > 0) setDismissedAiKeys({});
+    if (liveProgress !== null) setLiveProgress(null);
+  }
   const composingInputRef = useRef(false);
   const justBlurredInputRef = useRef(false);
   const blurSettleTimerRef = useRef<number | null>(null);
@@ -604,6 +308,18 @@ export function PromptPreviewBox({
   }, [vlmChoices, preferredVlmId]);
   activeVlmChoiceRef.current = activeVlmChoice;
 
+  const computeImageSig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, owner = effectiveOwnerKey) => {
+    const resolved = resolveEntryReviewBlobs(entry, imgs, false);
+    const blobSig = resolved.attached.map((a) => `${blobObjectId(a.blob)}:${a.blob.size}:${a.blob.type}`).join('+');
+    return `${owner}::${blobSig}`;
+  }, [effectiveOwnerKey]);
+
+  const computeEntrySig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, vlmId?: string) => {
+    const key = promptKeyOf(entry);
+    const imgSig = computeImageSig(entry, imgs, effectiveOwnerKey);
+    return `${vlmId ?? ''}::${key}::${imgSig}::${stripHexForBaselineCompare(entry.finalPrompt)}`;
+  }, [computeImageSig, effectiveOwnerKey]);
+
   const aiOptimizedByKey = useMemo(() => {
     const out: Record<string, string> = {};
     for (const entry of items) {
@@ -612,46 +328,47 @@ export function PromptPreviewBox({
       if (
         st?.status === 'done'
         && st.verdict.status === 'optimized'
+        && (st.ownerKey ?? '') === effectiveOwnerKey
+        && (st.imageSig === undefined || st.imageSig === computeImageSig(entry, reviewImages, effectiveOwnerKey))
         && stripHexForBaselineCompare(st.basePrompt) === stripHexForBaselineCompare(entry.finalPrompt)
       ) {
         out[key] = applyVisualReviewToPrompt(entry.finalPrompt, st.verdict, entry.backgroundColor);
       }
     }
     return out;
-  }, [items, slotReviews]);
+  }, [items, slotReviews, effectiveOwnerKey, reviewImages, computeImageSig]);
 
   // Keep auto-applied overrides synchronized with exact background hex or clear stale auto-overrides when base prompt changes.
   useEffect(() => {
     if (!onChangeOverrideRef.current || !overridesRef.current) return;
+    const curOwner = ownerKeyRef.current;
     for (const entry of items) {
       const key = promptKeyOf(entry);
       const curOverride = overridesRef.current[key];
       const autoMeta = lastAutoAppliedRef.current[key];
       if (!autoMeta || curOverride === undefined) continue;
+      if (autoMeta.ownerKey !== curOwner) {
+        delete lastAutoAppliedRef.current[key];
+        continue;
+      }
       if (curOverride !== autoMeta.appliedText) {
         delete lastAutoAppliedRef.current[key];
         continue;
       }
+      const nowImgSig = computeImageSig(entry, reviewImagesRef.current, curOwner);
       const nowSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
-      if (nowSkeleton !== autoMeta.baseSkeleton) {
+      if (nowSkeleton !== autoMeta.baseSkeleton || (autoMeta.imageSig && nowImgSig !== autoMeta.imageSig)) {
         delete lastAutoAppliedRef.current[key];
         onChangeOverrideRef.current(key, null);
         continue;
       }
       const latestAiText = aiOptimizedByKey[key];
       if (latestAiText && latestAiText !== curOverride) {
-        lastAutoAppliedRef.current[key] = { baseSkeleton: nowSkeleton, appliedText: latestAiText };
+        lastAutoAppliedRef.current[key] = { ownerKey: curOwner, imageSig: nowImgSig, baseSkeleton: nowSkeleton, appliedText: latestAiText };
         onChangeOverrideRef.current(key, latestAiText);
       }
     }
-  }, [items, aiOptimizedByKey]);
-
-  const computeEntrySig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, vlmId?: string) => {
-    const key = promptKeyOf(entry);
-    const resolved = resolveEntryReviewBlobs(entry, imgs, false);
-    const blobSig = resolved.attached.map((a) => `${a.blob.size}:${a.blob.type}`).join('+');
-    return `${vlmId ?? ''}::${key}::${blobSig}::${stripHexForBaselineCompare(entry.finalPrompt)}`;
-  }, []);
+  }, [items, aiOptimizedByKey, computeImageSig]);
 
   const skipActiveReview = useCallback(() => {
     activeRunTokenRef.current += 1;
@@ -690,13 +407,15 @@ export function PromptPreviewBox({
   ) => {
     const curChoice = activeVlmChoiceRef.current;
     const curImages = reviewImagesRef.current;
+    const batchOwner = ownerKeyRef.current;
     if (!curChoice || !curImages || !targets.length) return;
     const totalCount = targets.length;
     try {
       for (let idx = 0; idx < targets.length; idx += 1) {
-        if (options.signal.aborted || activeRunTokenRef.current !== options.runToken) return;
+        if (options.signal.aborted || activeRunTokenRef.current !== options.runToken || ownerKeyRef.current !== batchOwner) return;
         const entry = targets[idx];
         const key = promptKeyOf(entry);
+        const imageSig = computeImageSig(entry, curImages, batchOwner);
         const entrySig = computeEntrySig(entry, curImages, curChoice.id);
         const resolved = resolveEntryReviewBlobs(entry, curImages, options.allowFallbackCharacter);
 
@@ -704,10 +423,10 @@ export function PromptPreviewBox({
           continue;
         }
         if (!resolved.attached.length) {
-          if (options.bypassCache) {
+          if (options.bypassCache && ownerKeyRef.current === batchOwner) {
             setSlotReviews((prev) => ({
               ...prev,
-              [key]: { status: 'error', basePrompt: entry.finalPrompt, code: 'VLM_NO_IMAGES', message: '请先上传角色图后再执行视觉审稿' },
+              [key]: { status: 'error', basePrompt: entry.finalPrompt, ownerKey: batchOwner, imageSig, code: 'VLM_NO_IMAGES', message: '请先上传角色图后再执行视觉审稿' },
             }));
           }
           continue;
@@ -726,7 +445,7 @@ export function PromptPreviewBox({
         const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
         setSlotReviews((prev) => ({
           ...prev,
-          [key]: { status: 'reviewing', basePrompt: entry.finalPrompt, runToken: options.runToken },
+          [key]: { status: 'reviewing', basePrompt: entry.finalPrompt, ownerKey: batchOwner, imageSig, runToken: options.runToken },
         }));
 
         const res = await requestVlmPromptReview({
@@ -748,7 +467,7 @@ export function PromptPreviewBox({
           signal: options.signal,
         });
 
-        if (options.signal.aborted || activeRunTokenRef.current !== options.runToken) return;
+        if (options.signal.aborted || activeRunTokenRef.current !== options.runToken || ownerKeyRef.current !== batchOwner) return;
         completedSigByKeyRef.current[key] = entrySig;
 
         if (!res.ok) {
@@ -758,6 +477,8 @@ export function PromptPreviewBox({
             [key]: {
               status: 'error',
               basePrompt: entry.finalPrompt,
+              ownerKey: batchOwner,
+              imageSig,
               code: res.code,
               message: vlmErrorText(res.code, res.httpStatus),
             },
@@ -770,16 +491,19 @@ export function PromptPreviewBox({
           [key]: {
             status: 'done',
             basePrompt: entry.finalPrompt,
+            ownerKey: batchOwner,
+            imageSig,
             verdict: res.verdict,
             modelLabel: res.modelLabel || curChoice.label,
           },
         }));
 
-        if (res.verdict.status === 'optimized' && onChangeOverrideRef.current) {
+        if (res.verdict.status === 'optimized' && onChangeOverrideRef.current && ownerKeyRef.current === batchOwner) {
           const optimizedText = applyVisualReviewToPrompt(entry.finalPrompt, res.verdict, entry.backgroundColor);
           if (optimizedText !== entry.finalPrompt) {
             const currentOverride = overridesRef.current?.[key];
-            const autoOwned = lastAutoAppliedRef.current[key]?.appliedText === currentOverride;
+            const autoOwned = lastAutoAppliedRef.current[key]?.ownerKey === batchOwner
+              && lastAutoAppliedRef.current[key]?.appliedText === currentOverride;
             const userDismissedThisBase = !options.bypassCache && dismissedAiRef.current[key] === baseSkeleton;
             if (!userDismissedThisBase && (currentOverride === undefined || autoOwned || options.bypassCache)) {
               if (options.bypassCache) {
@@ -790,13 +514,17 @@ export function PromptPreviewBox({
                   return copy;
                 });
               }
-              lastAutoAppliedRef.current[key] = { baseSkeleton, appliedText: optimizedText };
+              lastAutoAppliedRef.current[key] = { ownerKey: batchOwner, imageSig, baseSkeleton, appliedText: optimizedText };
               onChangeOverrideRef.current(key, optimizedText);
             }
           }
-        } else if (res.verdict.status === 'pass' && onChangeOverrideRef.current) {
+        } else if (res.verdict.status === 'pass' && onChangeOverrideRef.current && ownerKeyRef.current === batchOwner) {
           const currentOverride = overridesRef.current?.[key];
-          if (currentOverride !== undefined && lastAutoAppliedRef.current[key]?.appliedText === currentOverride) {
+          if (
+            currentOverride !== undefined
+            && lastAutoAppliedRef.current[key]?.ownerKey === batchOwner
+            && lastAutoAppliedRef.current[key]?.appliedText === currentOverride
+          ) {
             delete lastAutoAppliedRef.current[key];
             onChangeOverrideRef.current(key, null);
           }
@@ -821,7 +549,7 @@ export function PromptPreviewBox({
         });
       }
     }
-  }, [computeEntrySig, skipActiveReview]);
+  }, [computeImageSig, computeEntrySig, skipActiveReview]);
 
   // Automatic pre-generation review whenever eligible items/images/notes settle (NO `slotReviews` or unstable `items` array dependency!).
   const triggerMode = reviewImages?.autoTriggerMode ?? 'immediate';
@@ -982,13 +710,14 @@ export function PromptPreviewBox({
     const aiText = aiOptimizedByKey[key];
     if (!aiText) return;
     const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
+    const imageSig = computeImageSig(entry, reviewImages, effectiveOwnerKey);
     setDismissedAiKeys((prev) => {
       if (!(key in prev)) return prev;
       const copy = { ...prev };
       delete copy[key];
       return copy;
     });
-    lastAutoAppliedRef.current[key] = { baseSkeleton, appliedText: aiText };
+    lastAutoAppliedRef.current[key] = { ownerKey: effectiveOwnerKey, imageSig, baseSkeleton, appliedText: aiText };
     onChangeOverride?.(key, aiText);
   };
 
@@ -1037,11 +766,13 @@ export function PromptPreviewBox({
     if (!entry) return undefined;
     const st = slotReviews[promptKeyOf(entry)];
     if (!st) return undefined;
+    if ((st.ownerKey ?? '') !== effectiveOwnerKey) return undefined;
+    if (st.imageSig !== undefined && st.imageSig !== computeImageSig(entry, reviewImages, effectiveOwnerKey)) return undefined;
     if (st.status === 'reviewing') return st;
     return stripHexForBaselineCompare(st.basePrompt) === stripHexForBaselineCompare(entry.finalPrompt)
       ? st
       : undefined;
-  }, [slotReviews]);
+  }, [slotReviews, effectiveOwnerKey, reviewImages, computeImageSig]);
 
   const hasUnreviewedTargets = useMemo(() => {
     if (!shouldAutoTrigger || !reviewImages || !activeVlmChoice) return false;

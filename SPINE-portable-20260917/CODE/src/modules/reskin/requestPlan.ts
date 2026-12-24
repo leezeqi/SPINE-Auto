@@ -6,7 +6,7 @@ import { FREE_SHEET_MAX_COUNT, freePlacement } from './core/freePart.ts';
 import type { PartPlacement, ReskinPartMode, ReskinRequest, ReskinRunRecord } from './core/contracts.ts';
 import { latestSheetGroup } from './core/revisions.ts';
 import { sheetSizes } from './core/pipeline.ts';
-import { FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets } from './core/sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets } from './core/sheet.ts';
 import { buildSlotLabels, LABEL_BAND_PX } from './core/slotLabels.ts';
 
 /** The weapon part that gets its own new-shape request on this template, or null. */
@@ -77,6 +77,7 @@ export function estimateFirstGenerationSheets(
     labelBand: LABEL_BAND_PX,
     minShortSide: FREE_MIN_SHORT_SIDE,
     minScale: FREE_MIN_SCALE,
+    maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
   });
 }
 
@@ -322,7 +323,7 @@ export function summarizeRunRequestBreakdown(record: Pick<ReskinRunRecord, 'requ
   const exceedsCap = cap !== null && projectedTotal > cap;
 
   const paidParts: string[] = [];
-  if (paidDesignCount) paidParts.push(`设定图 ${paidDesignCount} 次`);
+  if (paidDesignCount) paidParts.push(`三视图 ${paidDesignCount} 次`);
   if (paidPoseCount) paidParts.push(`同姿势图 ${paidPoseCount} 次`);
   if (paidOtherCount) paidParts.push(`已生成部件 ${paidOtherCount} 次`);
 

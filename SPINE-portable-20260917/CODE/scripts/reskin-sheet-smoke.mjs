@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { resizeRgba } from '../src/modules/reskin/core/resample.ts';
-import { FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, pickBackgroundColor, planSheets, renderSheet, SHEET_MIN_SCALE } from '../src/modules/reskin/core/sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, pickBackgroundColor, planSheets, renderSheet, SHEET_MIN_SCALE } from '../src/modules/reskin/core/sheet.ts';
 import { LABEL_BAND_PX } from '../src/modules/reskin/core/slotLabels.ts';
 import { listDistTemplateIds, loadDistTemplate, makeImage, pixelAt, runTests } from './reskin-test-lib.mjs';
 
@@ -179,5 +179,29 @@ await runTests({
       assert.deepEqual([out.width, out.height], [w, h]);
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) assert.deepEqual(pixelAt(out, x, y), [12, 34, 56, 255]);
     }
+  },
+  testBackdropImmunePickBackgroundColorAndSlotCap() {
+    // Opaque cyan backdrop on >=64x64 reference image must be skipped so a purple character still gets green (~120°), not magenta (~300°)!
+    const cyanBackdropRef = makeImage(128, 128, (x, y) => (
+      x >= 44 && x < 84 && y >= 32 && y < 96 ? [90, 60, 175, 255] : [32, 216, 216, 255]
+    ));
+    const hueDistance = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+    const bgCyanRef = hueOf(hexToRgb(pickBackgroundColor([cyanBackdropRef])));
+    assert.ok(hueDistance(bgCyanRef, 120) < 15, `expected green bg ignoring cyan border, got hue ${bgCyanRef}`);
+
+    // Studio gray border with indigo character also picks non-neutral green cleanly.
+    const grayBackdropRef = makeImage(128, 128, (x, y) => (
+      x >= 44 && x < 84 && y >= 32 && y < 96 ? [50, 75, 190, 255] : [128, 128, 128, 255]
+    ));
+    const bgGrayRef = hueOf(hexToRgb(pickBackgroundColor([grayBackdropRef])));
+    assert.ok(hueDistance(bgGrayRef, 120) < 15, `expected green bg ignoring gray border, got hue ${bgGrayRef}`);
+
+    // maxSlotsPerSheet splits 22 uniform parts cleanly into 2 sheets (11/11), while 16 stays 1 sheet.
+    const makeParts = (n) => Array.from({ length: n }, (_, i) => ({ regionName: `part_${String(i).padStart(2, '0')}`, width: 100, height: 80 }));
+    const sixteen = planSheets(makeParts(16), '#00ff00', 5, { maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET, minScale: FREE_MIN_SCALE, minShortSide: FREE_MIN_SHORT_SIDE });
+    assert.equal(sixteen.length, 1);
+    const twentyTwo = planSheets(makeParts(22), '#00ff00', 5, { maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET, minScale: FREE_MIN_SCALE, minShortSide: FREE_MIN_SHORT_SIDE });
+    assert.equal(twentyTwo.length, 2);
+    assert.deepEqual(twentyTwo.map((p) => p.slots.length).sort((a, b) => a - b), [11, 11]);
   },
 });

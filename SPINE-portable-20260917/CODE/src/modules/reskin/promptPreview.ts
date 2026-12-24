@@ -3,7 +3,7 @@
 // rules as `prepareWorkflowGeneration`, guaranteeing zero drift between pre-generation preview and actual send.
 
 import type { StaticTemplate } from '../template-index/staticTemplateContracts.ts';
-import { compileWorkflowPrompt } from '../workflow-generation/prompts.ts';
+import { compileWorkflowPrompt, parseFocusedRepaintContext, poseFacingOverridePrompt } from '../workflow-generation/prompts.ts';
 import {
   fitsReskinShape,
   reskinRolePosition,
@@ -41,7 +41,7 @@ import {
   SHEET_MAX_COUNT,
   type SheetPartSize,
 } from './core/sheet.ts';
-import { slotAlignmentSheetNote } from './core/slotAlignment.ts';
+import { slotAlignmentSheetNote, type SlotAlignmentPlan } from './core/slotAlignment.ts';
 import {
   isReskinStyleLockActive,
   resolveReskinStylePrompt,
@@ -86,9 +86,9 @@ export const RESKIN_ROLE_LABELS: Record<ReskinReferenceRole, string> = {
   'reskin-target-character': '角色参考图',
   'reskin-target-weapon': '武器参考图',
   'reskin-part-reference': '补充参考图',
-  'reskin-design-sheet': '三视图设定图',
+  'reskin-design-sheet': '三视图',
   'reskin-pose-image': '同姿势角色图',
-  'reskin-assembly-guide': '无五官假人头模板姿态底图',
+  'reskin-assembly-guide': '无五官灰阶模板姿态底图',
   'reskin-mannequin-guide': '无服装骨骼人偶姿态底图',
   'reskin-parts-sheet': '部件排版底图',
   'reskin-weapon-canvas': '武器握持定位画布',
@@ -96,7 +96,7 @@ export const RESKIN_ROLE_LABELS: Record<ReskinReferenceRole, string> = {
 };
 
 export const RESKIN_OUTPUT_KIND_LABELS: Record<ReskinOutputKind, string> = {
-  'reskin-design': '设定图（三视图）',
+  'reskin-design': '三视图',
   'reskin-pose': '同姿势图（按模板原图对齐）',
   'reskin-pose-master': '同姿势图（骨骼人偶对齐）',
   'reskin-sheet': '部件版（沿用模板轮廓）',
@@ -141,6 +141,34 @@ export type ReskinPromptPreviewItem = {
 
 const DEFAULT_PREVIEW_BG = '#22d922';
 
+/** Capsule skeleton mannequin (`reskin-pose-master`) is reserved strictly for `pipelineVersion === 2`; 1:1 pipelines use the desaturated faceless template pose guide (`reskin-pose`). */
+export function usesMannequinPoseGuide(options: {
+  pipelineVersion?: number | null;
+  partMode?: ReskinPartMode | null;
+}): boolean {
+  return options.pipelineVersion === 2;
+}
+
+/** Collects deduplicated non-empty pose redraw notes previously submitted for the active design sheet. */
+export function collectPriorPoseNotes(
+  record: Pick<ReskinRunRecord, 'requests' | 'design'>,
+  upToIndex = record.requests.length,
+): string[] {
+  const seen = new Set<string>();
+  const notes: string[] = [];
+  const activeDesign = record.design ?? null;
+  for (let i = 0; i < Math.min(upToIndex, record.requests.length); i += 1) {
+    const req = record.requests[i];
+    if (!req || req.kind !== 'pose' || req.uploaded || req.hidden) continue;
+    if ((req.design ?? null) !== activeDesign) continue;
+    const trimmed = req.note.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    notes.push(trimmed);
+  }
+  return notes;
+}
+
 /** Shared early-step (`design` / `pose`) user prompt builder used by both `runner.ts` and UI previews. */
 export function buildEarlyUserPrompt(
   step: 'design' | 'pose',
@@ -154,6 +182,13 @@ export function buildEarlyUserPrompt(
     keptDesignNote ? `设定图已经按这个要求改过，要保持：${keptDesignNote}` : '',
     note.trim() ? `修改要求：${note.trim()}` : '',
   ].filter(Boolean).join('\n');
+}
+
+function roleLabelForOutputKind(outputKind: ReskinOutputKind, role: ReskinReferenceRole): string {
+  if ((outputKind === 'reskin-pose' || outputKind === 'reskin-pose-master') && role === 'reskin-pose-image') {
+    return '待局部修改的当前同姿势图';
+  }
+  return RESKIN_ROLE_LABELS[role] ?? role;
 }
 
 /** Compiles the exact `finalPrompt` and sorted `Image 1..N` role list for one reskin request. */
@@ -182,10 +217,13 @@ export function compileReskinPreviewPrompt(input: {
     throw new Error(`WORKFLOW_RESKIN_REFERENCES_INVALID:${input.outputKind}:${sortedRoles.join(',')}`);
   }
   const bg = /^#[a-f0-9]{6}$/iu.test(input.backgroundColor) ? input.backgroundColor : DEFAULT_PREVIEW_BG;
+  const repaintCtx = parseFocusedRepaintContext(input.outputKind, input.userPrompt, sortedRoles);
   const reskinStylePrompt = resolveReskinStylePrompt({
     stylePresetId: input.stylePresetId,
     stylePrompt: input.stylePrompt,
     outputKind: input.outputKind,
+    isPartRepaint: repaintCtx.isFocusedRepaint,
+    hasHeadSlot: repaintCtx.hasHeadSlot,
   });
   const finalPrompt = compileWorkflowPrompt({
     outputKind: input.outputKind,
@@ -205,7 +243,7 @@ export function compileReskinPreviewPrompt(input: {
   const images: ReskinPromptImageRoleItem[] = sortedRoles.map((role, idx) => ({
     index: idx + 1,
     role,
-    label: RESKIN_ROLE_LABELS[role] ?? role,
+    label: roleLabelForOutputKind(input.outputKind, role),
   }));
   return { finalPrompt, images };
 }
@@ -304,8 +342,8 @@ export function buildComposerPromptPreviews(input: {
     items.push({
       id: 'composer-design',
       slotKey: 'design',
-      tabLabel: '设定图',
-      title: `设定图（三视图${hasWeaponRef ? ' + 右侧独立武器' : ' · 空手无武器'}）`,
+      tabLabel: '三视图',
+      title: `三视图${hasWeaponRef ? '（+ 右侧独立武器）' : '（空手无武器）'}`,
       outputKind: 'reskin-design',
       outputKindLabel: RESKIN_OUTPUT_KIND_LABELS['reskin-design'],
       size: `${plan.width}×${plan.height}`,
@@ -325,7 +363,8 @@ export function buildComposerPromptPreviews(input: {
     const poseBg = startAtPose ? firstBg : DEFAULT_PREVIEW_BG;
     const poseBgApprox = startAtPose ? firstBgApprox : true;
     const plan = planPoseRequest(poseBg);
-    const poseKind: ReskinOutputKind = 'reskin-pose';
+    const useMannequin = usesMannequinPoseGuide({ partMode: input.partMode });
+    const poseKind: ReskinOutputKind = useMannequin ? 'reskin-pose-master' : 'reskin-pose';
     const attachPoseStyleAnchor = shouldAttachOriginalStyleAnchorForPose({
       styleLockActive: styleActive,
       hasAiDesign: startAtDesign,
@@ -333,11 +372,12 @@ export function buildComposerPromptPreviews(input: {
       hasExtraReference: false,
     });
     const roles: ReskinReferenceRole[] = [
-      'reskin-assembly-guide',
+      useMannequin ? 'reskin-mannequin-guide' : 'reskin-assembly-guide',
       'reskin-design-sheet',
       ...(attachPoseStyleAnchor ? ['reskin-style-anchor' as const] : []),
     ];
-    const poseUserPrompt = buildEarlyUserPrompt('pose', cleanPrompt, '', '');
+    const facingOverride = poseFacingOverridePrompt(input.template?.custom?.rigProfile?.facing);
+    const poseUserPrompt = [buildEarlyUserPrompt('pose', cleanPrompt, '', ''), facingOverride].filter(Boolean).join('\n');
     const compiled = compileReskinPreviewPrompt({
       outputKind: poseKind,
       roles,
@@ -502,8 +542,8 @@ export function buildDesignStepPromptPreview(input: {
   return {
     id: 'step-design-next',
     slotKey: 'design',
-    tabLabel: '即将发送（重画设定图）',
-    title: '再画一次设定图 · 即将发送的提示词',
+    tabLabel: '即将发送（重画三视图）',
+    title: '再画一次三视图 · 即将发送的提示词',
     outputKind: 'reskin-design',
     outputKindLabel: RESKIN_OUTPUT_KIND_LABELS['reskin-design'],
     size: `${plan.width}×${plan.height}`,
@@ -525,6 +565,8 @@ export function buildPoseStepPromptPreview(input: {
   hasSeparateOriginalCharacter?: boolean;
   backgroundColor?: string | null;
   isRedraw?: boolean;
+  /** When set (`>= 0`), attaches that received pose version as `reskin-pose-image` (`图2`) for local editing instead of blind full regeneration. */
+  basePoseIndex?: number | null;
 }): ReskinPromptPreviewItem {
   const { record } = input;
   const defaultBg = record.pipelineVersion === 2 ? STUDIO_MID_GRAY_HEX : DEFAULT_PREVIEW_BG;
@@ -534,8 +576,11 @@ export function buildPoseStepPromptPreview(input: {
   const plan = planPoseRequest(bg);
   const designNote = record.design != null ? (record.requests[record.design]?.note ?? '') : '';
   const userInstruction = buildEarlyUserPrompt('pose', record.userPrompt, input.note, designNote);
-  const useMannequin = record.pipelineVersion === 2;
+  const useMannequin = usesMannequinPoseGuide(record);
   const outputKind: ReskinOutputKind = useMannequin ? 'reskin-pose-master' : 'reskin-pose';
+  const hasBasePose = input.basePoseIndex != null
+    && record.requests[input.basePoseIndex]?.kind === 'pose'
+    && record.requests[input.basePoseIndex]?.status === 'received';
   const hasExtraRef = Boolean(input.hasExtraReference && !input.extraReferenceDuplicate);
   const attachPoseStyleAnchor = shouldAttachOriginalStyleAnchorForPose({
     styleLockActive: isReskinStyleLockActive(record.stylePresetId, record.stylePrompt),
@@ -551,11 +596,13 @@ export function buildPoseStepPromptPreview(input: {
   const roles: ReskinReferenceRole[] = useMannequin
     ? [
       'reskin-mannequin-guide',
+      ...(hasBasePose ? ['reskin-pose-image' as const] : []),
       record.design != null ? 'reskin-design-sheet' : 'reskin-target-character',
       ...trailingRole,
     ]
     : [
       'reskin-assembly-guide',
+      ...(hasBasePose ? ['reskin-pose-image' as const] : []),
       'reskin-design-sheet',
       ...trailingRole,
     ];
@@ -569,11 +616,12 @@ export function buildPoseStepPromptPreview(input: {
     stylePresetId: record.stylePresetId,
     stylePrompt: record.stylePrompt,
   });
+  const modeLabel = hasBasePose ? '局部微调当前同姿势图' : input.isRedraw ? '彻底重抽同姿势图' : '生成同姿势图';
   return {
     id: 'step-pose-next',
     slotKey: 'pose',
-    tabLabel: input.isRedraw ? '即将发送（重画同姿势图）' : '即将发送（生成同姿势图）',
-    title: `${input.isRedraw ? '再画一次同姿势图' : '生成同姿势图'} · 即将发送的提示词`,
+    tabLabel: `即将发送（${modeLabel}）`,
+    title: `${modeLabel} · 即将发送的提示词`,
     outputKind,
     outputKindLabel: RESKIN_OUTPUT_KIND_LABELS[outputKind],
     size: `${plan.width}×${plan.height}`,
@@ -810,6 +858,41 @@ export function buildSheetsStepPromptPreviews(input: {
   return items;
 }
 
+/** Shared pure prompt-text builder for focused repaint sheets (`reskin-sheet-free` & `reskin-sheet`), guaranteed identical across UI preview and runner send. */
+export function buildRepaintSheetPromptText(input: {
+  userPrompt: string;
+  note: string;
+  plan: SheetPlan;
+  slotAlignment?: SlotAlignmentPlan | null;
+  labels?: ReadonlyMap<string, string> | Readonly<Record<string, string>>;
+  hasPartReference: boolean;
+  outputKind: ReskinOutputKind;
+}): string {
+  const baseText = repaintPrompt(input.userPrompt, input.note);
+  if (input.outputKind !== 'reskin-sheet-free') return baseText;
+  const labelOf = (regionName: string, slotLabel?: string): string => {
+    if (slotLabel) return slotLabel;
+    if (input.labels) {
+      if ('get' in input.labels && typeof input.labels.get === 'function') {
+        return input.labels.get(regionName) ?? '';
+      }
+      return (input.labels as Readonly<Record<string, string>>)[regionName] ?? '';
+    }
+    return '';
+  };
+  const scopedLabels = input.plan.slots.length > 0 && input.plan.slots.length <= 6
+    ? [...new Set(input.plan.slots.map((s) => labelOf(s.regionName, s.label).trim()).filter(Boolean))]
+    : [];
+  const scopeLine = scopedLabels.length ? `【本次重画槽位：${scopedLabels.join('、')}】` : '';
+  const hasEdit = Boolean(input.note.trim() || input.hasPartReference);
+  const skipEditRegions = hasEdit ? new Set(input.plan.slots.map((s) => s.regionName)) : undefined;
+  const slotNote = [
+    freeSheetSlotNote(input.plan),
+    slotAlignmentSheetNote(input.plan, input.slotAlignment, input.labels, skipEditRegions ? { skipEditRegions } : undefined),
+  ].filter(Boolean).join('\n');
+  return [baseText, scopeLine, slotNote].filter(Boolean).join('\n');
+}
+
 /** Previews the exact prompt(s) that `RepaintPanel` will send for the currently selected parts, mode, note, and optional reference. */
 export function buildRepaintPromptPreviews(input: {
   record: ReskinRunRecord;
@@ -875,12 +958,18 @@ export function buildRepaintPromptPreviews(input: {
 
   plans.forEach((plan, index) => {
     const outputKind: ReskinOutputKind = partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
-    const slotNote = outputKind === 'reskin-sheet-free'
-      ? [freeSheetSlotNote(plan), slotAlignmentSheetNote(plan, record.slotAlignment, labelsMap)].filter(Boolean).join('\n')
-      : '';
-    const promptText = [baseText, slotNote].filter(Boolean).join('\n');
+    const hasCustomPartRef = Boolean(input.hasPartReference && !input.partReferenceDuplicate);
+    const promptText = buildRepaintSheetPromptText({
+      userPrompt: record.userPrompt,
+      note: input.note,
+      plan,
+      slotAlignment: record.slotAlignment,
+      labels: labelsMap,
+      hasPartReference: hasCustomPartRef,
+      outputKind,
+    });
     const baseExtra: 'reskin-part-reference' | 'reskin-style-anchor' | null =
-      input.hasPartReference && !input.partReferenceDuplicate
+      hasCustomPartRef
         ? 'reskin-part-reference'
         : hasStyleAnchor
           ? 'reskin-style-anchor'
@@ -1017,7 +1106,9 @@ function outputKindOfStoredRequest(record: ReskinRunRecord, request: ReskinReque
   if (request.kind === 'pose') {
     if (request.finalPrompt?.includes('anatomical mannequin') || request.finalPrompt?.includes('解剖骨骼人偶')) return 'reskin-pose-master';
     if (request.finalPrompt) return 'reskin-pose';
-    return record.pipelineVersion === 2 ? 'reskin-pose-master' : 'reskin-pose';
+    return record.pipelineVersion === 2 || Boolean(request.mannequinPose) || Boolean(request.finalPrompt?.includes('解剖骨骼人偶'))
+      ? 'reskin-pose-master'
+      : 'reskin-pose';
   }
   if (request.kind === 'weapon') return 'reskin-weapon';
   if (request.kind === 'exploded') return 'reskin-exploded';
@@ -1032,8 +1123,8 @@ function describeStoredRequest(record: ReskinRunRecord, request: ReskinRequest, 
     .filter((r) => r.kind === request.kind && !r.uploaded && !r.hidden).length;
   if (request.kind === 'design') {
     return {
-      tabLabel: `#${ordinal} 设定图${sameKindBefore > 1 ? ` (${sameKindBefore})` : ''}`,
-      title: `第 ${ordinal} 次请求 · 设定图（第 ${sameKindBefore} 张）`,
+      tabLabel: `#${ordinal} 三视图${sameKindBefore > 1 ? ` (${sameKindBefore})` : ''}`,
+      title: `第 ${ordinal} 次请求 · 三视图（第 ${sameKindBefore} 张）`,
     };
   }
   if (request.kind === 'pose') {
@@ -1084,15 +1175,15 @@ function parseImagesFromFinalPrompt(finalPrompt: string, outputKind: ReskinOutpu
     if (body.includes('部件排版') || body.includes('连续柔体与武器画布') || body.includes('解剖拆件画布')) role = 'reskin-parts-sheet';
     else if (body.includes('新武器空白定位画布') || body.includes('空白定位画布')) role = 'reskin-weapon-canvas';
     else if (body.includes('骨骼人偶')) role = 'reskin-mannequin-guide';
-    else if (body.includes('同姿势角色') || body.includes('同姿势母版')) role = 'reskin-pose-image';
+    else if (body.includes('同姿势角色') || body.includes('同姿势母版') || body.includes('同姿势基线图')) role = 'reskin-pose-image';
     else if (body.includes('三视图设定图') || body.includes('目标角色设定图')) role = 'reskin-design-sheet';
     else if (body.includes('武器参考图')) role = 'reskin-target-weapon';
     else if (body.includes('用户上传')) role = 'reskin-part-reference';
-    else if (body.includes('前序部件图') || body.includes('第 1 张已生成图') || body.includes('画风与笔触')) role = 'reskin-style-anchor';
-    else if (body.includes('模板角色') || body.includes('拼装结构') || body.includes('模板部位方位')) role = 'reskin-assembly-guide';
+    else if (body.includes('前序部件图') || body.includes('第 1 张已生成图') || body.includes('画风与笔触') || body.includes('面部与画风特写锚点图')) role = 'reskin-style-anchor';
+    else if (body.includes('模板角色') || body.includes('拼装结构') || body.includes('模板部位方位') || body.includes('固定姿势底图')) role = 'reskin-assembly-guide';
     else if (outputKind === 'reskin-pose') role = idx === 1 ? 'reskin-assembly-guide' : 'reskin-design-sheet';
     if (!items.some((entry) => entry.index === idx)) {
-      items.push({ index: idx, role, label: RESKIN_ROLE_LABELS[role] });
+      items.push({ index: idx, role, label: roleLabelForOutputKind(outputKind, role) });
     }
   }
   if (items.length > 0) return items.sort((a, b) => a.index - b.index);
@@ -1150,6 +1241,7 @@ function synthesizePromptForFakeRequest(
       });
       roles = [
         'reskin-mannequin-guide',
+        ...(request.basePose != null ? ['reskin-pose-image' as const] : []),
         hasDesign ? 'reskin-design-sheet' : 'reskin-target-character',
         ...(attachAnchor ? ['reskin-style-anchor' as const] : []),
       ];
@@ -1164,6 +1256,7 @@ function synthesizePromptForFakeRequest(
       });
       roles = [
         'reskin-assembly-guide',
+        ...(request.basePose != null ? ['reskin-pose-image' as const] : []),
         'reskin-design-sheet',
         ...(attachAnchor ? ['reskin-style-anchor' as const] : []),
       ];

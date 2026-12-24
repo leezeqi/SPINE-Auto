@@ -252,51 +252,53 @@ await runTests({
   async autoAdvanceHappyPathSkipFailureAndManualHandoff() {
     // 1. Happy path: design -> acceptDesign -> drawPose -> acceptPose -> generateReskinRun -> preview
     let state = fakeRecord();
-    const trace = [];
-    const deps = {
+    const makeDeps = (targetTrace) => ({
       getRun: async () => structuredClone(state),
       setReskinMeta: async (_id, patch) => {
         if ('autoAdvance' in patch) state.autoAdvance = patch.autoAdvance;
         return structuredClone(state);
       },
       generateDesign: async () => {
-        trace.push('generateDesign');
+        targetTrace.push('generateDesign');
         state.requests[0].status = 'received';
         return structuredClone(state);
       },
       acceptDesign: async () => {
-        trace.push('acceptDesign');
+        targetTrace.push('acceptDesign');
         state.design = 0;
         state.checkpoint = 'pose';
         return structuredClone(state);
       },
       drawPose: async () => {
-        trace.push('drawPose');
+        targetTrace.push('drawPose');
         state.requests.push({ kind: 'pose', group: 0, design: 0, plan: state.requests[0].plan, note: '', operationId: null, finalPrompt: null, status: 'received', errorCode: null, suspects: [], aspectMismatch: false });
         return structuredClone(state);
       },
       acceptPose: async () => {
-        trace.push('acceptPose');
-        state.pose = 1;
+        targetTrace.push('acceptPose');
+        state.pose = state.requests.length - 1;
         state.checkpoint = 'sheets';
         state.requests.push({ kind: 'sheet', group: 0, plan: state.requests[0].plan, note: '', operationId: null, finalPrompt: null, status: 'pending', errorCode: null, suspects: [], aspectMismatch: false });
         return structuredClone(state);
       },
       generateReskinRun: async () => {
-        trace.push('generateReskinRun');
-        state.requests[2].status = 'received';
+        targetTrace.push('generateReskinRun');
+        const sheetReq = [...state.requests].reverse().find((req) => req.kind === 'sheet');
+        if (sheetReq) sheetReq.status = 'received';
         state.checkpoint = 'generated';
         return structuredClone(state);
       },
       setReskinCheckpoint: async (_id, to) => {
-        trace.push(`checkpoint:${to}`);
+        targetTrace.push(`checkpoint:${to}`);
         state.checkpoint = to;
         return structuredClone(state);
       },
-    };
+    });
+
+    const trace = [];
     const res1 = await executeAutoAdvancePipeline({
       runId: state.runId, choice: null, isStopped: () => false, isDeleted: () => false,
-      onStepUpdate: () => {}, onRecordChanged: () => {}, deps,
+      onStepUpdate: () => {}, onRecordChanged: () => {}, deps: makeDeps(trace),
     });
     assert.equal(res1.status, 'reached-preview');
     assert.deepEqual(trace, ['generateDesign', 'acceptDesign', 'drawPose', 'acceptPose', 'generateReskinRun', 'checkpoint:preview']);
@@ -310,7 +312,7 @@ await runTests({
       runId: state.runId, choice: null, isStopped: () => paused, isDeleted: () => false,
       onStepUpdate: () => {}, onRecordChanged: () => {},
       deps: {
-        ...deps,
+        ...makeDeps(trace2),
         generateDesign: async () => { trace2.push('generateDesign'); state.requests[0].status = 'received'; paused = true; return structuredClone(state); },
         acceptDesign: async () => { trace2.push('acceptDesign'); return structuredClone(state); },
       },
@@ -327,7 +329,7 @@ await runTests({
       runId: state.runId, choice: null, isStopped: () => false, isDeleted: () => false,
       onStepUpdate: () => {}, onRecordChanged: () => {},
       deps: {
-        ...deps,
+        ...makeDeps(trace3),
         generateDesign: async () => {
           trace3.push('generateDesign');
           state.requests[0].status = 'failed';
@@ -342,6 +344,97 @@ await runTests({
     assert.equal(res3.errorCode, 'provider-http-504');
     assert.deepEqual(trace3, ['generateDesign']);
     assert.equal(state.autoAdvance, false);
+
+    // 4. Pose QA gate: first pose fails template_bleed -> auto-rerolls once with fixPrompt -> second passes -> reaches preview
+    state = fakeRecord();
+    const trace4 = [];
+    let qaCalls4 = 0;
+    const res4 = await executeAutoAdvancePipeline({
+      runId: state.runId, choice: null, isStopped: () => false, isDeleted: () => false,
+      onStepUpdate: () => {}, onRecordChanged: () => {},
+      deps: {
+        ...makeDeps(trace4),
+        drawPose: async (_id, note) => {
+          trace4.push(`drawPose:${note}`);
+          state.requests.push({ kind: 'pose', group: 0, design: 0, plan: state.requests[0].plan, note, operationId: null, finalPrompt: null, status: 'received', errorCode: null, suspects: [], aspectMismatch: false });
+          return structuredClone(state);
+        },
+        auditPose: async (_id, poseIdx) => {
+          qaCalls4 += 1;
+          trace4.push(`auditPose:${poseIdx}:${qaCalls4}`);
+          if (qaCalls4 === 1) {
+            return {
+              status: 'fail',
+              templateBleed: true,
+              anatomyDefect: true,
+              poseMismatch: false,
+              identityDrift: false,
+              recommendedAction: 'reroll',
+              summary: '检测到模板盔甲覆盖与叠肩',
+              defects: [{ kind: 'template_bleed', severity: 'high', detail: '下身保留了模板盔甲' }],
+              fixPrompt: '彻底清除模板绿甲，完整绘制目标角色',
+            };
+          }
+          return {
+            status: 'pass',
+            templateBleed: false,
+            anatomyDefect: false,
+            poseMismatch: false,
+            identityDrift: false,
+            recommendedAction: 'accept',
+            summary: '验收通过',
+            defects: [],
+            fixPrompt: '',
+          };
+        },
+      },
+    });
+    assert.equal(res4.status, 'reached-preview');
+    assert.deepEqual(trace4, [
+      'generateDesign', 'acceptDesign',
+      'drawPose:', 'auditPose:1:1',
+      'drawPose:彻底清除模板绿甲，完整绘制目标角色', 'auditPose:2:2',
+      'acceptPose', 'generateReskinRun', 'checkpoint:preview',
+    ]);
+
+    // 5. Pose QA gate: failing twice pauses safely at pose without calling acceptPose or generateReskinRun
+    state = fakeRecord();
+    const trace5 = [];
+    const res5 = await executeAutoAdvancePipeline({
+      runId: state.runId, choice: null, isStopped: () => false, isDeleted: () => false,
+      onStepUpdate: () => {}, onRecordChanged: () => {},
+      deps: {
+        ...makeDeps(trace5),
+        drawPose: async (_id, note) => {
+          trace5.push(`drawPose:${note}`);
+          state.requests.push({ kind: 'pose', group: 0, design: 0, plan: state.requests[0].plan, note, operationId: null, finalPrompt: null, status: 'received', errorCode: null, suspects: [], aspectMismatch: false });
+          return structuredClone(state);
+        },
+        auditPose: async (_id, poseIdx) => {
+          trace5.push(`auditPose:${poseIdx}`);
+          return {
+            status: 'fail',
+            templateBleed: true,
+            anatomyDefect: false,
+            poseMismatch: false,
+            identityDrift: false,
+            recommendedAction: 'reroll',
+            summary: '仍残留模板护甲',
+            defects: [{ kind: 'template_bleed', severity: 'high', detail: '仍残留模板护甲' }],
+            fixPrompt: '清除模板护甲',
+          };
+        },
+      },
+    });
+    assert.equal(res5.status, 'paused-pose-qa');
+    assert.equal(res5.poseQaSummary, '仍残留模板护甲');
+    assert.equal(state.checkpoint, 'pose');
+    assert.equal(state.autoAdvance, false);
+    assert.deepEqual(trace5, [
+      'generateDesign', 'acceptDesign',
+      'drawPose:', 'auditPose:1',
+      'drawPose:清除模板护甲', 'auditPose:2',
+    ]);
   },
 
   batchZipDeduplicatesFoldersAndSanitizesNames() {

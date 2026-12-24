@@ -17,10 +17,10 @@ const PARTS_SHEET: ReskinSlot = { accepts: [['reskin-parts-sheet', 'composed']] 
 /** Every shape a kind may have; a request must fit one of them. */
 export const RESKIN_REFERENCE_SHAPES: Record<ReskinOutputKind, ReskinSlot[][]> = {
   'reskin-design': [[{ accepts: [['reskin-target-character', 'uploaded']] }, { accepts: [['reskin-target-weapon', 'uploaded']], optional: true }, PART_REFERENCE]],
-  // The template in its pose as it is, who to draw in it, and an optional user adjustment reference or original-character style anchor.
-  'reskin-pose': [[GUIDE, DESIGN, PART_REFERENCE_OR_ANCHOR]],
-  // Costume-free anatomical rig mannequin guide + approved 3-view design sheet (or uploaded character) -> 2K studio-gray Pose Master.
-  'reskin-pose-master': [[MANNEQUIN_GUIDE, CHARACTER_OR_DESIGN, PART_REFERENCE_OR_ANCHOR]],
+  // The template in its pose as it is (plus optional current pose attempt for local editing), who to draw in it, and an optional user adjustment reference or original-character style anchor.
+  'reskin-pose': [[GUIDE, { ...POSE_IMAGE, optional: true }, DESIGN, PART_REFERENCE_OR_ANCHOR]],
+  // Costume-free anatomical rig mannequin guide (+ optional current pose attempt for local editing) + approved 3-view design sheet (or uploaded character) -> Pose Master.
+  'reskin-pose-master': [[MANNEQUIN_GUIDE, { ...POSE_IMAGE, optional: true }, CHARACTER_OR_DESIGN, PART_REFERENCE_OR_ANCHOR]],
   // Step 3A: unbroken root-to-tip continuous soft appendages (BACK HAIR, CAPE, L/R RIBBON) & standalone WEAPON sheet.
   'reskin-appendages': [
     [PARTS_SHEET, POSE_IMAGE, CHARACTER_OR_DESIGN, { accepts: [['reskin-target-weapon', 'uploaded'], ['reskin-part-reference', 'uploaded']], optional: true }],
@@ -75,8 +75,8 @@ export function fitsReskinShape(outputKind: ReskinOutputKind, references: Array<
 /** The order each kind sends its roles in, whichever of its shapes it uses. */
 const ROLE_ORDER: Record<ReskinOutputKind, string[]> = {
   'reskin-design': ['reskin-target-character', 'reskin-target-weapon', 'reskin-part-reference'],
-  'reskin-pose': ['reskin-assembly-guide', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
-  'reskin-pose-master': ['reskin-mannequin-guide', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
+  'reskin-pose': ['reskin-assembly-guide', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
+  'reskin-pose-master': ['reskin-mannequin-guide', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
   'reskin-appendages': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-target-weapon', 'reskin-part-reference'],
   'reskin-paperdoll': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
   'reskin-sheet': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-character', 'reskin-design-sheet', 'reskin-assembly-guide', 'reskin-part-reference', 'reskin-style-anchor'],

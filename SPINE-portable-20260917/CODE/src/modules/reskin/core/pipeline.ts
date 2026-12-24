@@ -11,7 +11,7 @@ import { cutHead, headPlacement, layInto } from './headPicture.ts';
 import { cloneImage } from './image.ts';
 import { assessSheet, recoverParts } from './recover.ts';
 import { resizeRgba } from './resample.ts';
-import { FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, matchResult, MAX_ASPECT_ERROR, pickBackgroundColor, planSheets, SHEET_MAX_COUNT, renderSheet, type SheetPartSize } from './sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, matchResult, MAX_ASPECT_ERROR, pickBackgroundColor, planSheets, SHEET_MAX_COUNT, renderSheet, type SheetPartSize } from './sheet.ts';
 import { LABEL_BAND_PX } from './slotLabels.ts';
 
 export type ReskinWarning = 'aspect-mismatch' | 'detail-loss' | 'many-suspect' | 'weapon-cropped';
@@ -64,6 +64,7 @@ export function prepareReskin(input: {
   skipRegions?: ReadonlySet<string>;
   minShortSide?: number;
   minScale?: number;
+  maxSlotsPerSheet?: number;
   labels?: ReadonlyMap<string, string>;
   backgroundColor?: string;
 }): PreparedReskin {
@@ -106,11 +107,13 @@ export function prepareReskin(input: {
         ...(input.labels?.size ? { labels: input.labels, labelBand: LABEL_BAND_PX } : {}),
         minShortSide: input.minShortSide ?? FREE_MIN_SHORT_SIDE,
         minScale: input.minScale ?? FREE_MIN_SCALE,
+        maxSlotsPerSheet: input.maxSlotsPerSheet ?? FREE_MAX_SLOTS_PER_SHEET,
       }
-    : (input.minShortSide != null || input.minScale != null)
+    : (input.minShortSide != null || input.minScale != null || input.maxSlotsPerSheet != null)
       ? {
           ...(input.minShortSide != null ? { minShortSide: input.minShortSide } : {}),
           ...(input.minScale != null ? { minScale: input.minScale } : {}),
+          ...(input.maxSlotsPerSheet != null ? { maxSlotsPerSheet: input.maxSlotsPerSheet } : {}),
         }
       : undefined;
   const sheetParts = parts.filter((part) => isRedrawn(part) && !input.skipRegions?.has(part.regionName));

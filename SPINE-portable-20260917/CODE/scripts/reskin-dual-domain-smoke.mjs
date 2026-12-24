@@ -233,7 +233,19 @@ await runTests({
     const loaded = loadDistTemplate(diaochan.templateId);
     const doc = readSkel(loaded.readBytes(loaded.runtime.skeletonPath));
     const rigProfile = buildTemplateRigProfile({ template: diaochan, doc });
-    const { viewport } = renderRigMannequinGuide(diaochan, doc, { rigProfile, backgroundHex: STUDIO_MID_GRAY_HEX });
+    const { viewport, guide: opaqueGuide } = renderRigMannequinGuide(diaochan, doc, { rigProfile, backgroundHex: STUDIO_MID_GRAY_HEX });
+    assert.deepEqual([opaqueGuide.rgba[0], opaqueGuide.rgba[1], opaqueGuide.rgba[2], opaqueGuide.rgba[3]], [128, 128, 128, 255], 'mannequin guide uses opaque studio gray backdrop');
+    const footY = Math.round(viewport.joints.rAnkle[1] + viewport.joints.limbRadiusPx * 0.9);
+    let rightmostFootX = -1;
+    for (let y = Math.max(0, footY - 8); y <= Math.min(opaqueGuide.height - 1, footY + 8); y += 1) {
+      for (let x = Math.round(viewport.joints.rAnkle[0]); x < opaqueGuide.width; x += 1) {
+        const at = (y * opaqueGuide.width + x) * 4;
+        if (Math.abs(opaqueGuide.rgba[at] - 128) > 12 || Math.abs(opaqueGuide.rgba[at + 1] - 128) > 12 || Math.abs(opaqueGuide.rgba[at + 2] - 128) > 12) {
+          if (x > rightmostFootX) rightmostFootX = x;
+        }
+      }
+    }
+    assert.ok(rightmostFootX > viewport.joints.rAnkle[0] + viewport.joints.limbRadiusPx * 1.4, `mannequin right-pointing foot extends cleanly forward (${rightmostFootX} > ${viewport.joints.rAnkle[0].toFixed(1)})`);
 
     // 1. Pelvis must be strictly above knees (never ground-level wrapper bone `all`).
     const kneeY = (viewport.joints.lKnee[1] + viewport.joints.rKnee[1]) / 2;

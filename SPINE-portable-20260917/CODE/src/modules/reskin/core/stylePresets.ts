@@ -29,17 +29,23 @@ export type ReskinStylePresetDefinition = {
  * high-signal multimodal instructions for Gemini Nano Banana / GPT-Image / Seedream.
  */
 export const DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT =
-  '2D手绘暗黑国风奇幻漫画游戏角色画风：采用粗黑且带手绘顿挫变化的外轮廓墨线（thick black comic outlines），发簇、毛领、衣褶与外剪影呈硬朗折角几何切面（angular shapes & sharp silhouette），内部辅以简练犀利的手绘结构墨线；采用硬边赛璐璐色块明暗（hard-edge cel shading）结合暗部高反差深黑重墨压暗色块，整体保持中低饱和度复古色调（muted colors, high contrast）。角色全身比例严格锁定约4头身（3.5～4头身）奇幻风格化Q版（适度偏大的头部配紧凑劲健躯干、宽肩与均衡四肢），眉眼轮廓折角分明、眼线粗黑凌厉有神。严禁退化为日系萌系幼态圆脸大闪眼（严禁 kawaii / baby face）、严禁纤细均匀浅线稿（严禁 thin outlines）、严禁柔和喷枪渐变过渡（严禁 soft shading）、严禁2～3头身大头短腿娃娃或写实修长比例、严禁写实摄影与3D/CGI渲染质感、严禁遮挡身体的泛光与杂乱粒子特效。';
+  '2D手绘暗黑国风奇幻漫画游戏角色画风：采用粗黑且带手绘顿挫变化的外轮廓墨线（thick black comic outlines），发簇、毛领、衣褶与外剪影呈硬朗折角几何切面（angular shapes & sharp silhouette），内部辅以简练犀利的手绘结构墨线；采用硬边赛璐璐色块明暗（hard-edge cel shading）结合暗部高反差深黑重墨压暗色块，整体保持中低饱和度复古色调（muted colors, high contrast）。角色全身比例严格锁定约4头身（3.5～4头身）奇幻风格化Q版（适度偏大的头部配紧凑劲健躯干、宽肩与均衡四肢），面部脸型长短与下颌圆润或折角比例严格忠实于目标角色参考图自身五官特征（禁止脱离原图擅自拉长下巴或套用千篇一律的大众模板脸）。严禁纤细均匀浅线稿（严禁 thin outlines）、严禁柔和喷枪渐变过渡（严禁 soft shading）、严禁2～3头身大头短腿娃娃或写实修长比例、严禁写实摄影与3D/CGI渲染质感、严禁遮挡身体的泛光与杂乱粒子特效。';
+
+export const DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT =
+  '2D手绘暗黑国风奇幻漫画游戏角色画风：采用粗黑且带手绘顿挫变化的外轮廓墨线（thick black comic outlines），发簇、毛领、衣褶与外剪影呈硬朗折角几何切面（angular shapes & sharp silhouette），内部辅以简练犀利的手绘结构墨线；采用硬边赛璐璐色块明暗（hard-edge cel shading）结合暗部高反差深黑重墨压暗色块，整体保持中低饱和度复古色调（muted colors, high contrast）。全身头身比例与四肢长度严格服从图1骨架或槽位落位（不擅自拉高躯干或强行改变原模板头身比，避免双层肩膀、叠人或错位）；面部脸型长短与下颌圆润或折角比例严格忠实于目标角色参考图自身五官特征（禁止脱离原图擅自拉长下巴或套用千篇一律的大众模板脸）。严禁纤细均匀浅线稿（严禁 thin outlines）、严禁柔和喷枪渐变过渡（严禁 soft shading）、严禁写实摄影与3D/CGI渲染质感、严禁遮挡身体的泛光与杂乱粒子特效。';
 
 export const DARK_COMIC_CHIBI_4H_WEAPON_STYLE_PROMPT =
   '2D手绘暗黑国风奇幻漫画游戏器物画风：采用粗黑且带手绘顿挫变化的外轮廓墨线（thick black comic outlines），器物转折与轮廓呈硬朗折角几何切面（angular shapes & sharp silhouette），采用硬边赛璐璐色块明暗（hard-edge cel shading）结合暗部高反差深黑重墨块面，保持中低饱和度复古色调（muted colors, high contrast）。严禁纤细均匀浅线稿（严禁 thin outlines）、严禁柔和喷枪渐变过渡（严禁 soft shading）、严禁写实摄影与3D/CGI渲染质感、严禁遮挡器物本体的泛光与杂乱粒子特效。';
+
+export const DARK_COMIC_CHIBI_4H_PART_REPAINT_STYLE_PROMPT =
+  '2D手绘暗黑国风奇幻漫画游戏部件画风：采用粗黑且带手绘顿挫变化的外轮廓墨线（thick black comic outlines），折角硬朗几何切面（angular shapes & sharp silhouette），内部辅以简练犀利结构墨线；采用硬边赛璐璐色块明暗（hard-edge cel shading）结合深黑重墨压暗与中低饱和复古色调（muted colors, high contrast）。严禁纤细浅线、柔和喷枪渐变、3D/写实渲染与杂乱特效。';
 
 export const RESKIN_STYLE_PRESETS: Readonly<Record<ReskinStylePresetId, ReskinStylePresetDefinition>> = Object.freeze({
   'dark-comic-chibi-4h': {
     id: 'dark-comic-chibi-4h',
     label: '暗黑国风硬边漫画 4头身 Q版（默认）',
     shortLabel: '暗黑国风硬边 4头身',
-    description: '粗黑手绘漫画勾线 · 硬朗折角切面 · 硬边赛璐璐重墨明暗 · 中低饱和高反差 · 约4头身劲健Q版（禁细线/柔滑渐变/萌系圆脸）',
+    description: '粗黑手绘漫画勾线 · 硬朗折角切面 · 硬边赛璐璐重墨明暗 · 中低饱和高反差 · 约4头身Q版并忠实保留原角色脸型比例（禁细线/柔滑渐变/拉长下巴）',
     characterPrompt: DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
     weaponPrompt: DARK_COMIC_CHIBI_4H_WEAPON_STYLE_PROMPT,
   },
@@ -105,34 +111,51 @@ export function resolveReskinStylePrompt(options: {
   stylePresetId?: ReskinStylePresetId | null;
   stylePrompt?: string | null;
   outputKind?: string;
+  isPartRepaint?: boolean;
+  hasHeadSlot?: boolean;
 }): string {
   const preset = normalizeReskinStylePresetId(options.stylePresetId, 'none');
   if (preset === 'none') return '';
   if (preset === 'dark-comic-chibi-4h') {
-    return options.outputKind === 'reskin-weapon'
-      ? DARK_COMIC_CHIBI_4H_WEAPON_STYLE_PROMPT
-      : DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT;
+    if (options.outputKind === 'reskin-weapon') {
+      return DARK_COMIC_CHIBI_4H_WEAPON_STYLE_PROMPT;
+    }
+    if (
+      options.isPartRepaint
+      && !options.hasHeadSlot
+      && (options.outputKind === 'reskin-sheet-free' || options.outputKind === 'reskin-sheet')
+    ) {
+      return DARK_COMIC_CHIBI_4H_PART_REPAINT_STYLE_PROMPT;
+    }
+    if (
+      options.outputKind === 'reskin-pose'
+      || options.outputKind === 'reskin-pose-master'
+      || options.outputKind === 'reskin-sheet'
+      || options.outputKind === 'reskin-sheet-free'
+      || options.outputKind === 'reskin-paperdoll'
+      || options.outputKind === 'reskin-appendages'
+    ) {
+      return DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT;
+    }
+    return DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT;
   }
   return sanitizeReskinStylePrompt(options.stylePrompt);
 }
 
 /**
- * Deterministic rule shared by `promptPreview.ts` and `runner.ts`:
- * Attaches the composed original character image as `reskin-style-anchor` (original skin face + style anchor)
- * on the Pose step whenever:
- *  - the user uploaded BOTH a skin portrait (`reference`) AND a separate design sheet (`hasSeparateOriginalCharacter`), OR
- *  - style lock is active and the design sheet was AI-generated (`hasAiDesign`),
- * provided no user extra pose-adjustment image occupies that optional slot.
+ * Pose step rule shared by `promptPreview.ts` and `runner.ts`:
+ * Disabled on the Pose step because `图2` (`reskin-design-sheet`) already carries the target face, costume, and
+ * style; attaching the standalone 1:1 full-body original portrait as `图3` creates a competing 1:1 full-body
+ * composition that causes image-edit models to copy the original portrait's stance, tilted crown, and boots over `图1`.
+ * `shouldAttachOriginalStyleAnchorForSheet` remains active so Parts Sheet 1 still anchors thick comic outlines.
  */
-export function shouldAttachOriginalStyleAnchorForPose(options: {
+export function shouldAttachOriginalStyleAnchorForPose(_options: {
   styleLockActive: boolean;
   hasAiDesign: boolean;
   hasSeparateOriginalCharacter?: boolean;
   hasExtraReference?: boolean;
 }): boolean {
-  if (options.hasExtraReference) return false;
-  if (options.hasSeparateOriginalCharacter) return true;
-  return Boolean(options.styleLockActive && options.hasAiDesign);
+  return false;
 }
 
 /**

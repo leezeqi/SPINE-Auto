@@ -1,7 +1,7 @@
 // Pure auto-advance state machine for reskin runs: design -> pose -> sheets -> preview.
 // Pure module: no DOM, no bare package imports.
 
-import type { ReskinCheckpoint, ReskinRunRecord } from './contracts.ts';
+import type { PoseVisualAudit, ReskinCheckpoint, ReskinRunRecord } from './contracts.ts';
 import { latestDesign, latestPose, latestSheetGroup } from './revisions.ts';
 
 export type AutoAdvanceStage = 'queued' | 'preparing' | 'generating' | 'processing' | 'repainting' | 'done';
@@ -13,6 +13,7 @@ export type AutoAdvanceDeps<TChoice = unknown> = {
   generateDesign: (runId: string, choice: TChoice | null, onProgress: (stage: AutoAdvanceStage, detail?: { sheet: number; of: number }) => void, customPrompt?: string | null) => Promise<ReskinRunRecord>;
   acceptDesign: (runId: string) => Promise<ReskinRunRecord>;
   drawPose: (runId: string, note: string, choice: TChoice | null, onProgress: (stage: AutoAdvanceStage, detail?: { sheet: number; of: number }) => void, customPrompt?: string | null) => Promise<ReskinRunRecord>;
+  auditPose?: (runId: string, poseIndex: number) => Promise<PoseVisualAudit | null>;
   acceptPose: (runId: string) => Promise<ReskinRunRecord>;
   generateReskinRun: (runId: string, choice: TChoice | null, onProgress: (stage: AutoAdvanceStage, detail?: { sheet: number; of: number }) => void, customPrompts?: Readonly<Record<string, string>>) => Promise<ReskinRunRecord>;
   setReskinCheckpoint: (runId: string, to: ReskinCheckpoint | 'done') => Promise<ReskinRunRecord>;
@@ -45,12 +46,15 @@ export async function executeAutoAdvancePipeline<TChoice = unknown>(options: {
   onRecordChanged: () => void;
   deps: AutoAdvanceDeps<TChoice>;
 }): Promise<{
-  status: 'reached-preview' | 'paused-manual' | 'paused-budget' | 'cancelled' | 'deleted' | 'paused-network' | 'failed';
+  status: 'reached-preview' | 'paused-manual' | 'paused-budget' | 'paused-pose-qa' | 'cancelled' | 'deleted' | 'paused-network' | 'failed';
   record: ReskinRunRecord | null;
   errorCode: string | null;
   budgetDetail?: { projectedTotal: number; cap: number; paidSoFar: number; pendingWave: number };
+  poseQaSummary?: string;
 }> {
   const { runId, choice, deps } = options;
+  let poseQaRetries = 0;
+  let pendingAuditPoseIdx: number | null = null;
 
   for (let guard = 0; guard < 12; guard += 1) {
     if (options.isDeleted()) return { status: 'deleted', record: null, errorCode: null };
@@ -87,13 +91,13 @@ export async function executeAutoAdvancePipeline<TChoice = unknown>(options: {
     if (record.checkpoint === 'design') {
       if (latestDesign(record.requests) === null) {
         options.onStepUpdate({
-          kind: 'design', runningAt: 'design', subject: '设定图', expectedRequests: 1,
-          autoStepText: '自动直出 · 设定图', progress: { stage: 'generating' },
+          kind: 'design', runningAt: 'design', subject: '三视图', expectedRequests: 1,
+          autoStepText: '自动直出 · 三视图', progress: { stage: 'generating' },
         });
         const next = await deps.generateDesign(runId, choice, (stage, detail) => {
           options.onStepUpdate({
-            kind: 'design', runningAt: 'design', subject: '设定图', expectedRequests: 1,
-            autoStepText: '自动直出 · 设定图', progress: { stage, detail },
+            kind: 'design', runningAt: 'design', subject: '三视图', expectedRequests: 1,
+            autoStepText: '自动直出 · 三视图', progress: { stage, detail },
           });
         }, options.customPrompts?.['design']);
         options.onRecordChanged();
@@ -145,9 +149,75 @@ export async function executeAutoAdvancePipeline<TChoice = unknown>(options: {
           await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
           return { status: 'cancelled', record: next, errorCode: null };
         }
-        if (hasEarlyFailure(next, 'pose') || latestPose(next.requests, next.design) === null) {
+        const drawnPoseIdx = latestPose(next.requests, next.design);
+        if (hasEarlyFailure(next, 'pose') || drawnPoseIdx === null) {
           await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
           return { status: 'failed', record: next, errorCode: next.errorCode ?? 'RESKIN_FAILED' };
+        }
+        if (deps.auditPose) {
+          pendingAuditPoseIdx = drawnPoseIdx;
+        }
+      }
+      if (pendingAuditPoseIdx !== null && deps.auditPose) {
+        if (options.isStopped()) {
+          await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+          options.onRecordChanged();
+          return { status: 'paused-manual', record: (await deps.getRun(runId)) ?? record, errorCode: null };
+        }
+        options.onStepUpdate({
+          kind: 'pose', runningAt: 'pose', subject: '同姿势图', expectedRequests: 0,
+          autoStepText: '自动直出 · 视觉AI验收同姿势图', progress: { stage: 'processing' },
+        });
+        const audit = await deps.auditPose(runId, pendingAuditPoseIdx);
+        pendingAuditPoseIdx = null;
+        options.onRecordChanged();
+        if (options.isDeleted()) return { status: 'deleted', record: null, errorCode: null };
+        if (options.isStopped()) {
+          await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+          options.onRecordChanged();
+          return { status: 'paused-manual', record: (await deps.getRun(runId)) ?? record, errorCode: null };
+        }
+        if (audit?.status === 'fail') {
+          if (poseQaRetries < 1) {
+            poseQaRetries += 1;
+            const retryNote = (audit.fixPrompt || audit.summary || '').trim();
+            options.onStepUpdate({
+              kind: 'pose', runningAt: 'pose', subject: '同姿势图', expectedRequests: 1,
+              autoStepText: '自动直出 · 质检未过，自动重抽同姿势图', progress: { stage: 'generating' },
+            });
+            const retried = await deps.drawPose(runId, retryNote, choice, (stage, detail) => {
+              options.onStepUpdate({
+                kind: 'pose', runningAt: 'pose', subject: '同姿势图', expectedRequests: 1,
+                autoStepText: '自动直出 · 质检未过，自动重抽同姿势图', progress: { stage, detail },
+              });
+            }, null);
+            options.onRecordChanged();
+            if (options.isDeleted()) return { status: 'deleted', record: null, errorCode: null };
+            if (retried.errorCode === 'RESKIN_RECEIVE_PAUSED') {
+              await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+              return { status: 'paused-network', record: retried, errorCode: 'RESKIN_RECEIVE_PAUSED' };
+            }
+            const lastRetry = retried.requests.filter((req) => req.kind === 'pose' && req.design === retried.design).at(-1);
+            if (retried.status === 'cancelled' || lastRetry?.status === 'cancelled') {
+              await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+              return { status: 'cancelled', record: retried, errorCode: null };
+            }
+            const retriedPoseIdx = latestPose(retried.requests, retried.design);
+            if (hasEarlyFailure(retried, 'pose') || retriedPoseIdx === null) {
+              await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+              return { status: 'failed', record: retried, errorCode: retried.errorCode ?? 'RESKIN_FAILED' };
+            }
+            pendingAuditPoseIdx = retriedPoseIdx;
+            continue;
+          }
+          await deps.setReskinMeta(runId, { autoAdvance: false }).catch(() => undefined);
+          options.onRecordChanged();
+          return {
+            status: 'paused-pose-qa',
+            record: (await deps.getRun(runId)) ?? record,
+            errorCode: null,
+            poseQaSummary: audit.summary,
+          };
         }
       }
       if (options.isStopped()) {

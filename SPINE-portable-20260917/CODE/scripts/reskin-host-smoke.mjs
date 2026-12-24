@@ -72,6 +72,7 @@ async function weaponReferences(host, projectId) {
 const ref = (role, sourceKind) => ({ roles: [role], artifactRef: 'x', sourceKind });
 const R = {
   sheet: ref('reskin-parts-sheet', 'composed'), character: ref('reskin-target-character', 'uploaded'), guide: ref('reskin-assembly-guide', 'composed'),
+  mannequin: ref('reskin-mannequin-guide', 'composed'),
   anchor: ref('reskin-style-anchor', 'composed'), canvas: ref('reskin-weapon-canvas', 'composed'), weapon: ref('reskin-target-weapon', 'uploaded'),
   design: ref('reskin-design-sheet', 'generated'), pose: ref('reskin-pose-image', 'generated'), partReference: ref('reskin-part-reference', 'uploaded'),
 };
@@ -82,6 +83,9 @@ const ACCEPTED_SETS = [
   ['reskin-weapon', [R.canvas, R.design, R.guide]], ['reskin-weapon', [R.canvas, R.weapon, R.design, R.guide]],
   ['reskin-design', [R.character]], ['reskin-design', [R.character, R.weapon]], ['reskin-design', [R.character, R.partReference]], ['reskin-design', [R.character, R.weapon, R.partReference]],
   ['reskin-pose', [R.guide, R.design]], ['reskin-pose', [R.guide, R.design, R.partReference]], ['reskin-pose', [R.guide, R.design, R.anchor]],
+  ['reskin-pose', [R.guide, R.pose, R.design]], ['reskin-pose', [R.guide, R.pose, R.design, R.partReference]], ['reskin-pose', [R.guide, R.pose, R.design, R.anchor]],
+  ['reskin-pose-master', [R.mannequin, R.design]], ['reskin-pose-master', [R.mannequin, R.design, R.anchor]],
+  ['reskin-pose-master', [R.mannequin, R.pose, R.design]], ['reskin-pose-master', [R.mannequin, R.pose, R.design, R.anchor]], ['reskin-pose-master', [R.mannequin, R.pose, R.design, R.partReference]],
   ['reskin-exploded', [R.character]], ['reskin-exploded', [R.character, R.partReference]], ['reskin-exploded', [R.design, R.weapon, R.partReference]],
   ['reskin-sheet', [R.sheet, R.pose, R.design]], ['reskin-sheet', [R.sheet, R.pose, R.design, R.anchor]], ['reskin-sheet', [R.sheet, R.pose, R.design, R.partReference]],
   ['reskin-sheet', [R.sheet, R.character, R.guide, R.partReference]], ['reskin-sheet', [R.sheet, R.design, R.guide, R.partReference]],
@@ -92,6 +96,7 @@ async function uploadAll(host, id) {
     character: await upload(host, id, 'lx', 'uploaded', ['reskin-target-character'], [180, 180, 180]),
     characterComposed: await upload(host, id, 'lx-c', 'composed', ['reskin-target-character'], [181, 180, 180]),
     guide: await upload(host, id, 'guide', 'composed', ['reskin-assembly-guide'], [40, 40, 200]),
+    mannequin: await upload(host, id, 'mannequin', 'composed', ['reskin-mannequin-guide'], [42, 42, 198]),
     anchor: await upload(host, id, 'anchor', 'composed', ['reskin-style-anchor'], [9, 9, 9]),
     canvas: await upload(host, id, 'canvas', 'composed', ['reskin-weapon-canvas'], [11, 200, 10]),
     weapon: await upload(host, id, 'brush', 'uploaded', ['reskin-target-weapon'], [90, 50, 30]),
@@ -180,14 +185,25 @@ await runTests({
   },
   async poseRequestShape() {
     const { host } = makeHost(); const id = projectId(); const u = await uploadAll(host, id);
-    for (const references of [[u.guide, u.design], [u.guide, u.design, u.partReference], [u.guide, u.design, u.anchor]]) {
+    for (const references of [
+      [u.guide, u.design], [u.guide, u.design, u.partReference], [u.guide, u.design, u.anchor],
+      [u.guide, u.pose, u.design], [u.guide, u.pose, u.design, u.partReference], [u.guide, u.pose, u.design, u.anchor],
+    ]) {
       const accepted = await dispatch(host, 'POST', '/requests', reskinRequest({ projectId: id, references, outputKind: 'reskin-pose' }));
+      assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+    }
+    for (const references of [
+      [u.mannequin, u.design], [u.mannequin, u.design, u.anchor],
+      [u.mannequin, u.pose, u.design], [u.mannequin, u.pose, u.design, u.anchor], [u.mannequin, u.pose, u.design, u.partReference],
+    ]) {
+      const accepted = await dispatch(host, 'POST', '/requests', reskinRequest({ projectId: id, references, outputKind: 'reskin-pose-master' }));
       assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
     }
     const rejected = {
       order: [u.design, u.guide], uploadedCharacter: [u.guide, u.character], guideOnly: [u.guide],
       characterFirst: [u.guide, u.character, u.design], usersPictureToo: [u.guide, u.design, u.character],
       partComposed: [u.guide, u.design, u.partComposed], partBeforeDesign: [u.guide, u.partReference, u.design],
+      poseAfterDesign: [u.guide, u.design, u.pose], fiveRefs: [u.guide, u.pose, u.design, u.partReference, u.anchor],
     };
     for (const [name, references] of Object.entries(rejected)) assert.equal((await submitStatus(host, id, 'reskin-pose', references))?.error?.code, 'WORKFLOW_RESKIN_REFERENCES_INVALID', name);
   },
@@ -223,23 +239,29 @@ await runTests({
     }
   },
   poseRequestIsTheOneThatWorked() {
-    // Faceless 3D Loomis dummy-head template pose guide + design sheet pairing: locks head tilt & 3/4 facing
-    // while removing 100% of template facial features and locking face/expression/hands/feet strictly to the target skin.
+    // Faceless Q-chibi pure-clay template pose guide + design sheet pairing: locks head tilt & 3/4 facing
+    // while removing 100% of template facial features/textures and forbidding template armor/body retention.
     const prompt = reskinRequest({ projectId: projectId(), outputKind: 'reskin-pose', references: [R.guide, R.design] }).finalPrompt;
     const normalized = prompt.replace(/#[0-9a-f]{6} 背景。$/u, '#21d9d9 背景。');
     for (const required of [
       '【参考图说明】',
-      '图1：去掉武器且抹除模板五官的固定姿势底图（头部已替换为无五官雕塑假人头，仅用3/4面部十字线与鼻楔标示头部朝向）：仅复制其站姿动作、身体与四肢位置、手臂与手腕摆放、头部偏转角度、身体与视线朝向、取景视角、画面大小与落位；严禁把假人头球体或十字线画进成图，严禁复制模板角色的长相、面部表情、皱眉、嘴巴、手型或鞋靴。',
+      '图1：去掉武器且已转为无彩色灰阶素描的模板姿态底图（头部已替换为Q版无五官雕塑假人头，用3/4面部十字线与鼻楔标示头部朝向，躯干、手臂、手掌手指与双脚完整保留灰阶结构）：严格复制其站姿动作、肩宽、手臂手腕与双手屈指/握持手势、躯干3/4朝向、头部偏转与视线方向、双脚落位及画面大小；严禁把假人头球体、十字线、灰阶底色或旧模板衣纹花纹画进成图，全身服装、长相、配色与材质必须100%重绘为图2目标角色唯一完整人物。',
       '图2：已确认的目标角色三视图设定图：绘制该角色本人，完整保留其脸型、眼睛（含眼白与瞳孔比例及眼袋阴影）、眉形、鼻部画法、嘴巴、面部表情、发型发色、肤色、手型与手指样式、鞋靴及全身服装',
       '【参考优先级】',
-      '图1仅对站姿动作、头部偏转朝向、画面大小与落位具有最高权威（不提供任何五官长相）；三视图设定图（图2）对角色身份、表情与全身外观具有最高权威',
-      '对齐设定图正面表情，绝不照搬图1的任何长相或表情',
+      '图1仅对站姿动作、头部偏转朝向、画面大小与落位具有最高权威（不提供任何五官长相或旧服饰花纹）；三视图设定图（图2）对角色身份、表情与全身外观具有最高权威',
+      '还原设定图角色神情，绝不照搬图1的任何长相或表情',
       '1–2 条完整连续的主飘带',
       '不画任何武器、手持物、佩剑或刀鞘/剑鞘',
+      '绝不保留模板角色的任何长相、表情、服装、盔甲、肩甲、身体像素或手型，画面中只绘制唯一一个完整连贯的目标角色（严禁双层肩膀、多余手臂或旧模板身体覆盖残留）',
       '统一使用均匀纯色 #21d9d9 背景。',
     ]) {
       assert.ok(normalized.includes(required), `missing pose clause: ${required}`);
     }
+
+    // Local-edit pose redraw (`[guide, pose, design]`) locks unedited areas to `图2` (`待局部修改的当前同姿势基线图`).
+    const editPrompt = reskinRequest({ projectId: projectId(), outputKind: 'reskin-pose', references: [R.guide, R.pose, R.design] }).finalPrompt;
+    assert.ok(editPrompt.includes('图2：待局部修改的当前同姿势基线图'));
+    assert.ok(editPrompt.includes('其余已画对的面部五官'));
   },
   promptsStayWithinEveryModelsLimit() {
     // RESKIN_NEEDS promises the models no more than this, with the user's 500 characters and a 300-character change note on top.
@@ -251,7 +273,7 @@ await runTests({
   posePromptCopiesPoseNotLooks() {
     const prompt = reskinRequest({ projectId: projectId(), outputKind: 'reskin-pose', references: [R.guide, R.design] }).finalPrompt;
     assert.ok(/完全相同姿势与位置/u.test(prompt) && /相同的大小与落位/u.test(prompt), 'pose and framing are copied');
-    assert.ok(/绝不保留模板角色的任何长相、表情或手型/u.test(prompt), 'looks are not');
+    assert.ok(/绝不保留模板角色的任何长相、表情、服装、盔甲、肩甲、身体像素或手型/u.test(prompt), 'looks and template outfit are not kept');
     assert.ok(/不画任何武器/u.test(prompt), 'the hand stays empty: the weapon has its own request and would hide the costume outline');
     assert.equal(prompt.includes(STYLE_LOCK_PROMPT), false, 'no project style lock');
     assert.ok(prompt.endsWith('统一使用均匀纯色 #d921d9 背景。'), prompt.slice(-60));

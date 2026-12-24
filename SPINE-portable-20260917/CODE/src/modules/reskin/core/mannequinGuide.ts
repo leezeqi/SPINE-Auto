@@ -29,6 +29,7 @@ import { buildTemplateRigProfile } from './rigProfiler.ts';
 import { attachmentPath, weaponSlots } from './weaponSkeleton.ts';
 
 export const POSE_MASTER_DEFAULT_SIZE = 1024;
+export const POSE_GUIDE_PAPER_HEX = '#eef0f3';
 
 export type LowerGarmentKind = 'one_piece_skirt' | 'robe_hem' | 'split_pants';
 
@@ -439,13 +440,10 @@ function drawShadedCapsule(
   }
 }
 
-function drawJointSphere(img: RgbaImage, center: [number, number], radius: number, fill: [number, number, number], rim: [number, number, number]): void {
-  drawShadedCapsule(img, center, center, radius, radius, fill, rim, 1);
-}
-
 /**
- * Renders the clean, costume-free Anatomical Rig Mannequin Pose Guide at `t_ref` on Neutral Studio Gray (`#808080`).
- * Zero old costume pixels (beards, wide sleeves, tattered ribbons, demon skulls) appear on the canvas!
+ * Renders the clean, costume-free Anatomical Rig Mannequin Pose Guide at `t_ref` on Neutral Studio Gray (`#808080`)
+ * or a transparent RGBA canvas (`transparentBackground: true` for 1:1 `pixiWorldToImage` free-mode pose guides).
+ * Zero old costume pixels (beards, wide sleeves, tattered ribbons, demon skulls, monster claws) appear on the canvas!
  */
 export function renderRigMannequinGuide(
   template: StaticTemplate,
@@ -455,26 +453,60 @@ export function renderRigMannequinGuide(
     viewport?: RigViewport;
     canvasSize?: number;
     backgroundHex?: string;
+    transparentBackground?: boolean;
+    originals?: ReadonlyMap<string, RgbaImage>;
   } = {},
 ): { guide: RgbaImage; viewport: RigViewport } {
   const profile = options.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
   const canvasSize = options.canvasSize ?? POSE_MASTER_DEFAULT_SIZE;
   const viewport = options.viewport ?? computeRigViewport(template, doc, profile, canvasSize);
+  const transparent = Boolean(options.transparentBackground);
   const bg = parseHexColor(options.backgroundHex ?? STUDIO_MID_GRAY_HEX);
-  const guide = createImage(canvasSize, canvasSize, [...bg, 255]);
+  const guide = transparent
+    ? createImage(canvasSize, canvasSize)
+    : createImage(canvasSize, canvasSize, [...bg, 255]);
+
+  const drawCap = (
+    p0: [number, number],
+    p1: [number, number],
+    r0: number,
+    r1: number,
+    fillRgb: [number, number, number],
+    rimRgb: [number, number, number],
+    alpha = 1,
+  ) => {
+    if (transparent) {
+      drawStraightCapsule(guide, p0, p1, r0, r1, fillRgb, rimRgb, alpha, 'over');
+    } else {
+      drawShadedCapsule(guide, p0, p1, r0, r1, fillRgb, rimRgb, alpha);
+    }
+  };
+  const drawSphere = (center: [number, number], radius: number, fill: [number, number, number], rim: [number, number, number]) => {
+    drawCap(center, center, radius, radius, fill, rim, 1);
+  };
 
   const j = viewport.joints;
   const lr = j.limbRadiusPx;
   const tr = j.torsoRadiusPx;
-  const hr = j.headRadiusPx;
+  const faceDir: -1 | 0 | 1 = profile.facing === 'right' ? 1 : profile.facing === 'left' ? -1 : 0;
+  const calibratedHead = resolveCalibratedChibiHeadFrame({
+    template,
+    doc,
+    profile,
+    viewport,
+    canvasSize,
+    originals: options.originals,
+  });
 
   // Subtle ground baseline tick so feet plant accurately without floating.
   const gy = Math.round(j.groundY);
+  const footSpanOffset = faceDir !== 0 ? Math.max(lr * 1.85, tr * 0.8) : 0;
   if (gy >= 4 && gy < canvasSize - 4) {
-    const gx0 = Math.max(16, Math.round(Math.min(j.lAnkle[0], j.rAnkle[0], j.pelvis[0]) - tr * 1.8));
-    const gx1 = Math.min(canvasSize - 16, Math.round(Math.max(j.lToe[0], j.rToe[0], j.pelvis[0]) + tr * 1.8));
+    const gx0 = Math.max(16, Math.round(Math.min(j.lAnkle[0], j.rAnkle[0], j.pelvis[0]) - tr * 1.8 - (faceDir < 0 ? footSpanOffset : 0)));
+    const gx1 = Math.min(canvasSize - 16, Math.round(Math.max(j.lToe[0], j.rToe[0], j.pelvis[0]) + tr * 1.8 + (faceDir > 0 ? footSpanOffset : 0)));
     for (let x = gx0; x <= gx1; x += 1) {
-      blendPx(guide, x, gy, [96, 98, 104], 0.55);
+      if (transparent) blendStraightOverPx(guide, x, gy, [96, 98, 104], 0.55);
+      else blendPx(guide, x, gy, [96, 98, 104], 0.55);
     }
   }
 
@@ -484,8 +516,7 @@ export function renderRigMannequinGuide(
     if (mw) {
       const mp = viewport.toImage(mw.worldX, mw.worldY);
       const dir = profile.facing === 'left' ? -1 : 1;
-      drawShadedCapsule(
-        guide,
+      drawCap(
         [mp[0] - dir * tr * 1.3, Math.max(mp[1], j.pelvis[1] + tr * 0.8)],
         [mp[0] + dir * tr * 1.4, Math.max(mp[1], j.pelvis[1] + tr * 0.65)],
         tr * 1.15,
@@ -499,6 +530,8 @@ export function renderRigMannequinGuide(
 
   // Determine far-side vs near-side limbs from character facing (`right` in SA 3/4 view => left arm `zuoshou` is far/forward-side, right arm `youshou` is near/viewer-side).
   const farIsLeft = profile.facing !== 'left';
+  const farSide: 'left' | 'right' = farIsLeft ? 'left' : 'right';
+  const nearSide: 'left' | 'right' = farIsLeft ? 'right' : 'left';
   const farTone: [number, number, number] = [156, 168, 186];
   const farRim: [number, number, number] = [74, 82, 96];
   const torsoTone: [number, number, number] = [212, 206, 198];
@@ -506,18 +539,38 @@ export function renderRigMannequinGuide(
   const nearTone: [number, number, number] = [224, 198, 178];
   const nearRim: [number, number, number] = [84, 68, 58];
   const jointTone: [number, number, number] = [238, 224, 196];
+  const centerInk: [number, number, number] = [72, 64, 60];
 
-  const drawArm = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
+  const sternumTop: [number, number] = [
+    j.chest[0] * 0.72 + calibratedHead.chinPt[0] * 0.28,
+    j.chest[1] * 0.72 + calibratedHead.chinPt[1] * 0.28,
+  ];
+  const shoulderOf = (side: 'left' | 'right'): [number, number] => (side === 'left' ? j.lShoulder : j.rShoulder);
+  const drawClavicle = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
+    const sh = shoulderOf(side);
+    if (Math.hypot(sh[0] - sternumTop[0], sh[1] - sternumTop[1]) < 4) return;
+    drawCap(sternumTop, sh, lr * 1.15, lr * 0.96, fill, rim);
+  };
+
+  const drawUpperArm = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
     const sh = side === 'left' ? j.lShoulder : j.rShoulder;
     const el = side === 'left' ? j.lElbow : j.rElbow;
+    drawCap(sh, el, lr * 1.05, lr * 0.88, fill, rim);
+    drawSphere(sh, lr * 1.08, jointTone, rim);
+    drawSphere(el, lr * 0.90, jointTone, rim);
+  };
+  const drawForearm = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
+    const el = side === 'left' ? j.lElbow : j.rElbow;
+    const wr = side === 'left' ? j.lWrist : j.rWrist;
+    drawCap(el, wr, lr * 0.88, lr * 0.72, fill, rim);
+    drawSphere(el, lr * 0.90, jointTone, rim);
+    drawSphere(wr, lr * 0.72, jointTone, rim);
+  };
+  const drawHand = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
     const wr = side === 'left' ? j.lWrist : j.rWrist;
     const tip = side === 'left' ? j.lHandTip : j.rHandTip;
-    drawShadedCapsule(guide, sh, el, lr * 1.05, lr * 0.88, fill, rim);
-    drawJointSphere(guide, sh, lr * 1.08, jointTone, rim);
-    drawShadedCapsule(guide, el, wr, lr * 0.88, lr * 0.72, fill, rim);
-    drawJointSphere(guide, el, lr * 0.90, jointTone, rim);
-    drawShadedCapsule(guide, wr, tip, lr * 0.75, lr * 0.62, fill, rim);
-    drawJointSphere(guide, wr, lr * 0.74, jointTone, rim);
+    drawCap(wr, tip, lr * 0.72, lr * 0.56, fill, rim);
+    drawSphere(wr, lr * 0.72, jointTone, rim);
   };
 
   const drawLeg = (side: 'left' | 'right', fill: [number, number, number], rim: [number, number, number]) => {
@@ -525,91 +578,104 @@ export function renderRigMannequinGuide(
     const kn = side === 'left' ? j.lKnee : j.rKnee;
     const an = side === 'left' ? j.lAnkle : j.rAnkle;
     const toe = side === 'left' ? j.lToe : j.rToe;
-    drawShadedCapsule(guide, hip, kn, lr * 1.28, lr * 1.02, fill, rim);
-    drawJointSphere(guide, hip, lr * 1.24, jointTone, rim);
-    drawShadedCapsule(guide, kn, an, lr * 1.02, lr * 0.80, fill, rim);
-    drawJointSphere(guide, kn, lr * 1.02, jointTone, rim);
-    drawShadedCapsule(guide, an, toe, lr * 0.84, lr * 0.66, fill, rim);
-    drawJointSphere(guide, an, lr * 0.82, jointTone, rim);
+    drawCap(hip, kn, lr * 1.28, lr * 1.02, fill, rim);
+    drawSphere(hip, lr * 1.24, jointTone, rim);
+    drawCap(kn, an, lr * 1.02, lr * 0.80, fill, rim);
+    drawSphere(kn, lr * 1.02, jointTone, rim);
+    const footY = Math.min(canvasSize - 8, Math.max(an[1] + lr * 0.9, toe[1]));
+    if (faceDir !== 0) {
+      const minToeX = an[0] + faceDir * Math.max(lr * 1.75, tr * 0.72);
+      const toeX = faceDir > 0 ? Math.max(toe[0], minToeX) : Math.min(toe[0], minToeX);
+      const heelX = an[0] - faceDir * lr * 0.42;
+      drawCap(an, [heelX, footY], lr * 0.80, lr * 0.68, fill, rim);
+      drawCap([heelX, footY], [toeX, footY], lr * 0.68, lr * 0.44, fill, rim);
+    } else {
+      drawCap(an, toe, lr * 0.84, lr * 0.66, fill, rim);
+    }
+    drawSphere(an, lr * 0.78, jointTone, rim);
   };
 
-  // 1. Far-side limbs behind torso
-  drawLeg(farIsLeft ? 'left' : 'right', farTone, farRim);
-  drawArm(farIsLeft ? 'left' : 'right', farTone, farRim);
+  const directSlotOfBone = (bIdx: number | undefined): number | null => {
+    if (bIdx === undefined) return null;
+    const indices: number[] = [];
+    doc.slots.forEach((slot, sIdx) => {
+      if (slot.attachment !== 0 && slot.bone === bIdx) indices.push(sIdx);
+    });
+    if (!indices.length) {
+      doc.slots.forEach((slot, sIdx) => {
+        if (slot.attachment === 0) return;
+        let cur = doc.bones[slot.bone]?.parent ?? -1;
+        let depth = 0;
+        while (cur >= 0 && depth < 12) {
+          if (cur === bIdx) { indices.push(sIdx); break; }
+          const parent = doc.bones[cur]?.parent ?? -1;
+          if (parent === cur) break;
+          cur = parent;
+          depth += 1;
+        }
+      });
+    }
+    return indices.length ? indices.reduce((a, b) => a + b, 0) / indices.length : null;
+  };
+  const torsoSlot = directSlotOfBone(profile.coreBones.torso ?? profile.coreBones.chest ?? profile.coreBones.pelvis);
+  const farForearmSlot = directSlotOfBone(farSide === 'left' ? profile.coreBones.lForearm : profile.coreBones.rForearm);
+  const farHandSlot = directSlotOfBone(farSide === 'left' ? profile.coreBones.lHand : profile.coreBones.rHand);
+  const farForearmInFront = farForearmSlot !== null && torsoSlot !== null && farForearmSlot > torsoSlot;
+  const farHandInFront = farForearmInFront || (farHandSlot !== null && torsoSlot !== null && farHandSlot > torsoSlot);
 
-  // 2. Pelvis, Torso/Ribcage, Neck, and Head with 3/4 orientation cross-lines
-  drawShadedCapsule(guide, j.pelvis, j.torso, tr * 0.95, tr * 0.88, torsoTone, torsoRim);
-  drawShadedCapsule(guide, j.torso, j.chest, tr * 0.92, tr * 1.08, torsoTone, torsoRim);
-  drawShadedCapsule(guide, j.chest, j.neck, tr * 0.62, lr * 0.85, torsoTone, torsoRim);
+  // 1. Far-side limbs & clavicle bridge behind torso (unless its forearm/hand slots explicitly render in front of torso)
+  drawClavicle(farSide, farTone, farRim);
+  drawLeg(farSide, farTone, farRim);
+  drawUpperArm(farSide, farTone, farRim);
+  if (!farForearmInFront) drawForearm(farSide, farTone, farRim);
+  if (!farHandInFront) drawHand(farSide, farTone, farRim);
 
-  const headCenter: [number, number] = [
-    (j.neck[0] * 0.35 + j.head[0] * 0.35 + j.headTop[0] * 0.30),
-    (j.neck[1] * 0.25 + j.head[1] * 0.35 + j.headTop[1] * 0.40),
-  ];
-  const faceDir = profile.facing === 'right' ? 1 : profile.facing === 'left' ? -1 : 0;
-  // Back-side ear capsule + 3D Loomis cranium + directional jaw taper + protruding nose wedge so facing is unmistakable!
+  // 2. Pelvis, Torso/Ribcage, Near Clavicle, Neck, 3/4 Sternum Centerline & Q-Chibi Head
+  drawCap(j.pelvis, j.torso, tr * 0.95, tr * 0.88, torsoTone, torsoRim);
+  drawCap(j.torso, j.chest, tr * 0.92, tr * 1.08, torsoTone, torsoRim);
+  drawCap(j.chest, calibratedHead.chinPt, tr * 0.58, lr * 0.82, torsoTone, torsoRim);
+  drawClavicle(nearSide, torsoTone, torsoRim);
   if (faceDir !== 0) {
-    drawShadedCapsule(
-      guide,
-      [headCenter[0] - faceDir * hr * 0.58, headCenter[1] - hr * 0.02],
-      [headCenter[0] - faceDir * hr * 0.55, headCenter[1] + hr * 0.18],
-      Math.max(2.6, hr * 0.18),
-      Math.max(2.4, hr * 0.15),
-      [206, 188, 170],
-      torsoRim,
+    const sternumShift = faceDir * tr * 0.34;
+    const lineRad = Math.max(1.8, lr * 0.065);
+    drawCap(
+      [j.chest[0] + sternumShift, j.chest[1]],
+      [j.pelvis[0] + sternumShift * 0.85, j.pelvis[1]],
+      lineRad,
+      lineRad,
+      centerInk,
+      centerInk,
+      0.88,
     );
-  }
-  drawShadedCapsule(guide, [headCenter[0], headCenter[1] + hr * 0.18], [headCenter[0], headCenter[1] - hr * 0.18], hr * 0.88, hr * 0.94, [234, 216, 198], torsoRim);
-  if (faceDir !== 0) {
-    drawShadedCapsule(
-      guide,
-      [headCenter[0] + faceDir * hr * 0.10, headCenter[1] + hr * 0.20],
-      [headCenter[0] + faceDir * hr * 0.28, headCenter[1] + hr * 0.82],
-      hr * 0.64,
-      hr * 0.36,
-      [234, 216, 198],
-      torsoRim,
-    );
-  }
-
-  // Draw bold 3/4 facial center meridian + brow/eye-line band + protruding 3D nose-bridge wedge on the facing front.
-  const faceShiftX = faceDir * hr * 0.38;
-  const lineRadius = Math.max(2.0, hr * 0.044);
-  drawShadedCapsule(
-    guide,
-    [headCenter[0] + faceShiftX, headCenter[1] - hr * 0.72],
-    [headCenter[0] + (faceDir !== 0 ? faceDir * hr * 0.32 : 0), headCenter[1] + hr * 0.80],
-    lineRadius,
-    lineRadius,
-    [80, 70, 64],
-    [80, 70, 64],
-    0.9,
-  );
-  drawShadedCapsule(
-    guide,
-    [headCenter[0] - hr * (faceDir !== 0 ? 0.24 : 0.58) + faceShiftX * 0.25, headCenter[1] - hr * 0.06],
-    [headCenter[0] + hr * (faceDir !== 0 ? 0.76 : 0.58) * (faceDir || 1), headCenter[1] - hr * 0.06],
-    lineRadius,
-    lineRadius,
-    [80, 70, 64],
-    [80, 70, 64],
-    0.9,
-  );
-  if (faceDir !== 0) {
-    drawShadedCapsule(
-      guide,
-      [headCenter[0] + faceDir * hr * 0.44, headCenter[1] - hr * 0.06],
-      [headCenter[0] + faceDir * hr * 0.82, headCenter[1] + hr * 0.16],
-      Math.max(2.5, hr * 0.16),
-      Math.max(1.9, hr * 0.10),
-      [244, 226, 208],
-      torsoRim,
+    const waistX = j.torso[0] * 0.55 + j.pelvis[0] * 0.45;
+    const waistY = j.torso[1] * 0.55 + j.pelvis[1] * 0.45;
+    drawCap(
+      [waistX - tr * 0.65, waistY],
+      [waistX + faceDir * tr * 0.72, waistY],
+      Math.max(1.6, lr * 0.055),
+      Math.max(1.6, lr * 0.055),
+      centerInk,
+      centerInk,
+      0.82,
     );
   }
 
-  // 3. Near-side limbs in front of torso
-  drawLeg(farIsLeft ? 'right' : 'left', nearTone, nearRim);
-  drawArm(farIsLeft ? 'right' : 'left', nearTone, nearRim);
+  drawChibiFacelessDummyHeadGeometry(guide, calibratedHead, {
+    fill: [226, 214, 202],
+    ear: [198, 184, 170],
+    wedge: [240, 228, 214],
+    rim: torsoRim,
+    crossInk: centerInk,
+    drawCap: (p0, p1, r0, r1, fillRgb, rimRgb, alpha = 1) => drawCap(p0, p1, r0, r1, fillRgb, rimRgb, alpha),
+  });
+
+  // 3. Foreground far forearm/hand (when drawn in front of abdomen) + Near-side limbs
+  if (farForearmInFront) drawForearm(farSide, farTone, farRim);
+  if (farHandInFront) drawHand(farSide, farTone, farRim);
+  drawLeg(nearSide, nearTone, nearRim);
+  drawUpperArm(nearSide, nearTone, nearRim);
+  drawForearm(nearSide, nearTone, nearRim);
+  drawHand(nearSide, nearTone, nearRim);
 
   return { guide, viewport };
 }
@@ -1311,7 +1377,7 @@ export function buildRigPoseFrame(
 }
 
 const HEAD_FACIAL_OR_HAIR_REGION_RE =
-  /(?:^|[_/])(?:yan(?:zhu|jing)?|eye|zui|mouth|mei(?:mao)?|brow|biao\d*|lian|face|fa\d*|hair|toufa|bianzi|mawei|liuhai|huzi|beard|mao\d*|hat|guan|crown|jiao|horn|mianju|mask|erhuan)/iu;
+  /(?:^|[_/])(?:yan(?:zhu|jing)?|eye|zui|mouth|mei(?:mao)?|brow|biao\d*|lian|face|fa\d*|hair|toufa|bianzi|mawei|liuhai|huzi|beard|mao\d*|hat|guan|crown|jiao|horn|mianju|mask|erhuan|ershi|fashi|toushi|earring|zhui\d*)/iu;
 
 /**
  * Returns sorted Spine slot indices carrying the template's head, facial switch features, hair, beard, horns,
@@ -1509,39 +1575,26 @@ function drawStraightCapsule(
   }
 }
 
-/**
- * Composites a cool-stone Faceless 3D Loomis Mannequin Head (blank sculpting cranium + jaw taper + back ear +
- * bold 3/4 vertical meridian + horizontal brow/eye axis + protruding 3D directional nose wedge, with ZERO eyes,
- * irises, eyebrows, mouth, or hair) onto a headless+weaponless template pose capture at the exact template chin,
- * chibi skull scale, head-bone tilt, and left/right facing direction.
- */
-export function overlayFacelessPoseDummyHead(
-  headlessGuide: RgbaImage,
-  input: {
-    template: StaticTemplate;
-    doc: SkelDoc;
-    originals?: ReadonlyMap<string, RgbaImage>;
-    rigProfile?: TemplateRigProfile;
-    pixiWorldToImage?: [number, number, number, number, number, number];
-  },
-): RgbaImage {
-  const { template, doc } = input;
-  const profile = input.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
-  const canvasSize = headlessGuide.width;
-  const viewport = computeRigViewport(
-    template,
-    doc,
-    profile,
-    canvasSize,
-    48,
-    input.pixiWorldToImage,
-  );
-  const out = cloneImage(headlessGuide);
-  const j = viewport.joints;
-  const faceDir = profile.facing === 'right' ? 1 : profile.facing === 'left' ? -1 : 0;
+type CalibratedChibiHeadFrame = {
+  chinPt: [number, number];
+  upVec: [number, number];
+  rightVec: [number, number];
+  hr: number;
+  faceDir: -1 | 0 | 1;
+};
 
-  // Prefer calibrated HeadGauge projected through the active idle head attachment transform when available,
-  // so chibi skull ratio, chin-on-collar landing, and head-bone idle tilt match the template 1:1.
+function resolveCalibratedChibiHeadFrame(input: {
+  template: StaticTemplate;
+  doc: SkelDoc;
+  profile: TemplateRigProfile;
+  viewport: RigViewport;
+  canvasSize: number;
+  originals?: ReadonlyMap<string, RgbaImage>;
+}): CalibratedChibiHeadFrame {
+  const { template, doc, profile, viewport, canvasSize } = input;
+  const j = viewport.joints;
+  const faceDir: -1 | 0 | 1 = profile.facing === 'right' ? 1 : profile.facing === 'left' ? -1 : 0;
+
   let chinPt: [number, number] | null = null;
   let upVec: [number, number] = [0, -1];
   let hr = j.headRadiusPx;
@@ -1557,7 +1610,7 @@ export function overlayFacelessPoseDummyHead(
         return name ? [{ slot: idx, attachment: name }] : [];
       });
     const dummyFrame: PoseFrame = {
-      guide: headlessGuide,
+      guide: createImage(1, 1),
       slotAt: new Uint16Array(0),
       active,
       bones: [...viewport.bones],
@@ -1584,7 +1637,7 @@ export function overlayFacelessPoseDummyHead(
       ) {
         chinPt = cPt;
         upVec = [(uPt[0] - cPt[0]) / skullPx, (uPt[1] - cPt[1]) / skullPx];
-        hr = Math.max(22, Math.min(canvasSize * 0.20, skullPx * 1.12));
+        hr = Math.max(22, Math.min(canvasSize * 0.20, skullPx * 1.04));
         break;
       }
     }
@@ -1601,12 +1654,294 @@ export function overlayFacelessPoseDummyHead(
     hr = Math.max(22, Math.min(canvasSize * 0.20, j.headRadiusPx));
   }
 
-  // Ensure `upVec` points upward in Y-down screen space and `rightVec` points toward screen-right (+X).
   if (upVec[1] > 0) upVec = [-upVec[0], -upVec[1]];
   let rightVec: [number, number] = [-upVec[1], upVec[0]];
   if (rightVec[0] < 0) rightVec = [-rightVec[0], -rightVec[1]];
 
-  const pt = (alongRight: number, alongUp: number, origin: [number, number] = chinPt!): [number, number] => [
+  return { chinPt, upVec, rightVec, hr, faceDir };
+}
+
+function drawChibiFacelessDummyHeadGeometry(
+  _img: RgbaImage,
+  frame: CalibratedChibiHeadFrame,
+  palette: {
+    fill: [number, number, number];
+    ear: [number, number, number];
+    wedge: [number, number, number];
+    rim: [number, number, number];
+    crossInk: [number, number, number];
+    drawCap: (
+      p0: [number, number],
+      p1: [number, number],
+      r0: number,
+      r1: number,
+      fillRgb: [number, number, number],
+      rimRgb: [number, number, number],
+      alpha?: number,
+    ) => void;
+  },
+): void {
+  const { chinPt, upVec, rightVec, hr, faceDir } = frame;
+  const pt = (alongRight: number, alongUp: number, origin: [number, number] = chinPt): [number, number] => [
+    origin[0] + rightVec[0] * alongRight + upVec[0] * alongUp,
+    origin[1] + rightVec[1] * alongRight + upVec[1] * alongUp,
+  ];
+
+  // Q-Chibi ~1:1 rounded cranium + short full cheek/chin arc (eliminates adult Loomis cone-jaw stretching!).
+  const headCenter = pt(-faceDir * hr * 0.06, hr * 0.96);
+
+  if (faceDir !== 0) {
+    palette.drawCap(
+      pt(-faceDir * hr * 0.64, -hr * 0.04, headCenter),
+      pt(-faceDir * hr * 0.60, -hr * 0.24, headCenter),
+      Math.max(2.6, hr * 0.18),
+      Math.max(2.4, hr * 0.15),
+      palette.ear,
+      palette.rim,
+    );
+  }
+
+  palette.drawCap(
+    pt(0, -hr * 0.05, headCenter),
+    pt(0, hr * 0.06, headCenter),
+    hr * 0.94,
+    hr * 0.95,
+    palette.fill,
+    palette.rim,
+  );
+  // Broad rounded chibi lower cheek & chin tangent precisely to `chinPt` (no narrow downward cone!).
+  const jawTipRadius = hr * 0.58;
+  palette.drawCap(
+    pt(faceDir * hr * 0.05, -hr * 0.06, headCenter),
+    pt(faceDir * hr * 0.08, jawTipRadius - hr * 0.96, headCenter),
+    hr * 0.80,
+    jawTipRadius,
+    palette.fill,
+    palette.rim,
+  );
+
+  // Chibi 3/4 vertical meridian + lower-half chibi brow/eye axis + compact directional nose wedge.
+  const meridianShift = faceDir * hr * 0.34;
+  const lineRadius = Math.max(2.0, hr * 0.042);
+  const eyeAxisUp = -hr * 0.18;
+  palette.drawCap(
+    pt(meridianShift, hr * 0.68, headCenter),
+    pt(faceDir * hr * 0.18, -hr * 0.78, headCenter),
+    lineRadius,
+    lineRadius,
+    palette.crossInk,
+    palette.crossInk,
+    0.92,
+  );
+  palette.drawCap(
+    pt(faceDir !== 0 ? meridianShift - faceDir * hr * 0.54 : -hr * 0.62, eyeAxisUp, headCenter),
+    pt(faceDir !== 0 ? meridianShift + faceDir * hr * 0.44 : hr * 0.62, eyeAxisUp, headCenter),
+    lineRadius,
+    lineRadius,
+    palette.crossInk,
+    palette.crossInk,
+    0.92,
+  );
+  if (faceDir !== 0) {
+    palette.drawCap(
+      pt(faceDir * hr * 0.36, eyeAxisUp - hr * 0.02, headCenter),
+      pt(faceDir * hr * 0.80, eyeAxisUp - hr * 0.14, headCenter),
+      Math.max(2.6, hr * 0.14),
+      Math.max(1.8, hr * 0.08),
+      palette.wedge,
+      palette.rim,
+    );
+    palette.drawCap(
+      pt(faceDir * hr * 0.44, eyeAxisUp - hr * 0.22, headCenter),
+      pt(faceDir * hr * 0.64, eyeAxisUp - hr * 0.26, headCenter),
+      Math.max(1.8, hr * 0.036),
+      Math.max(1.4, hr * 0.032),
+      palette.crossInk,
+      palette.crossInk,
+      0.92,
+    );
+  }
+}
+
+/**
+ * Strips small floating orphan scraps (e.g. head/hair tassels parented to neck/clavicle physics bones)
+ * that become detached from the main body silhouette once the template head & hair slots are hidden.
+ */
+function stripHeadlessOrphanIslands(img: RgbaImage, chinPt: [number, number], hr: number): void {
+  const { width, height, rgba } = img;
+  const total = width * height;
+  const labels = new Int32Array(total);
+  const compSizes = [0];
+  const compMaxY = [0];
+  const compSumX = [0];
+  const queue = new Int32Array(total);
+
+  for (let start = 0; start < total; start += 1) {
+    if (labels[start] !== 0 || rgba[start * 4 + 3] < 24) continue;
+    const id = compSizes.length;
+    labels[start] = id;
+    let qHead = 0;
+    let qTail = 0;
+    queue[qTail++] = start;
+    let maxY = 0;
+    let sumX = 0;
+    while (qHead < qTail) {
+      const cur = queue[qHead++];
+      const x = cur % width;
+      const y = (cur - x) / width;
+      sumX += x;
+      if (y > maxY) maxY = y;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          const ni = ny * width + nx;
+          if (labels[ni] === 0 && rgba[ni * 4 + 3] >= 24) {
+            labels[ni] = id;
+            queue[qTail++] = ni;
+          }
+        }
+      }
+    }
+    compSizes.push(qTail);
+    compMaxY.push(maxY);
+    compSumX.push(sumX);
+  }
+
+  if (compSizes.length <= 2) return;
+  let largest = 0;
+  for (let id = 1; id < compSizes.length; id += 1) {
+    if (compSizes[id] > largest) largest = compSizes[id];
+  }
+  if (largest < 120) return;
+
+  const upperCutoffY = chinPt[1] + hr * 1.5;
+  const maxHeadScrapSpanX = hr * 2.35;
+  const removeComp = new Uint8Array(compSizes.length);
+  for (let id = 1; id < compSizes.length; id += 1) {
+    const count = compSizes[id];
+    if (count === largest) continue;
+    const cx = compSumX[id] / Math.max(1, count);
+    const isTinyCrumb = count < Math.max(20, Math.round(largest * 0.008));
+    const isUpperHeadScrap = count < Math.max(48, Math.round(largest * 0.06))
+      && compMaxY[id] <= upperCutoffY
+      && Math.abs(cx - chinPt[0]) <= maxHeadScrapSpanX;
+    if (isTinyCrumb || isUpperHeadScrap) {
+      removeComp[id] = 1;
+    }
+  }
+
+  for (let i = 0; i < total; i += 1) {
+    const id = labels[i];
+    if (id > 0 && removeComp[id]) {
+      const at = i * 4;
+      rgba[at] = 0;
+      rgba[at + 1] = 0;
+      rgba[at + 2] = 0;
+      rgba[at + 3] = 0;
+    }
+  }
+}
+
+/**
+ * Converts 100% of template body RGB pixels into a neutral cool-gray monochrome sketch (`|R - B| <= 6`, zero hue
+ * bleed) while preserving crisp internal dark ink contours (hands, fingers, wrists, sleeves, shoulders, torso seams,
+ * and boots) and gently lifting dark shadows so every pose cue remains unmistakable against light studio paper.
+ */
+function desaturateTemplateBodyToNeutralSketch(img: RgbaImage): void {
+  const { width, height, rgba } = img;
+  const total = width * height;
+  for (let i = 0; i < total; i += 1) {
+    const at = i * 4;
+    if (rgba[at + 3] === 0) continue;
+    const y = 0.299 * rgba[at] + 0.587 * rgba[at + 1] + 0.114 * rgba[at + 2];
+    const v = y <= 52
+      ? Math.round(44 + (y / 52) * 34)
+      : Math.round(78 + Math.pow((y - 52) / 203, 0.56) * 136);
+    rgba[at] = Math.max(0, Math.min(255, v - 2));
+    rgba[at + 1] = Math.max(0, Math.min(255, v));
+    rgba[at + 2] = Math.max(0, Math.min(255, v + 4));
+  }
+}
+
+/**
+ * Composites a cool-stone Faceless Q-Chibi Mannequin Head (rounded chibi cranium + short full cheek/chin + back ear +
+ * bold 3/4 vertical meridian + lower-half chibi brow/eye axis + compact directional nose wedge, with ZERO eyes,
+ * irises, eyebrows, mouth, or hair) onto a headless+weaponless desaturated monochrome template pose capture.
+ */
+export function overlayFacelessPoseDummyHead(
+  headlessGuide: RgbaImage,
+  input: {
+    template: StaticTemplate;
+    doc: SkelDoc;
+    originals?: ReadonlyMap<string, RgbaImage>;
+    rigProfile?: TemplateRigProfile;
+    pixiWorldToImage?: [number, number, number, number, number, number];
+    neutralizeBody?: boolean;
+    backgroundHex?: string;
+  },
+): RgbaImage {
+  const { template, doc } = input;
+  const profile = input.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+  const canvasSize = headlessGuide.width;
+  const viewport = computeRigViewport(
+    template,
+    doc,
+    profile,
+    canvasSize,
+    48,
+    input.pixiWorldToImage,
+  );
+  const out = cloneImage(headlessGuide);
+  const j = viewport.joints;
+  const headFrame = resolveCalibratedChibiHeadFrame({
+    template,
+    doc,
+    profile,
+    viewport,
+    canvasSize,
+    originals: input.originals,
+  });
+  const { chinPt, upVec, rightVec, hr } = headFrame;
+
+  const compositeBackground = (target: RgbaImage): RgbaImage => {
+    if (!input.backgroundHex) return target;
+    const [bgR, bgG, bgB] = parseHexColor(input.backgroundHex);
+    const { rgba } = target;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const a = rgba[i + 3];
+      if (a === 255) continue;
+      if (a === 0) {
+        rgba[i] = bgR;
+        rgba[i + 1] = bgG;
+        rgba[i + 2] = bgB;
+        rgba[i + 3] = 255;
+      } else {
+        const alpha = a / 255;
+        rgba[i] = Math.round(rgba[i] * alpha + bgR * (1 - alpha));
+        rgba[i + 1] = Math.round(rgba[i + 1] * alpha + bgG * (1 - alpha));
+        rgba[i + 2] = Math.round(rgba[i + 2] * alpha + bgB * (1 - alpha));
+        rgba[i + 3] = 255;
+      }
+    }
+    return target;
+  };
+
+  // 1. Strip floating orphan hair/earring fragments on humanoids & desaturate body pixels into neutral cool-gray sketch.
+  if (profile.archetype !== 'quadruped_creature') {
+    stripHeadlessOrphanIslands(out, chinPt, hr);
+  }
+  if (input.neutralizeBody !== false) {
+    desaturateTemplateBodyToNeutralSketch(out);
+  }
+  if (profile.archetype === 'quadruped_creature') {
+    return compositeBackground(out);
+  }
+
+  const pt = (alongRight: number, alongUp: number, origin: [number, number] = chinPt): [number, number] => [
     origin[0] + rightVec[0] * alongRight + upVec[0] * alongUp,
     origin[1] + rightVec[1] * alongRight + upVec[1] * alongUp,
   ];
@@ -1618,7 +1953,7 @@ export function overlayFacelessPoseDummyHead(
   const stoneRim: [number, number, number] = [68, 74, 84];
   const crossInk: [number, number, number] = [56, 64, 76];
 
-  // 1. Short neutral neck cylinder tucked UNDER existing collar/torso pixels so front collars remain crisp.
+  // 2. Short neutral neck cylinder tucked UNDER existing collar/torso pixels so front collars remain crisp.
   drawStraightCapsule(
     out,
     [j.chest[0] * 0.25 + chinPt[0] * 0.75, j.chest[1] * 0.25 + chinPt[1] * 0.75],
@@ -1631,76 +1966,17 @@ export function overlayFacelessPoseDummyHead(
     'under',
   );
 
-  const headCenter = pt(-faceDir * hr * 0.10, hr * 1.24);
-
-  // 2. Back-side ear capsule on `-faceDir` to disambiguate rear of skull vs face front.
-  if (faceDir !== 0) {
-    drawStraightCapsule(
-      out,
-      pt(-faceDir * hr * 0.62, hr * 0.04, headCenter),
-      pt(-faceDir * hr * 0.58, -hr * 0.18, headCenter),
-      Math.max(2.6, hr * 0.18),
-      Math.max(2.4, hr * 0.15),
-      stoneEar,
-      stoneRim,
-    );
-  }
-
-  // 3. Smooth faceless Loomis cranium sphere + directional lower jaw tapering precisely to `chinPt`.
-  drawStraightCapsule(
-    out,
-    pt(0, -hr * 0.16, headCenter),
-    pt(0, hr * 0.18, headCenter),
-    hr * 0.90,
-    hr * 0.95,
-    stoneFill,
-    stoneRim,
-  );
-  const jawTipRadius = hr * 0.36;
-  drawStraightCapsule(
-    out,
-    pt(faceDir * hr * 0.08, -hr * 0.16, headCenter),
-    pt(faceDir * hr * 0.14, jawTipRadius),
-    hr * 0.66,
-    jawTipRadius,
-    stoneFill,
-    stoneRim,
-  );
-
-  // 4. Bold 3/4 vertical facial meridian + horizontal brow/eye axis + protruding 3D directional nose-bridge wedge.
-  const meridianShift = faceDir * hr * 0.36;
-  const lineRadius = Math.max(2.0, hr * 0.044);
-  drawStraightCapsule(
-    out,
-    pt(meridianShift, hr * 0.74, headCenter),
-    pt(faceDir * hr * 0.24, -hr * 0.82, headCenter),
-    lineRadius,
-    lineRadius,
+  // 3. Rounded Q-Chibi faceless cranium + short cheek/chin + 3/4 orientation lines.
+  drawChibiFacelessDummyHeadGeometry(out, headFrame, {
+    fill: stoneFill,
+    ear: stoneEar,
+    wedge: stoneWedge,
+    rim: stoneRim,
     crossInk,
-    crossInk,
-    0.92,
-  );
-  drawStraightCapsule(
-    out,
-    pt(faceDir !== 0 ? meridianShift - faceDir * hr * 0.52 : -hr * 0.60, -hr * 0.06, headCenter),
-    pt(faceDir !== 0 ? meridianShift + faceDir * hr * 0.44 : hr * 0.60, -hr * 0.06, headCenter),
-    lineRadius,
-    lineRadius,
-    crossInk,
-    crossInk,
-    0.92,
-  );
-  if (faceDir !== 0) {
-    drawStraightCapsule(
-      out,
-      pt(faceDir * hr * 0.42, -hr * 0.04, headCenter),
-      pt(faceDir * hr * 0.82, -hr * 0.22, headCenter),
-      Math.max(2.5, hr * 0.16),
-      Math.max(1.9, hr * 0.10),
-      stoneWedge,
-      stoneRim,
-    );
-  }
+    drawCap: (p0, p1, r0, r1, fillRgb, rimRgb, alpha = 1) => (
+      drawStraightCapsule(out, p0, p1, r0, r1, fillRgb, rimRgb, alpha, 'over')
+    ),
+  });
 
-  return out;
+  return compositeBackground(out);
 }

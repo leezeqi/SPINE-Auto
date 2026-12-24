@@ -234,7 +234,7 @@ export function BatchComposer({
     const count = resolvedItems.length;
     const fakeText = fake ? '（离线模拟，不会真正发送）' : '';
     if (!autoAdvance) {
-      if (withDesign) return `共 ${count} 个任务：先各自生成设定图（共 ${count} 次请求，按 ${maxConcurrency} 路并发），画完等你逐个确认${fakeText}`;
+      if (withDesign) return `共 ${count} 个任务：先各自生成三视图（共 ${count} 次请求，按 ${maxConcurrency} 路并发），画完等你逐个确认${fakeText}`;
       return `共 ${count} 个任务：先本地排好部件版（暂不发请求），确认后再开始生成${fakeText}`;
     }
     let totalRequests = 0;
@@ -276,7 +276,9 @@ export function BatchComposer({
     return { ...built, label };
   }, [items, activePreviewItem, templateMap, fallbackTemplateId, partMode, withDesign, autoAdvance, stylePresetId, customStylePrompt]);
 
-  const [batchVlmProgress, setBatchVlmProgress] = useState<VlmReviewLiveProgress | null>(null);
+  const [batchVlmState, setBatchVlmState] = useState<{ itemId: string; progress: VlmReviewLiveProgress } | null>(null);
+  const activePreviewItemId = activePreviewItem?.id ?? 'batch-empty';
+  const batchVlmProgress = activePreviewItem && batchVlmState?.itemId === activePreviewItem.id ? batchVlmState.progress : null;
   const batchReviewImages = useMemo(() => ({
     byRole: {
       'reskin-target-character': activePreviewItem?.reference ?? null,
@@ -473,7 +475,7 @@ export function BatchComposer({
               </select></label>}
             <label className="rs-design-toggle">
               <input type="checkbox" checked={withDesign} onChange={(event) => onWithDesignChange(event.target.checked)} />
-              先生成设定图和同姿势图（推荐，每条多 2 次请求）
+              先生成三视图和同姿势图（推荐，每条多 2 次请求）
             </label>
             <label className="rs-design-toggle rs-auto-toggle">
               <input type="checkbox" data-reskin-batch-auto-toggle checked={autoAdvance} onChange={(event) => onAutoAdvanceChange(event.target.checked)} />
@@ -485,7 +487,7 @@ export function BatchComposer({
             <span>部件生成方式</span>
             <div className="rs-segment" role="group" aria-label="批量部件生成方式">
               <button type="button" aria-pressed={partMode === 'template'} onClick={() => onPartModeChange('template')}>沿用模板轮廓</button>
-              <button type="button" aria-pressed={partMode === 'free'} onClick={() => onPartModeChange('free')}>按三视图全新生成</button>
+              <button type="button" aria-pressed={partMode === 'free'} onClick={() => onPartModeChange('free')}>按皮肤全新生成</button>
             </div>
           </div>
           <StylePresetBox
@@ -519,13 +521,20 @@ export function BatchComposer({
         )}
 
         <PromptPreviewBox
+          key={activePreviewItemId}
+          ownerKey={activePreviewItemId}
           scope="batch-composer"
           compact
           items={batchPreview.items}
           overrides={activePreviewItem?.promptOverrides}
           onChangeOverride={activePreviewItem ? (slotKey, next) => updateItemPromptOverride(activePreviewItem.id, slotKey, next) : undefined}
           reviewImages={batchReviewImages}
-          onReviewProgressChange={setBatchVlmProgress}
+          onReviewProgressChange={(prog) => {
+            setBatchVlmState((prev) => {
+              if (prog) return { itemId: activePreviewItemId, progress: prog };
+              return prev?.itemId === activePreviewItemId ? null : prev;
+            });
+          }}
           disabled={submitting || !activePreviewItem}
           heading={batchPreview.immediateSend
             ? (autoAdvance ? '批量自动直出即将发送的提示词' : '批量开始即将发送的提示词')
