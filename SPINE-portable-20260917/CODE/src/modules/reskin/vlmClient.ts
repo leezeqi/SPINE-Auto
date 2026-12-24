@@ -12,6 +12,11 @@ import {
 import type { RgbaImage } from './core/contracts.ts';
 import type { VlmRigCalibrationPatch } from './core/rigProfiler.ts';
 import {
+  sanitizeAndEnforceSlotAlignment,
+  type SlotAlignmentPlan,
+  type TemplateAlignmentSlotDescriptor,
+} from './core/slotAlignment.ts';
+import {
   promptReviewSignature,
   type VlmPromptReviewContext,
   type VlmPromptReviewVerdict,
@@ -253,6 +258,90 @@ export async function requestVlmTemplateCalibration(input: {
     );
     const patch = normalizeVlmCalibrationPatch(body.data, taggedItems, input.validRegionNames);
     return { ok: true, patch, modelLabel: body.modelLabel ?? '' };
+  } catch {
+    return { ok: false, code: 'VLM_OFFLINE' };
+  }
+}
+
+export async function requestVlmSlotAlignment(input: {
+  modelId?: string;
+  targetPoseImage: RgbaImage;
+  designImage?: RgbaImage | null;
+  templateGuideImage?: RgbaImage | null;
+  slots: readonly TemplateAlignmentSlotDescriptor[];
+  userPrompt?: string;
+  hasWeaponReference?: boolean;
+  poseIndex?: number | null;
+  baselineOmitted?: Iterable<string>;
+  userRegionOverrides?: Readonly<Record<string, 'keep' | 'omit'>>;
+}): Promise<{ ok: true; plan: SlotAlignmentPlan; modelLabel: string } | { ok: false; code: string }> {
+  try {
+    await syncApiSettingsToHost();
+    const images: Array<{ label: string; pngBase64: string }> = [
+      { label: 'target-skin-pose（新皮肤同姿势图）', pngBase64: encodeImageBase64(input.targetPoseImage) },
+    ];
+    if (input.designImage) {
+      images.push({ label: 'target-skin-design（新皮肤三视图设定图）', pngBase64: encodeImageBase64(input.designImage) });
+    }
+    if (input.templateGuideImage) {
+      images.push({ label: 'template-idle-guide（原模板组装待机图）', pngBase64: encodeImageBase64(input.templateGuideImage) });
+    }
+
+    const compactSlots = input.slots.map((s) => ({
+      regionName: s.regionName,
+      label: s.label,
+      chineseLabel: s.chineseLabel,
+      kind: s.kind,
+      anatomyRole: s.anatomyRole,
+      boneName: s.boneName,
+      idleActive: s.idleActive,
+      canOmit: s.canOmit,
+    }));
+
+    const sendReq = () => fetch('/api/provider/vlm-analyze', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(input.modelId ? { modelId: input.modelId } : {}),
+        task: 'slot-topology-alignment',
+        images,
+        context: {
+          attachedImages: images.map((img) => img.label),
+          userPrompt: input.userPrompt ?? '',
+          hasWeaponReference: Boolean(input.hasWeaponReference),
+          slots: compactSlots,
+        },
+      }),
+    });
+
+    let res = await sendReq();
+    let body = await res.json().catch(() => null) as {
+      ok?: boolean;
+      code?: string;
+      modelLabel?: string;
+      data?: Record<string, unknown>;
+    } | null;
+    if (res.status === 401 || body?.code === 'VLM_NOT_CONFIGURED' || body?.code === 'VLM_CREDENTIAL_REQUIRED') {
+      await syncApiSettingsToHost();
+      res = await sendReq();
+      body = await res.json().catch(() => null);
+    }
+    if (!res.ok || !body?.ok || !body.data) {
+      return { ok: false, code: body?.code ?? `HTTP_${res.status}` };
+    }
+    const rawMerged: Record<string, unknown> = {
+      ...body.data,
+      source: 'vlm',
+      ...(input.userRegionOverrides ? { userRegionOverrides: input.userRegionOverrides } : {}),
+    };
+    const plan = sanitizeAndEnforceSlotAlignment(rawMerged, input.slots, {
+      poseIndex: input.poseIndex ?? null,
+      defaultSource: 'vlm',
+      modelLabel: body.modelLabel ?? '',
+      baselineOmitted: input.baselineOmitted,
+    });
+    return { ok: true, plan, modelLabel: body.modelLabel ?? '' };
   } catch {
     return { ok: false, code: 'VLM_OFFLINE' };
   }

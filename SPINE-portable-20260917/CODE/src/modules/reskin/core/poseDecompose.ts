@@ -147,6 +147,7 @@ export type DecomposePoseInput = {
   targetRegions?: ReadonlySet<string>;
   clothChains?: ReadonlyMap<string, ClothChainInfo>;
   gripHandRegions?: ReadonlySet<string>;
+  absorbedRegions?: ReadonlySet<string>;
   poseHeads?: ReadonlyMap<string, RgbaImage>;
   mannequinGuide?: RgbaImage;
 };
@@ -249,11 +250,12 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
   );
 
   const gripSet = input.gripHandRegions ?? new Set<string>();
+  const absorbedSet = input.absorbedRegions ?? new Set<string>();
   const skippedOutsideSlots = new Set(
     maps
       .filter((map) => (
         isHead(template, map.regionName)
-        || isOrnament(template, map.regionName)
+        || (isOrnament(template, map.regionName) && !absorbedSet.has(map.regionName))
         || gripSet.has(map.regionName)
       ))
       .map((map) => map.slot + 1),
@@ -392,7 +394,11 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
             }
           }
         }
-        const maxAnchorDist = Boolean(input.clothChains?.has(regionName)) ? 14 * DECOMPOSE_DETAIL : 4 * DECOMPOSE_DETAIL;
+        const maxAnchorDist = absorbedSet.has(regionName)
+          ? 26 * DECOMPOSE_DETAIL
+          : Boolean(input.clothChains?.has(regionName))
+            ? 14 * DECOMPOSE_DETAIL
+            : 4 * DECOMPOSE_DETAIL;
         if (comp.length < MIN_OUTSIDE_COMP_2X_PX || minDist > maxAnchorDist) {
           for (const at of comp) {
             state[at] = 0;

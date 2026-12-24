@@ -1,0 +1,473 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Eye, EyeOff, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import type {
+  SlotAbsorptionRule,
+  SlotAlignmentDirection,
+  SlotAlignmentExpandTier,
+  SlotAlignmentPlan,
+  TemplateAlignmentSlotDescriptor,
+} from '../../modules/reskin/core/slotAlignment.ts';
+import {
+  listVlmModelChoices,
+  readPreferredVlmModelId,
+  writePreferredVlmModelId,
+  type VlmModelChoice,
+} from '../../modules/reskin/vlmClient';
+
+type DirectionPresetKey = 'all' | 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right';
+
+const DIRECTION_PRESETS: Array<{ key: DirectionPresetKey; label: string; dirs: SlotAlignmentDirection[] }> = [
+  { key: 'all', label: '四周均匀扩框', dirs: [] },
+  { key: 'top', label: '向上扩框（冠/肩顶）', dirs: ['top'] },
+  { key: 'bottom', label: '向下扩框（衣摆/坠饰）', dirs: ['bottom'] },
+  { key: 'left', label: '向左扩框', dirs: ['left'] },
+  { key: 'right', label: '向右扩框', dirs: ['right'] },
+  { key: 'top-left', label: '左上扩框（左外肩）', dirs: ['top', 'left'] },
+  { key: 'top-right', label: '右上扩框（右外肩）', dirs: ['top', 'right'] },
+];
+
+function presetOfDirections(dirs?: readonly SlotAlignmentDirection[]): DirectionPresetKey {
+  if (!dirs || dirs.length === 0) return 'all';
+  const sorted = [...new Set(dirs)].sort().join('+');
+  if (sorted === 'top') return 'top';
+  if (sorted === 'bottom') return 'bottom';
+  if (sorted === 'left') return 'left';
+  if (sorted === 'right') return 'right';
+  if (sorted === 'left+top') return 'top-left';
+  if (sorted === 'right+top') return 'top-right';
+  return 'all';
+}
+
+function directionsOfPreset(key: DirectionPresetKey): SlotAlignmentDirection[] {
+  return DIRECTION_PRESETS.find((p) => p.key === key)?.dirs ?? [];
+}
+
+const TIER_LABELS: Record<SlotAlignmentExpandTier, string> = {
+  compact: '紧凑 (+22%)',
+  standard: '标准 (+42%)',
+  generous: '宽松 (+65%)',
+};
+
+const VERDICT_BADGE: Record<SlotAlignmentPlan['verdict'], string> = {
+  '1to1': '1:1 刚好一致',
+  skin_has_more: '多了 · 合并扩展',
+  skin_has_fewer: '少了 · 留空跳过',
+  mixed: '增减混合对齐',
+};
+
+type SlotAlignmentPatch = Partial<
+  Pick<SlotAlignmentPlan, 'omittedRegions' | 'absorptions' | 'regionNotes' | 'userRegionOverrides'>
+>;
+
+export function SlotAlignmentCard({
+  plan,
+  slots,
+  disabled = false,
+  vlmBusy = false,
+  onUpdatePlan,
+  onRunVlm,
+}: {
+  plan: SlotAlignmentPlan | null | undefined;
+  slots: readonly TemplateAlignmentSlotDescriptor[] | undefined;
+  disabled?: boolean;
+  vlmBusy?: boolean;
+  onUpdatePlan: (patch: SlotAlignmentPatch) => void;
+  onRunVlm: (options?: { modelId?: string; resetUserOverrides?: boolean }) => void;
+}) {
+  const [vlmChoices, setVlmChoices] = useState<VlmModelChoice[]>([]);
+  const [selectedVlmId, setSelectedVlmId] = useState<string>(readPreferredVlmModelId);
+  const [addingOpen, setAddingOpen] = useState(false);
+  const [newFeature, setNewFeature] = useState('');
+  const [newHost, setNewHost] = useState('');
+  const [newTier, setNewTier] = useState<SlotAlignmentExpandTier>('standard');
+  const [newDirPreset, setNewDirPreset] = useState<DirectionPresetKey>('all');
+  const [featureDrafts, setFeatureDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    listVlmModelChoices().then((choices) => {
+      if (cancelled) return;
+      setVlmChoices(choices);
+      if (choices.length > 0) {
+        setSelectedVlmId((prev) => (prev && choices.some((c) => c.id === prev) ? prev : choices[0].id));
+      }
+    }, () => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const descriptorList = useMemo(() => slots ?? [], [slots]);
+  const omittedSet = useMemo(() => new Set(plan?.omittedRegions ?? []), [plan?.omittedRegions]);
+  const absorptions = useMemo(() => plan?.absorptions ?? [], [plan?.absorptions]);
+
+  // Group omittable decorative/outer slots by `primaryGroupRegion` so `ALT`/`BK` switch siblings toggle together as 1 clean pill.
+  const omittableGroups = useMemo(() => {
+    const map = new Map<string, { primary: TemplateAlignmentSlotDescriptor; members: TemplateAlignmentSlotDescriptor[] }>();
+    for (const desc of descriptorList) {
+      if (!desc.canOmit) continue;
+      const key = desc.primaryGroupRegion;
+      const existing = map.get(key);
+      if (existing) {
+        existing.members.push(desc);
+        if (desc.regionName === key) existing.primary = desc;
+      } else {
+        map.set(key, { primary: desc, members: [desc] });
+      }
+    }
+    return [...map.values()];
+  }, [descriptorList]);
+
+  const activeHostCandidates = useMemo(
+    () => descriptorList.filter((d) => d.lane === 'character' && !omittedSet.has(d.regionName) && d.idleActive),
+    [descriptorList, omittedSet],
+  );
+  const allHostCandidates = useMemo(
+    () => (activeHostCandidates.length > 0
+      ? activeHostCandidates
+      : descriptorList.filter((d) => d.lane === 'character' && !omittedSet.has(d.regionName))),
+    [activeHostCandidates, descriptorList, omittedSet],
+  );
+  const lockedCoreCount = useMemo(
+    () => descriptorList.filter((d) => d.lane === 'character' && !d.canOmit).length,
+    [descriptorList],
+  );
+
+  useEffect(() => {
+    if (!newHost && allHostCandidates.length > 0) {
+      const torsoOrHead = allHostCandidates.find((d) => d.anatomyRole === 'torso') ?? allHostCandidates[0];
+      setNewHost(torsoOrHead.regionName);
+    }
+  }, [newHost, allHostCandidates]);
+
+  useEffect(() => {
+    setFeatureDrafts({});
+  }, [plan?.poseIndex, absorptions.length]);
+
+  if (!descriptorList.length) return null;
+
+  const verdict = plan?.verdict ?? '1to1';
+  const sourceText = plan?.source === 'vlm'
+    ? `AI 视觉判定${plan.modelLabel ? ` · ${plan.modelLabel}` : ''}`
+    : plan?.source === 'user-edited'
+      ? '人工已校准'
+      : '本地拓扑预判';
+
+  function toggleOmitGroup(members: readonly TemplateAlignmentSlotDescriptor[], currentlyOmitted: boolean) {
+    const nextOmitted = new Set(omittedSet);
+    const nextOverrides: Record<string, 'keep' | 'omit'> = { ...(plan?.userRegionOverrides ?? {}) };
+    const nextMode: 'keep' | 'omit' = currentlyOmitted ? 'keep' : 'omit';
+    for (const m of members) {
+      nextOverrides[m.regionName] = nextMode;
+      if (nextMode === 'omit') nextOmitted.add(m.regionName);
+      else nextOmitted.delete(m.regionName);
+    }
+    onUpdatePlan({
+      omittedRegions: [...nextOmitted],
+      absorptions,
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: nextOverrides,
+    });
+  }
+
+  function restoreAllOmitted() {
+    const nextOverrides: Record<string, 'keep' | 'omit'> = { ...(plan?.userRegionOverrides ?? {}) };
+    for (const rn of omittedSet) nextOverrides[rn] = 'keep';
+    onUpdatePlan({
+      omittedRegions: [],
+      absorptions,
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: nextOverrides,
+    });
+  }
+
+  function updateAbsorption(id: string, patch: Partial<SlotAbsorptionRule>) {
+    const nextAbs = absorptions.map((item) => (item.id === id ? { ...item, ...patch } : item));
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions: nextAbs,
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  function removeAbsorption(id: string) {
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions: absorptions.filter((item) => item.id !== id),
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  function confirmAddAbsorption() {
+    const cleanFeature = newFeature.trim();
+    const targetHost = newHost || allHostCandidates[0]?.regionName;
+    if (!cleanFeature || !targetHost) return;
+    const dirs = directionsOfPreset(newDirPreset);
+    const nextRule: SlotAbsorptionRule = {
+      id: `abs-user-${Date.now().toString(36)}`,
+      feature: cleanFeature.slice(0, 36),
+      hostRegion: targetHost,
+      expandTier: newTier,
+      ...(dirs.length ? { directions: dirs } : {}),
+    };
+    setNewFeature('');
+    setAddingOpen(false);
+    onUpdatePlan({
+      omittedRegions: [...omittedSet],
+      absorptions: [...absorptions, nextRule],
+      regionNotes: plan?.regionNotes,
+      userRegionOverrides: plan?.userRegionOverrides,
+    });
+  }
+
+  const busy = disabled || vlmBusy;
+
+  return (
+    <section className="rs-align-card" data-reskin-slot-alignment aria-label="部件拓扑对齐与人工纠错">
+      <div className="rs-align-head">
+        <div className="rs-align-title">
+          <strong>部件对齐与增减纠错</strong>
+          <span className="rs-align-badge" data-verdict={verdict}>{VERDICT_BADGE[verdict]}</span>
+          <small className="rs-align-source">{sourceText}</small>
+        </div>
+        <div className="rs-align-actions">
+          {vlmChoices.length > 1 && (
+            <select
+              className="rs-align-vlm-select"
+              aria-label="选择拓扑判定视觉模型"
+              value={selectedVlmId}
+              disabled={busy}
+              onChange={(e) => {
+                setSelectedVlmId(e.target.value);
+                writePreferredVlmModelId(e.target.value);
+              }}
+            >
+              {vlmChoices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          )}
+          <button
+            type="button"
+            className="rs-quiet rs-align-vlm-btn"
+            data-reskin-run-slot-vlm
+            disabled={busy}
+            title="调用视觉模型（VLM）对比新皮肤与原模板，自动判断刚好一致、多了并入谁、少了留空谁"
+            onClick={() => onRunVlm({ modelId: selectedVlmId || undefined, resetUserOverrides: true })}
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            {vlmBusy ? 'AI 判定中…' : 'AI 视觉判定'}
+          </button>
+        </div>
+      </div>
+
+      <p className="rs-align-summary">{plan?.summary ?? '按 1:1 槽位重绘；可在下方手动将多余装饰槽位设为留空，或将新皮肤多出配件合并扩展到相邻部件。'}</p>
+
+      {omittableGroups.length > 0 && (
+        <div className="rs-align-block">
+          <div className="rs-align-subhead">
+            <span>可选装饰/外层槽位（点选切换「正常生成」或「留空写透明」，共 {omittableGroups.length} 组）</span>
+            {omittedSet.size > 0 && (
+              <button
+                type="button"
+                className="rs-quiet rs-align-mini-btn"
+                disabled={busy}
+                onClick={restoreAllOmitted}
+              >
+                <RotateCcw size={12} aria-hidden="true" />全部恢复生成
+              </button>
+            )}
+          </div>
+          <div className="rs-align-pills" role="group" aria-label="可选槽位留空开关">
+            {omittableGroups.map(({ primary, members }) => {
+              const isOmitted = members.every((m) => omittedSet.has(m.regionName));
+              const altCount = members.length - 1;
+              return (
+                <button
+                  key={primary.regionName}
+                  type="button"
+                  className="rs-align-pill"
+                  data-reskin-omit-toggle={primary.regionName}
+                  data-omitted={isOmitted || undefined}
+                  aria-pressed={isOmitted}
+                  disabled={busy}
+                  title={isOmitted
+                    ? `${primary.chineseLabel} (${primary.label}${altCount > 0 ? ` 含 ${altCount} 个切换帧` : ''}) 已设为留空跳过（不生成并写入全透明图集）；点击恢复生成`
+                    : `${primary.chineseLabel} (${primary.label}${altCount > 0 ? ` 含 ${altCount} 个切换帧` : ''}) 当前正常生成；若新皮肤没有该部件，点击设为留空跳过`}
+                  onClick={() => toggleOmitGroup(members, isOmitted)}
+                >
+                  {isOmitted ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />}
+                  <strong>{primary.chineseLabel}</strong>
+                  <small>{primary.label}{altCount > 0 ? ` +${altCount}` : ''}</small>
+                  {isOmitted && <em className="rs-align-pill-tag">留空</em>}
+                </button>
+              );
+            })}
+          </div>
+          <small className="rs-align-lock-hint">核心头/躯干/四肢槽位（{lockedCoreCount} 件）已加防断肢保护锁，始终保留生成。</small>
+        </div>
+      )}
+
+      <div className="rs-align-block">
+        <div className="rs-align-subhead">
+          <span>新皮肤多出结构合并扩展（{absorptions.length} 处）</span>
+          {!addingOpen && (
+            <button
+              type="button"
+              className="rs-quiet rs-align-mini-btn"
+              data-reskin-add-absorption
+              disabled={busy || allHostCandidates.length === 0}
+              onClick={() => setAddingOpen(true)}
+            >
+              <Plus size={12} aria-hidden="true" />添加合并扩展
+            </button>
+          )}
+        </div>
+
+        {absorptions.length > 0 && (
+          <div className="rs-align-abs-list">
+            {absorptions.map((rule) => {
+              const draftVal = featureDrafts[rule.id] ?? rule.feature;
+              const commitFeature = () => {
+                const clean = draftVal.trim();
+                if (clean && clean !== rule.feature) {
+                  updateAbsorption(rule.id, { feature: clean.slice(0, 36) });
+                } else if (!clean) {
+                  setFeatureDrafts((prev) => ({ ...prev, [rule.id]: rule.feature }));
+                }
+              };
+              return (
+                <div key={rule.id} className="rs-align-abs-row" data-reskin-absorption-row={rule.id}>
+                  <input
+                    type="text"
+                    className="rs-align-input"
+                    aria-label="多出部件名称"
+                    value={draftVal}
+                    maxLength={36}
+                    disabled={busy}
+                    onChange={(e) => setFeatureDrafts((prev) => ({ ...prev, [rule.id]: e.target.value }))}
+                    onBlur={commitFeature}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitFeature(); } }}
+                  />
+                  <span className="rs-align-arrow" aria-hidden="true">并入</span>
+                  <select
+                    className="rs-align-select"
+                    aria-label="接收合并的宿主部件"
+                    value={rule.hostRegion}
+                    disabled={busy}
+                    onChange={(e) => updateAbsorption(rule.id, { hostRegion: e.target.value })}
+                  >
+                    {allHostCandidates.map((d) => (
+                      <option key={d.regionName} value={d.regionName}>
+                        {d.chineseLabel} · {d.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="rs-align-select rs-align-select-tier"
+                    aria-label="宿主部件扩框幅度"
+                    value={rule.expandTier}
+                    disabled={busy}
+                    onChange={(e) => updateAbsorption(rule.id, { expandTier: e.target.value as SlotAlignmentExpandTier })}
+                  >
+                    {(Object.keys(TIER_LABELS) as SlotAlignmentExpandTier[]).map((tier) => (
+                      <option key={tier} value={tier}>{TIER_LABELS[tier]}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="rs-align-select rs-align-select-dir"
+                    aria-label="扩框方向"
+                    value={presetOfDirections(rule.directions)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const dirs = directionsOfPreset(e.target.value as DirectionPresetKey);
+                      updateAbsorption(rule.id, { directions: dirs.length ? dirs : undefined });
+                    }}
+                  >
+                    {DIRECTION_PRESETS.map((p) => (
+                      <option key={p.key} value={p.key}>{p.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="rs-quiet rs-align-del-btn"
+                    aria-label={`移除合并项 ${rule.feature}`}
+                    disabled={busy}
+                    onClick={() => removeAbsorption(rule.id)}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {addingOpen && (
+          <div className="rs-align-add-row" data-reskin-absorption-adder>
+            <input
+              type="text"
+              className="rs-align-input"
+              aria-label="新增多出部件描述"
+              placeholder="多出结构（如：左肩兽首护肩、腰间玉佩）"
+              value={newFeature}
+              maxLength={36}
+              disabled={busy}
+              onChange={(e) => setNewFeature(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && newFeature.trim()) { e.preventDefault(); confirmAddAbsorption(); } }}
+            />
+            <select
+              className="rs-align-select"
+              aria-label="选择并入宿主部件"
+              value={newHost}
+              disabled={busy}
+              onChange={(e) => setNewHost(e.target.value)}
+            >
+              {allHostCandidates.map((d) => (
+                <option key={d.regionName} value={d.regionName}>
+                  并入：{d.chineseLabel} · {d.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rs-align-select rs-align-select-tier"
+              aria-label="选择扩框幅度"
+              value={newTier}
+              disabled={busy}
+              onChange={(e) => setNewTier(e.target.value as SlotAlignmentExpandTier)}
+            >
+              {(Object.keys(TIER_LABELS) as SlotAlignmentExpandTier[]).map((tier) => (
+                <option key={tier} value={tier}>{TIER_LABELS[tier]}</option>
+              ))}
+            </select>
+            <select
+              className="rs-align-select rs-align-select-dir"
+              aria-label="选择扩框方向"
+              value={newDirPreset}
+              disabled={busy}
+              onChange={(e) => setNewDirPreset(e.target.value as DirectionPresetKey)}
+            >
+              {DIRECTION_PRESETS.map((p) => (
+                <option key={p.key} value={p.key}>{p.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="rs-send rs-align-confirm-btn"
+              disabled={busy || !newFeature.trim()}
+              onClick={confirmAddAbsorption}
+            >
+              应用重排
+            </button>
+            <button
+              type="button"
+              className="rs-quiet rs-align-mini-btn"
+              disabled={busy}
+              onClick={() => { setAddingOpen(false); setNewFeature(''); }}
+            >
+              取消
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

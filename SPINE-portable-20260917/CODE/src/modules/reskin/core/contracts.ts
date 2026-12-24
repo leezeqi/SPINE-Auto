@@ -4,6 +4,7 @@ import type { AppendageSheetPlan } from './appendageSheet.ts';
 import type { CrossStructureInventory, VlmCrossStructureHint } from './mannequinGuide.ts';
 import type { PaperDollPlanBundle } from './paperDollSheet.ts';
 import type { PoseBones, PoseFrame } from './poseGeometry.ts';
+import type { SlotAlignmentPlan } from './slotAlignment.ts';
 import type { ReskinStylePresetId } from './stylePresets.ts';
 
 export type DualDomainKind = 'appendages' | 'paperdoll';
@@ -297,6 +298,8 @@ export type ReskinRunRecord = {
   hiddenWeaponSlots?: number[];
   /** Non-core regions automatically detected as absent in the approved pose image and hidden locally (still restorable in 1 click). */
   autoHiddenRegions?: string[];
+  /** VLM + kinematic-guarded slot topology alignment plan (1:1 keep / extra-feature absorption & box expansion / missing-part blank omission) with pre-generation manual override support. */
+  slotAlignment?: SlotAlignmentPlan | null;
   /** A weapon picture was given (and kept: the template's weapon can take a new shape). */
   hasWeaponReference?: boolean;
   /** True when the user provided BOTH a primary character reference portrait AND a distinct uploaded design sheet (`sha256(design) !== sha256(reference)`). */

@@ -56,6 +56,7 @@ export const ERROR_TEXT: Record<string, string> = {
   RESKIN_SHARP_FAILED: '这台电脑没能生成 2 倍清晰的成品，先保持模板原尺寸。',
   ATLAS_REGION_TOO_LARGE: '扩展后这个部件超过了贴图上限（2048 像素），把比例调小一点。',
   RESKIN_WIDEN_UNSUPPORTED: '这个部件暂时不能扩展网格。',
+  RESKIN_VLM_NOT_CONFIGURED: '尚未在「接口设置」中启用视觉分析模型（VLM），可先在下方手动点选部件留空或添加合并扩展。',
   WORKFLOW_DETAIL_UNSUPPORTED: '这个模型没有选的这档画质，没有发送。换一档再试。',
   'provider-request-detail-unsupported': '这个模型没有选的这档画质，没有发送。换一档再试。',
   'provider-request-prompt-too-long': '提示词超过这个模型的长度上限，没有发送。把修改要求写短一点，或者换一个模型。',
@@ -89,7 +90,10 @@ export const errorTextOf = (code: string): string | undefined => {
 
 export const problemFor = (value: unknown): ReskinProblem => {
   const code = value instanceof Error ? value.message : String(value ?? '');
-  if (code === 'RESKIN_MODEL_UNSUPPORTED') return { text: ERROR_TEXT[code], action: 'settings' };
+  if (code === 'RESKIN_MODEL_UNSUPPORTED' || code === 'RESKIN_VLM_NOT_CONFIGURED') return { text: ERROR_TEXT[code], action: 'settings' };
+  if (code.startsWith('RESKIN_VLM_FAILED:')) {
+    return { text: `视觉模型暂时没能返回判定结果（${code.slice('RESKIN_VLM_FAILED:'.length)}），已保留当前对齐设置，你仍可直接手动勾选留空或合并扩展。` };
+  }
   if ([
     'RESKIN_REFERENCE_TOO_LARGE', 'RESKIN_REFERENCE_UNREADABLE', 'RESKIN_WEAPON_REFERENCE_TOO_LARGE', 'RESKIN_WEAPON_REFERENCE_UNREADABLE',
     'RESKIN_PART_REFERENCE_TOO_LARGE', 'RESKIN_PART_REFERENCE_UNREADABLE', 'RESKIN_DESIGN_REFERENCE_TOO_LARGE', 'RESKIN_DESIGN_REFERENCE_UNREADABLE',

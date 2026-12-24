@@ -117,6 +117,57 @@ function buildCrossStructureAuditPrompt(context) {
   ].join('\n');
 }
 
+function buildSlotTopologyAlignmentPrompt(context) {
+  const slots = Array.isArray(context?.slots) ? context.slots.slice(0, 100) : [];
+  const attachedImages = Array.isArray(context?.attachedImages)
+    ? context.attachedImages.map((img, i) => `图${i + 1}: ${String(img ?? '').slice(0, 80)}`)
+    : [];
+  const userPrompt = typeof context?.userPrompt === 'string' ? context.userPrompt.slice(0, 400) : '';
+  const hasWeaponReference = Boolean(context?.hasWeaponReference);
+
+  return [
+    '你是资深 2D Spine 3.8 角色骨骼换皮「拓扑拆分对齐总监」。',
+    '请仔细对比随附图像中【新皮肤角色】与【原模板角色】的服装配件结构，对照下方原模板部件槽位清单，判断本次换皮属于「1:1 刚好一致」、「新皮肤多了局部结构需合并扩展」还是「新皮肤少了部分装饰件需留空跳过」（或同时存在多与少）。',
+    attachedImages.length ? `【附图顺序】${attachedImages.join('；')}` : '',
+    userPrompt ? `【用户换皮要求】${userPrompt}` : '',
+    `【是否附带独立武器参考】${hasWeaponReference ? '是（保留武器槽位）' : '否'}`,
+    '',
+    '【三类拓扑判定准则】',
+    '1. 少了留空跳过（omittedRegions）：',
+    '   - 仅允许从 canOmit=true 的非核心装饰/外层槽位中选择！严禁将 canOmit=false 的核心头/躯干/四肢手脚放入 omittedRegions；',
+    '   - 若原模板拥有独立披风(CAPE)、独立肩甲(L/R SHLDR)、独立腰胯甲(HIP GUARD)、独立前挡布(FRONT HEM)、飘带(RIBBON/SASH)、独立头盔/冠羽(HELMET)、耳饰/挂饰(EARRING/ORNAMENT)、胡须(BEARD)、独立水袖片(SLEEVE)或后发片(BACK HAIR)，但新皮肤同姿势图中对应部位并没有该独立结构层（例如只是普通紧身袖、普通裤装或短发已包在 HEAD 内），必须果断将该多余槽位的 regionName 列入 omittedRegions（不要被底下的手臂/大腿像素误导而保留空壳肩甲或前挡布！）；',
+    '   - 若原模板是长袖/长裤/长靴，而新皮肤是短袖/短裤/赤足露腿：核心肢体槽位（FOREARM / SHIN / FOOT）绝不能留空，而应在 regionNotes 中注明“改为绘制新皮肤裸露的小臂/小腿与腕饰”。',
+    '2. 多了合并扩展（absorptions）：',
+    '   - 若新皮肤在同姿势图中比原模板多出了局部刚性或随动配件（例如原模板无肩甲槽但新皮肤有肩甲、原模板无耳饰/发冠槽但新皮肤有大发饰/耳坠、原模板无领巾/护腕刺/腰佩槽但新皮肤有），请按【骨骼运动同动性】将其合并到最合适的一个相邻宿主 regionName（hostRegion）：',
+    '     * 头冠/发饰/耳坠/短马尾 -> 并入 HEAD；',
+    '     * 随手臂抬起的肩甲/臂章 -> 并入 L UP-ARM 或 R UP-ARM（贴在胸口不随臂动的领巾/披肩 -> 并入 TORSO）；',
+    '     * 宽袖口/护腕外刺 -> 并入 L FOREARM 或 R FOREARM；',
+    '     * 腰封/玉佩/短下摆（无独立槽时）-> 并入 TORSO 或 SKIRT/FRONT HEM 或 L/R THIGH；',
+    '   - 为每个合并项指定 expandTier（"compact" 扩22%、"standard" 扩42%、"generous" 扩65%）、外扩方向 directions（["top","bottom","left","right"] 子集）以及严禁重复画该结构的相邻槽位 excludeRegions；',
+    '   - 动画红线：绝不要把跨全身的及踝大披风或跨双腿落地长裙硬塞进单侧手臂或单条大腿刚性骨。',
+    '3. 刚好一致：若所有部件均 1:1 对应，omittedRegions 与 absorptions 均返回空数组 []。',
+    '',
+    '【输出格式】严格只输出一个合法 JSON 对象（不要输出任何解释文字或代码块以外内容）：',
+    '{',
+    '  "summary": "<35字以内中文一句话判定结论>",',
+    '  "omittedRegions": ["<新皮肤不存在且 canOmit=true 的 regionName>"],',
+    '  "absorptions": [',
+    '    {',
+    '      "feature": "<12字内多出部件中文名，如 左肩兽首肩甲>",',
+    '      "hostRegion": "<接收合并的宿主 regionName>",',
+    '      "expandTier": "compact" | "standard" | "generous",',
+    '      "directions": ["top" | "bottom" | "left" | "right"],',
+    '      "excludeRegions": ["<相邻禁重画的 regionName>"]',
+    '    }',
+    '  ],',
+    '  "regionNotes": {',
+    '    "<regionName>": "<28字内针对该槽位的特殊绘制要求，如 短袖改为绘制裸露小臂与护腕>"',
+    '  }',
+    '}',
+    `【原模板槽位清单】${JSON.stringify(slots)}`,
+  ].filter(Boolean).join('\n');
+}
+
 function buildPromptReviewOptimizePrompt(context) {
   const outputKind = typeof context?.outputKind === 'string' ? context.outputKind.slice(0, 64) : '';
   const outputKindLabel = typeof context?.outputKindLabel === 'string' ? context.outputKindLabel.slice(0, 80) : '';
@@ -386,6 +437,7 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
         task !== 'template-rig-calibration'
         && task !== 'pose-cross-structure-audit'
         && task !== 'prompt-review-optimize'
+        && task !== 'slot-topology-alignment'
       ) {
         return { status: 400, body: { ok: false, code: 'VLM_TASK_INVALID' } };
       }
@@ -436,7 +488,9 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
         ? buildRigCalibrationPrompt(body?.context)
         : task === 'pose-cross-structure-audit'
           ? buildCrossStructureAuditPrompt(body?.context)
-          : buildPromptReviewOptimizePrompt(body?.context);
+          : task === 'slot-topology-alignment'
+            ? buildSlotTopologyAlignmentPrompt(body?.context)
+            : buildPromptReviewOptimizePrompt(body?.context);
       const upstreamPayload = buildMultimodalPayload(chosen.operationProfileId, chosen.remoteModelId, prompt, images);
 
       const controller = new AbortController();

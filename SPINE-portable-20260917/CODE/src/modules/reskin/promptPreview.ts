@@ -41,6 +41,7 @@ import {
   SHEET_MAX_COUNT,
   type SheetPartSize,
 } from './core/sheet.ts';
+import { slotAlignmentSheetNote } from './core/slotAlignment.ts';
 import {
   isReskinStyleLockActive,
   resolveReskinStylePrompt,
@@ -695,7 +696,9 @@ export function buildSheetsStepPromptPreviews(input: {
     }
 
     const outputKind: ReskinOutputKind = request.partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
-    const slotNote = outputKind === 'reskin-sheet-free' ? freeSheetSlotNote(plan) : '';
+    const slotNote = outputKind === 'reskin-sheet-free'
+      ? [freeSheetSlotNote(plan), slotAlignmentSheetNote(plan, record.slotAlignment)].filter(Boolean).join('\n')
+      : '';
     const promptText = [record.userPrompt, slotNote].filter(Boolean).join('\n');
     const baseExtra = position > 0 ? 'reskin-style-anchor' : null;
     const extraRole = shouldAttachOriginalStyleAnchorForSheet({
@@ -872,7 +875,9 @@ export function buildRepaintPromptPreviews(input: {
 
   plans.forEach((plan, index) => {
     const outputKind: ReskinOutputKind = partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
-    const slotNote = outputKind === 'reskin-sheet-free' ? freeSheetSlotNote(plan) : '';
+    const slotNote = outputKind === 'reskin-sheet-free'
+      ? [freeSheetSlotNote(plan), slotAlignmentSheetNote(plan, record.slotAlignment, labelsMap)].filter(Boolean).join('\n')
+      : '';
     const promptText = [baseText, slotNote].filter(Boolean).join('\n');
     const baseExtra: 'reskin-part-reference' | 'reskin-style-anchor' | null =
       input.hasPartReference && !input.partReferenceDuplicate

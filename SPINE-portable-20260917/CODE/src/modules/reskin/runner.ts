@@ -76,13 +76,27 @@ import {
   shouldAttachOriginalStyleAnchorForSheet,
   type ReskinStylePresetId,
 } from './core/stylePresets.ts';
+import {
+  applySlotAlignmentPlacements,
+  describeTemplateAlignmentSlots,
+  sanitizeAndEnforceSlotAlignment,
+  slotAlignmentSheetNote,
+  type SlotAlignmentPlan,
+  type TemplateAlignmentSlotDescriptor,
+} from './core/slotAlignment.ts';
 import { buildSlotLabels, LABEL_BAND_PX, type AnatomicalHint } from './core/slotLabels.ts';
 import { fitUpload, type UploadBox, type UploadNote } from './core/uploadPart.ts';
 import { planDualDomainFromPoseMaster, prepareCrossStructurePoseStage } from './crossStructurePipeline';
 import { matteRgbaImage, matteSheetSlots } from './mattingClient';
 import { canReshapeWeaponInMode, firstGenerationSkippedWeapons, reshapedWeaponOf } from './requestPlan';
 import { buildEarlyUserPrompt, compileReskinPreviewPrompt, type ReskinReferenceRole } from './promptPreview';
-import { listVlmModelChoices, requestVlmCrossStructureAudit } from './vlmClient';
+import {
+  listVlmModelChoices,
+  readPreferredVlmModelId,
+  readVlmAutoReviewEnabled,
+  requestVlmCrossStructureAudit,
+  requestVlmSlotAlignment,
+} from './vlmClient';
 import { buildBatchReskinZip, buildReskinZipFiles, sanitizeFileSegment, zipReskinFiles } from './package';
 import { broadcastRunsChanged, isRunLockedElsewhere, withRunLock } from './runLocks';
 import { BatchStatusPoller, heavyComputeMutex, QueueCancelledError, requestConcurrencyPool, webglComputeMutex } from './scheduler';
@@ -214,6 +228,8 @@ export type ReskinRunView = {
   qaReport: ReskinQaReport | null;
   /** Resolved uppercase anatomical slot labels per region for accurate free-mode repaint prompt previews. */
   slotLabels?: Record<string, string>;
+  /** Authoritative slot alignment descriptors (core-anatomy lock, switch-group cascade, Chinese/English labels) for pre-generation manual review. */
+  alignmentSlots?: TemplateAlignmentSlotDescriptor[];
 };
 
 const cancelRequested = new Set<string>();
@@ -249,8 +265,13 @@ function releaseRun(runId: string, clearCancel = false): void {
 }
 /** By run; `key` says which outlines it was prepared with, as another tab may have chosen others since. */
 const preparedCache = new Map<string, { key: string; prepared: Promise<PreparedReskin> }>();
+const slotAlignmentKey = (plan: SlotAlignmentPlan | null | undefined) => (
+  plan
+    ? `${plan.omittedRegions.join(',')}|${plan.absorptions.map((a) => `${a.hostRegion}:${a.expandTier}:${(a.directions ?? []).join('')}`).join(';')}`
+    : ''
+);
 const partWidenKey = (record: ReskinRunRecord) => Object.entries(record.partWiden ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([name, entry]) => `${name}=${entry.limit}`).join(';');
-const outlinesKey = (record: ReskinRunRecord) => `${isLegacyRun(record) ? 'legacy' : ''}${record.partMode ?? 'template'}:${latestSheetGroup(record.requests)}/${latestCompletedSheetGroup(record.requests) ?? ''}:${record.pose ?? ''}:${record.pose != null && record.requests[record.pose]?.head?.changed ? 'turned' : ''}/${record.widen?.enabled ? `${record.widen.mode ?? 'pose'}:${record.widen.limit ?? GROWTH_LIMIT}:${Object.keys(record.widen.parts).join(',')}` : ''}|${partWidenKey(record)}`;
+const outlinesKey = (record: ReskinRunRecord) => `${isLegacyRun(record) ? 'legacy' : ''}${record.partMode ?? 'template'}:${latestSheetGroup(record.requests)}/${latestCompletedSheetGroup(record.requests) ?? ''}:${record.pose ?? ''}:${record.pose != null && record.requests[record.pose]?.head?.changed ? 'turned' : ''}/${record.widen?.enabled ? `${record.widen.mode ?? 'pose'}:${record.widen.limit ?? GROWTH_LIMIT}:${Object.keys(record.widen.parts).join(',')}` : ''}|${partWidenKey(record)}|${slotAlignmentKey(record.slotAlignment)}`;
 const evenWidenCache = new Map<string, WidenedPart | null>();
 function cachedEvenWiden(template: StaticTemplate, regionName: string, original: RgbaImage, limit: number): WidenedPart | null {
   const key = `${template.templateId}:${template.version}:${regionName}:${limit}`;
@@ -754,6 +775,8 @@ type FreeModeContext = {
   labels: Map<string, string>;
   /** Non-empty when Route A template cloth-chain routing was active for this free-mode sheet/repaint layout. */
   clothChainRegions: Set<string>;
+  /** Resolved VLM / local / user-edited slot alignment plan for this wave. */
+  slotAlignment: SlotAlignmentPlan | null;
 };
 
 /**
@@ -837,12 +860,14 @@ async function freeModeContext(
   const poseParts = new Map<string, RgbaImage>();
   let poseHeads = new Map<string, RgbaImage>();
   let decomposedPoseParts = new Map<string, RgbaImage>();
-  const placements = new Map<string, PartPlacement>(freeParts);
+  let placements = new Map<string, PartPlacement>(freeParts);
   const occludedMasks = new Map<string, Mask>();
   const absentMasks = new Map<string, Mask>();
-  const absentRegions = new Set<string>();
+  let absentRegions = new Set<string>();
   let activeChainMap: Map<string, ClothChainInfo> | undefined;
   let activeClothRegions = new Set<string>();
+  let resolvedAlignment: SlotAlignmentPlan | null = record.slotAlignment ?? null;
+  let resolvedLabels: Map<string, string> | undefined;
   try {
     const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
     if (record.pose != null) {
@@ -892,10 +917,13 @@ async function freeModeContext(
         });
       }
     }
+
+    let decodedPose: RgbaImage | null = null;
     if (frame && record.pose != null) {
       const poseFile = await poseBlob(record, record.pose);
       if (poseFile) {
         const pose = await decodeResult(poseFile);
+        decodedPose = pose;
         const extracted = extractFreePartsFromPose(
           { template, doc, frame, pose, originals: templateOriginals },
           freeParts,
@@ -925,34 +953,117 @@ async function freeModeContext(
             });
           }
         }
-        const allSlotPlacements = new Map<string, PartPlacement>();
-        for (const [regionName, orig] of templateOriginals) {
-          if (isHead(template, regionName)) allSlotPlacements.set(regionName, headPlacement(orig));
-          else if (placements.has(regionName)) allSlotPlacements.set(regionName, placements.get(regionName)!);
-          else allSlotPlacements.set(regionName, { width: orig.width, height: orig.height, offsetX: 0, offsetY: 0 });
-        }
-        let mannequinGuide: RgbaImage | undefined;
-        if (isMannequinPoseRequest(record, record.pose)) {
-          const rigProfile = template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
-          const { viewport } = buildRigPoseFrame(template, doc, templateOriginals, { rigProfile, canvasSize: GUIDE_SIZE });
-          mannequinGuide = renderRigMannequinGuide(template, doc, { rigProfile, viewport, canvasSize: GUIDE_SIZE }).guide;
-        }
-        const decomposed = decomposePoseToTemplateParts({
-          template,
-          doc,
-          frame,
-          pose,
-          templateOriginals,
-          placements: allSlotPlacements,
-          clothChains: activeChainMap,
-          gripHandRegions: weaponGrippingHandRegionsOfDoc(template, doc),
-          poseHeads,
-          mannequinGuide,
-        });
-        if (decomposed.matched) decomposedPoseParts = decomposed.decomposedParts;
       }
     }
     if (!hints && frame) hints = anatomicalHintsFromFrame(template, doc, frame, templateOriginals);
+    resolvedLabels = buildSlotLabels(template, parts, hints, activeChainMap);
+
+    // Compute or apply VLM + kinematic-guarded `SlotAlignmentPlan` (Cases 1 / 2 / 3).
+    const slotDescriptors = describeTemplateAlignmentSlots({
+      template,
+      doc,
+      labels: resolvedLabels,
+      hasWeaponReference: Boolean(record.hasWeaponReference),
+    });
+    const currentPoseIdx = record.pose ?? null;
+    const hasFreshPlanForPose = Boolean(
+      record.slotAlignment
+      && record.slotAlignment.poseIndex === currentPoseIdx,
+    );
+
+    if (!explicitTargets && decodedPose && !hasFreshPlanForPose && !record.fake && typeof fetch === 'function' && readVlmAutoReviewEnabled()) {
+      try {
+        const choices = await listVlmModelChoices();
+        if (choices.length > 0) {
+          const preferred = record.vlmModelId || readPreferredVlmModelId();
+          const chosen = (preferred && choices.find((c) => c.id === preferred || c.remoteModelId === preferred))
+            || choices.find((c) => c.activeForTools)
+            || choices[0];
+          const designFile = record.design != null ? await getBlob(blobKey.result(record.runId, record.design)) : null;
+          const designImage = designFile ? await decodeResult(designFile).catch(() => null) : null;
+          const vlmRes = await requestVlmSlotAlignment({
+            modelId: chosen.id,
+            targetPoseImage: decodedPose,
+            designImage,
+            templateGuideImage: frame?.guide ?? null,
+            slots: slotDescriptors,
+            userPrompt: record.userPrompt,
+            hasWeaponReference: Boolean(record.hasWeaponReference),
+            poseIndex: currentPoseIdx,
+            baselineOmitted: absentRegions,
+            userRegionOverrides: record.slotAlignment?.userRegionOverrides,
+          });
+          if (vlmRes.ok) {
+            resolvedAlignment = vlmRes.plan;
+          }
+        }
+      } catch {
+        // Non-fatal: fall through to local kinematic-guarded fallback below.
+      }
+    }
+
+    if (!resolvedAlignment || resolvedAlignment.poseIndex !== currentPoseIdx) {
+      resolvedAlignment = sanitizeAndEnforceSlotAlignment(
+        hasFreshPlanForPose ? record.slotAlignment : (record.slotAlignment?.userRegionOverrides ? { userRegionOverrides: record.slotAlignment.userRegionOverrides } : null),
+        slotDescriptors,
+        {
+          poseIndex: currentPoseIdx,
+          defaultSource: hasFreshPlanForPose && record.slotAlignment ? record.slotAlignment.source : 'local-fallback',
+          baselineOmitted: absentRegions,
+        },
+      );
+    } else {
+      resolvedAlignment = sanitizeAndEnforceSlotAlignment(
+        resolvedAlignment,
+        slotDescriptors,
+        {
+          poseIndex: currentPoseIdx,
+          defaultSource: resolvedAlignment.source,
+          modelLabel: resolvedAlignment.modelLabel,
+          baselineOmitted: resolvedAlignment.source === 'user-edited' ? undefined : absentRegions,
+        },
+      );
+    }
+
+    if (!explicitTargets && resolvedAlignment) {
+      absentRegions = new Set(resolvedAlignment.omittedRegions);
+    }
+    if (resolvedAlignment) {
+      const expanded = applySlotAlignmentPlacements(placements, templateOriginals, resolvedAlignment);
+      placements = new Map(expanded);
+    }
+
+    if (frame && decodedPose) {
+      const allSlotPlacements = new Map<string, PartPlacement>();
+      for (const [regionName, orig] of templateOriginals) {
+        if (isHead(template, regionName)) allSlotPlacements.set(regionName, headPlacement(orig));
+        else if (placements.has(regionName)) allSlotPlacements.set(regionName, placements.get(regionName)!);
+        else allSlotPlacements.set(regionName, { width: orig.width, height: orig.height, offsetX: 0, offsetY: 0 });
+      }
+      let mannequinGuide: RgbaImage | undefined;
+      if (isMannequinPoseRequest(record, record.pose)) {
+        const rigProfile = template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+        const { viewport } = buildRigPoseFrame(template, doc, templateOriginals, { rigProfile, canvasSize: GUIDE_SIZE });
+        mannequinGuide = renderRigMannequinGuide(template, doc, { rigProfile, viewport, canvasSize: GUIDE_SIZE }).guide;
+      }
+      const absorbedSet = resolvedAlignment?.absorptions.length
+        ? new Set(resolvedAlignment.absorptions.map((a) => a.hostRegion))
+        : undefined;
+      const decomposed = decomposePoseToTemplateParts({
+        template,
+        doc,
+        frame,
+        pose: decodedPose,
+        templateOriginals,
+        placements: allSlotPlacements,
+        clothChains: activeChainMap,
+        gripHandRegions: weaponGrippingHandRegionsOfDoc(template, doc),
+        absorbedRegions: absorbedSet,
+        poseHeads,
+        mannequinGuide,
+      });
+      if (decomposed.matched) decomposedPoseParts = decomposed.decomposedParts;
+    }
   } catch (error) {
     console.warn('reskin: free-mode pose analysis skipped, falling back to base padded slots', error);
   }
@@ -964,8 +1075,9 @@ async function freeModeContext(
     occludedMasks,
     absentMasks,
     absentRegions,
-    labels: buildSlotLabels(template, parts, hints, activeChainMap),
+    labels: resolvedLabels ?? buildSlotLabels(template, parts, hints, activeChainMap),
     clothChainRegions: activeClothRegions,
+    slotAlignment: resolvedAlignment,
   };
 }
 
@@ -982,7 +1094,8 @@ async function decomposePoseForRecord(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([k, p]) => `${k}:${p.width}x${p.height}@${p.offsetX},${p.offsetY}`)
     .join(';');
-  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${placeSig}`;
+  const absorbedSig = (record.slotAlignment?.absorptions ?? []).map((a) => a.hostRegion).sort().join(',');
+  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${absorbedSig}:${placeSig}`;
   let cached = poseDecomposeCache.get(key);
   if (!cached) {
     cached = (async () => {
@@ -1009,6 +1122,9 @@ async function decomposePoseForRecord(
           const { viewport } = buildRigPoseFrame(template, doc, origMap, { rigProfile, canvasSize: GUIDE_SIZE });
           mannequinGuide = renderRigMannequinGuide(template, doc, { rigProfile, viewport, canvasSize: GUIDE_SIZE }).guide;
         }
+        const absorbedSet = record.slotAlignment?.absorptions.length
+          ? new Set(record.slotAlignment.absorptions.map((a) => a.hostRegion))
+          : undefined;
         const res = decomposePoseToTemplateParts({
           template,
           doc,
@@ -1018,6 +1134,7 @@ async function decomposePoseForRecord(
           placements,
           clothChains: activeChainMap,
           gripHandRegions: weaponGrippingHandRegionsOfDoc(template, doc),
+          absorbedRegions: absorbedSet,
           poseHeads,
           mannequinGuide,
         });
@@ -3341,9 +3458,11 @@ async function layOutSheetsInner(record: ReskinRunRecord, template: StaticTempla
     routedClothRegions = extracted.clothChainRegions;
     const skipRegions = new Set<string>([...extracted.absentRegions, ...weaponSkip]);
     if (!redrawn.some((part) => !skipRegions.has(part.regionName))) skipRegions.clear();
+    record.slotAlignment = extracted.slotAlignment;
     record.autoHiddenRegions = extracted.absentRegions.size ? [...extracted.absentRegions].sort() : undefined;
     freeCtx = { ...extracted, skipRegions };
   } else {
+    record.slotAlignment = null;
     record.autoHiddenRegions = undefined;
     if (weaponSkip.size) freeCtx = { skipRegions: weaponSkip };
   }
@@ -3821,7 +3940,7 @@ export async function backToPose(runId: string): Promise<ReskinRunRecord> {
   if (record.pose != null && record.requests[record.pose].uploaded && !record.requests[record.pose].fromStep) throw notReady();
   record.requests = record.requests.slice(0, unsentSheetsFrom(record));
   const outlines = [...Object.keys(record.widen?.parts ?? {}).flatMap((regionName) => [blobKey.widened(runId, regionName), blobKey.picture(runId, regionName)]), ...(record.widen?.heads ?? []).map((regionName) => blobKey.picture(runId, regionName))].map((key): [string, null] => [key, null]);
-  record.pose = null; record.widen = null; record.dualDomain = null; record.backAccessory = undefined; record.autoHiddenRegions = undefined; record.sheetCount = 0; record.checkpoint = 'pose'; record.errorCode = null;
+  record.pose = null; record.widen = null; record.dualDomain = null; record.backAccessory = undefined; record.autoHiddenRegions = undefined; record.slotAlignment = null; record.sheetCount = 0; record.checkpoint = 'pose'; record.errorCode = null;
   await persistRunWith(record, [...await staleSheets(record), ...outlines, ...await staleBackAccessoryBlobs(runId)]);
   forget(runId);
   return record;
@@ -3886,6 +4005,116 @@ export async function setReskinWiden(runId: string, change: boolean | { enabled?
     await layOutSheets(record, template, reference);
     return record;
   } finally { releaseRun(runId); }
+}
+
+/**
+ * Updates `record.slotAlignment` from pre-generation manual edits on Step ① (`部件版`) and immediately re-lays out
+ * the silhouette sheets & prompts locally (`0` network requests, `< 1s`), enforcing core-anatomy & switch-group guardrails.
+ */
+export async function updateReskinSlotAlignment(
+  runId: string,
+  patch: Partial<Pick<SlotAlignmentPlan, 'omittedRegions' | 'absorptions' | 'regionNotes' | 'userRegionOverrides'>>,
+): Promise<ReskinRunRecord> {
+  const record = await requireRun(runId);
+  const waveState = editableSheetsState(record);
+  if ((record.partMode ?? 'template') !== 'free') throw notReady();
+  active.add(runId);
+  try {
+    const template = await templateOf(record);
+    const reference = (await getBlob(blobKey.reference(runId)))!;
+    const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
+    const descriptors = describeTemplateAlignmentSlots({
+      template,
+      doc,
+      hasWeaponReference: Boolean(record.hasWeaponReference),
+    });
+    const prev = record.slotAlignment;
+    record.slotAlignment = sanitizeAndEnforceSlotAlignment(
+      {
+        ...(prev ?? {}),
+        ...patch,
+        source: 'user-edited',
+      },
+      descriptors,
+      {
+        poseIndex: record.pose ?? null,
+        defaultSource: 'user-edited',
+      },
+    );
+    if (waveState === 'unsent') trimOrCancelUnsentWave(record, latestSheetGroup(record.requests));
+    record.errorCode = null;
+    preparedCache.delete(runId);
+    for (const key of [...poseDecomposeCache.keys()]) if (key.startsWith(`${runId}:`)) poseDecomposeCache.delete(key);
+    await layOutSheets(record, template, reference);
+    return record;
+  } finally {
+    releaseRun(runId);
+  }
+}
+
+/**
+ * Explicitly runs VLM visual slot-topology alignment (`slot-topology-alignment`) against the approved pose image
+ * (or uploaded character reference when pose step was skipped) and re-lays out Step ① (`部件版`).
+ */
+export async function rerunReskinVlmSlotAlignment(
+  runId: string,
+  options?: { modelId?: string; resetUserOverrides?: boolean },
+): Promise<ReskinRunRecord> {
+  const record = await requireRun(runId);
+  const waveState = editableSheetsState(record);
+  if ((record.partMode ?? 'template') !== 'free') throw notReady();
+  active.add(runId);
+  try {
+    const template = await templateOf(record);
+    const reference = (await getBlob(blobKey.reference(runId)))!;
+    const [files, targetBlob, designBlob] = await Promise.all([
+      spineFilesOf(template),
+      record.pose != null ? poseBlob(record, record.pose) : Promise.resolve(reference),
+      record.design != null ? getBlob(blobKey.result(runId, record.design)) : Promise.resolve(undefined),
+    ]);
+    if (!targetBlob) throw notReady();
+    const doc = readSkel(files.skeletonBytes);
+    const targetImage = await decodeResult(targetBlob);
+    const designImage = designBlob ? await decodeResult(designBlob).catch(() => null) : null;
+    let templateGuideImage: RgbaImage | null = null;
+    try {
+      templateGuideImage = (await cachedPoseFrame(template, doc)).guide;
+    } catch {
+      templateGuideImage = null;
+    }
+    const descriptors = describeTemplateAlignmentSlots({
+      template,
+      doc,
+      hasWeaponReference: Boolean(record.hasWeaponReference),
+    });
+    const baselineOmitted = headExtraRegionsOfDoc(template, doc);
+    const keptOverrides = options?.resetUserOverrides ? undefined : record.slotAlignment?.userRegionOverrides;
+
+    const vlmRes = await requestVlmSlotAlignment({
+      modelId: options?.modelId || record.vlmModelId || readPreferredVlmModelId() || undefined,
+      targetPoseImage: targetImage,
+      designImage,
+      templateGuideImage,
+      slots: descriptors,
+      userPrompt: record.userPrompt,
+      hasWeaponReference: Boolean(record.hasWeaponReference),
+      poseIndex: record.pose ?? null,
+      baselineOmitted,
+      userRegionOverrides: keptOverrides,
+    });
+    if (!vlmRes.ok) {
+      throw new Error(vlmRes.code === 'VLM_NOT_CONFIGURED' ? 'RESKIN_VLM_NOT_CONFIGURED' : `RESKIN_VLM_FAILED:${vlmRes.code}`);
+    }
+    record.slotAlignment = vlmRes.plan;
+    if (waveState === 'unsent') trimOrCancelUnsentWave(record, latestSheetGroup(record.requests));
+    record.errorCode = null;
+    preparedCache.delete(runId);
+    for (const key of [...poseDecomposeCache.keys()]) if (key.startsWith(`${runId}:`)) poseDecomposeCache.delete(key);
+    await layOutSheets(record, template, reference);
+    return record;
+  } finally {
+    releaseRun(runId);
+  }
 }
 
 /** Switches step ① between template-locked mode and free-shape mode, relayouting sheets locally (starts a new wave if re-editing a completed run). Sends nothing. */
@@ -4223,7 +4452,9 @@ export async function generateReskinRun(runId: string, choice: ReskinModelChoice
               const outputKind = request.partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
               const previous = position > 0 ? await getBlob(blobKey.result(runId, sheets[position - 1].index)) : undefined;
               const references = await sheetReferences(record, index, sheet, reference, template, { anchor: previous });
-              const slotNote = outputKind === 'reskin-sheet-free' ? freeSheetSlotNote(request.plan) : '';
+              const slotNote = outputKind === 'reskin-sheet-free'
+                ? [freeSheetSlotNote(request.plan), slotAlignmentSheetNote(request.plan, record.slotAlignment)].filter(Boolean).join('\n')
+                : '';
               const promptText = [record.userPrompt, slotNote].filter(Boolean).join('\n');
               outcome = await sendRequest(record, index, choice!, deps, references, promptText, outputKind, (state) => onProgress(state === 'queued' ? 'queued' : 'generating', detail), sheetCustom);
             }
@@ -4448,7 +4679,9 @@ export async function repaintReskinParts(
         } else {
           const outputKind = request.partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
           const references = await sheetReferences(record, index, sheetBlob, reference, template, { anchor: anchorBlob, part });
-          const slotNote = outputKind === 'reskin-sheet-free' ? freeSheetSlotNote(request.plan) : '';
+          const slotNote = outputKind === 'reskin-sheet-free'
+            ? [freeSheetSlotNote(request.plan), slotAlignmentSheetNote(request.plan, record.slotAlignment)].filter(Boolean).join('\n')
+            : '';
           const promptText = [repaintPrompt(record.userPrompt, note), slotNote].filter(Boolean).join('\n');
           outcome = await sendRequest(record, index, input.choice!, deps, references, promptText, outputKind, (state) => onProgress(state === 'queued' ? 'queued' : 'repainting', detail), repaintCustom);
         }
@@ -5802,6 +6035,12 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
     }
   }
   const slotLabels = Object.fromEntries(slotLabelsMap);
+  const alignmentSlots = describeTemplateAlignmentSlots({
+    template,
+    doc,
+    labels: slotLabelsMap,
+    hasWeaponReference: Boolean(record.hasWeaponReference),
+  });
   const plainSheets = () => sheetIndexes.flatMap((reqIdx, pos) => (
     originals[pos]
       ? [{
@@ -5814,13 +6053,13 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
       : []
   ));
   const editable = !legacy && record.checkpoint !== 'design' && record.checkpoint !== 'pose' && record.checkpoint !== 'sheets' && Object.keys(record.picks).length > 0;
-  if (!editable) return { record, template, legacy, readOnly: legacy, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels };
+  if (!editable) return { record, template, legacy, readOnly: legacy, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, alignmentSlots };
   let prepared: PreparedReskin;
   try { prepared = preloadedPrepared ?? (await preparedForRecord(record)).prepared; }
   catch (error) {
     // The template was updated since this run: its parts may have moved, so it can be opened and downloaded, not edited.
     if (errorCode(error) !== 'RESKIN_TEMPLATE_CHANGED') throw error;
-    return { record, template, legacy, readOnly: true, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels };
+    return { record, template, legacy, readOnly: true, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, alignmentSlots };
   }
   const fresh = new Set(recentlyRepainted(record));
   const reshapable = (await weaponTargetOf(template))?.regionName ?? null;
@@ -5951,7 +6190,7 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
   })));
   const poseAudit = await cachedPoseAudit(record, prepared, template, doc, runtime, poseCtx, activeRibbonStrategy);
   const qaReport = await cachedQaReport(record, template, runtime, activeRibbonStrategy);
-  return { record, template, legacy, readOnly: false, page, canBeSharp: templateCanBeSharp(template), sheets, parts, runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit, qaReport, slotLabels };
+  return { record, template, legacy, readOnly: false, page, canBeSharp: templateCanBeSharp(template), sheets, parts, runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit, qaReport, slotLabels, alignmentSlots };
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {

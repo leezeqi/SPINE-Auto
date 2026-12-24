@@ -37,9 +37,9 @@ import { subscribeRunsChanged } from '../../modules/reskin/runLocks';
 import {
   acceptDesign, acceptPose, backToDesign, backToPose, chooseReskinPartVersion, CURRENT_OUTPUT_RULES, discardPreparedRun,
   exportReskinBatchZip, exportReskinRunZip, headPlacesOf, hideReskinPart, isReskinModel, loadReskinRunView, normalizeReferenceImage, pasteExplodedPart,
-  repeatFromDesign, reskinPartPicture, reskinZipFilename, resumePendingRuns, setReskinCheckpoint, setReskinHead,
+  repeatFromDesign, rerunReskinVlmSlotAlignment, reskinPartPicture, reskinZipFilename, resumePendingRuns, setReskinCheckpoint, setReskinHead,
   setReskinHiddenWeaponSlots, setReskinMeta, setReskinPartMode, setReskinPartWiden, setReskinPoseOptions,
-  setReskinSharp, setReskinWeapon, setReskinWiden, turnPoseHead, undoReskinRepaint, upgradeReskinRunOutput,
+  setReskinSharp, setReskinWeapon, setReskinWiden, turnPoseHead, undoReskinRepaint, updateReskinSlotAlignment, upgradeReskinRunOutput,
   uploadDesignSheet, uploadExplodedSheet, uploadPoseImage, uploadReskinPart, uploadReskinSheet, weaponPlacesOf,
   widenChoiceOf, type ReskinExplodedView, type ReskinRunView,
 } from '../../modules/reskin/runner';
@@ -57,6 +57,7 @@ import { ExplodedPanel } from './ExplodedPanel';
 import { ExplodedPasteDialog } from './ExplodedPasteDialog';
 import { PromptPreviewBox } from './PromptPreviewBox';
 import { ReskinQaCard } from './ReskinQaCard';
+import { SlotAlignmentCard } from './SlotAlignmentCard';
 import { StylePresetBox } from './StylePresetBox';
 import {
   activeModelDisplay, describeGeneration, formatClock, GeneratingCanvas, GeneratingOverlay, GeneratingStage, OutcomeBanner,
@@ -2869,6 +2870,32 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   ? <p className="rs-mode-hint">历史双域记录：共 {activeView.record.sheetCount} 张双域画布。</p>
                   : runPartMode === 'free' && <p className="rs-mode-hint">1:1 姿势拆解纯轮廓模式：{activeView.record.pose != null ? '已将已确认的皮肤同姿势图按模板骨骼部件拆解切片，' : ''}全部 {redrawnCount} 个槽位均按拆解后的部件转为纯色轮廓并在上方标注对应部位（不含旧模板花纹、不预印局部彩图），AI 将参照同姿势图与三视图完整重画每个部件并沿用原模板骨骼与多骨柔体链动作。{activeView.record.design == null ? '本次没有设定图，将直接照角色图/同姿势图生成。' : ''}</p>}
                 {runPartMode === 'free' && activeView.record.pose != null && activeView.clothChainCount > 0 && <p className="rs-cloth-chain-note" data-reskin-cloth-chain-note>已识别模板自带 {activeView.clothChainCount} 条柔体布料链，飘带/衣摆将按完整件重画并沿用全动作甩动。</p>}
+                {runPartMode === 'free' && !activeView.record.dualDomain && canChangeWiden && (
+                  <SlotAlignmentCard
+                    plan={activeView.record.slotAlignment}
+                    slots={activeView.alignmentSlots}
+                    disabled={panelBusy}
+                    vlmBusy={currentWorking?.where === 'widen' && currentWorking.text.includes('视觉')}
+                    onUpdatePlan={(patch) => {
+                      const targetRunId = activeView.record.runId;
+                      reskinTaskManager.clearDraftPrompts(targetRunId);
+                      edit(
+                        () => updateReskinSlotAlignment(targetRunId, patch),
+                        false,
+                        { where: 'widen', text: '正在按对齐调整重新排布纯轮廓部件版与提示词…' },
+                      );
+                    }}
+                    onRunVlm={(opts) => {
+                      const targetRunId = activeView.record.runId;
+                      reskinTaskManager.clearDraftPrompts(targetRunId);
+                      edit(
+                        () => rerunReskinVlmSlotAlignment(targetRunId, opts),
+                        false,
+                        { where: 'widen', text: '正在调用视觉模型对比新皮肤与模板槽位结构…' },
+                      );
+                    }}
+                  />
+                )}
                 {runPartMode === 'free' && Boolean(activeView.record.autoHiddenRegions?.length) && <p className="rs-auto-hidden-note" data-reskin-auto-hidden-note>已自动跳过同姿势图中不存在的 {activeView.record.autoHiddenRegions!.length} 个多余模板件（{activeView.record.autoHiddenRegions!.join('、')}），生成后将自动隐藏，可随时一键恢复或重画。</p>}
                 {Boolean(widen?.heads?.length) && <p className="rs-widen-none">{runPartMode === 'free' ? '头部轮廓已按同姿势图的实际发型与头饰提取拆解，不受旧模板头部轮廓限制。' : '头部已经换成同姿势图里的样子，发型不受模板轮廓限制。'}</p>}
                 {runPartMode !== 'free' && widenChoice && (canChangeWiden || widenOn) && <div className="rs-widen" data-reskin-widen={widenChoice}>
