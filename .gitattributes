@@ -1,0 +1,3 @@
+# Keep all files byte-exact on checkout/archive across platforms (required by SHA-256 self-checks in toolchain.lock.json, license manifest, runtime-inputs, and build receipt).
+# Using -text (without -diff) disables CRLF conversion while preserving normal text diffs.
+* -text
