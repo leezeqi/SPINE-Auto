@@ -4,15 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeResponsesEndpoint } from '../core/ai/client.ts';
 import {
-  buildResponsesPayload,
-  extractResponsesText,
-  looksLikeSchemaRejection,
-  normalizeResponsesEndpoint,
-  parseJsonFromModelText,
-} from '../core/ai/client.ts';
-import {
-  appendAuditLog,
   deleteMotion,
   ensureDirs,
   listMotions,
@@ -25,6 +18,8 @@ import {
   writeConfig,
   writeRigProfile,
 } from './config-store.mjs';
+import { createTemplatesStore } from './templates-store.mjs';
+import { probeAiEndpoint, proxyAiResponses } from './ai-proxy.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO_ROOT = path.resolve(__dirname, '..');
@@ -98,100 +93,13 @@ function isInside(base, target) {
   return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
 }
 
-function parseAtlasPages(atlasText) {
-  const pages = [];
-  let expectPage = true;
-  for (const raw of atlasText.split(/\r\n|\r|\n/u)) {
-    const line = raw.trim();
-    if (!line) {
-      expectPage = true;
-      continue;
-    }
-    if (expectPage && !line.includes(':')) {
-      pages.push(line);
-      expectPage = false;
-    }
-  }
-  return pages;
-}
-
-function inspectTemplateExportDir(exportDir, id, source) {
-  if (!fs.existsSync(exportDir)) return null;
-  const files = fs.readdirSync(exportDir);
-  const skelFile = files.find((f) => /\.skel(?:\.bytes)?$/iu.test(f));
-  const atlasFile = files.find((f) => /\.atlas(?:\.txt)?$/iu.test(f));
-  if (!skelFile || !atlasFile) return null;
-  const atlasText = fs.readFileSync(path.join(exportDir, atlasFile), 'utf8');
-  const pages = parseAtlasPages(atlasText).filter((p) => fs.existsSync(path.join(exportDir, p)));
-  if (!pages.length) return null;
-  return {
-    id,
-    name: id,
-    source, // 'builtin-readonly' | 'custom'
-    recommended: id === '205张让',
-    skelFile,
-    atlasFile,
-    pages,
-    exportDir,
-    hasConfirmedProfile: Boolean(readRigProfile(DATA_DIR, id)?.confirmedByUser),
-  };
-}
-
-function listAllTemplates() {
-  const list = [];
-  if (fs.existsSync(READONLY_BACKUP_ROOT)) {
-    for (const entry of fs.readdirSync(READONLY_BACKUP_ROOT, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const item = inspectTemplateExportDir(path.join(READONLY_BACKUP_ROOT, entry.name, 'export'), entry.name, 'builtin-readonly');
-      if (item) list.push(item);
-    }
-  }
-  const customRoot = path.join(DATA_DIR, 'templates');
-  if (fs.existsSync(customRoot)) {
-    for (const entry of fs.readdirSync(customRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const item = inspectTemplateExportDir(path.join(customRoot, entry.name), entry.name, 'custom');
-      if (item) list.push(item);
-    }
-  }
-  return list
-    .sort((a, b) => (b.recommended ? 1 : 0) - (a.recommended ? 1 : 0) || a.id.localeCompare(b.id, 'zh-CN'));
-}
-
-function findTemplate(id) {
-  return listAllTemplates().find((t) => t.id === id) ?? null;
-}
-
-async function callOpenAiResponses({ endpoint, apiKey, payload, signal, timeoutMs = 180000 }) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('AI_REQUEST_TIMEOUT')), timeoutMs);
-  const onParentAbort = () => controller.abort(signal.reason);
-  signal?.addEventListener('abort', onParentAbort, { once: true });
-  const startedAt = Date.now();
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-    const text = await response.text();
-    const latencyMs = Date.now() - startedAt;
-    let json = null;
-    try { json = text ? JSON.parse(text) : null; } catch { /* keep raw text */ }
-    return { ok: response.ok, status: response.status, json, rawText: text, latencyMs };
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onParentAbort);
-  }
-}
-
-// 1x1 valid PNGs (red & blue) for multi-image connectivity self-test.
-const TINY_RED_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-const TINY_BLUE_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkWPjfDwAEfQHzp57T7AAAAABJRU5ErkJggg==';
+const templatesStore = createTemplatesStore({
+  dataDir: DATA_DIR,
+  readonlyBackupRoot: READONLY_BACKUP_ROOT,
+  readRigProfile,
+  safeId,
+  isInside,
+});
 
 async function handleApi(req, res, url) {
   const { pathname } = url;
@@ -234,214 +142,51 @@ async function handleApi(req, res, url) {
 
   if (method === 'POST' && pathname === '/api/ai/probe') {
     const body = await readJsonBody(req);
-    const cfg = readConfig(DATA_DIR);
-    const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : cfg.apiKey;
-    const baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl.trim() : cfg.baseUrl;
-    const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim() : cfg.model;
-    if (!apiKey) return sendJson(res, 400, { ok: false, error: '尚未填写 API Key' });
-    const endpoint = normalizeResponsesEndpoint(baseUrl);
-    const probeSchema = {
-      type: 'object',
-      additionalProperties: false,
-      required: ['ok', 'colors'],
-      properties: {
-        ok: { type: 'boolean' },
-        colors: { type: 'array', items: { type: 'string' } },
-      },
-    };
-    const reqSpec = {
-      model,
-      instructions: '只输出 JSON，识别这两张 1x1 纯色图片的颜色。',
-      prompt: '请输出 {"ok": true, "colors": ["图1颜色", "图2颜色"]}',
-      images: [
-        { dataUrl: TINY_RED_PNG, detail: 'low' },
-        { dataUrl: TINY_BLUE_PNG, detail: 'low' },
-      ],
-      schemaName: 'probe_multi_image',
-      jsonSchema: probeSchema,
-      maxOutputTokens: 200,
-      useSchema: true,
-    };
-    let schemaMode = 'json_schema';
-    let r = await callOpenAiResponses({ endpoint, apiKey, payload: buildResponsesPayload(reqSpec), timeoutMs: 45000 });
-    if (!r.ok && looksLikeSchemaRejection(r.status, r.rawText)) {
-      schemaMode = 'json_object';
-      r = await callOpenAiResponses({
-        endpoint,
-        apiKey,
-        payload: buildResponsesPayload({ ...reqSpec, useSchema: false }),
-        timeoutMs: 45000,
-      });
-    }
-    if (!r.ok) {
-      return sendJson(res, 502, {
-        ok: false,
-        status: r.status,
-        latencyMs: r.latencyMs,
-        endpoint,
-        error: r.json?.error?.message || r.rawText.slice(0, 400) || `HTTP ${r.status}`,
-      });
-    }
-    try {
-      const text = extractResponsesText(r.json);
-      const parsed = parseJsonFromModelText(text);
-      return sendJson(res, 200, {
-        ok: true,
-        endpoint,
-        model,
-        schemaMode,
-        latencyMs: r.latencyMs,
-        multiImageOk: true,
-        parsed,
-      });
-    } catch (err) {
-      return sendJson(res, 502, {
-        ok: false,
-        endpoint,
-        schemaMode,
-        latencyMs: r.latencyMs,
-        error: err instanceof Error ? err.message : String(err),
-        rawPreview: r.rawText.slice(0, 300),
-      });
-    }
+    const result = await probeAiEndpoint({ body, cfg: readConfig(DATA_DIR) });
+    return sendJson(res, result.status, result.payload);
   }
 
   if (method === 'POST' && pathname === '/api/ai/responses') {
     const body = await readJsonBody(req);
-    const cfg = readConfig(DATA_DIR);
-    if (!cfg.apiKey) return sendJson(res, 400, { ok: false, error: '请先在「API 设置」中配置中转站 API Key' });
-    const endpoint = normalizeResponsesEndpoint(cfg.baseUrl);
-    const model = cfg.model;
     const abortCtrl = new AbortController();
     req.on('close', () => {
       if (!res.writableEnded) abortCtrl.abort(new Error('CLIENT_CANCELLED'));
     });
-
-    const reqSpec = {
-      model,
-      instructions: String(body.instructions ?? ''),
-      prompt: String(body.prompt ?? ''),
-      images: Array.isArray(body.images)
-        ? body.images
-          .filter((i) => i && typeof i.dataUrl === 'string' && /^data:image\/(?:png|jpeg|webp);base64,/iu.test(i.dataUrl))
-          .slice(0, 8)
-          .map((i) => ({ dataUrl: i.dataUrl, detail: ['low', 'high', 'auto'].includes(i.detail) ? i.detail : 'high' }))
-        : [],
-      schemaName: String(body.schemaName ?? 'motion_payload').replace(/[^a-zA-Z0-9_-]/gu, '_').slice(0, 48),
-      jsonSchema: body.jsonSchema && typeof body.jsonSchema === 'object' ? body.jsonSchema : { type: 'object' },
-      maxOutputTokens: Math.max(500, Math.min(32000, Number(body.maxOutputTokens ?? 12000))),
-      useSchema: cfg.preferredSchemaMode !== 'json_object',
-    };
-
-    let schemaMode = reqSpec.useSchema ? 'json_schema' : 'json_object';
-    let r = await callOpenAiResponses({
-      endpoint,
-      apiKey: cfg.apiKey,
-      payload: buildResponsesPayload(reqSpec),
+    const result = await proxyAiResponses({
+      body,
+      cfg: readConfig(DATA_DIR),
+      dataDir: DATA_DIR,
       signal: abortCtrl.signal,
     });
-    if (!r.ok && reqSpec.useSchema && looksLikeSchemaRejection(r.status, r.rawText)) {
-      schemaMode = 'json_object';
-      r = await callOpenAiResponses({
-        endpoint,
-        apiKey: cfg.apiKey,
-        payload: buildResponsesPayload({ ...reqSpec, useSchema: false }),
-        signal: abortCtrl.signal,
-      });
-    }
-
-    appendAuditLog(DATA_DIR, {
-      endpoint,
-      model,
-      schemaName: reqSpec.schemaName,
-      schemaMode,
-      imageCount: reqSpec.images.length,
-      status: r.status,
-      ok: r.ok,
-      latencyMs: r.latencyMs,
-      usage: r.json?.usage ?? null,
-    });
-
-    if (!r.ok) {
-      return sendJson(res, r.status === 401 || r.status === 403 ? r.status : 502, {
-        ok: false,
-        status: r.status,
-        latencyMs: r.latencyMs,
-        error: r.json?.error?.message || r.rawText.slice(0, 500) || `HTTP ${r.status}`,
-      });
-    }
-
-    try {
-      const text = extractResponsesText(r.json);
-      const parsed = parseJsonFromModelText(text);
-      return sendJson(res, 200, {
-        ok: true,
-        model,
-        schemaMode,
-        latencyMs: r.latencyMs,
-        usage: r.json?.usage ?? null,
-        parsed,
-        rawText: text,
-      });
-    } catch (err) {
-      return sendJson(res, 502, {
-        ok: false,
-        schemaMode,
-        latencyMs: r.latencyMs,
-        error: `解析模型 JSON 失败：${err instanceof Error ? err.message : String(err)}`,
-        rawText: r.rawText.slice(0, 1200),
-      });
-    }
+    return sendJson(res, result.status, result.payload);
   }
 
   if (method === 'GET' && pathname === '/api/templates') {
-    const templates = listAllTemplates().map(({ exportDir: _, ...rest }) => rest);
+    const templates = templatesStore.listAllTemplates().map(({ exportDir: _, ...rest }) => rest);
     return sendJson(res, 200, { templates });
   }
 
   if (method === 'POST' && pathname === '/api/templates/upload') {
     const body = await readJsonBody(req, 80 * 1024 * 1024);
-    const id = safeId(body.id || body.name || `custom_${Date.now()}`);
-    const skelName = String(body.skelName || `${id}.skel.bytes`).replace(/[^a-zA-Z0-9._-]/gu, '_');
-    const atlasName = String(body.atlasName || `${id}.atlas.txt`).replace(/[^a-zA-Z0-9._-]/gu, '_');
-    if (typeof body.skelBase64 !== 'string' || typeof body.atlasText !== 'string' || !Array.isArray(body.pages) || !body.pages.length) {
-      return sendJson(res, 400, { ok: false, error: '请同时上传 .skel、.atlas 和至少一张贴图 .png' });
-    }
-    const targetDir = path.join(DATA_DIR, 'templates', id);
-    fs.mkdirSync(targetDir, { recursive: true });
-    fs.writeFileSync(path.join(targetDir, skelName), Buffer.from(body.skelBase64, 'base64'));
-    fs.writeFileSync(path.join(targetDir, atlasName), body.atlasText, 'utf8');
-    for (const page of body.pages) {
-      const safePage = path.basename(String(page.name ?? ''));
-      if (!safePage || !/\.(?:png|jpg|jpeg)$/iu.test(safePage)) continue;
-      fs.writeFileSync(path.join(targetDir, safePage), Buffer.from(String(page.base64 ?? ''), 'base64'));
-    }
-    const created = inspectTemplateExportDir(targetDir, id, 'custom');
-    if (!created) return sendJson(res, 400, { ok: false, error: '上传的文件无法识别为有效的 Spine 模板' });
-    const { exportDir: _, ...publicItem } = created;
-    return sendJson(res, 200, { ok: true, template: publicItem });
+    const result = templatesStore.saveUploadedTemplate(body);
+    return sendJson(res, result.status, result.payload);
   }
 
   const tplFileMatch = /^\/api\/templates\/([^/]+)\/file\/(skel|atlas|page)$/u.exec(pathname);
   if (method === 'GET' && tplFileMatch) {
-    const id = decodeURIComponent(tplFileMatch[1]);
-    const kind = tplFileMatch[2];
-    const tpl = findTemplate(id);
-    if (!tpl) return sendJson(res, 404, { ok: false, error: '模板不存在' });
-    let fileName = kind === 'skel' ? tpl.skelFile : kind === 'atlas' ? tpl.atlasFile : (url.searchParams.get('name') ?? '');
-    fileName = path.basename(fileName);
-    const fullPath = path.join(tpl.exportDir, fileName);
-    if (!fileName || !isInside(tpl.exportDir, fullPath) || !fs.existsSync(fullPath)) {
-      return sendJson(res, 404, { ok: false, error: '资源文件不存在' });
-    }
-    const ext = path.extname(fullPath).toLowerCase();
-    const data = fs.readFileSync(fullPath);
+    const resolved = templatesStore.resolveTemplateFile(
+      decodeURIComponent(tplFileMatch[1]),
+      tplFileMatch[2],
+      url.searchParams.get('name') ?? '',
+      MIME,
+    );
+    if (!resolved.ok) return sendJson(res, resolved.status, resolved.payload);
     res.writeHead(200, {
-      'Content-Type': kind === 'atlas' ? 'text/plain; charset=utf-8' : (MIME[ext] || 'application/octet-stream'),
-      'Content-Length': data.byteLength,
+      'Content-Type': resolved.contentType,
+      'Content-Length': resolved.data.byteLength,
       'Cache-Control': 'no-cache',
     });
-    res.end(data);
+    res.end(resolved.data);
     return;
   }
 
