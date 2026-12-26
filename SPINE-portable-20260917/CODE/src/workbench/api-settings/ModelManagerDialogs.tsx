@@ -1,962 +1,724 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  Check,
-  CheckCircle2,
-  Minus,
-  RefreshCw,
-  Save,
+  ChevronDown,
+  ChevronUp,
+  DownloadCloud,
+  Plus,
   Search,
-  Settings2,
-  ShieldCheck,
-  Wifi,
   X,
 } from 'lucide-react';
 import {
-  AUDIO_OPERATION_PROFILE_LABELS,
-  FUNCTION_TAG_LABELS,
-  MODEL_AUTH_STRATEGY_LABELS,
+  CAPABILITY_SLOT_SPECS,
+  CUSTOM_IMAGE_FAMILY_OPTIONS,
   MODEL_CATEGORY_LABELS,
+  REASONING_OPERATION_PROFILE_IDS,
   REASONING_OPERATION_PROFILE_LABELS,
-  VIDEO_OPERATION_PROFILE_LABELS,
-  audioOperationProfilesForModel,
-  defaultAudioOperationProfileForModel,
   defaultReasoningAuthStrategy,
-  defaultVideoOperationProfileForFunctionTag,
-  reasoningAuthStrategiesForProfile,
-  reasoningModelProtocolForRemoteModel,
-  reasoningProtocolSummaryForProfile,
+  findModelCapabilityProfile,
+  inferCustomImageFamilyProfile,
+  inferReasoningProtocolForProvider,
+  looksLikeVisionReasoningCandidate,
   reskinModelIssue,
-  videoOperationForProfile,
-  videoOperationProfilesForFunctionTag,
-  type AudioOperationProfileId,
+  resolveSourceIdentity,
+  supportsProviderImageExecution,
+  type CustomImageFamilyOption,
+  type ImageOperationProfileId,
   type ModelCategory,
-  type ModelFunctionTag,
   type ModelInvocationAuthStrategy,
   type ProviderCardState,
-  type ProviderProfileId,
+  type ProviderModelIndex,
   type ReasoningOperationProfileId,
-  type RemoteModelOption,
   type ToolModelRecord,
-  type VideoOperationProfileId,
 } from '../../domain/api-settings';
 import { useApiDialogFocusTrap } from './useApiDialogFocusTrap';
-import {
-  FUNCTION_TAG_CATEGORY,
-  addModelBlockReason,
-  addModelFlowHint,
-  chooseFunctionTagForBinding,
-  createRemoteSelectionValue,
-  emptyGroupedRemoteOptionLabel,
-  isSameProviderOperation,
-  modelDisplayName,
-  modelIdCorrectionHint,
-  modelStoredName,
-  reskinNote,
-  selectableFunctionTagsForDraft,
-  uniqueFunctionTags,
-  uniqueValues,
-  visibleModelState,
-  type AddModelDraft,
-  type ModelConnectionUiState,
-  type RemoteModelProviderGroup,
-} from './workbenchHelpers';
+import { modelDisplayName } from './workbenchHelpers';
+
+export interface ChecklistModelDialogProps {
+  category: Extract<ModelCategory, 'image' | 'reasoning_multimodal'>;
+  initialProviderFilter?: string;
+  providers: ProviderCardState[];
+  modelIndexes: ProviderModelIndex[];
+  enabledModels: ToolModelRecord[];
+  fingerprints: Readonly<Record<string, string>>;
+  pullingProviderIds: Readonly<Record<string, true>>;
+  mutationsBlocked: boolean;
+  onClose: () => void;
+  onRequestAddProvider?: () => void;
+  onPullProvider: (provider: ProviderCardState) => void;
+  onToggleCatalogModel: (input: {
+    providerId: string;
+    remoteModelId: string;
+    displayName: string;
+    enable: boolean;
+  }) => void;
+  onAddCustomMappedModel: (input: {
+    providerId: string;
+    remoteModelId: string;
+    displayName: string;
+    imageOperationProfileId?: ImageOperationProfileId;
+    reasoningOperationProfileId?: ReasoningOperationProfileId;
+    authStrategy?: ModelInvocationAuthStrategy;
+  }) => boolean;
+}
 
 export function CapabilityModelManagerDialog({
   category,
-  draft,
-  effectiveProviderId,
-  initialView,
-  mutationsBlocked,
-  models,
-  providerGroups,
+  initialProviderFilter = 'all',
   providers,
-  remoteOptionCount,
-  selectedRemote,
-  unfilteredRemoteCount,
-  onAdd,
-  onChangeDraft,
-  onChangeFunctionTag,
+  modelIndexes,
+  enabledModels,
+  fingerprints,
+  pullingProviderIds,
+  mutationsBlocked,
   onClose,
-  onDelete,
-  onDetail,
-  onSelectRemote,
-  onTestConnection,
-  connectionBlockReason,
-  connectionTests,
-  providerName,
-}: {
-  category: ModelCategory;
-  draft: AddModelDraft;
-  effectiveProviderId: string;
-  initialView: 'added' | 'add';
-  mutationsBlocked: boolean;
-  models: ToolModelRecord[];
-  providerGroups: RemoteModelProviderGroup[];
-  providers: ProviderCardState[];
-  remoteOptionCount: number;
-  selectedRemote?: RemoteModelOption;
-  unfilteredRemoteCount: number;
-  onAdd: () => boolean;
-  onChangeDraft: (patch: Partial<AddModelDraft>) => void;
-  onChangeFunctionTag: (functionTag: ModelFunctionTag) => void;
-  onClose: () => void;
-  onDelete: (model: ToolModelRecord) => void;
-  onDetail: (model: ToolModelRecord) => void;
-  onSelectRemote: (remoteModelId: string) => void;
-  onTestConnection: (model: ToolModelRecord) => void;
-  connectionBlockReason: (model: ToolModelRecord) => string;
-  connectionTests: Record<string, ModelConnectionUiState>;
-  providerName: (providerId: string) => string;
-}) {
-  const [confirmingModelId, setConfirmingModelId] = useState('');
-  const [activeView, setActiveView] = useState<'added' | 'add'>(() =>
-    initialView === 'added' && !models.length ? 'add' : initialView,
-  );
-  const categoryLabel = MODEL_CATEGORY_LABELS[category];
-  const currentProviderId = draft.providerId || effectiveProviderId;
-  const currentProvider = providers.find((provider) => provider.id === currentProviderId);
-  const selectedVideoAuthStrategy = draft.videoOperationProfileId
-    ? videoOperationForProfile(draft.videoOperationProfileId).authStrategy
-    : undefined;
-  const bindingCategory = FUNCTION_TAG_CATEGORY[draft.functionTag];
-  const remoteEmptyLabel = remoteOptionCount
-    ? '选择远端模型'
-    : emptyGroupedRemoteOptionLabel(providers, unfilteredRemoteCount, draft.search);
-  const duplicateModel = models.find((model) =>
-    isSameProviderOperation(
-      model,
-      currentProviderId,
-      draft.remoteModelId,
-      bindingCategory,
-      draft.functionTag,
-      draft.operationProfileId,
-      draft.videoOperationProfileId,
-      draft.audioOperationProfileId,
-    ),
-  );
-  const addBlockReason = addModelBlockReason(
-    draft,
-    currentProviderId,
-    duplicateModel,
-    currentProvider,
-    unfilteredRemoteCount,
-    selectedRemote,
-  );
-  const addButtonEnabled = !mutationsBlocked && !addBlockReason;
-  const addHint =
-    addBlockReason ||
-    reskinNote(category, draft.remoteModelId) ||
-    addModelFlowHint(unfilteredRemoteCount, Boolean(selectedRemote));
-  const modelIdHelper = modelIdCorrectionHint(unfilteredRemoteCount, Boolean(selectedRemote));
-  const reasoningProtocol = reasoningModelProtocolForRemoteModel(draft.remoteModelId);
-  const reasoningProfileSource =
-    reasoningProtocol.status === 'registered'
-      ? '精确模型默认'
-      : draft.operationProfileId
-        ? '手动确认'
-        : '协议待确认';
-  const reasoningEvidenceSummary =
-    reasoningProtocol.status === 'needs_confirmation' && draft.operationProfileId
-      ? '这个精确模型尚未登记协议；当前选择由你手动确认，只作用于本次模型绑定。'
-      : reasoningProtocol.evidenceSummary;
-  const selectedRemoteValue = selectedRemote
-    ? createRemoteSelectionValue(selectedRemote.providerId, selectedRemote.remoteModelId)
-    : '';
+  onRequestAddProvider,
+  onPullProvider,
+  onToggleCatalogModel,
+  onAddCustomMappedModel,
+}: ChecklistModelDialogProps) {
   const dialogRef = useApiDialogFocusTrap<HTMLElement>(onClose);
-  const changeManualRemoteId = (remoteModelId: string) => {
-    const providerId = draft.providerId || effectiveProviderId;
-    const nextReasoningProtocol = reasoningModelProtocolForRemoteModel(remoteModelId);
-    const operationProfileId =
-      category === 'reasoning_multimodal' ? nextReasoningProtocol.recommendedProfileId : undefined;
-    const audioOperationProfileId =
-      category === 'audio'
-        ? defaultAudioOperationProfileForModel(draft.functionTag, remoteModelId)
-        : undefined;
-    const functionTag = chooseFunctionTagForBinding(
-      category,
-      draft.functionTag,
-      undefined,
-      remoteModelId,
-      providerId,
-      models,
-      draft.operationProfileId,
-      draft.videoOperationProfileId,
-      audioOperationProfileId,
+  const [providerFilter, setProviderFilter] = useState<string>(initialProviderFilter || 'all');
+  const [search, setSearch] = useState('');
+  const [showOtherIndexed, setShowOtherIndexed] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+
+  const usableProviders = useMemo(
+    () =>
+      providers.filter((p) =>
+        category === 'image'
+          ? p.enabled && supportsProviderImageExecution(p.profileId, p.baseUrl)
+          : p.enabled,
+      ),
+    [providers, category],
+  );
+
+  const defaultCustomProviderId =
+    (providerFilter !== 'all' && usableProviders.some((p) => p.id === providerFilter)
+      ? providerFilter
+      : usableProviders[0]?.id) ?? '';
+  const [customProviderId, setCustomProviderId] = useState(defaultCustomProviderId);
+  const [customRemoteId, setCustomRemoteId] = useState('');
+  const [customImageFamily, setCustomImageFamily] = useState<CustomImageFamilyOption['profileId']>(
+    'openai.images.edit.v1',
+  );
+  const [customReasoningProfile, setCustomReasoningProfile] = useState<ReasoningOperationProfileId>(
+    'openai.chat-completions.v1',
+  );
+  const [customAuthStrategy, setCustomAuthStrategy] = useState<ModelInvocationAuthStrategy>('bearer');
+
+  const slotSpec = CAPABILITY_SLOT_SPECS.find((s) => s.category === category)!;
+  const recommendedRank = useMemo(() => {
+    const map = new Map<string, number>();
+    slotSpec.recommendedOrder.forEach((id, idx) => map.set(id.toLowerCase(), idx));
+    return map;
+  }, [slotSpec]);
+
+  const customProvider =
+    usableProviders.find((p) => p.id === customProviderId) ?? usableProviders[0];
+  const customProviderIndexedIds = useMemo(() => {
+    if (!customProvider) return [];
+    return (
+      modelIndexes
+        .find((idx) => idx.providerId === customProvider.id)
+        ?.models.map((m) => m.remoteModelId) ?? []
     );
-    const patch: Partial<AddModelDraft> = {
-      providerId,
-      remoteModelId,
-      functionTag,
-      featureNote: '',
-    };
-    if (category === 'reasoning_multimodal') {
-      patch.operationProfileId = operationProfileId;
-      patch.authStrategy = operationProfileId
-        ? defaultReasoningAuthStrategy(operationProfileId, currentProvider?.profileId)
-        : undefined;
-      patch.reasoningProviderProfileId = currentProvider?.profileId;
+  }, [customProvider, modelIndexes]);
+
+  const handleCustomRemoteIdChange = (val: string, targetProv = customProvider) => {
+    setCustomRemoteId(val);
+    const trimmed = val.trim();
+    if (category === 'image') {
+      setCustomImageFamily(inferCustomImageFamilyProfile(trimmed, targetProv?.profileId));
+    } else {
+      const nextProf = inferReasoningProtocolForProvider(trimmed, targetProv?.profileId);
+      setCustomReasoningProfile(nextProf);
+      setCustomAuthStrategy(defaultReasoningAuthStrategy(nextProf, targetProv?.profileId));
     }
-    if (category === 'video') {
-      patch.videoOperationProfileId = defaultVideoOperationProfileForFunctionTag(
-        functionTag,
-        remoteModelId,
-      );
-    }
-    if (category === 'audio') {
-      patch.audioOperationProfileId = defaultAudioOperationProfileForModel(
-        functionTag,
-        remoteModelId,
-      );
-    }
-    if (
-      !draft.modelName.trim() ||
-      draft.modelName.trim() === draft.remoteModelId.trim() ||
-      Boolean(selectedRemote)
-    ) {
-      patch.modelName = remoteModelId;
-    }
-    onChangeDraft(patch);
   };
-  const selectableFunctionTags = selectableFunctionTagsForDraft(category, draft, selectedRemote);
+
+  const handleCustomProviderChange = (nextProviderId: string) => {
+    setCustomProviderId(nextProviderId);
+    const nextProv = usableProviders.find((p) => p.id === nextProviderId);
+    if (category === 'image') {
+      setCustomImageFamily(inferCustomImageFamilyProfile(customRemoteId, nextProv?.profileId));
+    } else {
+      const nextProf = inferReasoningProtocolForProvider(customRemoteId, nextProv?.profileId);
+      setCustomReasoningProfile(nextProf);
+      setCustomAuthStrategy(defaultReasoningAuthStrategy(nextProf, nextProv?.profileId));
+    }
+  };
+
+  const openCustomWithPrefill = (modelId: string, preferredProviderId?: string) => {
+    const nextProv =
+      (preferredProviderId && usableProviders.find((p) => p.id === preferredProviderId)) ||
+      (providerFilter !== 'all' && usableProviders.find((p) => p.id === providerFilter)) ||
+      customProvider ||
+      usableProviders[0];
+    if (nextProv) setCustomProviderId(nextProv.id);
+    handleCustomRemoteIdChange(modelId, nextProv);
+    setCustomOpen(true);
+  };
+
+  const submitCustomModel = () => {
+    const trimmed = customRemoteId.trim();
+    if (mutationsBlocked || !customProvider || !trimmed) return;
+    const displayName = findModelCapabilityProfile(trimmed)?.displayName ?? trimmed;
+    const ok = onAddCustomMappedModel({
+      providerId: customProvider.id,
+      remoteModelId: trimmed,
+      displayName,
+      ...(category === 'image'
+        ? { imageOperationProfileId: customImageFamily }
+        : {
+            reasoningOperationProfileId: customReasoningProfile,
+            authStrategy: customAuthStrategy,
+          }),
+    });
+    if (ok) {
+      setCustomRemoteId('');
+      setSearch('');
+      setCustomOpen(false);
+    }
+  };
+
+  const { primaryItems, secondaryItems, unpulledProviders } = useMemo(() => {
+    const enabledMap = new Map<string, ToolModelRecord>();
+    for (const m of enabledModels) {
+      enabledMap.set(`${m.providerId}::${m.remoteModelId.trim().toLowerCase()}`, m);
+    }
+    const query = search.trim().toLowerCase();
+    const primary: Array<{
+      key: string;
+      provider: ProviderCardState;
+      remoteModelId: string;
+      displayName: string;
+      enabled: boolean;
+      recommended: boolean;
+      rank: number;
+      disabledReason?: string;
+    }> = [];
+    const secondary: typeof primary = [];
+    const unpulled: ProviderCardState[] = [];
+
+    for (const provider of usableProviders) {
+      if (providerFilter !== 'all' && provider.id !== providerFilter) continue;
+      const index = modelIndexes.find((idx) => idx.providerId === provider.id);
+      if (!index || index.models.length === 0) {
+        if (provider.apiKeyStored) unpulled.push(provider);
+      }
+      const seenIds = new Set<string>();
+      const rawModels = index?.models ?? [];
+
+      for (const item of rawModels) {
+        const lowerId = item.remoteModelId.trim().toLowerCase();
+        seenIds.add(lowerId);
+        const existing = enabledMap.get(`${provider.id}::${lowerId}`);
+        const isEnabled = Boolean(existing?.enabled);
+        const friendlyName =
+          existing?.displayName ||
+          findModelCapabilityProfile(item.remoteModelId)?.displayName ||
+          item.displayName ||
+          item.remoteModelId;
+        const rank = recommendedRank.get(lowerId) ?? 999;
+        const recommended = rank < 999;
+
+        if (
+          query &&
+          !friendlyName.toLowerCase().includes(query) &&
+          !lowerId.includes(query) &&
+          !provider.name.toLowerCase().includes(query)
+        ) {
+          continue;
+        }
+
+        if (category === 'image') {
+          const issue = reskinModelIssue(item.remoteModelId);
+          const geminiBlocked =
+            provider.profileId === 'gemini' &&
+            !lowerId.startsWith('gemini-') &&
+            !lowerId.includes('banana');
+          if (issue === null && !geminiBlocked) {
+            primary.push({
+              key: `${provider.id}::${item.remoteModelId}`,
+              provider,
+              remoteModelId: item.remoteModelId,
+              displayName: friendlyName,
+              enabled: isEnabled,
+              recommended,
+              rank,
+            });
+          } else {
+            secondary.push({
+              key: `${provider.id}::${item.remoteModelId}`,
+              provider,
+              remoteModelId: item.remoteModelId,
+              displayName: friendlyName,
+              enabled: isEnabled,
+              recommended: false,
+              rank: 999,
+              disabledReason: geminiBlocked
+                ? 'Gemini 官方接口仅支持 Gemini 系列模型'
+                : (issue ?? '未适配换皮'),
+            });
+          }
+        } else {
+          const isVisionCandidate =
+            recommended || isEnabled || looksLikeVisionReasoningCandidate(item.remoteModelId);
+          const row = {
+            key: `${provider.id}::${item.remoteModelId}`,
+            provider,
+            remoteModelId: item.remoteModelId,
+            displayName: friendlyName,
+            enabled: isEnabled,
+            recommended,
+            rank,
+          };
+          if (isVisionCandidate) primary.push(row);
+          else secondary.push(row);
+        }
+      }
+
+      for (const m of enabledModels) {
+        if (m.providerId !== provider.id) continue;
+        const lowerId = m.remoteModelId.trim().toLowerCase();
+        if (seenIds.has(lowerId)) continue;
+        const name = modelDisplayName(m);
+        if (
+          query &&
+          !name.toLowerCase().includes(query) &&
+          !lowerId.includes(query) &&
+          !provider.name.toLowerCase().includes(query)
+        ) {
+          continue;
+        }
+        primary.push({
+          key: `${provider.id}::${m.remoteModelId}`,
+          provider,
+          remoteModelId: m.remoteModelId,
+          displayName: name,
+          enabled: m.enabled,
+          recommended: false,
+          rank: -1,
+        });
+      }
+    }
+
+    primary.sort(
+      (a, b) =>
+        Number(b.enabled) - Number(a.enabled) ||
+        a.rank - b.rank ||
+        a.displayName.localeCompare(b.displayName, 'zh-CN'),
+    );
+    return { primaryItems: primary, secondaryItems: secondary, unpulledProviders: unpulled };
+  }, [
+    usableProviders,
+    providerFilter,
+    modelIndexes,
+    enabledModels,
+    search,
+    category,
+    recommendedRank,
+  ]);
+
+  const trimmedQuery = search.trim();
+
   return (
-    <div className="api-dialog-backdrop" role="presentation">
+    <div className="api-dialog-backdrop" role="presentation" onClick={onClose}>
       <section
         ref={dialogRef}
-        className="api-dialog api-manager-dialog"
+        className="api-dialog st-unified-model-dialog"
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
-        aria-label={`${MODEL_CATEGORY_LABELS[category]}管理`}
+        aria-label={`添加${MODEL_CATEGORY_LABELS[category]}`}
+        onClick={(e) => e.stopPropagation()}
       >
-        <header className="api-dialog-head">
-          <div>
-            <span className="section-kicker">模型管理</span>
-            <h2>{categoryLabel}管理</h2>
-          </div>
-          <div className="dialog-head-actions">
-            <span className="dialog-count-pill">可添加 {remoteOptionCount}</span>
-            <span className="dialog-count-pill is-muted">已添加 {models.length}</span>
-            <button
-              className="icon-tool"
-              type="button"
-              title="关闭"
-              aria-label={`关闭${categoryLabel}管理`}
-              onClick={onClose}
-            >
-              <X size={16} />
-              <span className="sr-only">关闭</span>
-            </button>
-          </div>
+        <header className="st-modal-head">
+          <h2>{category === 'image' ? '添加生图模型' : '添加 AI 视觉审稿模型 (VLM)'}</h2>
+          <button
+            className="st-mini-icon-btn"
+            type="button"
+            title="关闭"
+            aria-label={`关闭${MODEL_CATEGORY_LABELS[category]}添加弹窗`}
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
         </header>
-        <div
-          className="segmented-control manager-view-tabs"
-          role="tablist"
-          aria-label={`${categoryLabel}管理视图`}
-        >
-          <button
-            data-dialog-initial-focus={activeView === 'added' ? '' : undefined}
-            className={activeView === 'added' ? 'is-active' : ''}
-            type="button"
-            role="tab"
-            aria-label="切换到已添加模型"
-            aria-selected={activeView === 'added'}
-            onClick={() => setActiveView('added')}
-          >
-            已添加模型
-          </button>
-          <button
-            data-dialog-initial-focus={activeView === 'add' ? '' : undefined}
-            className={activeView === 'add' ? 'is-active' : ''}
-            type="button"
-            role="tab"
-            aria-label="切换到添加模型"
-            aria-selected={activeView === 'add'}
-            onClick={() => setActiveView('add')}
-          >
-            添加模型
-          </button>
-        </div>
 
-        {activeView === 'add' ? (
-          <section className="manager-add-panel" aria-label={`${categoryLabel}添加模型`}>
-            <div className="manager-section-title">
-              <div>
-                <strong>添加模型</strong>
-                <span
-                  className={addBlockReason ? 'manager-add-hint is-blocked' : 'manager-add-hint'}
-                >
-                  {addHint}
-                </span>
-              </div>
-            </div>
-            <div className="manager-add-grid">
-              <label className="compact-search manager-remote-search">
-                <Search size={14} />
-                <input
-                  aria-label={`${categoryLabel}可添加模型搜索`}
-                  placeholder="搜索可添加模型"
-                  value={draft.search}
-                  onChange={(event) => onChangeDraft({ search: event.target.value })}
-                />
-              </label>
-              <label className="field-stack manager-remote-select">
-                <span>模型 ID</span>
-                <select
-                  aria-label={`${categoryLabel}可添加模型下拉`}
-                  value={selectedRemoteValue}
-                  onChange={(event) => onSelectRemote(event.target.value)}
-                  disabled={mutationsBlocked || !remoteOptionCount}
-                >
-                  <option value="">{remoteEmptyLabel}</option>
-                  {providerGroups.flatMap((group) =>
-                    category === 'image'
-                      ? [
-                          { ...group, label: `${group.provider.name} · 可换皮`, options: group.options.filter((model) => reskinModelIssue(model.remoteModelId) === null) },
-                          { ...group, label: `${group.provider.name} · 不能换皮`, options: group.options.filter((model) => reskinModelIssue(model.remoteModelId) !== null) },
-                        ].filter((part) => part.options.length)
-                      : [{ ...group, label: group.provider.name }],
-                  ).map((group) => (
-                    <optgroup key={`${group.provider.id}:${group.label}`} label={group.label}>
-                      {group.options.map((model) => (
-                        <option
-                          key={`${model.id}:${model.remoteModelId}`}
-                          value={createRemoteSelectionValue(group.provider.id, model.remoteModelId)}
-                        >
-                          {model.remoteModelId}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-              <label className="field-stack manager-manual-field">
-                <span>当前模型 ID（可修正）</span>
-                <input
-                  aria-label="当前模型 ID"
-                  title={modelIdHelper}
-                  value={draft.remoteModelId}
-                  onChange={(event) => changeManualRemoteId(event.target.value)}
-                  placeholder="选择后自动带出"
-                />
-              </label>
-              <label className="field-stack manager-name-field">
-                <span>模型名称</span>
-                <input
-                  aria-label="模型名称"
-                  value={draft.modelName}
-                  onChange={(event) => onChangeDraft({ modelName: event.target.value })}
-                  placeholder="例如：GPT Image 2"
-                />
-              </label>
-            </div>
+        <div className="st-modal-body">
+          {/* Smart two-in-one search & custom ID input */}
+          <label className="st-unified-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              data-dialog-initial-focus
+              aria-label="搜索或输入模型 ID"
+              placeholder={
+                category === 'image'
+                  ? '搜索已同步模型，或直接输入新模型 ID（如 gpt-image-3）…'
+                  : '搜索已同步模型，或直接输入新模型 ID（如 gemini-3-pro）…'
+              }
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
 
-            {category === 'reasoning_multimodal' ? (
-              <div className="manager-reasoning-options" aria-label="推理请求设置">
-                <label className="field-stack">
-                  <span>调用协议</span>
-                  <select
-                    aria-label="推理调用协议"
-                    value={draft.operationProfileId ?? ''}
-                    onChange={(event) => {
-                      const operationProfileId = event.target.value as ReasoningOperationProfileId;
-                      onChangeDraft({
-                        operationProfileId,
-                        authStrategy: defaultReasoningAuthStrategy(
-                          operationProfileId,
-                          currentProvider?.profileId,
-                        ),
-                        reasoningProviderProfileId: currentProvider?.profileId,
-                      });
-                    }}
-                  >
-                    {draft.operationProfileId ? null : (
-                      <option value="">请选择并确认调用协议</option>
-                    )}
-                    {reasoningProtocol.allowedProfileIds.map((profileId) => (
-                      <option key={profileId} value={profileId}>
-                        {REASONING_OPERATION_PROFILE_LABELS[profileId]}
-                      </option>
-                    ))}
-                  </select>
-                  <small className="manager-field-help">
-                    {draft.operationProfileId
-                      ? reasoningProtocolSummaryForProfile(draft.operationProfileId)
-                      : '先确认模型使用哪种请求方式，再设置鉴权。'}
-                  </small>
-                </label>
-                <label className="field-stack">
-                  <span>鉴权方式</span>
-                  <select
-                    aria-label="推理鉴权方式"
-                    value={draft.authStrategy ?? ''}
-                    disabled={!draft.operationProfileId}
-                    onChange={(event) =>
-                      onChangeDraft({
-                        authStrategy: event.target.value as ModelInvocationAuthStrategy,
-                        reasoningProviderProfileId: currentProvider?.profileId,
-                      })
-                    }
-                  >
-                    {draft.operationProfileId ? null : <option value="">先确认调用协议</option>}
-                    {draft.operationProfileId
-                      ? reasoningAuthStrategiesForProfile(draft.operationProfileId).map(
-                          (authStrategy) => (
-                            <option key={authStrategy} value={authStrategy}>
-                              {MODEL_AUTH_STRATEGY_LABELS[authStrategy]}
-                            </option>
-                          ),
-                        )
-                      : null}
-                  </select>
-                  <small className="manager-field-help">
-                    由调用协议和当前中转站共同确定；这里不会显示密钥。
-                  </small>
-                </label>
-                <div
-                  className={`reasoning-protocol-note ${
-                    reasoningProtocol.status === 'registered' ? 'is-registered' : 'is-warning'
-                  }`}
-                  role="status"
-                  aria-label={`推理协议来源：${reasoningProfileSource}`}
-                >
-                  <ShieldCheck size={16} />
-                  <div>
-                    <strong>{reasoningProfileSource}</strong>
-                    <p>{reasoningEvidenceSummary}</p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {category === 'video' ? (
-              <div className="manager-reasoning-options" aria-label="视频请求设置">
-                <label className="field-stack">
-                  <span>调用协议</span>
-                  <select
-                    aria-label="视频调用协议"
-                    value={draft.videoOperationProfileId ?? ''}
-                    onChange={(event) =>
-                      onChangeDraft({
-                        videoOperationProfileId: event.target.value as VideoOperationProfileId,
-                      })
-                    }
-                  >
-                    {videoOperationProfilesForFunctionTag(draft.functionTag, draft.remoteModelId)
-                      .length ? null : (
-                      <option value="">当前用途暂无协议</option>
-                    )}
-                    {videoOperationProfilesForFunctionTag(
-                      draft.functionTag,
-                      draft.remoteModelId,
-                    ).map((profileId) => (
-                      <option key={profileId} value={profileId}>
-                        {VIDEO_OPERATION_PROFILE_LABELS[profileId]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="field-stack">
-                  <span>鉴权方式</span>
-                  <strong aria-label="视频鉴权方式">
-                    {selectedVideoAuthStrategy
-                      ? MODEL_AUTH_STRATEGY_LABELS[selectedVideoAuthStrategy]
-                      : '先确认调用协议'}
-                  </strong>
-                  <small className="manager-field-help" aria-label="视频鉴权说明">
-                    {selectedVideoAuthStrategy === 'bearer'
-                      ? '请求时自动使用 Authorization: Bearer；这里不会显示密钥。'
-                      : selectedVideoAuthStrategy === 'raw-authorization'
-                        ? '请求时直接写入 Authorization，不添加 Bearer；这里不会显示密钥。'
-                        : '鉴权方式由所选调用协议固定。'}
-                  </small>
-                </div>
-              </div>
-            ) : null}
-
-            {category === 'audio' ? (
-              <div className="manager-reasoning-options" aria-label="音乐请求设置">
-                <label className="field-stack">
-                  <span>调用协议</span>
-                  <select
-                    aria-label="音乐调用协议"
-                    value={draft.audioOperationProfileId ?? ''}
-                    onChange={(event) =>
-                      onChangeDraft({
-                        audioOperationProfileId: event.target.value as AudioOperationProfileId,
-                      })
-                    }
-                  >
-                    {audioOperationProfilesForModel(draft.functionTag, draft.remoteModelId)
-                      .length ? null : (
-                      <option value="">当前模型暂无协议</option>
-                    )}
-                    {audioOperationProfilesForModel(draft.functionTag, draft.remoteModelId).map(
-                      (profileId) => (
-                        <option key={profileId} value={profileId}>
-                          {AUDIO_OPERATION_PROFILE_LABELS[profileId]}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </label>
-                <div className="field-stack">
-                  <span>鉴权方式</span>
-                  <strong>{MODEL_AUTH_STRATEGY_LABELS['raw-authorization']}</strong>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="tag-picker-row manager-tag-row" aria-label="添加为模型入口">
-              {selectableFunctionTags.map((functionTag) => {
-                const alreadyAdded = models.some((model) =>
-                  isSameProviderOperation(
-                    model,
-                    currentProviderId,
-                    draft.remoteModelId,
-                    FUNCTION_TAG_CATEGORY[functionTag],
-                    functionTag,
-                    draft.operationProfileId,
-                    draft.videoOperationProfileId,
-                    draft.audioOperationProfileId,
-                  ),
-                );
-                const isSelected = draft.functionTag === functionTag;
+          {/* Channel filter pills */}
+          {usableProviders.length > 0 && (
+            <div className="st-source-filter-pills" role="tablist" aria-label="按通道筛选">
+              <button
+                type="button"
+                className={`st-filter-pill ${providerFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setProviderFilter('all')}
+              >
+                全部通道
+              </button>
+              {usableProviders.map((prov) => {
+                const active = providerFilter === prov.id;
                 return (
                   <button
-                    key={functionTag}
-                    className={[
-                      'tag-choice',
-                      isSelected ? 'is-selected' : '',
-                      alreadyAdded ? 'is-added' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
+                    key={prov.id}
                     type="button"
-                    title={
-                      alreadyAdded
-                        ? `${FUNCTION_TAG_LABELS[functionTag]}已添加`
-                        : FUNCTION_TAG_LABELS[functionTag]
-                    }
-                    aria-label={
-                      alreadyAdded
-                        ? `${FUNCTION_TAG_LABELS[functionTag]}已添加`
-                        : `选择${FUNCTION_TAG_LABELS[functionTag]}标签`
-                    }
-                    disabled={mutationsBlocked || (alreadyAdded && !isSelected)}
-                    onClick={() => onChangeFunctionTag(functionTag)}
+                    className={`st-filter-pill ${active ? 'is-active' : ''}`}
+                    onClick={() => setProviderFilter(prov.id)}
                   >
-                    {FUNCTION_TAG_LABELS[functionTag]}
-                    {alreadyAdded ? <span>已添加</span> : null}
+                    {prov.name}
                   </button>
                 );
               })}
             </div>
-            <footer className="manager-add-actions">
-              <button
-                className="api-primary-icon"
-                type="button"
-                title={addBlockReason || '保存模型'}
-                aria-label={addBlockReason ? `保存模型：${addBlockReason}` : '保存模型'}
-                disabled={!addButtonEnabled}
-                onClick={() => {
-                  if (onAdd()) setActiveView('added');
-                }}
-              >
-                <Save size={16} />
-                <span>保存模型</span>
-              </button>
-            </footer>
-          </section>
-        ) : (
-          <section className="manager-added-section" aria-label={`${categoryLabel}已添加模型`}>
-            <div className="manager-section-title">
-              <div>
-                <strong>已添加模型</strong>
-                <span>已添加模型会同步到创作流程；是否可选取决于调用适配与当前配置。</span>
+          )}
+
+          {unpulledProviders.length > 0 && (
+            <div className="st-unpulled-banner">
+              <span>
+                尚未同步远端模型：{unpulledProviders.map((p) => p.name).join('、')}
+              </span>
+              <div className="st-unpulled-actions">
+                {unpulledProviders.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="st-ghost-btn is-compact"
+                    disabled={Boolean(pullingProviderIds[p.id]) || mutationsBlocked}
+                    onClick={() => onPullProvider(p)}
+                  >
+                    <DownloadCloud size={13} />
+                    <span>
+                      {pullingProviderIds[p.id] ? `同步中…` : `同步 ${p.name}`}
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="manager-model-list">
-              {models.length ? (
-                models.map((model) => {
-                  const isConfirming = confirmingModelId === model.id;
-                  const displayState = visibleModelState(
-                    providers.find((provider) => provider.id === model.providerId),
-                    model,
-                  );
-                  const connectionTest = connectionTests[model.id];
-                  const isConnected = connectionTest?.status === 'connected';
-                  const isTesting = connectionTest?.status === 'testing';
-                  const connectionLabel = isTesting
-                    ? '测试中'
-                    : isConnected
-                      ? '已连通'
-                      : connectionTest?.status === 'failed'
-                        ? '连接失败'
-                        : '未测试';
-                  const testBlockReason = connectionBlockReason(model);
-                  return (
-                    <article className="manager-model-row" key={model.id}>
-                      <div className="manager-model-main">
-                        <strong title={model.remoteModelId}>{modelDisplayName(model)}</strong>
-                        <small>
-                          <span>
-                            {[providerName(model.providerId), reskinNote(category, model.remoteModelId)].filter(Boolean).join(' · ')}
-                          </span>
-                        </small>
-                        {connectionTest?.status === 'failed' ? (
-                          <span className="manager-model-test-message" role="status">
-                            {connectionTest.message}
-                          </span>
-                        ) : null}
+          )}
+
+          {/* Synced catalog checkbox list */}
+          <div className="st-catalog-scroll" aria-label="可选模型列表">
+            {primaryItems.length > 0 ? (
+              primaryItems.map((item) => {
+                const idMeta = resolveSourceIdentity({
+                  providerId: item.provider.id,
+                  providerName: item.provider.name,
+                  providerProfileId: item.provider.profileId,
+                  baseUrl: item.provider.baseUrl,
+                  fingerprints,
+                });
+                return (
+                  <label
+                    key={item.key}
+                    className={`st-catalog-row ${item.enabled ? 'is-checked' : ''}`}
+                  >
+                    <div className="st-catalog-row-info">
+                      <div className="st-catalog-row-title">
+                        <strong>{item.displayName}</strong>
+                        {item.recommended && <span className="st-rec-badge">推荐</span>}
                       </div>
-                      <div
-                        className="mini-tag-row manager-tags"
-                        aria-label={`${modelDisplayName(model)}模型能力`}
-                      >
-                        {uniqueFunctionTags(model.functionTags).map((tag) => (
-                          <span className="mini-tag model-function-tag" key={tag}>
-                            {FUNCTION_TAG_LABELS[tag]}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="manager-model-statuses">
-                        <span className={`model-status-chip is-${displayState.key}`}>
-                          {displayState.key === 'active' ? <CheckCircle2 size={13} /> : null}
-                          {displayState.label}
+                      <div className="st-catalog-row-meta">
+                        <span className={`st-source-dot is-${idMeta.kind}`} aria-hidden="true" />
+                        <span>
+                          {item.provider.name}
+                          {idMeta.credentialHint ? ` (${idMeta.credentialHint})` : ''}
                         </span>
-                        <span
-                          className={`model-status-chip model-connection-chip ${
-                            isConnected
-                              ? 'is-connected'
-                              : connectionTest?.status === 'failed'
-                                ? 'is-failed'
-                                : ''
-                          }`}
-                          title={
-                            isConnected
-                              ? '当前中转站模型列表已确认包含该模型，未发起生成。'
-                              : connectionTest?.message
-                          }
-                        >
-                          {isTesting ? <RefreshCw className="spin" size={13} /> : null}
-                          {isConnected ? <CheckCircle2 size={13} /> : null}
-                          {connectionLabel}
-                        </span>
-                      </div>
-                      <div className="manager-row-actions">
-                        <button
-                          className="icon-tool model-card-tool"
-                          type="button"
-                          title={testBlockReason || '测试连通（不发起生成）'}
-                          aria-label={`测试${modelDisplayName(model)}连通`}
-                          disabled={mutationsBlocked || Boolean(testBlockReason) || isTesting}
-                          onClick={() => onTestConnection(model)}
-                        >
-                          <Wifi size={14} />
-                          <span className="sr-only">测试连通</span>
-                        </button>
-                        <button
-                          className="icon-tool model-card-tool"
-                          type="button"
-                          title="编辑模型配置"
-                          aria-label={`编辑${modelDisplayName(model)}配置`}
-                          onClick={() => onDetail(model)}
-                        >
-                          <Settings2 size={14} />
-                          <span className="sr-only">编辑模型配置</span>
-                        </button>
-                        {isConfirming ? (
-                          <span className="confirm-inline">
-                            <button
-                              className="confirm-icon-action is-danger"
-                              type="button"
-                              title="确认删除模型"
-                              aria-label="确认删除模型"
-                              disabled={mutationsBlocked}
-                              onClick={() => {
-                                onDelete(model);
-                                setConfirmingModelId('');
-                              }}
-                            >
-                              <Check size={13} />
-                              <span className="sr-only">确认删除模型</span>
-                            </button>
-                            <button
-                              className="confirm-icon-action"
-                              type="button"
-                              title="取消删除"
-                              aria-label="取消删除模型"
-                              onClick={() => setConfirmingModelId('')}
-                            >
-                              <X size={13} />
-                              <span className="sr-only">取消删除模型</span>
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            className="icon-tool model-card-tool danger-tool minus-tool"
-                            type="button"
-                            title="删除模型"
-                            aria-label={`删除${modelDisplayName(model)}`}
-                            disabled={mutationsBlocked}
-                            onClick={() => setConfirmingModelId(model.id)}
-                          >
-                            <Minus size={14} />
-                            <span className="sr-only">删除模型</span>
-                          </button>
+                        {item.displayName !== item.remoteModelId && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <code>{item.remoteModelId}</code>
+                          </>
                         )}
                       </div>
-                    </article>
-                  );
-                })
-              ) : (
-                <div className="model-grid-empty">还没有添加{categoryLabel}。</div>
-              )}
-            </div>
-          </section>
-        )}
-      </section>
-    </div>
-  );
-}
-
-export function ModelDetailDialog({
-  model,
-  providerName,
-  providerProfileId,
-  mutationsBlocked,
-  onClose,
-  onSave,
-}: {
-  model: ToolModelRecord;
-  providerName: string;
-  providerProfileId?: ProviderProfileId;
-  mutationsBlocked: boolean;
-  onClose: () => void;
-  onSave: (input: {
-    modelName: string;
-    operationProfileId?: ReasoningOperationProfileId;
-    authStrategy?: ModelInvocationAuthStrategy;
-  }) => boolean;
-}) {
-  const initialReasoningProfileId =
-    model.category === 'reasoning_multimodal'
-      ? (model.operation.profileId as ReasoningOperationProfileId)
-      : undefined;
-  const [modelName, setModelName] = useState(modelStoredName(model));
-  const [operationProfileId, setOperationProfileId] = useState<
-    ReasoningOperationProfileId | undefined
-  >(initialReasoningProfileId);
-  const [authStrategy, setAuthStrategy] = useState<ModelInvocationAuthStrategy | undefined>(
-    model.category === 'reasoning_multimodal' ? model.operation.authStrategy : undefined,
-  );
-  const isConfigured = model.enabled && model.activeForTools && !model.requiresProtocolReview;
-  const reasoningProfileLabel =
-    model.category === 'reasoning_multimodal'
-      ? REASONING_OPERATION_PROFILE_LABELS[model.operation.profileId as ReasoningOperationProfileId]
-      : undefined;
-  const reasoningProfileId =
-    model.category === 'reasoning_multimodal'
-      ? (model.operation.profileId as ReasoningOperationProfileId)
-      : undefined;
-  const reasoningProtocol = reasoningModelProtocolForRemoteModel(model.remoteModelId);
-  const reasoningProfileIds = uniqueValues([
-    ...reasoningProtocol.allowedProfileIds,
-    ...(initialReasoningProfileId ? [initialReasoningProfileId] : []),
-  ]);
-  const availableAuthStrategies = operationProfileId
-    ? reasoningAuthStrategiesForProfile(operationProfileId)
-    : [];
-  const reasoningProfileSource =
-    reasoningProfileId &&
-    reasoningProtocol.status === 'registered' &&
-    reasoningProtocol.allowedProfileIds.includes(reasoningProfileId)
-      ? '精确模型登记'
-      : '显式保存';
-  const videoProfileLabel =
-    model.category === 'video'
-      ? VIDEO_OPERATION_PROFILE_LABELS[model.operation.profileId as VideoOperationProfileId]
-      : undefined;
-  const audioProfileLabel =
-    model.category === 'audio'
-      ? AUDIO_OPERATION_PROFILE_LABELS[model.operation.profileId as AudioOperationProfileId]
-      : undefined;
-  const requestProfileLabel = reasoningProfileLabel ?? videoProfileLabel ?? audioProfileLabel;
-  const dirty =
-    modelName.trim() !== modelStoredName(model) ||
-    operationProfileId !== initialReasoningProfileId ||
-    authStrategy !==
-      (model.category === 'reasoning_multimodal' ? model.operation.authStrategy : undefined);
-  const saveBlocked =
-    mutationsBlocked ||
-    !dirty ||
-    !modelName.trim() ||
-    (model.category === 'reasoning_multimodal' &&
-      (!operationProfileId || !authStrategy || !availableAuthStrategies.includes(authStrategy)));
-  const dialogRef = useApiDialogFocusTrap<HTMLElement>(onClose);
-  return (
-    <div className="api-dialog-backdrop" role="presentation">
-      <section
-        ref={dialogRef}
-        className="api-dialog model-detail-dialog"
-        role="dialog"
-        tabIndex={-1}
-        aria-modal="true"
-        aria-label={`编辑模型 ${modelDisplayName(model)}`}
-      >
-        <header className="api-dialog-head">
-          <div>
-            <span className="section-kicker">模型配置</span>
-            <div className="model-detail-title-row">
-              <h2>{modelDisplayName(model)}</h2>
-              <span className="provider-mini-tag model-detail-provider-tag">{providerName}</span>
-            </div>
-          </div>
-          <button
-            className="icon-tool"
-            type="button"
-            title="关闭"
-            aria-label="关闭模型配置"
-            onClick={onClose}
-          >
-            <X size={16} />
-            <span className="sr-only">关闭</span>
-          </button>
-        </header>
-        <div className="model-detail-body">
-          <section className="model-detail-section model-detail-edit-section" aria-label="可编辑模型配置">
-            <span className="model-detail-section-title">可编辑配置</span>
-            <label className="field-stack">
-              <span>模型名称</span>
-              <input
-                data-dialog-initial-focus
-                aria-label="编辑模型名称"
-                maxLength={120}
-                value={modelName}
-                onChange={(event) => setModelName(event.target.value)}
-              />
-            </label>
-            {model.category === 'reasoning_multimodal' ? (
-              <div className="model-detail-edit-grid">
-                <label className="field-stack">
-                  <span>调用协议</span>
-                  <select
-                    aria-label="编辑推理调用协议"
-                    value={operationProfileId ?? ''}
-                    onChange={(event) => {
-                      const profileId = event.target.value as ReasoningOperationProfileId;
-                      setOperationProfileId(profileId);
-                      setAuthStrategy(defaultReasoningAuthStrategy(profileId, providerProfileId));
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={item.enabled}
+                      disabled={mutationsBlocked}
+                      onChange={(e) =>
+                        onToggleCatalogModel({
+                          providerId: item.provider.id,
+                          remoteModelId: item.remoteModelId,
+                          displayName: item.displayName,
+                          enable: e.target.checked,
+                        })
+                      }
+                    />
+                  </label>
+                );
+              })
+            ) : !usableProviders.length ? (
+              <div className="st-catalog-empty">
+                <p>暂未配置可用的外部 API 通道</p>
+                {onRequestAddProvider && (
+                  <button
+                    type="button"
+                    className="st-primary-btn"
+                    onClick={() => {
+                      onClose();
+                      onRequestAddProvider();
                     }}
                   >
-                    {reasoningProfileIds.map((profileId) => (
-                      <option key={profileId} value={profileId}>
-                        {REASONING_OPERATION_PROFILE_LABELS[profileId]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field-stack">
-                  <span>鉴权方式</span>
-                  <select
-                    aria-label="编辑推理鉴权方式"
-                    value={authStrategy ?? ''}
-                    onChange={(event) =>
-                      setAuthStrategy(event.target.value as ModelInvocationAuthStrategy)
-                    }
+                    <Plus size={13} />
+                    <span>先添加 API 通道</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="st-catalog-empty">
+                <p>
+                  {trimmedQuery
+                    ? `已同步列表中未找到「${trimmedQuery}」`
+                    : '当前通道暂无已同步的可选模型'}
+                </p>
+                {trimmedQuery && (
+                  <button
+                    type="button"
+                    className="st-primary-btn"
+                    disabled={mutationsBlocked}
+                    onClick={() => openCustomWithPrefill(trimmedQuery)}
                   >
-                    {availableAuthStrategies.map((strategy) => (
-                      <option key={strategy} value={strategy}>
-                        {MODEL_AUTH_STRATEGY_LABELS[strategy]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <Plus size={13} />
+                    <span>直接作为新型号接入 &ldquo;{trimmedQuery}&rdquo;</span>
+                  </button>
+                )}
               </div>
-            ) : null}
-            <small className="model-detail-edit-hint">
-              修改协议或鉴权后会清除旧连通状态；重新测试成功即自动生效。
-            </small>
-          </section>
-          <div className="model-detail-id-card">
-            <span>模型 ID</span>
-            <code>{model.remoteModelId}</code>
-          </div>
-          <div className="model-detail-state-row" aria-label="模型状态">
-            {model.requiresProtocolReview ? (
-              <span className="detail-state-pill is-review">需确认协议</span>
-            ) : null}
-            {model.activeForTools && !model.requiresProtocolReview ? (
-              <span className="detail-state-pill is-active">配置已启用</span>
-            ) : null}
-            <span className={`detail-state-pill ${isConfigured ? 'is-callable' : 'is-muted'}`}>
-              {isConfigured
-                ? '仍需索引与本地合同验证'
-                : model.requiresProtocolReview
-                  ? '删除后重新添加'
-                  : '配置尚未启用'}
-            </span>
-            <span className="detail-state-pill is-muted">
-              {MODEL_CATEGORY_LABELS[model.category]}
-            </span>
-          </div>
-          <section className="model-detail-section" aria-label="生产入口">
-            <span className="model-detail-section-title">生产入口</span>
-            <span className="model-binding-chip is-inline">
-              入口 {FUNCTION_TAG_LABELS[model.operationTag]}
-            </span>
-          </section>
-          {requestProfileLabel ? (
-            <section className="model-detail-section" aria-label="模型请求设置">
-              <span className="model-detail-section-title">请求方式</span>
-              <div className="detail-tag-row">
-                <span className="model-binding-chip is-inline">{requestProfileLabel}</span>
-                <span className="model-binding-chip is-inline">
-                  {MODEL_AUTH_STRATEGY_LABELS[model.operation.authStrategy]}
-                </span>
+            )}
+
+            {secondaryItems.length > 0 && (
+              <div className="st-secondary-fold">
+                <button
+                  type="button"
+                  className="st-secondary-toggle"
+                  onClick={() => setShowOtherIndexed((v) => !v)}
+                >
+                  <ChevronDown
+                    size={13}
+                    className={showOtherIndexed ? 'is-open' : ''}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {category === 'image'
+                      ? `${showOtherIndexed ? '收起' : '查看'}其余 ${secondaryItems.length} 款不支持换皮的模型`
+                      : `${showOtherIndexed ? '收起' : '展开'}其余 ${secondaryItems.length} 款通用模型`}
+                  </span>
+                </button>
+
+                {showOtherIndexed && (
+                  <div className="st-secondary-list">
+                    {secondaryItems.slice(0, 120).map((item) => {
+                      const idMeta = resolveSourceIdentity({
+                        providerId: item.provider.id,
+                        providerName: item.provider.name,
+                        providerProfileId: item.provider.profileId,
+                        baseUrl: item.provider.baseUrl,
+                        fingerprints,
+                      });
+                      if (category === 'image' && item.disabledReason) {
+                        return (
+                          <div key={item.key} className="st-catalog-row is-incompatible">
+                            <div className="st-catalog-row-info">
+                              <div className="st-catalog-row-title">
+                                <strong>{item.displayName}</strong>
+                              </div>
+                              <div className="st-catalog-row-meta">
+                                <span className={`st-source-dot is-${idMeta.kind}`} />
+                                <span>{item.provider.name}</span>
+                                <span>·</span>
+                                <span className="is-warn-text">{item.disabledReason}</span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="st-ghost-btn is-compact"
+                              onClick={() =>
+                                openCustomWithPrefill(item.remoteModelId, item.provider.id)
+                              }
+                            >
+                              手动映射
+                            </button>
+                          </div>
+                        );
+                      }
+                      return (
+                        <label
+                          key={item.key}
+                          className={`st-catalog-row ${item.enabled ? 'is-checked' : ''}`}
+                        >
+                          <div className="st-catalog-row-info">
+                            <div className="st-catalog-row-title">
+                              <strong>{item.displayName}</strong>
+                            </div>
+                            <div className="st-catalog-row-meta">
+                              <span className={`st-source-dot is-${idMeta.kind}`} />
+                              <span>
+                                {item.provider.name}
+                                {idMeta.credentialHint ? ` (${idMeta.credentialHint})` : ''}
+                              </span>
+                            </div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={item.enabled}
+                            disabled={mutationsBlocked}
+                            onChange={(e) =>
+                              onToggleCatalogModel({
+                                providerId: item.provider.id,
+                                remoteModelId: item.remoteModelId,
+                                displayName: item.displayName,
+                                enable: e.target.checked,
+                              })
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              {reasoningProfileId ? (
-                <div className="model-request-explanation">
-                  <strong>{reasoningProfileSource}</strong>
-                  <p>{reasoningProtocolSummaryForProfile(reasoningProfileId)}</p>
-                  <p>鉴权由调用协议和所属中转站共同确定；详情不会显示密钥。</p>
+            )}
+          </div>
+
+          {/* Inline Custom Unlisted Model Drawer (replaces the old second tab / second outer button) */}
+          {usableProviders.length > 0 && (
+            <div className="st-inline-custom-box">
+              <button
+                type="button"
+                className="st-inline-custom-trigger"
+                aria-expanded={customOpen}
+                onClick={() => setCustomOpen((v) => !v)}
+              >
+                <span>列表里没有？手动输入未收录的新型号 ID 接入</span>
+                {customOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+
+              {customOpen && (
+                <div className="st-inline-custom-body">
+                  <div className="st-inline-custom-selects">
+                    <label className="st-mini-field">
+                      <span>归属 API 通道</span>
+                      <select
+                        value={customProvider?.id ?? ''}
+                        onChange={(e) => handleCustomProviderChange(e.target.value)}
+                      >
+                        {usableProviders.map((p) => {
+                          const idMeta = resolveSourceIdentity({
+                            providerId: p.id,
+                            providerName: p.name,
+                            providerProfileId: p.profileId,
+                            baseUrl: p.baseUrl,
+                            fingerprints,
+                          });
+                          return (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                              {idMeta.credentialHint ? ` (${idMeta.credentialHint})` : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+
+                    <label className="st-mini-field">
+                      <span>兼容协议模板</span>
+                      {category === 'image' ? (
+                        <select
+                          value={customImageFamily}
+                          onChange={(e) =>
+                            setCustomImageFamily(
+                              e.target.value as CustomImageFamilyOption['profileId'],
+                            )
+                          }
+                        >
+                          {CUSTOM_IMAGE_FAMILY_OPTIONS.filter(
+                            (opt) =>
+                              customProvider?.profileId !== 'gemini' ||
+                              opt.profileId === 'gemini.generate-content-image.v1beta',
+                          ).map((opt) => (
+                            <option key={opt.profileId} value={opt.profileId}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <select
+                          value={customReasoningProfile}
+                          onChange={(e) => {
+                            const prof = e.target.value as ReasoningOperationProfileId;
+                            setCustomReasoningProfile(prof);
+                            setCustomAuthStrategy(
+                              defaultReasoningAuthStrategy(prof, customProvider?.profileId),
+                            );
+                          }}
+                        >
+                          {REASONING_OPERATION_PROFILE_IDS.map((prof) => (
+                            <option key={prof} value={prof}>
+                              {REASONING_OPERATION_PROFILE_LABELS[prof]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </label>
+                  </div>
+
+                  <div className="st-inline-custom-submit">
+                    <input
+                      list="st-custom-remote-datalist"
+                      value={customRemoteId}
+                      onChange={(e) => handleCustomRemoteIdChange(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          submitCustomModel();
+                        }
+                      }}
+                      placeholder={
+                        category === 'image'
+                          ? '输入远端模型 ID，例如 gpt-image-3'
+                          : '输入远端模型 ID，例如 gemini-3-pro'
+                      }
+                    />
+                    <datalist id="st-custom-remote-datalist">
+                      {customProviderIndexedIds.slice(0, 300).map((id) => (
+                        <option key={id} value={id} />
+                      ))}
+                    </datalist>
+                    <button
+                      type="button"
+                      className="st-primary-btn"
+                      disabled={mutationsBlocked || !customProvider || !customRemoteId.trim()}
+                      onClick={submitCustomModel}
+                    >
+                      直接接入
+                    </button>
+                  </div>
                 </div>
-              ) : null}
-            </section>
-          ) : null}
-          <section
-            className="model-detail-section"
-            aria-label={`${modelDisplayName(model)}模型能力`}
-          >
-            <span className="model-detail-section-title">能力标签</span>
-            <div className="detail-tag-row">
-              {model.functionTags.map((tag) => (
-                <span className="mini-tag" key={tag}>
-                  {FUNCTION_TAG_LABELS[tag]}
-                </span>
-              ))}
+              )}
             </div>
-          </section>
+          )}
         </div>
-        <footer className="api-dialog-actions model-detail-actions">
-          <button className="secondary-action" type="button" onClick={onClose}>
-            取消
-          </button>
-          <button
-            className="api-primary-icon"
-            type="button"
-            disabled={saveBlocked}
-            title={saveBlocked && !dirty ? '配置没有变化' : '保存模型配置'}
-            onClick={() =>
-              onSave({
-                modelName,
-                operationProfileId,
-                authStrategy,
-              })
-            }
-          >
-            <Save size={15} />
-            <span>保存配置</span>
+
+        <footer className="st-modal-foot">
+          <span>勾选后立即加入模型列表</span>
+          <button type="button" className="st-primary-btn" onClick={onClose}>
+            完成
           </button>
         </footer>
       </section>

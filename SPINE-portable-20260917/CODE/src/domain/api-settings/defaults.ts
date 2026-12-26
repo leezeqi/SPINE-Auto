@@ -17,7 +17,11 @@ import type {
   ProviderTransportPolicy,
 } from './types';
 import dmxGptImageTextToImageOperation from './dmxGptImageTextToImageOperation.json';
-import { DMX_IMAGE_EXACT_MODELS, resolveDmxImageBinding } from './dmxImageBindingManifest';
+import {
+  DMX_IMAGE_EXACT_MODELS,
+  isCustomReskinImageProfileId,
+  resolveDmxImageBinding,
+} from './dmxImageBindingManifest';
 
 export const API_SETTINGS_STORAGE_KEY = 'gct.apiSettings.v2';
 export const LEGACY_API_SETTINGS_STORAGE_KEY = 'gct.apiSettings.v1';
@@ -84,7 +88,7 @@ export const OPENAI_COMPAT_MODEL_LIST_CONTRACT: ModelListContract = {
 export const GEMINI_MODEL_LIST_CONTRACT: ModelListContract = {
   contractId: 'gemini-model-list-v1',
   method: 'GET',
-  path: '/models',
+  path: '/v1beta/models',
   authStrategy: 'x-goog-api-key',
   headers: [
     {
@@ -114,7 +118,7 @@ export const CUSTOM_MODEL_LIST_CONTRACT: ModelListContract = {
 export const PROVIDER_PROFILE_LABELS: Record<ProviderProfileId, string> = {
   dmxapi: 'DMX API',
   'openai-compatible': 'OpenAI 兼容',
-  gemini: 'Gemini',
+  gemini: 'Gemini 官方 API',
   custom: '自定义',
 };
 
@@ -946,6 +950,7 @@ export interface ModelOperationContext {
   providerProfileId?: ProviderProfileId;
   remoteModelId?: string;
   operationProfileId?: ReasoningOperationProfileId;
+  imageOperationProfileId?: ImageOperationProfileId;
   videoOperationProfileId?: VideoOperationProfileId;
   audioOperationProfileId?: AudioOperationProfileId;
   authStrategy?: ModelInvocationAuthStrategy;
@@ -968,6 +973,9 @@ export function imageOperationProfileForModel(
     }
   }
   if (DMX_IMAGE_EXACT_MODELS.some((model) => model.exactRemoteModelId.toLowerCase() === exactRemoteModelId.toLowerCase())) return 'needs_protocol_review';
+  if (exactRemoteModelId && isCustomReskinImageProfileId(context.imageOperationProfileId)) {
+    return context.imageOperationProfileId;
+  }
   const remoteModelId = exactRemoteModelId.toLowerCase();
   if (!remoteModelId) return 'needs_protocol_review';
 
@@ -1538,6 +1546,8 @@ export function modelOperationForFunctionTag(
 function isGeminiImageModel(remoteModelId: string, functionTag: ModelFunctionTag) {
   return (
     [
+      'gemini-nano-banana-3',
+      'gemini-nano-banana-2.1',
       'gemini-3.1-flash-image',
       'gemini-3.1-flash-lite-image',
       'gemini-3-pro-image',

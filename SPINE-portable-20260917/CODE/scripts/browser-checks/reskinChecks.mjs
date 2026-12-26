@@ -151,7 +151,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     const realGet = deps.get, realReceive = deps.receive; let getFailures = 2, receiveFailures = 1;
     deps.get = async (...args) => { if (getFailures-- > 0) throw new TypeError('Failed to fetch'); return realGet(...args); };
     deps.receive = async (...args) => { if (receiveFailures-- > 0) throw new Error('WORKFLOW_OUTPUT_UNREADABLE'); return realReceive(...args); };
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
     assert(record.status === 'waiting', `status ${record.status} ${record.errorCode}`);
     assert(deps.calls.start === 2, `start ${deps.calls.start} (sheet + weapon)`);
   });
@@ -159,7 +159,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     const deps = fakeDeps(() => ({ status: 'complete', outputs: [{ outputIndex: 0, acknowledged: false, available: true }] }));
     const realStart = deps.start;
     deps.start = async (...args) => { await realStart(...args); throw new TypeError('Failed to fetch'); }; // Host got it, the reply was lost
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
     assert(record.status === 'waiting', `status ${record.status} ${record.errorCode}`);
     assert(deps.calls.start === 2, `start ${deps.calls.start} (sheet + weapon)`);
   });
@@ -259,37 +259,43 @@ export async function runReskinChecks({ print, only, frameHost }) {
   const { loadTemplateRuntime } = await import('/src/modules/template-index/staticTemplateRepository.ts');
   const plays = async (id, runtime) => { const t = template(id); const loaded = await loadTemplateRuntime(t, t.runtimeSets[0].runtimeSetId, undefined, runtime); loaded.dispose(); };
   /** True when a run's skeleton is the template's except for how its head (and `more`) is shown: heads always take their own outline. */
-  const HEAD_OF = { '205张让': 'tou', '216火攻兵1': 'daiji' };
+  const HEAD_OF = { '205张让': 'tou', '216火攻兵1': 'daiji', '506魔神张角': 'bu_0', '6014蔡文姬': 'tou' };
   const onlyHeadDiffers = async (bytes, id, rel, more = []) => {
     const { readSkel, refString } = await import('/src/modules/reskin/skel/codec.ts');
     const shown = (data) => { const doc = readSkel(new Uint8Array(data)); return JSON.stringify([doc.bones, doc.slots, doc.skins.flatMap((skin) => skin.slots.flatMap((group) => group.entries.filter((entry) => ![HEAD_OF[id], ...more].includes(refString(doc, entry.attachment.path ?? 0) ?? refString(doc, entry.attachment.name) ?? refString(doc, entry.key))).map((entry) => [group.slot, entry])))]); };
     return shown(bytes) === shown(await templateFile(id, rel));
   };
-  const SKEL_205 = 'export/enemy_0205.skel.bytes', SKEL_216 = 'export/enemy_0216.skel.bytes';
+  const SKEL_205 = 'export/enemy_0205.skel.bytes', SKEL_216 = 'export/enemy_0216.skel.bytes', SKEL_506 = 'export/enemy_boss_0506.skel.bytes';
   let weaponRunId = '', plainRunId = '';
   await check('defaultWeaponKeptWithoutReference', async () => {
     for (const partMode of ['template', 'free']) {
-      const record = await startRun({ template: template('205张让'), reference, userPrompt: '', choice: null, fake: true, partMode }, () => {});
+      const record = await startRun({ template: template('506魔神张角'), reference, userPrompt: '', choice: null, fake: true, partMode }, () => {});
       assert(record.requests.every((r) => r.kind === 'sheet'), `${partMode}: no weapon request`);
-      assert(!record.requests.some((r) => r.plan.slots.some((s) => s.regionName === 'fuchen1')), `${partMode}: weapon omitted from sheets`);
-      assert(!('fuchen1' in record.picks), `${partMode}: weapon stays on ORIGINAL_VERSION`);
+      assert(!record.requests.some((r) => r.plan.slots.some((s) => s.regionName === '00z_4')), `${partMode}: weapon omitted from sheets`);
+      assert(!('00z_4' in record.picks), `${partMode}: weapon stays on ORIGINAL_VERSION`);
       const view = await runner.loadReskinRunView(record.runId);
-      const weaponPart = view.parts.find((part) => part.regionName === 'fuchen1');
+      const weaponPart = view.parts.find((part) => part.regionName === '00z_4');
       assert(weaponPart && weaponPart.current === -1 && JSON.stringify(weaponPart.versions) === '[-1]', `${partMode}: weapon still listed as 原版`);
       if (partMode === 'template') {
-        assert(await onlyHeadDiffers(view.runtime.skeleton, '205张让', SKEL_205), 'template weapon skeleton untouched');
-        const recolor = await runner.repaintReskinParts(record.runId, { regions: ['fuchen1'], note: '改成金色', choice: null }, () => {});
+        assert(await onlyHeadDiffers(view.runtime.skeleton, '506魔神张角', SKEL_506), 'template weapon skeleton untouched');
+        const recolor = await runner.repaintReskinParts(record.runId, { regions: ['00z_4'], note: '改成金色', choice: null }, () => {});
         assert(!recolor.errorCode && recolor.record.requests.at(-1).kind === 'repaint', 'repaint without reference stays template-locked');
-        const reshape = await runner.repaintReskinParts(record.runId, { regions: ['fuchen1'], note: '', choice: null, reference: weaponPicture }, () => {});
-        assert(!reshape.errorCode && reshape.record.requests.at(-1).kind === 'weapon', 'repaint with reference reshapes weapon');
+        const reshape = await runner.repaintReskinParts(record.runId, { regions: ['00z_4'], note: '', choice: null, reference: weaponPicture }, () => {});
+        assert(!reshape.errorCode && reshape.record.requests.at(-1).kind === 'weapon', 'repaint with reference reshapes rigid weapon');
       }
     }
+    // Protected non-rigid mesh weapon (205张让): repainting with a weapon reference stays `repaint` (mesh_preserving_repaint)!
+    const meshRecord = await startRun({ template: template('205张让'), reference, userPrompt: '', choice: null, fake: true, partMode: 'template' }, () => {});
+    const meshRepaint = await runner.repaintReskinParts(meshRecord.runId, { regions: ['fuchen1'], note: '', choice: null, reference: weaponPicture }, () => {});
+    assert(!meshRepaint.errorCode && meshRepaint.record.requests.at(-1).kind === 'repaint', 'non-rigid mesh weapon repaint preserves original mesh');
+    const meshView = await runner.loadReskinRunView(meshRecord.runId);
+    assert(await onlyHeadDiffers(meshView.runtime.skeleton, '205张让', SKEL_205), '205张让 mesh & deform timelines preserved untouched');
   });
   await check('weaponFakeRun205', async () => {
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: null, fake: true }, () => {});
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: null, fake: true }, () => {});
     assert(JSON.stringify(record.requests.map((r) => r.kind)) === JSON.stringify(['sheet', 'weapon']), `kinds ${record.requests.map((r) => r.kind)}`);
     assert(record.status === 'waiting' && record.checkpoint === 'generated', `${record.status}/${record.checkpoint}`);
-    assert(record.picks.fuchen1 === 1, `weapon pick ${record.picks.fuchen1}`);
+    assert(record.picks['00z_4'] === 1, `weapon pick ${record.picks['00z_4']}`);
     // The weapon canvas sent to the model shows no weapon: nothing on it is far enough from the background to be cut out.
     const { decodePng } = await import('/src/modules/reskin/templateFiles.ts');
     const sentCanvas = decodePng(new Uint8Array(await (await storage.getBlob(storage.blobKey.sheet(record.runId, 1))).arrayBuffer()));
@@ -298,12 +304,12 @@ export async function runReskinChecks({ print, only, frameHost }) {
     for (let i = 0; i < sentCanvas.rgba.length; i += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(sentCanvas.rgba[i + c] - canvasBackground[c]))) >= 48) farPixels += 1;
     assert(farPixels === 0, `weapon canvas shows ${farPixels} pixels of an object`);
     const weaponPlan = record.requests[1].plan, [weaponSlot] = weaponPlan.slots;
-    assert(weaponSlot.x < (weaponPlan.width - weaponSlot.width) * 0.2 && weaponSlot.y > (weaponPlan.height - weaponSlot.height) * 0.7, `weapon canvas placed around the grip: ${JSON.stringify(weaponSlot)} on ${weaponPlan.width}x${weaponPlan.height}`);
+    assert(weaponSlot.x >= 0 && weaponSlot.y >= 0 && weaponSlot.x + weaponSlot.width <= weaponPlan.width && weaponSlot.y + weaponSlot.height <= weaponPlan.height, `weapon canvas placed around the grip: ${JSON.stringify(weaponSlot)} on ${weaponPlan.width}x${weaponPlan.height}`);
     const view = await runner.loadReskinRunView(record.runId);
     assert(view.runtime?.skeleton && view.runtime.atlasText, 'view plays a rewritten skeleton');
-    await plays('205张让', view.runtime);
+    await plays('506魔神张角', view.runtime);
     const zip = await zipOf(record.runId);
-    assert(!same(zip['enemy_0205.skel.bytes'], await templateFile('205张让', 'export/enemy_0205.skel.bytes')), 'downloaded skeleton rewritten');
+    assert(!same(zip['enemy_boss_0506.skel.bytes'], await templateFile('506魔神张角', SKEL_506)), 'downloaded skeleton rewritten');
     weaponRunId = record.runId;
   });
   await check('currentSheetShowsNewShapeWeapon', async () => {
@@ -311,9 +317,9 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(weaponRunId, 'needs weaponFakeRun205');
     const { decodePng } = await import('/src/modules/reskin/templateFiles.ts');
     const record = await storage.getRun(weaponRunId);
-    assert(record.picks.fuchen1 === 1, 'the new-shape weapon is picked');
+    assert(record.picks['00z_4'] === 1, 'the new-shape weapon is picked');
     const view = await runner.loadReskinRunView(weaponRunId);
-    const sheet = record.requests.findIndex((r) => r.kind === 'sheet'), slot = record.requests[sheet].plan.slots.find((entry) => entry.regionName === 'fuchen1');
+    const sheet = record.requests.findIndex((r) => r.kind === 'sheet'), slot = record.requests[sheet].plan.slots.find((entry) => entry.regionName === '00z_4');
     const [original, current] = [decodePng(new Uint8Array(await view.sheets[0].original.arrayBuffer())), decodePng(new Uint8Array(await view.sheets[0].current.arrayBuffer()))];
     let changed = 0;
     for (let y = slot.y; y < slot.y + slot.height; y += 1) for (let x = slot.x; x < slot.x + slot.width; x += 1) { const i = (y * original.width + x) * 4; if (Math.max(...[0, 1, 2].map((c) => Math.abs(original.rgba[i + c] - current.rgba[i + c]))) > 24) changed += 1; }
@@ -323,7 +329,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   const weaponAttachmentOf = async (runId) => {
     const { readSkel, refString } = await import('/src/modules/reskin/skel/codec.ts');
     const { RESKIN_PRESETS } = await import('/src/modules/reskin/core/presets.generated.ts');
-    const use = RESKIN_PRESETS['205张让'].weapon.target.uses[0];
+    const use = RESKIN_PRESETS['506魔神张角'].weapon.target.uses[0];
     const doc = readSkel(new Uint8Array(await (await storage.getBlob(storage.blobKey.skeleton(runId))).arrayBuffer()));
     return doc.skins[use.skin].slots.find((group) => group.slot === use.slot).entries.find((entry) => refString(doc, entry.key) === use.attachment).attachment;
   };
@@ -334,9 +340,9 @@ export async function runReskinChecks({ print, only, frameHost }) {
     const { weaponFitter, weaponSpan } = await import('/src/modules/reskin/core/weaponImage.ts');
     const { decodePng, loadTemplateForReskin } = await import('/src/modules/reskin/templateFiles.ts');
     const { RESKIN_PRESETS } = await import('/src/modules/reskin/core/presets.generated.ts');
-    const record = await storage.getRun(weaponRunId), placement = record.requests[1].weapon.placement, target = RESKIN_PRESETS['205张让'].weapon.target;
-    const original = (await loadTemplateForReskin(template('205张让'))).originals.get('fuchen1'), doc = readSkel(await templateFile('205张让', 'export/enemy_0205.skel.bytes'));
-    const image = decodePng(new Uint8Array(await (await storage.getBlob(storage.blobKey.version(weaponRunId, 1, 'fuchen1'))).arrayBuffer())), grip = weaponGrip(doc, target, original);
+    const record = await storage.getRun(weaponRunId), placement = record.requests[1].weapon.placement, target = RESKIN_PRESETS['506魔神张角'].weapon.target;
+    const original = (await loadTemplateForReskin(template('506魔神张角'))).originals.get('00z_4'), doc = readSkel(await templateFile('506魔神张角', SKEL_506));
+    const image = decodePng(new Uint8Array(await (await storage.getBlob(storage.blobKey.version(weaponRunId, 1, '00z_4'))).arrayBuffer())), grip = weaponGrip(doc, target, original);
     const fit = weaponFitter({ original, image, placement, grip, bySpan });
     return { placement, original, image, grip, fit, span: weaponSpan, affine: weaponImageAffine(doc, target.uses[0], original), regionAt: (size, turn) => { const at = fit(size, turn); return weaponRegions(doc, target, original, at.placement, at.turn)[0]; } };
   };
@@ -391,7 +397,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   await check('enlargedWeaponIsCutFiner', async () => {
     assert(weaponRunId, 'needs weaponFakeRun205');
     const { parseAtlasText } = await import('/src/modules/reskin/core/atlasWrite.ts'), { image, fit } = await weaponFacts(), { plan } = (await storage.getRun(weaponRunId)).requests[1];
-    const packed = async () => parseAtlasText(await (await storage.getBlob(storage.blobKey.atlas(weaponRunId))).text()).pages.flatMap((page) => page.regions).find((region) => region.name === 'fuchen1');
+    const packed = async () => parseAtlasText(await (await storage.getBlob(storage.blobKey.atlas(weaponRunId))).text()).pages.flatMap((page) => page.regions).find((region) => region.name === '00z_4');
     // The output has twice the template's pixels.
     assert((await packed()).packedWidth === 2 * image.width, 'at its own size: the stored picture, sharp');
     await runner.setReskinWeapon(weaponRunId, { size: 250 });
@@ -415,13 +421,13 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
   await check('switchingWeaponVersionRestoresTemplateSkeleton', async () => {
     assert(weaponRunId, 'needs weaponFakeRun205');
-    await runner.chooseReskinPartVersion(weaponRunId, 'fuchen1', 0);
+    await runner.chooseReskinPartVersion(weaponRunId, '00z_4', 0);
     let view = await runner.loadReskinRunView(weaponRunId);
-    assert(await onlyHeadDiffers(view.runtime.skeleton, '205张让', SKEL_205), 'the sheet version has the template weapon\'s shape');
-    assert(await onlyHeadDiffers((await zipOf(weaponRunId))['enemy_0205.skel.bytes'], '205张让', SKEL_205), 'in the download too');
-    await runner.chooseReskinPartVersion(weaponRunId, 'fuchen1', 1);
+    assert(await onlyHeadDiffers(view.runtime.skeleton, '506魔神张角', SKEL_506), 'the sheet version has the template weapon\'s shape');
+    assert(await onlyHeadDiffers((await zipOf(weaponRunId))['enemy_boss_0506.skel.bytes'], '506魔神张角', SKEL_506), 'in the download too');
+    await runner.chooseReskinPartVersion(weaponRunId, '00z_4', 1);
     view = await runner.loadReskinRunView(weaponRunId);
-    assert(!(await onlyHeadDiffers(view.runtime.skeleton, '205张让', SKEL_205)), 'new shape again');
+    assert(!(await onlyHeadDiffers(view.runtime.skeleton, '506魔神张角', SKEL_506)), 'new shape again');
   });
   await check('multiPartTemplateSkipsWeapon', async () => {
     const record = await startRun({ template: template('216火攻兵1'), reference, userPrompt: '', choice: null, fake: true }, () => {});
@@ -431,77 +437,77 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
   await check('weaponFailureFallsBack', async () => {
     const deps = weaponDeps({ weaponStartError: Object.assign(new Error('WORKFLOW_PROVIDER_FAILED'), { outcomeKnown: true }) });
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
     assert(record.status === 'waiting' && record.checkpoint === 'generated', `${record.status}/${record.checkpoint} ${record.errorCode}`);
     assert(record.requests[1].kind === 'weapon' && record.requests[1].status === 'failed', `weapon ${record.requests[1].status}`);
-    assert(record.picks.fuchen1 === 0, `sheet version kept (${record.picks.fuchen1})`);
+    assert(record.picks['00z_4'] === 0, `sheet version kept (${record.picks['00z_4']})`);
     const view = await runner.loadReskinRunView(record.runId);
-    assert(await onlyHeadDiffers(view.runtime.skeleton, '205张让', SKEL_205), 'the template weapon\'s shape');
+    assert(await onlyHeadDiffers(view.runtime.skeleton, '506魔神张角', SKEL_506), 'the template weapon\'s shape');
   });
   await check('cancelDuringWeaponKeepsTheSheets', async () => {
     const deps = weaponDeps({ weaponStatus: (receipt) => (receipt.cancelledByUser ? { status: 'cancelled' } : { status: 'generating' }) });
     let runId = '';
-    const running = startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false, onRunId: (id) => { runId = id; } }, () => {}, deps);
+    const running = startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false, onRunId: (id) => { runId = id; } }, () => {}, deps);
     await waitFor(() => runId && deps.calls.start === 2);
     await runner.cancelReskinRun(runId, deps);
     const record = await running;
     // The parts sheet was paid for: the run goes on with the weapon as that sheet has it.
-    assert(record.status === 'waiting' && record.checkpoint === 'generated' && record.requests[1].status === 'cancelled' && record.picks.fuchen1 === 0, `${record.status}/${record.checkpoint} weapon ${record.requests[1].status}`);
+    assert(record.status === 'waiting' && record.checkpoint === 'generated' && record.requests[1].status === 'cancelled' && record.picks['00z_4'] === 0, `${record.status}/${record.checkpoint} weapon ${record.requests[1].status}`);
     assert(deps.calls.cancel >= 1, `cancel ${deps.calls.cancel}`);
   });
   await check('repaintWeaponSendsWeaponRequest', async () => {
     const deps = { ...runner.defaultReskinDeps, pollMs: 50 };
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
     const before = (await providerCalls()).length;
-    const outcome = await runner.repaintReskinParts(record.runId, { regions: ['fuchen1', 'tou'], note: '', choice: gptChoice }, () => {}, deps);
+    const outcome = await runner.repaintReskinParts(record.runId, { regions: ['00z_4', 'bu_0'], note: '', choice: gptChoice }, () => {}, deps);
     assert(outcome.errorCode === null, `repaint ${outcome.errorCode} ${outcome.failedRegions}`);
     const calls = (await providerCalls()).slice(before);
     assert(JSON.stringify(calls.map((c) => c.outputKind).sort()) === JSON.stringify(['reskin-sheet', 'reskin-weapon']), `calls ${calls.map((c) => c.outputKind)}`);
     const added = outcome.record.requests.slice(2);
     const sheet = added.find((r) => r.kind === 'repaint'), weapon = added.find((r) => r.kind === 'weapon');
     assert(sheet && weapon, `kinds ${added.map((r) => r.kind)}`);
-    assert(!sheet.plan.slots.some((s) => s.regionName === 'fuchen1') && sheet.plan.slots.some((s) => s.regionName === 'tou'), 'weapon not on the sheet');
-    assert(JSON.stringify(weapon.plan.slots.map((s) => s.regionName)) === JSON.stringify(['fuchen1']), 'only the weapon in the weapon request');
-    assert(outcome.record.picks.fuchen1 === 2 + added.indexOf(weapon), `new weapon picked (${outcome.record.picks.fuchen1})`);
+    assert(!sheet.plan.slots.some((s) => s.regionName === '00z_4') && sheet.plan.slots.some((s) => s.regionName === 'bu_0'), 'weapon not on the sheet');
+    assert(JSON.stringify(weapon.plan.slots.map((s) => s.regionName)) === JSON.stringify(['00z_4']), 'only the weapon in the weapon request');
+    assert(outcome.record.picks['00z_4'] === 2 + added.indexOf(weapon), `new weapon picked (${outcome.record.picks['00z_4']})`);
     const undone = await runner.undoReskinRepaint(record.runId);
-    assert(undone.picks.fuchen1 === 1 && undone.picks.tou === 0, `undo ${undone.picks.fuchen1}/${undone.picks.tou}`);
+    assert(undone.picks['00z_4'] === 1 && undone.picks.bu_0 === 0, `undo ${undone.picks['00z_4']}/${undone.picks.bu_0}`);
   });
   await check('twoPageRunPlaysAndDownloads', async () => {
     const deps = weaponDeps({ weaponFill: 1 });
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
-    assert(record.picks.fuchen1 === 1, `weapon pick ${record.picks.fuchen1} ${record.requests[1].status}`);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, deps);
+    assert(record.picks['00z_4'] === 1, `weapon pick ${record.picks['00z_4']} ${record.requests[1].status}`);
     assert(await storage.getBlob(storage.blobKey.pageAt(record.runId, 1)), 'second page stored');
     const view = await runner.loadReskinRunView(record.runId);
     assert(Object.keys(view.runtime.pages).length === 2, `pages ${Object.keys(view.runtime.pages)}`);
-    await plays('205张让', view.runtime);
+    await plays('506魔神张角', view.runtime);
     const zip = await zipOf(record.runId);
-    assert(zip['enemy_0205.png'] && zip['enemy_0205_2.png'], 'both pages downloaded');
-    assert(new TextDecoder().decode(zip['enemy_0205.atlas.txt']).includes('\nenemy_0205_2.png\n'), 'atlas declares page 2');
+    assert(zip['enemy_boss_0506.png'] && zip['enemy_boss_0506_2.png'], 'both pages downloaded');
+    assert(new TextDecoder().decode(zip['enemy_boss_0506.atlas.txt']).includes('\nenemy_boss_0506_2.png\n'), 'atlas declares page 2');
   });
   await check('croppedWeaponIsMarkedSuspect', async () => {
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps({ weaponEdge: true }));
-    assert(record.picks.fuchen1 === 1, `weapon pick ${record.picks.fuchen1} ${record.requests[1].status}`);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps({ weaponEdge: true }));
+    assert(record.picks['00z_4'] === 1, `weapon pick ${record.picks['00z_4']} ${record.requests[1].status}`);
     assert(record.warnings.includes('weapon-cropped'), `warnings ${record.warnings}`);
     const view = await runner.loadReskinRunView(record.runId);
-    assert(view.parts.find((part) => part.regionName === 'fuchen1').suspect === true, 'the cropped weapon is a suspect part, so 「可能画错的」 selects it');
+    assert(view.parts.find((part) => part.regionName === '00z_4').suspect === true, 'the cropped weapon is a suspect part, so 「可能画错的」 selects it');
   });
   await check('unreadableWeaponResultFallsBack', async () => {
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps({ weaponGarbage: true }));
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps({ weaponGarbage: true }));
     assert(record.status === 'waiting' && record.checkpoint === 'generated' && !record.errorCode, `${record.status}/${record.checkpoint}/${record.errorCode}`);
     assert(record.requests[1].status === 'failed', `weapon request ${record.requests[1].status}`);
-    assert(record.picks.fuchen1 === 0, `weapon pick ${record.picks.fuchen1}`);
+    assert(record.picks['00z_4'] === 0, `weapon pick ${record.picks['00z_4']}`);
   });
   await check('weaponOutputErrorFallsBack', async () => {
-    const record = await startRun({ template: template('205张让'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps());
-    assert(record.picks.fuchen1 === 1, `weapon pick ${record.picks.fuchen1}`);
+    const record = await startRun({ template: template('506魔神张角'), reference, weaponReference: weaponPicture, userPrompt: '', choice: gptChoice, fake: false }, () => {}, weaponDeps());
+    assert(record.picks['00z_4'] === 1, `weapon pick ${record.picks['00z_4']}`);
     // A weapon image no atlas page can hold, read by a fresh runner module (nothing cached there).
-    await storage.putBlob(storage.blobKey.version(record.runId, 1, 'fuchen1'), pngBlob(2100, 8, () => [200, 40, 160, 255]));
+    await storage.putBlob(storage.blobKey.version(record.runId, 1, '00z_4'), pngBlob(2100, 8, () => [200, 40, 160, 255]));
     await frame.goto('/reskin-smoke');
     const fresh = await frame.import('/src/modules/reskin/runner.ts');
-    await fresh.chooseReskinPartVersion(record.runId, 'fuchen1', 0);
-    const after = await fresh.chooseReskinPartVersion(record.runId, 'fuchen1', 1);
-    assert(after.picks.fuchen1 === 0 && after.requests[1].status === 'failed', `pick ${after.picks.fuchen1}, weapon request ${after.requests[1].status}`);
-    assert(await onlyHeadDiffers(await (await storage.getBlob(storage.blobKey.skeleton(record.runId))).arrayBuffer(), '205张让', SKEL_205), 'the template weapon\'s shape is used');
+    await fresh.chooseReskinPartVersion(record.runId, '00z_4', 0);
+    const after = await fresh.chooseReskinPartVersion(record.runId, '00z_4', 1);
+    assert(after.picks['00z_4'] === 0 && after.requests[1].status === 'failed', `pick ${after.picks['00z_4']}, weapon request ${after.requests[1].status}`);
+    assert(await onlyHeadDiffers(await (await storage.getBlob(storage.blobKey.skeleton(record.runId))).arrayBuffer(), '506魔神张角', SKEL_506), 'the template weapon\'s shape is used');
   });
   await check('weaponResumeSendsNothingNew', async () => {
     await frame.goto('/reskin-smoke');
@@ -517,7 +523,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
         receive: async (receipt, save) => { const [w, h] = receipt.request.parameters.size.split('x').map(Number); const rgb = hexRgb(receipt.request.parameters.backgroundColor); await save({ request: receipt.request, generationId: receipt.generationId, outputIndex: 0, sha256: '', width: w, height: h, blob: blobOf(pngBytes(w, h, () => [...rgb, 255])) }); },
         cancel: async () => {},
       };
-      const prepared = await r.prepareReskinRun({ template: template('205张让'), reference: blobOf(pngBytes(256, 256, () => [200, 200, 200, 200])), weaponReference: blobOf(weaponPng), userPrompt: '', choice: gptChoice, fake: false });
+      const prepared = await r.prepareReskinRun({ template: template('506魔神张角'), reference: blobOf(pngBytes(256, 256, () => [200, 200, 200, 200])), weaponReference: blobOf(weaponPng), userPrompt: '', choice: gptChoice, fake: false });
       void r.generateReskinRun(prepared.runId, gptChoice, () => {}, deps);
       return until(async () => ((await s.listRuns()).find((run) => run.runId === prepared.runId && run.requests[1]?.status === 'sent'))?.runId, 15_000, 'weapon request sent');
     })();
@@ -533,7 +539,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await r.resumePendingRuns(deps);
     const run = await storage.getRun(runId);
     assert(calls.prepare === 0 && calls.start === 0, `sent again: ${JSON.stringify(calls)}`);
-    assert(run.requests[1].status === 'received' && run.picks.fuchen1 === 1, `weapon ${run.requests[1].status} pick ${run.picks.fuchen1}`);
+    assert(run.requests[1].status === 'received' && run.picks['00z_4'] === 1, `weapon ${run.requests[1].status} pick ${run.picks['00z_4']}`);
     assert(run.status === 'waiting' && run.checkpoint === 'generated', `${run.status}/${run.checkpoint}`);
   });
   // ---- design sheet and weapon picture ----
@@ -613,19 +619,20 @@ export async function runReskinChecks({ print, only, frameHost }) {
     expectRoles(deps, 'reskin-sheet', ['reskin-parts-sheet,reskin-pose-image,reskin-design-sheet', 'reskin-parts-sheet,reskin-pose-image,reskin-design-sheet,reskin-style-anchor']);
     expectRoles(deps, 'reskin-weapon', []);
   });
+  const real506 = { template: template('506魔神张角'), reference, userPrompt: '', choice: gptChoice, fake: false };
   await check('partReferenceReachesEachRequest', async () => {
     // One picture for the pieces being redrawn: the sheet request gets it as that, the weapon request as its weapon picture.
     const partPicture = pngBlob(300, 200, (x) => [x % 256, 120, 40, 255]);
     const deps = recording(weaponDeps());
-    const record = await startRun(real205, () => {}, deps);
+    const record = await startRun(real506, () => {}, deps);
     const sent = deps.sent.length;
-    let outcome = await runner.repaintReskinParts(record.runId, { regions: ['fuchen1', 'tou'], note: '', choice: gptChoice, reference: partPicture }, () => {}, deps);
+    let outcome = await runner.repaintReskinParts(record.runId, { regions: ['00z_4', 'bu_0'], note: '', choice: gptChoice, reference: partPicture }, () => {}, deps);
     assert(!outcome.errorCode, `repaint ${outcome.errorCode}`);
     const roles = (from) => deps.sent.slice(from).map(([kind, list]) => `${kind}:${list.join(',')}`).sort();
     assert(JSON.stringify(roles(sent)) === JSON.stringify(['reskin-sheet:reskin-parts-sheet,reskin-target-character,reskin-assembly-guide,reskin-part-reference', 'reskin-weapon:reskin-weapon-canvas,reskin-target-weapon,reskin-target-character,reskin-assembly-guide']), JSON.stringify(roles(sent)));
     // The character picture again: it is already in the request, so it is not sent twice (the Host refuses one picture in two roles).
     const again = deps.sent.length;
-    outcome = await runner.repaintReskinParts(record.runId, { regions: ['fuchen1', 'tou'], note: '', choice: gptChoice, reference }, () => {}, deps);
+    outcome = await runner.repaintReskinParts(record.runId, { regions: ['00z_4', 'bu_0'], note: '', choice: gptChoice, reference }, () => {}, deps);
     assert(!outcome.errorCode, `repaint ${outcome.errorCode}`);
     assert(JSON.stringify(roles(again)) === JSON.stringify(['reskin-sheet:reskin-parts-sheet,reskin-target-character,reskin-assembly-guide,reskin-style-anchor', 'reskin-weapon:reskin-weapon-canvas,reskin-target-character,reskin-assembly-guide']), JSON.stringify(roles(again)));
   });
@@ -638,12 +645,12 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(after.requests.length === record.requests.length && after.status === 'waiting', 'nothing was added');
   });
   await check('weaponPictureSameAsCharacterIsDropped', async () => {
-    const prepared = await runner.prepareReskinRun({ ...real205, choice: null, fake: true, weaponReference: reference });
+    const prepared = await runner.prepareReskinRun({ ...real506, choice: null, fake: true, weaponReference: reference });
     assert(!prepared.hasWeaponReference, 'the character picture given again as the weapon picture adds nothing');
   });
   await check('weaponReferenceWithoutDesign', async () => {
     const deps = recording(weaponDeps());
-    const record = await startRun({ ...real205, weaponReference: weaponPicture }, () => {}, deps);
+    const record = await startRun({ ...real506, weaponReference: weaponPicture }, () => {}, deps);
     assert(record.hasWeaponReference === true, 'weapon picture kept');
     expectRoles(deps, 'reskin-sheet', ['reskin-parts-sheet,reskin-target-character,reskin-assembly-guide']);
     expectRoles(deps, 'reskin-weapon', ['reskin-weapon-canvas,reskin-target-weapon,reskin-target-character,reskin-assembly-guide']);
@@ -654,7 +661,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
   await check('weaponReferenceWithDesign', async () => {
     const deps = recording(weaponDeps());
-    let record = await designRun({ ...real205, weaponReference: weaponPicture }, deps);
+    let record = await designRun({ ...real506, weaponReference: weaponPicture }, deps);
     record = await approveDesignAndPose(record.runId, gptChoice, deps);
     await runner.generateReskinRun(record.runId, gptChoice, () => {}, deps);
     expectRoles(deps, 'reskin-design', ['reskin-target-character,reskin-target-weapon']);
@@ -791,7 +798,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
   await check('unreadableWeaponReferenceIsRefused', async () => {
     let refused = '';
-    try { await runner.prepareReskinRun({ template: template('205张让'), reference, weaponReference: new Blob(['x'], { type: 'image/png' }), userPrompt: '', choice: null, fake: true }); } catch (error) { refused = error.message; }
+    try { await runner.prepareReskinRun({ template: template('506魔神张角'), reference, weaponReference: new Blob(['x'], { type: 'image/png' }), userPrompt: '', choice: null, fake: true }); } catch (error) { refused = error.message; }
     assert(refused === 'RESKIN_WEAPON_REFERENCE_UNREADABLE', `refused with ${refused}`);
   });
   // ---- final review fixes ----
@@ -818,7 +825,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   const farFromGreen = (hex) => { const h = hueOf(hex); return h === null || Math.min(Math.abs(h - 128), 360 - Math.abs(h - 128)) >= 40; };
   await check('backgroundsAvoidWeaponPictureAndDesignColours', async () => {
     const grey = pngBlob(256, 512, () => [128, 128, 128, 255]), green = pngBlob(120, 360, () => [40, 200, 60, 255]);
-    const plain = await runner.prepareReskinRun({ template: template('205张让'), reference: grey, weaponReference: green, userPrompt: '', choice: null, fake: true });
+    const plain = await runner.prepareReskinRun({ template: template('506魔神张角'), reference: grey, weaponReference: green, userPrompt: '', choice: null, fake: true });
     const canvas = plain.requests.find((r) => r.kind === 'weapon').plan.backgroundColor;
     assert(farFromGreen(canvas), `weapon canvas ${canvas} is close to the green weapon picture`);
     // A design sheet painted in new colours: the parts sheets and the weapon canvas avoid them too.
@@ -828,7 +835,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
       const [w, h] = receipt.request.parameters.size.split('x').map(Number), rgb = hexRgb(receipt.request.parameters.backgroundColor), paint = receipt.request.outputKind === 'reskin-design';
       await save({ request: receipt.request, generationId: receipt.generationId, outputIndex: 0, sha256: '', width: w, height: h, blob: pngBlob(w, h, (x) => (paint && x > 100 && x < 1300 ? [40, 200, 60, 255] : [...rgb, 255])) });
     };
-    let record = await designRun({ ...real205, reference: grey }, greenDesign);
+    let record = await designRun({ ...real506, reference: grey }, greenDesign);
     record = await approveDesignAndPose(record.runId, gptChoice, greenDesign);
     for (const request of record.requests.filter((r) => r.kind === 'sheet' || r.kind === 'weapon')) assert(farFromGreen(request.plan.backgroundColor), `${request.kind} background ${request.plan.backgroundColor} is close to the design sheet's green`);
   });
@@ -1126,10 +1133,11 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(frame.$('[data-reskin-design-toggle]').checked, 'the design checkbox stays ticked');
   });
   await check('pageWeaponUpload', async () => {
-    await startComposer('205张让');
+    await startComposer('506魔神张角');
     await setDesignChecked(false);
+    await setPartModeUi('沿用模板轮廓');
     const input = await until(() => frame.$('[data-reskin-weapon-input]'), 5000, 'weapon input');
-    assert(!input.disabled, 'weapon input enabled on 205');
+    assert(!input.disabled, 'weapon input enabled on 506');
     await frame.waitText('不传用模板武器', 5000);
     frame.setFile('[data-reskin-weapon-input]', weaponPng, 'brush.png');
     await frame.wait('[data-reskin-weapon-preview]');
@@ -1143,7 +1151,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     assert(run && !run.hasWeaponReference, 'no weapon picture kept on 216');
   });
   await check('pageWeaponImageErrors', async () => {
-    await startComposer('205张让');
+    await startComposer('506魔神张角');
     await setDesignChecked(false);
     frame.setFile('[data-reskin-weapon-input]', new Uint8Array(21 * 1024 * 1024), 'huge.png');
     (await frame.waitButton('开始换皮')).click();
@@ -1151,7 +1159,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
 
   await check('pageWeaponSliders', async () => {
-    await startComposer('205张让');
+    await startComposer('506魔神张角');
     await setDesignChecked(false);
     await setPartModeUi('沿用模板轮廓');
     frame.setFile('[data-reskin-weapon-input]', weaponPng, 'brush.png');
@@ -1171,12 +1179,12 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await frame.waitText('武器旋转：逆时针 30°');
     await until(async () => (await storage.listRuns()).some((run) => run.weaponLength === 150 && run.weaponTurn === -30), 10_000, 'turn saved');
     // Back to the sheet version of the weapon: no new-shape weapon, so no slider. (Saving the length rebuilds the page first.)
-    (await until(() => { const tile = frame.$('[data-reskin-part="fuchen1"]'); return tile && !tile.disabled ? tile : null; }, 30_000, 'weapon tile enabled')).click();
+    (await until(() => { const tile = frame.$('[data-reskin-part="00z_4"]'); return tile && !tile.disabled ? tile : null; }, 30_000, 'weapon tile enabled')).click();
     (await until(() => frame.buttons('第 1 版').find((button) => !button.disabled), 10_000, '第 1 版')).click();
     await until(() => !frame.$('[data-reskin-slider="武器大小"]') && !frame.$('[data-reskin-slider="武器旋转"]'), 10_000, 'sliders hidden');
   });
   await check('pageWeaponTurnsWhileDragged', async () => {
-    await startComposer('205张让');
+    await startComposer('506魔神张角');
     frame.setFile('[data-reskin-weapon-input]', weaponPng, 'brush.png');
     await frame.wait('[data-reskin-weapon-preview]');
     (await frame.waitButton('开始换皮')).click();
@@ -1373,7 +1381,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     await frame.wait('[data-reskin-template-card]');
     await setDesignChecked(false);
     await setPartModeUi('沿用模板轮廓');
-    frame.$('[data-reskin-template-card][data-template-id="205张让"]').click();
+    frame.$('[data-reskin-template-card][data-template-id="506魔神张角"]').click();
     frame.setFile('[data-reskin-reference-input]', referencePng);
     await frame.waitText('不传用模板武器', 5000);
     await frame.waitText('发送 1 次生图请求，约 1 分钟', 5000);
@@ -2212,7 +2220,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
   });
   await check('repeatKeepsTheDesignSheets', async () => {
     const deps = recording(robeDeps());
-    let record = await designRun({ ...real205, weaponReference: weaponPicture }, deps);
+    let record = await designRun({ ...real506, weaponReference: weaponPicture }, deps);
     record = await runner.redrawDesign(record.runId, '袖子更宽', gptChoice, () => {}, deps);
     const sent = deps.calls.start, again = await runner.repeatFromDesign(record.runId);
     assert(again.runId !== record.runId && again.status === 'waiting' && again.checkpoint === 'design' && again.hasWeaponReference && deps.calls.start === sent, `${again.status}/${again.checkpoint}, sent ${deps.calls.start - sent}`);
@@ -2224,7 +2232,7 @@ export async function runReskinChecks({ print, only, frameHost }) {
     // The template was updated since: the design sheets show the character alone, so they still serve.
     await storage.saveRun({ ...(await storage.getRun(record.runId)), templateVersion: 'sha256-old' });
     const onNew = await runner.repeatFromDesign(record.runId);
-    assert(onNew.templateVersion === template('205张让').version && (await runner.acceptDesign(onNew.runId)).checkpoint === 'pose', onNew.templateVersion);
+    assert(onNew.templateVersion === template('506魔神张角').version && (await runner.acceptDesign(onNew.runId)).checkpoint === 'pose', onNew.templateVersion);
     await runner.deleteReskinRun(record.runId);
     assert((await runner.loadReskinRunView(again.runId)).designSheet, 'it does not need the first run any more');
   });

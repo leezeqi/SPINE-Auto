@@ -8,7 +8,7 @@ import {
 } from '../../workflow-generation';
 import { WORKFLOW_POLL_MS } from '../../workflow-generation/readScheduler';
 import type {
-  PartPlacement, PoseHead, ReskinRibbonMode, ReskinRunRecord, RgbaImage, SheetPlan,
+  PartPlacement, PoseHead, ReskinRequest, ReskinRibbonMode, ReskinRunRecord, RgbaImage, SheetPlan,
 } from '../core/contracts.ts';
 import type { PoseAuditReport, SlotPoseDeviation } from '../core/poseConsistency.ts';
 import type { ReskinQaReport } from '../core/qaGate.ts';
@@ -76,9 +76,32 @@ export type ReskinPartExpansion = {
   reason?: 'head' | 'weapon' | 'linked' | 'free';
 };
 
+export type ReskinPoseTrackKind =
+  | 'protagonist'
+  | 'phantom_avatar'
+  | 'mount'
+  | 'pet_bird'
+  | 'floating_construct'
+  | 'pure_creature';
+
+export type ReskinPoseTrackView = {
+  trackId: 'protagonist' | string;
+  entityId: string | null;
+  label: string;
+  kind: ReskinPoseTrackKind;
+  poseTemplate: Blob | null;
+  poseAiGuide: Blob | null;
+  poseImage: Blob | null;
+  chosenIndex: number | null;
+  poses: Array<{ index: number; image: Blob; head: PoseHead | null; uploaded?: boolean }>;
+};
+
 /** One part as the page shows it: its current version, every version it has, and whether the last repaint drew it. */
 export type ReskinPartView = {
   regionName: string; lane: 'character' | 'weapon';
+  /** Optional v2.3 companion / phantom entity metadata when this part belongs to a non-protagonist track. */
+  trackEntityId?: string;
+  trackKind?: ReskinPoseTrackKind;
   /** The size it is redrawn at (a widened or free-shape part's is larger than the template's). */
   width: number; height: number;
   suspect: boolean; current: number; versions: number[]; thumb: Blob; isNew: boolean;
@@ -119,7 +142,16 @@ export type ReskinRunView = {
   /** 成品清晰度 can be switched to twice the template's pixels: the pages stay within what engines take. */
   canBeSharp: boolean;
   /** One entry per first-generation sheet: template original parts (1), pose-decomposed parts (2), the AI input sheet as sent (3), and current generated versions. */
-  sheets: Array<{ original: Blob; templateOriginal: Blob | null; poseDecomposed: Blob | null; current: Blob | null; plan?: SheetPlan }>;
+  sheets: Array<{
+    original: Blob;
+    templateOriginal: Blob | null;
+    poseDecomposed: Blob | null;
+    current: Blob | null;
+    plan?: SheetPlan;
+    trackRole?: ReskinRequest['trackRole'];
+    trackEntityId?: string;
+    uvDirectCount?: number;
+  }>;
   parts: ReskinPartView[];
   /** What the preview plays: the new page(s), plus a rewritten skeleton and atlas while a new-shape weapon or a widened part is picked. */
   runtime: RuntimeOverride | null;
@@ -135,6 +167,8 @@ export type ReskinRunView = {
   poseTemplate: Blob | null;
   /** Faceless 3D Loomis dummy-head pose guide actually sent to the AI model & VLM reviewer on `reskin-pose`. */
   poseAiGuide?: Blob | null;
+  /** Multi-entity pose tracks (Protagonist track + each `'redesign'` companion/phantom track with isolated guides & poses). */
+  poseTracks?: ReskinPoseTrackView[];
   /** Active weapon-carrying slots in the template skeleton, for per-slot weapon visibility controls. */
   weaponSlots: WeaponSlotInfo[];
   /** True when a template-external back accessory (long ribbons/banners/capes) was extracted from the approved pose image. */
@@ -155,6 +189,8 @@ export type ReskinRunView = {
   qaReport: ReskinQaReport | null;
   /** Resolved uppercase anatomical slot labels per region for accurate free-mode repaint prompt previews. */
   slotLabels?: Record<string, string>;
+  /** Default auto-inferred uppercase anatomical slot labels per region (before per-run `customSlotLabels` overrides). */
+  defaultSlotLabels?: Record<string, string>;
   /** Authoritative slot alignment descriptors (core-anatomy lock, switch-group cascade, Chinese/English labels) for pre-generation manual review. */
   alignmentSlots?: TemplateAlignmentSlotDescriptor[];
 };

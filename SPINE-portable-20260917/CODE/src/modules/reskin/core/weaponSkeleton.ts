@@ -3,8 +3,18 @@
 // fixed-image attachments keep their rotation and scale and get a new box; a mesh becomes a fixed
 // image on its slot's bone, placed where its texture sat in the setup pose, and loses its deform keys.
 import type { StaticTemplate } from '../../template-index/staticTemplateContracts.ts';
-import { readSkel, refString, writeSkel, type SkelDoc, type SkelMesh, type SkelRegion } from '../skel/codec.ts';
-import { dominantBoneShare, meshSetupPointsInBone, setupWorldTransforms } from '../skel/pose.ts';
+import { readSkel, refString, writeSkel, type SkelAnimation, type SkelDoc, type SkelMesh, type SkelRegion } from '../skel/codec.ts';
+import {
+  createSkeletonEvaluator,
+  dominantBoneShare,
+  fullControlBoneShare,
+  meshSetupPointsInBone,
+  meshWorldPoints,
+  MIN_FULL_CONTROL_WEIGHT,
+  setupWorldTransforms,
+  skelAnimationDuration,
+  type BoneWorld,
+} from '../skel/pose.ts';
 import { classifyParts, idleAnimationOf } from './classify.ts';
 import type { PartPlacement, WeaponPlacement, WeaponTarget, WeaponTargetResult, WeaponTurn, WeaponUse } from './contracts.ts';
 
@@ -18,10 +28,30 @@ export type WeaponSlotInfo = {
   label: string;
 };
 
-/** A mesh weapon must be mostly driven by its slot's bone… */
-export const MIN_GRIP_SHARE = 0.10;
-/** …and its texture must sit undistorted in the setup pose (largest fit error, in image pixels). */
+export { MIN_FULL_CONTROL_WEIGHT };
+/** Every vertex of a rigid mesh weapon must be >= 0.98 controlled by its slot bone. */
+export const MIN_RIGID_FULL_CONTROL_SHARE = 1.0;
+/** Legacy alias preserved for callers importing `MIN_GRIP_SHARE`. */
+export const MIN_GRIP_SHARE = MIN_RIGID_FULL_CONTROL_SHARE;
+/** Setup-pose UV-to-bone affine fit error ceiling (in image pixels). */
 export const MAX_FIT_ERROR_PX = 1.5;
+/** Maximum allowed absolute deform keyframe offset before a weapon mesh is protected from Mesh->Region conversion. */
+export const MAX_RIGID_DEFORM_OFFSET = 0.5;
+/** Maximum allowed cross-animation world-space vertex residual (Spine world units) between original mesh and rigid region. */
+export const MAX_MULTI_ANIM_RIGID_RESIDUAL = 1.5;
+
+export type WeaponRigidityAudit = {
+  result: WeaponTargetResult;
+  regionName: string | null;
+  minDominantBoneShare: number;
+  minFullControlBoneShare: number;
+  maxSetupFitErrorPx: number;
+  deformKeyframeCount: number;
+  nonZeroDeformKeyframeCount: number;
+  maxDeformOffset: number;
+  maxWorldResidual: number;
+  worstAnimation: string | null;
+};
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, index) => value === b[index]);
 /** The atlas region an attachment shows. */
@@ -249,17 +279,246 @@ export function hideSkeletonSlots(doc: SkelDoc, slotIndices: readonly number[]):
   return next;
 }
 
-export function analyzeWeaponTarget(template: StaticTemplate, skelBytes: Uint8Array): WeaponTargetResult {
+const ANATOMICAL_LIMB_FALSE_WEAPON_TOKEN_RE =
+  /(?:^|[_/\d-])(?:[zy]|zuo|zou|you|left|right)?(?:xiaobi|xiaoshoubi|shoubi|dabi|shangbi|xiaotui|datui|bihou)\d*$/iu;
+const EXPLICIT_REAL_WEAPON_TOKEN_RE =
+  /(?:wuqi|wq|dao|jian|gong|qiang|mao|fu|chui|shan|zhang|dun|tieqiu|liantiao|tielian|jiandao)/iu;
+
+/**
+ * Returns true when a part classified into `weapon` lane by legacy heuristics is actually an anatomical
+ * arm/leg/forearm-plume limb slice (e.g. `[dist] 500魔神张飞` `bm_xiaoshoubi4`, `sc1_zxiaobi`, `bihou1`, `bihou2`),
+ * so `TemplateDnaV23` and `multiWeaponAssembly` never treat or amputate character limbs as weapons.
+ */
+export function isAnatomicalLimbFalseWeaponRegion(doc: SkelDoc, regionName: string): boolean {
+  const base = regionName.split('/').at(-1) ?? regionName;
+  if (EXPLICIT_REAL_WEAPON_TOKEN_RE.test(base)) return false;
+  if (ANATOMICAL_LIMB_FALSE_WEAPON_TOKEN_RE.test(base)) return true;
+  let skinSlotCount = 0;
+  let limbSlotCount = 0;
+  for (const skin of doc.skins) {
+    for (const group of skin.slots) {
+      for (const entry of group.entries) {
+        const att = entry.attachment;
+        if (att.type !== 'region' && att.type !== 'mesh' && att.type !== 'linkedmesh') continue;
+        if (attachmentPath(doc, entry.key, att) !== regionName) continue;
+        skinSlotCount += 1;
+        const slotName = doc.slots[group.slot]?.name ?? '';
+        if (ANATOMICAL_LIMB_FALSE_WEAPON_TOKEN_RE.test(slotName) && !EXPLICIT_REAL_WEAPON_TOKEN_RE.test(slotName)) {
+          limbSlotCount += 1;
+        }
+      }
+    }
+  }
+  return skinSlotCount > 0 && limbSlotCount === skinSlotCount;
+}
+
+/**
+ * Returns true when `regionName` is referenced in `doc.skins` AND actively mounted in setup pose
+ * (not unconditionally cleared at `t <= 0` across every animation) or in at least one animation `SLOT_ATTACHMENT` keyframe.
+ * Filters out `static_unreferenced` and `static_unmounted` dead weapon slices (e.g. `200 刀兵` `dao2`).
+ */
+export function isStaticMountedWeaponRegion(doc: SkelDoc, regionName: string): boolean {
+  const mountedPairs = new Set<string>();
+  doc.slots.forEach((slot, slotIdx) => {
+    const setupAtt = refString(doc, slot.attachment);
+    if (!setupAtt) return;
+    const overriddenAtZeroInAllAnims = doc.animations.length > 0 && doc.animations.every((anim) => {
+      const tl = anim.slots.find((s) => s.slot === slotIdx)?.timelines.find((t) => t.type === 0);
+      if (!tl || !tl.frames.length) return false;
+      const t0 = Number(tl.frames[0].values[0] ?? 1);
+      const n0 = refString(doc, Number(tl.frames[0].values[1] ?? 0));
+      return t0 <= 1e-6 && n0 !== setupAtt;
+    });
+    if (!overriddenAtZeroInAllAnims) mountedPairs.add(`${slotIdx}\0${setupAtt}`);
+  });
+  for (const anim of doc.animations) {
+    for (const sl of anim.slots) {
+      for (const tl of sl.timelines) {
+        if (tl.type !== 0) continue;
+        for (const frame of tl.frames) {
+          const attName = refString(doc, Number(frame.values[1] ?? 0));
+          if (attName) mountedPairs.add(`${sl.slot}\0${attName}`);
+        }
+      }
+    }
+  }
+  for (const skin of doc.skins) {
+    for (const group of skin.slots) {
+      for (const entry of group.entries) {
+        const att = entry.attachment;
+        if (att.type !== 'region' && att.type !== 'mesh' && att.type !== 'linkedmesh') continue;
+        if (attachmentPath(doc, entry.key, att) !== regionName) continue;
+        const keyName = refString(doc, entry.key);
+        if (keyName && mountedPairs.has(`${group.slot}\0${keyName}`)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const RIGID_AUDIT_HZ = 15;
+
+export function collectRigidAuditTimes(anim: SkelAnimation): number[] {
+  const end = skelAnimationDuration(anim);
+  const ticks = Array.from({ length: Math.floor(end * RIGID_AUDIT_HZ) + 1 }, (_, i) => i / RIGID_AUDIT_HZ);
+  const groupTimes = (groups: ReadonlyArray<{ timelines: ReadonlyArray<{ frames: ReadonlyArray<{ values: readonly unknown[] }> }> }>) =>
+    groups.flatMap((g) => g.timelines.flatMap((tl) => tl.frames.map((f) => f.values[0] as number)));
+  const times = new Set<number>([
+    0,
+    end,
+    ...ticks,
+    ...groupTimes(anim.bones),
+    ...groupTimes(anim.slots),
+    ...groupTimes(anim.paths),
+    ...anim.ik.flatMap((tl) => tl.frames.map((f) => f.values[0] as number)),
+    ...anim.transform.flatMap((tl) => tl.frames.map((f) => f.values[0] as number)),
+    ...anim.deform.flatMap((d) => d.slots.flatMap((s) => s.attachments.flatMap((a) => a.frames.map((f) => f.time)))),
+  ]);
+  return [...times].filter((t) => Number.isFinite(t) && t >= 0).sort((a, b) => a - b);
+}
+
+export function regionUvWorldPoint(region: SkelRegion, bone: BoneWorld, u: number, v: number): [number, number] {
+  const lx = (u - 0.5) * region.width * region.scaleX;
+  const ly = (0.5 - v) * region.height * region.scaleY;
+  const rad = (region.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const bx = region.x + lx * cos - ly * sin;
+  const by = region.y + lx * sin + ly * cos;
+  return [bone.a * bx + bone.b * by + bone.worldX, bone.c * bx + bone.d * by + bone.worldY];
+}
+
+function measureMeshDeformTimelineStats(doc: SkelDoc, use: WeaponUse): {
+  deformKeyframeCount: number;
+  nonZeroDeformKeyframeCount: number;
+  maxDeformOffset: number;
+  worstDeformAnimation: string | null;
+} {
+  let deformKeyframeCount = 0;
+  let nonZeroDeformKeyframeCount = 0;
+  let maxDeformOffset = 0;
+  let worstDeformAnimation: string | null = null;
+  for (const anim of doc.animations) {
+    for (const dSkin of anim.deform) {
+      if (dSkin.skin !== use.skin) continue;
+      for (const dSlot of dSkin.slots) {
+        if (dSlot.slot !== use.slot) continue;
+        for (const dAtt of dSlot.attachments) {
+          if (refString(doc, dAtt.key) !== use.attachment) continue;
+          for (const frame of dAtt.frames) {
+            deformKeyframeCount += 1;
+            let hasNonZero = false;
+            for (const val of frame.values) {
+              const abs = Math.abs(val);
+              if (abs > 1e-6) hasNonZero = true;
+              if (abs > maxDeformOffset) {
+                maxDeformOffset = abs;
+                worstDeformAnimation = anim.name;
+              }
+            }
+            if (hasNonZero) nonZeroDeformKeyframeCount += 1;
+          }
+        }
+      }
+    }
+  }
+  return { deformKeyframeCount, nonZeroDeformKeyframeCount, maxDeformOffset, worstDeformAnimation };
+}
+
+function measureCrossAnimationMeshResidual(
+  doc: SkelDoc,
+  use: WeaponUse,
+  mesh: SkelMesh,
+  slotBone: number,
+  convertedRegion: SkelRegion,
+): { maxWorldResidual: number; worstAnimation: string | null } {
+  const skinName = doc.skins[use.skin]?.isDefault
+    ? 'default'
+    : (refString(doc, doc.skins[use.skin]?.name ?? 0) ?? undefined);
+  const evaluator = createSkeletonEvaluator(doc, skinName);
+  let maxWorldResidual = 0;
+  let worstAnimation: string | null = null;
+
+  const checkPose = (bones: readonly BoneWorld[], deform: readonly number[] | null, animLabel: string) => {
+    const meshPts = meshWorldPoints(mesh, slotBone, bones, deform);
+    const bone = bones[slotBone];
+    if (!bone) return;
+    for (let i = 0; i < meshPts.length; i += 1) {
+      const u = mesh.uvs[i * 2];
+      const v = mesh.uvs[i * 2 + 1];
+      const [rx, ry] = regionUvWorldPoint(convertedRegion, bone, u, v);
+      const err = Math.hypot(meshPts[i][0] - rx, meshPts[i][1] - ry);
+      if (err > maxWorldResidual) {
+        maxWorldResidual = err;
+        worstAnimation = animLabel;
+      }
+    }
+  };
+
+  evaluator.setToSetupPose();
+  const setupPose = evaluator.snapshot();
+  if (setupPose.activeSlots.some((s) => s.slot === use.slot && s.attachment === use.attachment)) {
+    checkPose(setupPose.bones, null, 'setup_pose');
+  }
+
+  for (const anim of doc.animations) {
+    if (!anim.name) continue;
+    for (const t of collectRigidAuditTimes(anim)) {
+      evaluator.setToSetupPose();
+      evaluator.applyAnimation(anim.name, t, false);
+      const pose = evaluator.snapshot();
+      if (!pose.activeSlots.some((s) => s.slot === use.slot && s.attachment === use.attachment)) continue;
+      const deform = evaluator.getDeform(use.slot, use.attachment);
+      checkPose(pose.bones, deform, anim.name);
+    }
+  }
+
+  return { maxWorldResidual, worstAnimation };
+}
+
+/**
+ * 4-Gate Kinematic Weapon Rigidity Audit:
+ * - Gate 1: Single-bone full-control weight check (`fullControlBoneShare >= 1.0` at `>= 0.98` weight) + setup affine fit (`<= 1.5px`).
+ * - Gate 2: Non-zero `SkelDeform` keyframe displacement check (`max(|deform|) <= 0.5`).
+ * - Gate 3: Cross-animation world-space vertex residual check (`maxWorldResidual <= 1.5` world units).
+ * - Gate 4: Structural multi-part, `LinkedMesh`, and binary round-trip integrity checks.
+ *
+ * Only weapons passing all 4 gates may be freely reshaped (`SkelMesh -> SkelRegion`); any weapon failing Gate 1–3
+ * is protected from destructive conversion and routed through `mesh_preserving_repaint`.
+ */
+export function auditWeaponRigidity(
+  template: StaticTemplate,
+  skelBytes: Uint8Array,
+  options: { fullMetrics?: boolean } = {},
+): WeaponRigidityAudit {
+  const emptyAudit = (result: WeaponTargetResult, regionName: string | null = null): WeaponRigidityAudit => ({
+    result,
+    regionName,
+    minDominantBoneShare: 1,
+    minFullControlBoneShare: 1,
+    maxSetupFitErrorPx: 0,
+    deformKeyframeCount: 0,
+    nonZeroDeformKeyframeCount: 0,
+    maxDeformOffset: 0,
+    maxWorldResidual: 0,
+    worstAnimation: null,
+  });
+
   let doc: SkelDoc;
-  try { doc = readSkel(skelBytes); } catch { return { ok: false, reason: 'roundtrip-mismatch' }; }
-  if (!sameBytes(writeSkel(doc), skelBytes)) return { ok: false, reason: 'roundtrip-mismatch' };
-  const weapons = [...new Set(classifyParts(template).filter((part) => part.lane === 'weapon').map((part) => part.regionName))];
-  if (!weapons.length) return { ok: false, reason: 'no-weapon' };
-  if (weapons.length > 1) return { ok: false, reason: 'multi-part' };
+  try { doc = readSkel(skelBytes); } catch { return emptyAudit({ ok: false, reason: 'roundtrip-mismatch' }); }
+  if (!sameBytes(writeSkel(doc), skelBytes)) return emptyAudit({ ok: false, reason: 'roundtrip-mismatch' });
+
+  const rawWeapons = [...new Set(classifyParts(template).filter((part) => part.lane === 'weapon').map((part) => part.regionName))];
+  if (!rawWeapons.length) return emptyAudit({ ok: false, reason: 'no-weapon' });
+  const weapons = rawWeapons.filter((candidate) => isStaticMountedWeaponRegion(doc, candidate));
+  if (!weapons.length) return emptyAudit({ ok: false, reason: 'no-weapon' }, rawWeapons[0] ?? null);
+  if (weapons.length > 1) return emptyAudit({ ok: false, reason: 'multi-part' });
+
   const regionName = weapons[0];
   const part = template.runtimeSets[0].parts.find((candidate) => candidate.regionName === regionName);
-  if (!part) return { ok: false, reason: 'no-weapon' };
+  if (!part) return emptyAudit({ ok: false, reason: 'no-weapon' }, regionName);
   const original = { width: part.region.originalWidth, height: part.region.originalHeight };
+
   const uses: WeaponUse[] = [];
   let linked = false;
   doc.skins.forEach((skin, skinIndex) => skin.slots.forEach((group) => group.entries.forEach((entry) => {
@@ -269,18 +528,91 @@ export function analyzeWeaponTarget(template: StaticTemplate, skelBytes: Uint8Ar
     if (attachment.type === 'linkedmesh') { linked = true; return; }
     uses.push({ skin: skinIndex, slot: group.slot, attachment: refString(doc, entry.key)!, kind: attachment.type });
   })));
-  // A linked mesh borrowing a weapon mesh's geometry would lose it.
+  // Gate 4: A linked mesh borrowing a weapon mesh's geometry would lose it.
   const meshKeys = new Set(uses.filter((use) => use.kind === 'mesh').map((use) => `${use.slot}/${use.attachment}`));
   for (const skin of doc.skins) for (const group of skin.slots) for (const entry of group.entries) {
     if (entry.attachment.type === 'linkedmesh' && meshKeys.has(`${group.slot}/${refString(doc, entry.attachment.parent)}`)) linked = true;
   }
-  if (linked) return { ok: false, reason: 'linked-mesh' };
-  if (!uses.length) return { ok: false, reason: 'no-weapon' };
-  for (const use of uses.filter((candidate) => candidate.kind === 'mesh')) {
-    const fit = meshFit(doc, use, original);
-    if (dominantBoneShare(fit.mesh, fit.slotBone) < MIN_GRIP_SHARE || fit.maxError > MAX_FIT_ERROR_PX) return { ok: false, reason: 'not-rigid-grip' };
+  if (linked) return emptyAudit({ ok: false, reason: 'linked-mesh' }, regionName);
+  if (!uses.length) return emptyAudit({ ok: false, reason: 'no-weapon' }, regionName);
+
+  const meshUses = uses.filter((candidate) => candidate.kind === 'mesh');
+  if (!meshUses.length) {
+    return emptyAudit({ ok: true, target: { regionName, uses } }, regionName);
   }
-  return { ok: true, target: { regionName, uses } };
+
+  let minDominant = 1;
+  let minFullControl = 1;
+  let maxFitErr = 0;
+  let deformKeyframeCount = 0;
+  let nonZeroDeformKeyframeCount = 0;
+  let maxDeformOffset = 0;
+  let maxWorldResidual = 0;
+  let worstAnimation: string | null = null;
+  let failureReason: 'not-rigid-grip' | 'deforming-mesh' | null = null;
+
+  const sameSizeBox: WeaponPlacement = { width: original.width, height: original.height, offsetX: 0, offsetY: 0 };
+
+  for (const use of meshUses) {
+    const fit = meshFit(doc, use, original);
+    const domShare = dominantBoneShare(fit.mesh, fit.slotBone);
+    const fullShare = fullControlBoneShare(fit.mesh, fit.slotBone, MIN_FULL_CONTROL_WEIGHT);
+    minDominant = Math.min(minDominant, domShare);
+    minFullControl = Math.min(minFullControl, fullShare);
+    maxFitErr = Math.max(maxFitErr, fit.maxError);
+
+    // Gate 1: Full-control single-bone weight & setup-pose undistorted UV affine check.
+    if (fullShare < MIN_RIGID_FULL_CONTROL_SHARE - 1e-9 || fit.maxError > MAX_FIT_ERROR_PX) {
+      failureReason ??= 'not-rigid-grip';
+      if (!options.fullMetrics) break;
+    }
+
+    // Gate 2: Non-zero deform keyframe check across all animations.
+    const deformStats = measureMeshDeformTimelineStats(doc, use);
+    deformKeyframeCount += deformStats.deformKeyframeCount;
+    nonZeroDeformKeyframeCount += deformStats.nonZeroDeformKeyframeCount;
+    if (deformStats.maxDeformOffset > maxDeformOffset) {
+      maxDeformOffset = deformStats.maxDeformOffset;
+      worstAnimation ??= deformStats.worstDeformAnimation;
+    }
+    if (deformStats.maxDeformOffset > MAX_RIGID_DEFORM_OFFSET) {
+      failureReason ??= 'deforming-mesh';
+      if (!options.fullMetrics) break;
+    }
+
+    // Gate 3: Cross-animation multi-pose world-space vertex residual check against simulated rigid RegionAttachment.
+    const [simRegion] = weaponRegions(doc, { regionName, uses: [use] }, original, sameSizeBox, null);
+    const residual = measureCrossAnimationMeshResidual(doc, use, fit.mesh, fit.slotBone, simRegion);
+    if (residual.maxWorldResidual > maxWorldResidual) {
+      maxWorldResidual = residual.maxWorldResidual;
+      worstAnimation = residual.worstAnimation ?? worstAnimation;
+    }
+    if (residual.maxWorldResidual > MAX_MULTI_ANIM_RIGID_RESIDUAL) {
+      failureReason ??= deformStats.maxDeformOffset > MAX_RIGID_DEFORM_OFFSET ? 'deforming-mesh' : 'not-rigid-grip';
+      if (!options.fullMetrics) break;
+    }
+  }
+
+  const result: WeaponTargetResult = failureReason
+    ? { ok: false, reason: failureReason }
+    : { ok: true, target: { regionName, uses } };
+
+  return {
+    result,
+    regionName,
+    minDominantBoneShare: minDominant,
+    minFullControlBoneShare: minFullControl,
+    maxSetupFitErrorPx: maxFitErr,
+    deformKeyframeCount,
+    nonZeroDeformKeyframeCount,
+    maxDeformOffset,
+    maxWorldResidual,
+    worstAnimation,
+  };
+}
+
+export function analyzeWeaponTarget(template: StaticTemplate, skelBytes: Uint8Array): WeaponTargetResult {
+  return auditWeaponRigidity(template, skelBytes).result;
 }
 
 /** Gives a fixed-image attachment the box of a picture of another size and place (in the original picture's pixels). */

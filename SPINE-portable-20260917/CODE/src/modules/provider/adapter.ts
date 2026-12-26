@@ -11,11 +11,11 @@ export class DmxApiImagesAdapter {
   private readonly normalizePng?: ProviderPngNormalizer;
   constructor(fetchImpl: typeof fetch = fetch, normalizePng?: ProviderPngNormalizer) { this.fetchImpl = fetchImpl; this.normalizePng = normalizePng; }
 
-  async execute(input: { profile: ProviderOperationProfile; evidence: GenerationRequestEvidence; credential: string; resolveArtifact: ProviderArtifactResolver; signal?: AbortSignal; onOutputReceived?: ProviderOutputReceivedHandler }) {
+  async execute(input: { profile: ProviderOperationProfile; evidence: GenerationRequestEvidence; credential: string; resolveArtifact: ProviderArtifactResolver; providerProfileId?: string; signal?: AbortSignal; onOutputReceived?: ProviderOutputReceivedHandler }) {
     const binding = bindingForProfile(input.profile);
     assertProfileMatchesBinding(input.profile, binding);
     if (!hasDmxRequestCodec(binding.requestCodecId) || !hasDmxResultCodec(binding.resultCodecId)) throw new ProviderAdapterError('binding codec is unavailable', 'provider-binding-codec-unavailable');
-    const encoded = encodeDmxImageRequest(binding, input.evidence, input.resolveArtifact);
+    const encoded = encodeDmxImageRequest(binding, input.evidence, input.resolveArtifact, { endpoint: input.profile.endpoint, providerProfileId: input.providerProfileId });
     const credential = validateCredential(input.credential);
     const headers = authHeaders(binding, credential, encoded.accept);
     if (encoded.contentType === 'application/json') headers['Content-Type'] = 'application/json';
@@ -102,7 +102,20 @@ function authHeaders(binding: DmxImageBinding, credential: string, accept: strin
 }
 
 function validateCredential(value: string) { if (typeof value !== 'string' || value.length < 1 || Buffer.byteLength(value, 'utf8') > 8192 || /[\r\n]/u.test(value)) throw new ProviderAdapterError('credential is invalid', 'provider-credential-invalid'); return value; }
-function providerFailureDiagnostics(status: number, text: string) { let payload: unknown = null; try { payload = JSON.parse(text); } catch {} const source = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : null; const nested = source?.error && typeof source.error === 'object' && !Array.isArray(source.error) ? source.error as Record<string, unknown> : null; const detail = [nested?.code, nested?.type, source?.code, source?.type].find((value) => typeof value === 'string') as string | undefined; const token = detail?.trim().toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 64); return { code: token ? `provider-http-${status}-${token}` : `provider-http-status-${status}`, remoteRequestId: providerRemoteRequestId(payload) }; }
+function providerFailureDiagnostics(status: number, text: string) {
+  let payload: unknown = null;
+  try { payload = JSON.parse(text); } catch {}
+  const source = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : null;
+  const nested = source?.error && typeof source.error === 'object' && !Array.isArray(source.error) ? source.error as Record<string, unknown> : null;
+  const errorInfoReason = Array.isArray(nested?.details)
+    ? nested.details
+      .map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).reason : undefined))
+      .find((value): value is string => typeof value === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/u.test(value))
+    : undefined;
+  const detail = [nested?.code, nested?.type, errorInfoReason, nested?.status, source?.code, source?.type, source?.status].find((value) => typeof value === 'string') as string | undefined;
+  const token = detail?.trim().toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 64);
+  return { code: token ? `provider-http-${status}-${token}` : `provider-http-status-${status}`, remoteRequestId: providerRemoteRequestId(payload) };
+}
 function providerRemoteRequestId(value: unknown) { if (!value || typeof value !== 'object' || Array.isArray(value)) return null; const source = value as Record<string, unknown>; for (const key of ['request_id', 'id']) if (typeof source[key] === 'string' && source[key].length <= 256) return source[key]; return null; }
 async function readBoundedResponseText(response: Response, maxBytes: number) {
   const declaredLength = Number(response.headers.get('content-length') ?? 0);

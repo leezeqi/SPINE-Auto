@@ -18,14 +18,27 @@ import {
   resolveLinkedMeshParent,
   type BoneWorld,
 } from '../skel/pose.ts';
+import {
+  createSkeletonEvaluator,
+  getPoseAttachmentDeform,
+  type EvaluatedPoseSnapshot,
+} from '../skel/evaluator.ts';
+import { evaluateSampledPose, type AnimationSamplingMode } from '../skel/sampleTime.ts';
 import { isHead, isOrnament } from './bodyParts.ts';
 import { classifyParts } from './classify.ts';
 import type { RgbaImage } from './contracts.ts';
+import { largestCircle } from './distance.ts';
 import { headGauge } from './headFit.ts';
 import { cloneImage, createImage, parseHexColor } from './image.ts';
 import { STUDIO_MID_GRAY_HEX } from './neuralMatting.ts';
 import { attachmentName, firstDeform, meshWorldPoints, poseMaps, type PoseFrame } from './poseGeometry.ts';
 import { buildTemplateRigProfile } from './rigProfiler.ts';
+import {
+  computeVisibleSlotsViewport,
+  viewportFromWorldBounds,
+  type CanonicalTrackViewport,
+  type FramingMode,
+} from './trackViewport.ts';
 import { attachmentPath, weaponSlots } from './weaponSkeleton.ts';
 
 export const POSE_MASTER_DEFAULT_SIZE = 1024;
@@ -81,9 +94,25 @@ export type RigViewport = {
   worldBounds: ScreenBox;
   joints: RigJointScreenMap;
   facing: TemplateRigProfile['facing'];
+  /** True when the character posture is airborne/levitating (suppresses artificial ground line & horizontal foot-sole clamping). */
+  isFloating: boolean;
+  /** Frozen canonical track viewport (`SpineWorldSpace` Y-up <-> `ImagePixelSpace` Y-down). */
+  trackViewport: CanonicalTrackViewport;
   toImage: (wx: number, wy: number) => [number, number];
   toWorld: (ix: number, iy: number) => [number, number];
 };
+
+export interface ComputeRigViewportOptions {
+  framing?: FramingMode;
+  hiddenSlotIndices?: ReadonlySet<number> | readonly number[];
+  visibleSlotIndices?: ReadonlySet<number> | readonly number[];
+  trackViewport?: CanonicalTrackViewport;
+  originals?: ReadonlyMap<string, RgbaImage | null>;
+  animationName?: string;
+  referenceTime?: number;
+  samplingMode?: AnimationSamplingMode;
+  floatingPosture?: boolean;
+}
 
 export type CrossStructureRibbonSpec = {
   id: string;
@@ -131,13 +160,215 @@ function bonePosWorld(bones: readonly BoneWorld[], boneIdx: number | undefined, 
   return fallback;
 }
 
-/** Computes constrained skeleton world bounds across active non-unused attachments at `t_ref`. */
+const NON_PROTAGONIST_SUBTREE_TOKEN_RE =
+  /(?:^|[_/\d-])(?:kl|kulou|skull|moshe|niao\d*|yniao|ma|zuoqi|horse|mount|ctm|pet|summon|texiao|eff|fx)(?:$|[_/\d-])/iu;
+const ANATOMICAL_LIMB_FALSE_WEAPON_RE =
+  /(?:^|[_/\d-])(?:[zy]|zuo|zou|you|left|right)?(?:xiaobi|xiaoshoubi|shoubi|dabi|shangbi|xiaotui|datui|bihou)\d*$/iu;
+
+function nonLimbWeaponSlots(template: StaticTemplate, doc: SkelDoc): number[] {
+  const regions = new Set(
+    classifyParts(template)
+      .filter((part) => part.lane === 'weapon' && !ANATOMICAL_LIMB_FALSE_WEAPON_RE.test(part.regionName))
+      .map((part) => part.regionName),
+  );
+  const slots = new Set<number>();
+  for (const skin of doc.skins) {
+    for (const group of skin.slots) {
+      const slotName = doc.slots[group.slot]?.name ?? '';
+      if (ANATOMICAL_LIMB_FALSE_WEAPON_RE.test(slotName)) continue;
+      for (const entry of group.entries) {
+        const attachment = entry.attachment;
+        if (attachment.type !== 'region' && attachment.type !== 'mesh' && attachment.type !== 'linkedmesh') continue;
+        const path = attachmentPath(doc, entry.key, attachment);
+        if (path && regions.has(path)) slots.add(group.slot);
+      }
+    }
+  }
+  return [...slots].sort((a, b) => a - b);
+}
+
+/**
+ * Detects whether a humanoid rig's reference posture is airborne/floating (e.g. `502 魔神司马懿`, `506 魔神张角`,
+ * `501 魔神诸葛亮`), where both foot tips hover significantly above `root` (`>= 15%` of root-to-head vertical span).
+ */
+export function isFloatingRigPosture(
+  doc: SkelDoc,
+  profile: TemplateRigProfile,
+  bones: readonly BoneWorld[],
+): boolean {
+  if (profile.archetype !== 'humanoid') return false;
+  const cb = profile.coreBones;
+  const rootY = bones[0]?.worldY ?? 0;
+  const headIdx = cb.head ?? cb.neck ?? cb.chest;
+  if (headIdx === undefined || !bones[headIdx]) return false;
+  const headY = bones[headIdx].worldY;
+  const spanY = headY - rootY;
+  if (spanY < 20) return false;
+
+  const tipYs: number[] = [];
+  for (const footIdx of [cb.lFoot, cb.rFoot]) {
+    if (footIdx === undefined || !bones[footIdx]) continue;
+    const tip = boneTipWorld(doc, bones, footIdx, Math.max(10, spanY * 0.06));
+    if (tip && Number.isFinite(tip[1])) tipYs.push(tip[1]);
+  }
+  if (!tipYs.length) {
+    for (const shinIdx of [cb.lShin, cb.rShin]) {
+      if (shinIdx === undefined || !bones[shinIdx]) continue;
+      const tip = boneTipWorld(doc, bones, shinIdx, Math.max(14, spanY * 0.12));
+      if (tip && Number.isFinite(tip[1])) tipYs.push(tip[1]);
+    }
+  }
+  if (!tipYs.length) return false;
+  const minTipY = Math.min(...tipYs);
+  return (minTipY - rootY) / spanY >= 0.15;
+}
+
+/**
+ * Returns sorted slot indices that belong to weapons, effects, mounts, shadows, or separate non-protagonist
+ * companion/phantom bone subtrees (e.g. `502 魔神司马懿`'s 40-slot phantom subtree `bone195 -> bone196`,
+ * `211 祝融`'s mount/falcon subtrees, `主角召唤`'s summoned horse subtree) so `visible-slots` framing isolates
+ * the protagonist cleanly.
+ */
+export function protagonistHiddenSlots(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  rigProfile?: TemplateRigProfile,
+): number[] {
+  const profile = rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+  const hidden = new Set<number>(nonLimbWeaponSlots(template, doc));
+
+  // Map each slot to the regionNames referenced on it across skins.
+  const regionsBySlot = new Map<number, string[]>();
+  for (const skin of doc.skins) {
+    for (const group of skin.slots) {
+      const list = regionsBySlot.get(group.slot) ?? [];
+      for (const entry of group.entries) {
+        const att = entry.attachment;
+        if (att.type !== 'region' && att.type !== 'mesh' && att.type !== 'linkedmesh') continue;
+        const rName = attachmentPath(doc, entry.key, att);
+        if (rName && !list.includes(rName)) list.push(rName);
+      }
+      regionsBySlot.set(group.slot, list);
+    }
+  }
+
+  for (let slotIdx = 0; slotIdx < doc.slots.length; slotIdx += 1) {
+    const slot = doc.slots[slotIdx];
+    if (slot.blendMode !== 0) {
+      hidden.add(slotIdx);
+      continue;
+    }
+    const rNames = regionsBySlot.get(slotIdx) ?? [];
+    if (!rNames.length) continue;
+    const allNonChar = rNames.every((r) => {
+      const role = profile.partRoles[r];
+      return Boolean(
+        role?.isUnused
+        || role?.multiplyShadow
+        || role?.kind === 'weapon'
+        || role?.kind === 'effect'
+        || (profile.archetype !== 'quadruped_creature' && role?.kind === 'mount'),
+      );
+    });
+    if (allNonChar) hidden.add(slotIdx);
+  }
+
+  if (profile.archetype === 'quadruped_creature') {
+    return [...hidden].sort((a, b) => a - b);
+  }
+
+  // Identify top-level bone branches (direct children of bone 0, or children of a shared wrapper bone)
+  // that contain any core protagonist anatomy bone, and hide separate companion/phantom sibling subtrees.
+  const cb = profile.coreBones;
+  const coreList = [
+    cb.pelvis, cb.torso, cb.chest, cb.neck, cb.head,
+    cb.lUpperArm, cb.lForearm, cb.lHand,
+    cb.rUpperArm, cb.rForearm, cb.rHand,
+    cb.lThigh, cb.lShin, cb.lFoot,
+    cb.rThigh, cb.rShin, cb.rFoot,
+  ].filter((b): b is number => b !== undefined && b > 0);
+
+  if (coreList.length > 0) {
+    const topBranchOf = (boneIdx: number): number => {
+      let cur = boneIdx;
+      let guard = 0;
+      while (cur > 0 && guard <= doc.bones.length) {
+        const p = doc.bones[cur]?.parent ?? -1;
+        if (p <= 0) return cur;
+        if (cb.mountRoot !== undefined && p === cb.mountRoot) return cur;
+        cur = p;
+        guard += 1;
+      }
+      return boneIdx;
+    };
+
+    const protagonistBranches = new Set<number>(coreList.map(topBranchOf));
+    const slotsByBranch = new Map<number, number[]>();
+    const bonesByBranch = new Map<number, number[]>();
+    doc.bones.forEach((_, bIdx) => {
+      if (bIdx <= 0) return;
+      const tb = topBranchOf(bIdx);
+      const list = bonesByBranch.get(tb) ?? [];
+      list.push(bIdx);
+      bonesByBranch.set(tb, list);
+    });
+    doc.slots.forEach((slot, sIdx) => {
+      if (slot.bone <= 0) return;
+      const tb = topBranchOf(slot.bone);
+      const list = slotsByBranch.get(tb) ?? [];
+      list.push(sIdx);
+      slotsByBranch.set(tb, list);
+    });
+
+    for (const [branchRoot, branchSlots] of slotsByBranch) {
+      if (protagonistBranches.has(branchRoot)) continue;
+      const branchBones = bonesByBranch.get(branchRoot) ?? [branchRoot];
+      const hasCompanionToken = branchRoot === cb.mountRoot
+        || branchBones.some((bIdx) => NON_PROTAGONIST_SUBTREE_TOKEN_RE.test(doc.bones[bIdx]?.name ?? ''));
+      let totalRegions = 0;
+      let nonBodyRegions = 0;
+      for (const sIdx of branchSlots) {
+        for (const rName of regionsBySlot.get(sIdx) ?? []) {
+          totalRegions += 1;
+          const role = profile.partRoles[rName];
+          if (
+            role?.kind === 'effect'
+            || role?.kind === 'mount'
+            || NON_PROTAGONIST_SUBTREE_TOKEN_RE.test(rName)
+          ) {
+            nonBodyRegions += 1;
+          }
+        }
+      }
+      if (hasCompanionToken || (totalRegions > 0 && nonBodyRegions / totalRegions >= 0.3)) {
+        for (const sIdx of branchSlots) hidden.add(sIdx);
+      }
+    }
+  }
+
+  // Safety guard: never hide all slots.
+  if (hidden.size >= doc.slots.length) return weaponSlots(template, doc);
+  return [...hidden].sort((a, b) => a - b);
+}
+
+/** Inverse of `protagonistHiddenSlots`: sorted slot indices belonging to the isolated protagonist track. */
+export function protagonistVisibleSlots(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  rigProfile?: TemplateRigProfile,
+): number[] {
+  const hidden = new Set(protagonistHiddenSlots(template, doc, rigProfile));
+  return doc.slots.map((_, idx) => idx).filter((idx) => !hidden.has(idx));
+}
+
+/** Computes constrained skeleton world bounds across active non-unused attachments at `t_ref` (including mesh deform offsets). */
 function computeActiveSkeletonWorldBounds(
   template: StaticTemplate,
   doc: SkelDoc,
   profile: TemplateRigProfile,
   bones: readonly BoneWorld[],
   activeBySlot?: ReadonlyMap<number, string>,
+  pose?: Pick<EvaluatedPoseSnapshot, 'deforms'> | null,
 ): ScreenBox {
   let minX = Infinity;
   let minY = Infinity;
@@ -194,23 +425,10 @@ function computeActiveSkeletonWorldBounds(
               ? att
               : resolveLinkedMeshParent(doc, use.slotIndex, 0, att)?.mesh ?? null;
             if (!mesh) continue;
-            if (!mesh.vertices.weighted) {
-              const xy = mesh.vertices.xy;
-              for (let i = 0; i + 1 < xy.length; i += 2) {
-                includePt(bw.a * xy[i] + bw.b * xy[i + 1] + bw.worldX, bw.c * xy[i] + bw.d * xy[i + 1] + bw.worldY);
-              }
-            } else {
-              for (const pv of mesh.vertices.perVertex) {
-                let wx = 0;
-                let wy = 0;
-                for (const [bi, bx, by, w] of pv) {
-                  const mb = bones[bi];
-                  if (!mb) continue;
-                  wx += (mb.a * bx + mb.b * by + mb.worldX) * w;
-                  wy += (mb.c * bx + mb.d * by + mb.worldY) * w;
-                }
-                includePt(wx, wy);
-              }
+            const entryAttName = attachmentName(doc, entry.key, att) ?? refString(doc, entry.key) ?? '';
+            const deform = pose && entryAttName ? getPoseAttachmentDeform(doc, pose, use.slotIndex, entryAttName) : null;
+            for (const [wx, wy] of meshWorldPoints(mesh, slot.bone, bones, deform)) {
+              includePt(wx, wy);
             }
           }
         }
@@ -262,40 +480,110 @@ export function computeRigViewport(
   canvasSize = POSE_MASTER_DEFAULT_SIZE,
   padding = 48,
   overridePixiWorldToImage?: [number, number, number, number, number, number],
+  options: ComputeRigViewportOptions = {},
 ): RigViewport {
   const profile = rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
-  const pose = doc.animations.some((a) => a.name === profile.idleAnimation)
-    ? evaluateAnimationPose(doc, profile.idleAnimation, profile.idleReferenceTime)
-    : null;
+  const targetAnim = options.animationName ?? profile.idleAnimation;
+  const targetTime = options.referenceTime ?? profile.idleReferenceTime;
+  const targetMode: AnimationSamplingMode = options.samplingMode
+    ?? (doc.animations.some((a) => a.name === targetAnim) ? 'continuous' : 'setup_pose');
+  const pose = targetMode !== 'setup_pose' && doc.animations.some((a) => a.name === targetAnim)
+    ? (options.samplingMode
+      ? evaluateSampledPose(doc, { animation: targetAnim, sourceTimeSeconds: targetTime, samplingMode: targetMode }).pose
+      : evaluateAnimationPose(doc, targetAnim, targetTime))
+    : (() => {
+        const ev = createSkeletonEvaluator(doc);
+        ev.setToSetupPose();
+        return ev.snapshot();
+      })();
   const bones = pose?.bones ?? evaluateSetupWorldTransforms(doc);
   const activeBySlot = new Map<number, string>();
-  if (pose) {
-    for (const active of pose.activeSlots) activeBySlot.set(active.slot, active.attachment);
-  } else {
-    doc.slots.forEach((slot, sIdx) => {
-      const name = refString(doc, slot.attachment);
-      if (name) activeBySlot.set(sIdx, name);
-    });
-  }
-  const worldBounds = computeActiveSkeletonWorldBounds(template, doc, profile, bones, activeBySlot);
+  for (const active of pose.activeSlots) activeBySlot.set(active.slot, active.attachment);
 
+  const isFloating = options.floatingPosture ?? isFloatingRigPosture(doc, profile, bones);
+
+  let effectiveCanvasSize = canvasSize;
+  let effectivePadding = padding;
+  let worldBounds: ScreenBox;
   let scale: number;
   let tx: number;
   let ty: number;
-  if (overridePixiWorldToImage) {
+  let trackViewport: CanonicalTrackViewport;
+
+  const wantsIsolatedVisibleSlots = options.framing === 'visible-slots'
+    || options.visibleSlotIndices !== undefined;
+
+  if (options.trackViewport) {
+    trackViewport = options.trackViewport;
+    effectiveCanvasSize = trackViewport.canvasWidth;
+    effectivePadding = trackViewport.padding;
+    scale = trackViewport.scale;
+    tx = trackViewport.tx;
+    ty = trackViewport.ty;
+    const wb = trackViewport.worldBounds ?? computeActiveSkeletonWorldBounds(template, doc, profile, bones, activeBySlot, pose);
+    worldBounds = {
+      minX: wb.minX,
+      minY: wb.minY,
+      maxX: wb.maxX,
+      maxY: wb.maxY,
+      width: wb.width,
+      height: wb.height,
+    };
+  } else if (overridePixiWorldToImage) {
+    worldBounds = computeActiveSkeletonWorldBounds(template, doc, profile, bones, activeBySlot, pose);
     // Pixi's worldToImage `[s, 0, 0, s, tx, ty]` acts on `wy_pixi = -wy_spine`, so for Spine Y-up `d = -s` with identical `tx, ty`!
     scale = overridePixiWorldToImage[0];
     tx = overridePixiWorldToImage[4];
     ty = overridePixiWorldToImage[5];
+    trackViewport = {
+      canvasWidth: effectiveCanvasSize,
+      canvasHeight: effectiveCanvasSize,
+      padding: effectivePadding,
+      scale,
+      tx,
+      ty,
+      worldToImage: [scale, 0, 0, -scale, tx, ty],
+      worldBounds,
+    };
+  } else if (wantsIsolatedVisibleSlots && options.framing !== 'full-skeleton') {
+    const explicitHidden = options.hiddenSlotIndices ? new Set(options.hiddenSlotIndices) : null;
+    let visSet: Set<number>;
+    if (options.visibleSlotIndices) {
+      visSet = new Set(options.visibleSlotIndices);
+      if (explicitHidden) for (const h of explicitHidden) visSet.delete(h);
+    } else if (explicitHidden) {
+      const wSlots = new Set(nonLimbWeaponSlots(template, doc));
+      visSet = new Set<number>();
+      for (let i = 0; i < doc.slots.length; i += 1) {
+        if (!explicitHidden.has(i) && !wSlots.has(i)) visSet.add(i);
+      }
+      if (visSet.size === 0) {
+        for (let i = 0; i < doc.slots.length; i += 1) {
+          if (!explicitHidden.has(i)) visSet.add(i);
+        }
+      }
+    } else {
+      visSet = new Set(protagonistVisibleSlots(template, doc, profile));
+    }
+    trackViewport = computeVisibleSlotsViewport(doc, pose, visSet, effectiveCanvasSize, effectivePadding, options.originals);
+    scale = trackViewport.scale;
+    tx = trackViewport.tx;
+    ty = trackViewport.ty;
+    const wb = trackViewport.worldBounds!;
+    worldBounds = {
+      minX: wb.minX,
+      minY: wb.minY,
+      maxX: wb.maxX,
+      maxY: wb.maxY,
+      width: wb.width,
+      height: wb.height,
+    };
   } else {
-    scale = Math.min(
-      (canvasSize - padding * 2) / Math.max(1, worldBounds.width),
-      (canvasSize - padding * 2) / Math.max(1, worldBounds.height),
-    );
-    const cx = (worldBounds.minX + worldBounds.maxX) / 2;
-    const cy = (worldBounds.minY + worldBounds.maxY) / 2;
-    tx = canvasSize / 2 - cx * scale;
-    ty = canvasSize / 2 + cy * scale;
+    worldBounds = computeActiveSkeletonWorldBounds(template, doc, profile, bones, activeBySlot, pose);
+    trackViewport = viewportFromWorldBounds(worldBounds, effectiveCanvasSize, effectivePadding);
+    scale = trackViewport.scale;
+    tx = trackViewport.tx;
+    ty = trackViewport.ty;
   }
 
   const worldToImage: [number, number, number, number, number, number] = [scale, 0, 0, -scale, tx, ty];
@@ -304,12 +592,21 @@ export function computeRigViewport(
 
   const cb: TemplateCoreBones = profile.coreBones;
   const groundWorldY = profile.anchors.groundWorldY ?? worldBounds.minY;
-  const charHeightWorld = Math.max(60, (worldBounds.maxY - groundWorldY) * 0.88);
+  const headRefY = cb.head !== undefined && bones[cb.head] ? bones[cb.head].worldY : worldBounds.maxY * 0.85;
+  const footCandidates = [cb.lFoot, cb.rFoot, cb.lShin, cb.rShin]
+    .filter((b): b is number => b !== undefined && Boolean(bones[b]))
+    .map((b) => bones[b].worldY);
+  const effectiveLowerRefY = isFloating && footCandidates.length > 0
+    ? Math.min(...footCandidates)
+    : groundWorldY;
+  const charHeightWorld = wantsIsolatedVisibleSlots && isFloating
+    ? Math.max(60, (headRefY - effectiveLowerRefY) * 1.22)
+    : Math.max(60, (worldBounds.maxY - effectiveLowerRefY) * 0.88);
 
-  const pelvisW = bonePosWorld(bones, cb.pelvis ?? cb.torso, [(worldBounds.minX + worldBounds.maxX) / 2, groundWorldY + charHeightWorld * 0.48]);
+  const pelvisW = bonePosWorld(bones, cb.pelvis ?? cb.torso, [(worldBounds.minX + worldBounds.maxX) / 2, effectiveLowerRefY + charHeightWorld * 0.48]);
   const torsoW = bonePosWorld(bones, cb.torso ?? cb.pelvis, [pelvisW[0], pelvisW[1] + charHeightWorld * 0.12]);
   const chestW = bonePosWorld(bones, cb.chest ?? cb.torso, [torsoW[0], torsoW[1] + charHeightWorld * 0.12]);
-  const headW = bonePosWorld(bones, cb.head, [chestW[0], groundWorldY + charHeightWorld * 0.80]);
+  const headW = bonePosWorld(bones, cb.head, [chestW[0], effectiveLowerRefY + charHeightWorld * 0.80]);
   const neckW = profile.anchors.neckChinWorld
     ?? bonePosWorld(bones, cb.neck, [(chestW[0] + headW[0]) / 2, (chestW[1] + headW[1]) / 2]);
 
@@ -331,14 +628,19 @@ export function computeRigViewport(
 
   const lHipW = bonePosWorld(bones, cb.lThigh, [pelvisW[0] + dirSign * hipSpanW, pelvisW[1] - charHeightWorld * 0.03]);
   const rHipW = bonePosWorld(bones, cb.rThigh, [pelvisW[0] - dirSign * hipSpanW, pelvisW[1] - charHeightWorld * 0.03]);
-  const lKneeW = bonePosWorld(bones, cb.lShin, boneTipWorld(doc, bones, cb.lThigh, charHeightWorld * 0.20) ?? [lHipW[0] + dirSign * hipSpanW * 0.25, (lHipW[1] + groundWorldY) / 2]);
-  const rKneeW = bonePosWorld(bones, cb.rShin, boneTipWorld(doc, bones, cb.rThigh, charHeightWorld * 0.20) ?? [rHipW[0] - dirSign * hipSpanW * 0.25, (rHipW[1] + groundWorldY) / 2]);
-  const lAnkleW = bonePosWorld(bones, cb.lFoot, boneTipWorld(doc, bones, cb.lShin, charHeightWorld * 0.20) ?? [lKneeW[0], groundWorldY + charHeightWorld * 0.05]);
-  const rAnkleW = bonePosWorld(bones, cb.rFoot, boneTipWorld(doc, bones, cb.rShin, charHeightWorld * 0.20) ?? [rKneeW[0], groundWorldY + charHeightWorld * 0.05]);
-  const lToeW = boneTipWorld(doc, bones, cb.lFoot, charHeightWorld * 0.08) ?? [lAnkleW[0] + dirSign * charHeightWorld * 0.07, groundWorldY + charHeightWorld * 0.015];
-  const rToeW = boneTipWorld(doc, bones, cb.rFoot, charHeightWorld * 0.08) ?? [rAnkleW[0] + dirSign * charHeightWorld * 0.07, groundWorldY + charHeightWorld * 0.015];
+  const lKneeW = bonePosWorld(bones, cb.lShin, boneTipWorld(doc, bones, cb.lThigh, charHeightWorld * 0.20) ?? [lHipW[0] + dirSign * hipSpanW * 0.25, (lHipW[1] + effectiveLowerRefY) / 2]);
+  const rKneeW = bonePosWorld(bones, cb.rShin, boneTipWorld(doc, bones, cb.rThigh, charHeightWorld * 0.20) ?? [rHipW[0] - dirSign * hipSpanW * 0.25, (rHipW[1] + effectiveLowerRefY) / 2]);
+  const lAnkleW = bonePosWorld(bones, cb.lFoot, boneTipWorld(doc, bones, cb.lShin, charHeightWorld * 0.20) ?? [lKneeW[0], effectiveLowerRefY + charHeightWorld * 0.05]);
+  const rAnkleW = bonePosWorld(bones, cb.rFoot, boneTipWorld(doc, bones, cb.rShin, charHeightWorld * 0.20) ?? [rKneeW[0], effectiveLowerRefY + charHeightWorld * 0.05]);
+  const lToeW = boneTipWorld(doc, bones, cb.lFoot, charHeightWorld * 0.08)
+    ?? [lAnkleW[0] + dirSign * charHeightWorld * 0.07, isFloating ? lAnkleW[1] - charHeightWorld * 0.06 : groundWorldY + charHeightWorld * 0.015];
+  const rToeW = boneTipWorld(doc, bones, cb.rFoot, charHeightWorld * 0.08)
+    ?? [rAnkleW[0] + dirSign * charHeightWorld * 0.07, isFloating ? rAnkleW[1] - charHeightWorld * 0.06 : groundWorldY + charHeightWorld * 0.015];
 
-  const bodyPx = Math.max(120, Math.abs(toImage(0, headTopW[1])[1] - toImage(0, groundWorldY)[1]));
+  const lowerToeWorldY = isFloating
+    ? Math.min(lToeW[1], rToeW[1], lAnkleW[1], rAnkleW[1])
+    : groundWorldY;
+  const bodyPx = Math.max(120, Math.abs(toImage(0, headTopW[1])[1] - toImage(0, lowerToeWorldY)[1]));
   const headRadiusPx = Math.max(22, Math.min(92, Math.hypot(
     toImage(headTopW[0], headTopW[1])[0] - toImage(neckW[0], neckW[1])[0],
     toImage(headTopW[0], headTopW[1])[1] - toImage(neckW[0], neckW[1])[1],
@@ -374,14 +676,16 @@ export function computeRigViewport(
   };
 
   return {
-    canvasSize,
-    padding,
+    canvasSize: effectiveCanvasSize,
+    padding: effectivePadding,
     scale,
     worldToImage,
     bones,
     worldBounds,
     joints,
     facing: profile.facing,
+    isFloating,
+    trackViewport,
     toImage,
     toWorld,
   };
@@ -451,15 +755,39 @@ export function renderRigMannequinGuide(
   options: {
     rigProfile?: TemplateRigProfile;
     viewport?: RigViewport;
+    trackViewport?: CanonicalTrackViewport;
+    framing?: FramingMode;
+    hiddenSlotIndices?: ReadonlySet<number> | readonly number[];
+    visibleSlotIndices?: ReadonlySet<number> | readonly number[];
+    floatingPosture?: boolean;
     canvasSize?: number;
+    padding?: number;
     backgroundHex?: string;
     transparentBackground?: boolean;
     originals?: ReadonlyMap<string, RgbaImage>;
   } = {},
-): { guide: RgbaImage; viewport: RigViewport } {
+): { guide: RgbaImage; viewport: RigViewport; groundLineDrawn: boolean } {
   const profile = options.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
-  const canvasSize = options.canvasSize ?? POSE_MASTER_DEFAULT_SIZE;
-  const viewport = options.viewport ?? computeRigViewport(template, doc, profile, canvasSize);
+  const rawCanvasSize = options.trackViewport?.canvasWidth ?? options.canvasSize ?? POSE_MASTER_DEFAULT_SIZE;
+  const padding = options.trackViewport?.padding ?? options.padding ?? 48;
+  const viewport = options.viewport ?? computeRigViewport(
+    template,
+    doc,
+    profile,
+    rawCanvasSize,
+    padding,
+    undefined,
+    {
+      framing: options.framing,
+      hiddenSlotIndices: options.hiddenSlotIndices,
+      visibleSlotIndices: options.visibleSlotIndices,
+      trackViewport: options.trackViewport,
+      originals: options.originals,
+      floatingPosture: options.floatingPosture,
+    },
+  );
+  const canvasSize = viewport.canvasSize;
+  const isFloating = options.floatingPosture ?? viewport.isFloating;
   const transparent = Boolean(options.transparentBackground);
   const bg = parseHexColor(options.backgroundHex ?? STUDIO_MID_GRAY_HEX);
   const guide = transparent
@@ -498,15 +826,19 @@ export function renderRigMannequinGuide(
     originals: options.originals,
   });
 
-  // Subtle ground baseline tick so feet plant accurately without floating.
-  const gy = Math.round(j.groundY);
-  const footSpanOffset = faceDir !== 0 ? Math.max(lr * 1.85, tr * 0.8) : 0;
-  if (gy >= 4 && gy < canvasSize - 4) {
-    const gx0 = Math.max(16, Math.round(Math.min(j.lAnkle[0], j.rAnkle[0], j.pelvis[0]) - tr * 1.8 - (faceDir < 0 ? footSpanOffset : 0)));
-    const gx1 = Math.min(canvasSize - 16, Math.round(Math.max(j.lToe[0], j.rToe[0], j.pelvis[0]) + tr * 1.8 + (faceDir > 0 ? footSpanOffset : 0)));
-    for (let x = gx0; x <= gx1; x += 1) {
-      if (transparent) blendStraightOverPx(guide, x, gy, [96, 98, 104], 0.55);
-      else blendPx(guide, x, gy, [96, 98, 104], 0.55);
+  // Subtle ground baseline tick so grounded feet plant accurately; suppressed on floating/airborne rigs!
+  let groundLineDrawn = false;
+  if (!isFloating) {
+    const gy = Math.round(j.groundY);
+    const footSpanOffset = faceDir !== 0 ? Math.max(lr * 1.85, tr * 0.8) : 0;
+    if (gy >= 4 && gy < canvasSize - 4) {
+      const gx0 = Math.max(16, Math.round(Math.min(j.lAnkle[0], j.rAnkle[0], j.pelvis[0]) - tr * 1.8 - (faceDir < 0 ? footSpanOffset : 0)));
+      const gx1 = Math.min(canvasSize - 16, Math.round(Math.max(j.lToe[0], j.rToe[0], j.pelvis[0]) + tr * 1.8 + (faceDir > 0 ? footSpanOffset : 0)));
+      for (let x = gx0; x <= gx1; x += 1) {
+        if (transparent) blendStraightOverPx(guide, x, gy, [96, 98, 104], 0.55);
+        else blendPx(guide, x, gy, [96, 98, 104], 0.55);
+      }
+      groundLineDrawn = true;
     }
   }
 
@@ -582,15 +914,29 @@ export function renderRigMannequinGuide(
     drawSphere(hip, lr * 1.24, jointTone, rim);
     drawCap(kn, an, lr * 1.02, lr * 0.80, fill, rim);
     drawSphere(kn, lr * 1.02, jointTone, rim);
-    const footY = Math.min(canvasSize - 8, Math.max(an[1] + lr * 0.9, toe[1]));
-    if (faceDir !== 0) {
-      const minToeX = an[0] + faceDir * Math.max(lr * 1.75, tr * 0.72);
-      const toeX = faceDir > 0 ? Math.max(toe[0], minToeX) : Math.min(toe[0], minToeX);
-      const heelX = an[0] - faceDir * lr * 0.42;
-      drawCap(an, [heelX, footY], lr * 0.80, lr * 0.68, fill, rim);
-      drawCap([heelX, footY], [toeX, footY], lr * 0.68, lr * 0.44, fill, rim);
+    if (isFloating) {
+      // Airborne / floating posture: preserve natural angled foot bone orientation without horizontal sole clamping!
+      const dx = toe[0] - an[0];
+      const dy = toe[1] - an[1];
+      const len = Math.hypot(dx, dy);
+      const minFootLen = lr * 1.45;
+      const endToe: [number, number] = len >= minFootLen
+        ? toe
+        : len > 1e-3
+          ? [an[0] + (dx / len) * minFootLen, an[1] + (dy / len) * minFootLen]
+          : [an[0] + faceDir * lr * 0.65, an[1] + lr * 1.25];
+      drawCap(an, endToe, lr * 0.82, lr * 0.50, fill, rim);
     } else {
-      drawCap(an, toe, lr * 0.84, lr * 0.66, fill, rim);
+      const footY = Math.min(canvasSize - 8, Math.max(an[1] + lr * 0.9, toe[1]));
+      if (faceDir !== 0) {
+        const minToeX = an[0] + faceDir * Math.max(lr * 1.75, tr * 0.72);
+        const toeX = faceDir > 0 ? Math.max(toe[0], minToeX) : Math.min(toe[0], minToeX);
+        const heelX = an[0] - faceDir * lr * 0.42;
+        drawCap(an, [heelX, footY], lr * 0.80, lr * 0.68, fill, rim);
+        drawCap([heelX, footY], [toeX, footY], lr * 0.68, lr * 0.44, fill, rim);
+      } else {
+        drawCap(an, toe, lr * 0.84, lr * 0.66, fill, rim);
+      }
     }
     drawSphere(an, lr * 0.78, jointTone, rim);
   };
@@ -677,7 +1023,7 @@ export function renderRigMannequinGuide(
   drawForearm(nearSide, nearTone, nearRim);
   drawHand(nearSide, nearTone, nearRim);
 
-  return { guide, viewport };
+  return { guide, viewport, groundLineDrawn };
 }
 
 function makeBox(minX: number, minY: number, maxX: number, maxY: number): ScreenBox {
@@ -1259,19 +1605,54 @@ export function buildRigPoseFrame(
   options: {
     rigProfile?: TemplateRigProfile;
     viewport?: RigViewport;
+    trackViewport?: CanonicalTrackViewport;
+    framing?: FramingMode;
     canvasSize?: number;
-    hiddenSlotIndices?: ReadonlySet<number>;
+    padding?: number;
+    hiddenSlotIndices?: ReadonlySet<number> | readonly number[];
+    visibleSlotIndices?: ReadonlySet<number> | readonly number[];
+    animationName?: string;
+    referenceTime?: number;
+    samplingMode?: AnimationSamplingMode;
   } = {},
 ): { frame: PoseFrame; viewport: RigViewport; activeHeadRegions: Set<string> } {
   const profile = options.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
-  const canvasSize = options.canvasSize ?? POSE_MASTER_DEFAULT_SIZE;
-  const viewport = options.viewport ?? computeRigViewport(template, doc, profile, canvasSize);
-  const idleName = profile.idleAnimation;
-  const pose = doc.animations.some((a) => a.name === idleName)
-    ? evaluateAnimationPose(doc, idleName, profile.idleReferenceTime)
+  const rawCanvasSize = options.trackViewport?.canvasWidth ?? options.canvasSize ?? POSE_MASTER_DEFAULT_SIZE;
+  const padding = options.trackViewport?.padding ?? options.padding ?? 48;
+  const hidden = options.hiddenSlotIndices
+    ? new Set<number>(options.hiddenSlotIndices)
+    : options.framing === 'visible-slots'
+      ? new Set<number>(protagonistHiddenSlots(template, doc, profile))
+      : new Set<number>(weaponSlots(template, doc));
+  const viewport = options.viewport ?? computeRigViewport(
+    template,
+    doc,
+    profile,
+    rawCanvasSize,
+    padding,
+    undefined,
+    {
+      framing: options.framing,
+      hiddenSlotIndices: options.hiddenSlotIndices,
+      visibleSlotIndices: options.visibleSlotIndices,
+      trackViewport: options.trackViewport,
+      originals,
+      animationName: options.animationName,
+      referenceTime: options.referenceTime,
+      samplingMode: options.samplingMode,
+    },
+  );
+  const canvasSize = viewport.canvasSize;
+  const idleName = options.animationName ?? profile.idleAnimation;
+  const refTime = options.referenceTime ?? profile.idleReferenceTime;
+  const samplingMode: AnimationSamplingMode = options.samplingMode
+    ?? (doc.animations.some((a) => a.name === idleName) ? 'continuous' : 'setup_pose');
+  const pose = samplingMode !== 'setup_pose' && doc.animations.some((a) => a.name === idleName)
+    ? (options.samplingMode
+      ? evaluateSampledPose(doc, { animation: idleName, sourceTimeSeconds: refTime, samplingMode }).pose
+      : evaluateAnimationPose(doc, idleName, refTime))
     : null;
   const bones = pose ? [...pose.bones] : evaluateSetupWorldTransforms(doc);
-  const hidden = options.hiddenSlotIndices ?? new Set<number>(weaponSlots(template, doc));
 
   const rawActive: Array<{ slot: number; attachment: string }> = pose
     ? pose.activeSlots
@@ -1279,7 +1660,8 @@ export function buildRigPoseFrame(
       const name = refString(doc, slot.attachment);
       return name ? [{ slot: idx, attachment: name }] : [];
     });
-  const active = rawActive.filter((entry) => !hidden.has(entry.slot));
+  const allowedVisible = options.visibleSlotIndices ? new Set<number>(options.visibleSlotIndices) : null;
+  const active = rawActive.filter((entry) => !hidden.has(entry.slot) && (!allowedVisible || allowedVisible.has(entry.slot)));
   const activeBySlot = new Map(active.map((entry) => [entry.slot, entry.attachment]));
 
   const guide = createImage(canvasSize, canvasSize);
@@ -1288,9 +1670,12 @@ export function buildRigPoseFrame(
   const skin = doc.skins[0];
 
   if (skin) {
-    for (let slotIdx = 0; slotIdx < doc.slots.length; slotIdx += 1) {
+    const orderedSlots = pose ? pose.drawOrder : doc.slots.map((_, idx) => idx);
+    for (const slotIdx of orderedSlots) {
       const wanted = activeBySlot.get(slotIdx);
       if (!wanted) continue;
+      const slotAlpha = pose?.slotAlphas?.[slotIdx] ?? 1;
+      if (slotAlpha <= 1e-3) continue;
       const group = skin.slots.find((g) => g.slot === slotIdx);
       if (!group) continue;
       const entry = group.entries.find(({ key, attachment }) => {
@@ -1337,7 +1722,8 @@ export function buildRigPoseFrame(
         const parentInfo = att.type === 'linkedmesh' ? resolveLinkedMeshParent(doc, slotIdx, 0, att) : null;
         const mesh = att.type === 'mesh' ? att : parentInfo?.mesh ?? null;
         if (!mesh) continue;
-        const deformOffsets = firstDeform(doc, idleName, 0, slotIdx, entry.key)
+        const deformOffsets = (pose ? getPoseAttachmentDeform(doc, pose, slotIdx, wanted) : null)
+          ?? firstDeform(doc, idleName, 0, slotIdx, entry.key)
           ?? (att.type === 'linkedmesh' && att.inheritDeform && parentInfo
             ? firstDeform(doc, idleName, parentInfo.skinIndex, slotIdx, parentInfo.key)
             : null);
@@ -1370,6 +1756,9 @@ export function buildRigPoseFrame(
       bones,
       worldToImage: viewport.worldToImage,
       animation: idleName,
+      timeSeconds: refTime,
+      ...(options.samplingMode ? { samplingMode: options.samplingMode } : {}),
+      ...(pose ? { deforms: pose.deforms } : {}),
     },
     viewport,
     activeHeadRegions,
@@ -1616,6 +2005,8 @@ function resolveCalibratedChibiHeadFrame(input: {
       bones: [...viewport.bones],
       worldToImage: viewport.worldToImage,
       animation: profile.idleAnimation,
+      timeSeconds: profile.idleReferenceTime,
+      ...(idlePose ? { deforms: idlePose.deforms } : {}),
     };
     for (const [regionName, headOrig] of input.originals) {
       if (!isHead(template, regionName)) continue;
@@ -1626,6 +2017,14 @@ function resolveCalibratedChibiHeadFrame(input: {
       const cPt = headMap.toGuide(gauge.chin[0], gauge.chin[1]);
       const uPt = headMap.toGuide(gauge.chin[0], gauge.chin[1] - gauge.skull);
       const skullPx = Math.hypot(uPt[0] - cPt[0], uPt[1] - cPt[1]);
+      const circle = largestCircle(headOrig);
+      const circleRadiusPx = circle && circle.radius > 0
+        ? (() => {
+            const circleCenterPt = headMap.toGuide(circle.x, circle.y);
+            const circleTopPt = headMap.toGuide(circle.x, circle.y - circle.radius);
+            return Math.hypot(circleTopPt[0] - circleCenterPt[0], circleTopPt[1] - circleCenterPt[1]);
+          })()
+        : 0;
       if (
         Number.isFinite(skullPx)
         && skullPx >= 12
@@ -1637,7 +2036,12 @@ function resolveCalibratedChibiHeadFrame(input: {
       ) {
         chinPt = cPt;
         upVec = [(uPt[0] - cPt[0]) / skullPx, (uPt[1] - cPt[1]) / skullPx];
-        hr = Math.max(22, Math.min(canvasSize * 0.20, skullPx * 1.04));
+        // On non-peach-skin heads (e.g. pale/violet demon faces like `502 魔神司马懿`), `gauge.skull` can underestimate
+        // the cranium when a small warm highlight triggers `isSkin`; anchor `hr` to at least the inscribed cranium circle.
+        const craniumFloorPx = Number.isFinite(circleRadiusPx) && circleRadiusPx > skullPx * 1.45
+          ? Math.max(j.headRadiusPx, circleRadiusPx * 1.12)
+          : 0;
+        hr = Math.max(22, Math.min(canvasSize * 0.20, Math.max(skullPx * 1.04, craniumFloorPx)));
         break;
       }
     }
@@ -1880,6 +2284,14 @@ export function overlayFacelessPoseDummyHead(
     originals?: ReadonlyMap<string, RgbaImage>;
     rigProfile?: TemplateRigProfile;
     pixiWorldToImage?: [number, number, number, number, number, number];
+    framing?: FramingMode;
+    hiddenSlotIndices?: ReadonlySet<number> | readonly number[];
+    visibleSlotIndices?: ReadonlySet<number> | readonly number[];
+    trackViewport?: CanonicalTrackViewport;
+    animationName?: string;
+    referenceTime?: number;
+    samplingMode?: AnimationSamplingMode;
+    padding?: number;
     neutralizeBody?: boolean;
     backgroundHex?: string;
   },
@@ -1887,13 +2299,24 @@ export function overlayFacelessPoseDummyHead(
   const { template, doc } = input;
   const profile = input.rigProfile ?? template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
   const canvasSize = headlessGuide.width;
+  const effectivePadding = input.trackViewport?.padding ?? input.padding ?? Math.round((48 * canvasSize) / POSE_MASTER_DEFAULT_SIZE);
   const viewport = computeRigViewport(
     template,
     doc,
     profile,
     canvasSize,
-    48,
+    effectivePadding,
     input.pixiWorldToImage,
+    {
+      framing: input.framing,
+      hiddenSlotIndices: input.hiddenSlotIndices,
+      visibleSlotIndices: input.visibleSlotIndices,
+      trackViewport: input.trackViewport,
+      originals: input.originals,
+      animationName: input.animationName,
+      referenceTime: input.referenceTime,
+      samplingMode: input.samplingMode,
+    },
   );
   const out = cloneImage(headlessGuide);
   const j = viewport.joints;

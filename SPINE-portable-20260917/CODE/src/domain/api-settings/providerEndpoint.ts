@@ -26,18 +26,23 @@ export function buildCallableEndpoint(
 /**
  * Paths to try for the model list, in order. Image requests to an OpenAI-compatible relay already
  * default to /v1 (see buildCallableEndpoint); the model list must too, because relays such as DMXAPI
- * answer a bare /models with their web page. The bare path stays as the fallback.
+ * answer a bare /models with their web page. Official Gemini endpoints default to /v1beta.
+ * The bare path stays as the fallback.
  */
 export function modelListPathCandidates(
   baseUrl: string,
   contract: Pick<ModelListContract, 'contractId' | 'path' | 'modelsUrl'>,
 ) {
   const path = normalizeOperationPath(contract.path.trim() || '/models');
-  if (contract.contractId !== 'openai-model-list-v1' || contract.modelsUrl?.trim() || hasExplicitOperationVersion(path)) return [path];
+  if (contract.modelsUrl?.trim() || hasExplicitOperationVersion(path)) return [path];
+  if (contract.contractId !== 'openai-model-list-v1' && contract.contractId !== 'gemini-model-list-v1') return [path];
   const base = tryParseUrl(baseUrl.trim());
   if (!base || operationVersionRoot(base)) return [path];
-  return [`/v1${path}`, path];
+  const prefix = contract.contractId === 'gemini-model-list-v1' ? '/v1beta' : '/v1';
+  return [`${prefix}${path}`, path];
 }
+
+export const GEMINI_OFFICIAL_BASE_URL = 'https://generativelanguage.googleapis.com';
 
 /**
  * DMXAPI-compatible relays the owner explicitly allowed, matched by exact host name.
@@ -63,6 +68,36 @@ export function supportsDmxImageExecution(
   } catch {
     return false;
   }
+}
+
+export function supportsGeminiImageExecution(
+  profileId: ProviderProfileId,
+  baseUrl: string,
+) {
+  if (profileId !== 'gemini') return false;
+  try {
+    const url = new URL(baseUrl.trim());
+    return url.protocol === 'https:'
+      && Boolean(url.hostname)
+      && !url.username
+      && !url.password
+      && !url.search
+      && !url.hash;
+  } catch {
+    return false;
+  }
+}
+
+export function supportsProviderImageExecution(
+  profileId: ProviderProfileId,
+  baseUrl: string,
+  requestCodecId?: string,
+) {
+  if (supportsDmxImageExecution(profileId, baseUrl)) return true;
+  if (supportsGeminiImageExecution(profileId, baseUrl)) {
+    return requestCodecId === undefined || requestCodecId === 'gemini-generate-content';
+  }
+  return false;
 }
 
 function normalizeOperationPath(path: string) {

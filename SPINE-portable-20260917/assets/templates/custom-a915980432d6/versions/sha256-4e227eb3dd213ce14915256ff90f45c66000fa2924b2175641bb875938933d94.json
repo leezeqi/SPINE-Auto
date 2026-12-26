@@ -5474,6 +5474,1500 @@
   "weapon": {
    "ok": false,
    "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-a915980432d6",
+   "templateKey": "502魔神司马懿-tx",
+   "templateVersion": "sha256-4e227eb3dd213ce14915256ff90f45c66000fa2924b2175641bb875938933d94",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "bone112",
+    "regions": [
+     "b_zuojianbang",
+     "bone12",
+     "jia1",
+     "jia2",
+     "jia3",
+     "jia4",
+     "s_tou",
+     "wuqibing",
+     "yidai1",
+     "yidai2",
+     "yidai3",
+     "yidai4",
+     "z_dang",
+     "z_houfa",
+     "z_liuhai",
+     "z_liuhai2",
+     "z_liuhai5",
+     "z_maozi",
+     "z_qunbai",
+     "z_shenti",
+     "z_yaodai",
+     "z_youdatui",
+     "z_youjiao",
+     "z_youqunbai",
+     "z_youshangbi",
+     "z_youtui",
+     "z_youxiaobi_x",
+     "z_z_yuoyixiu22",
+     "z_z_zuoyixiu22",
+     "z_zuodatui",
+     "z_zuojianjia",
+     "z_zuojiao",
+     "z_zuoqunbai",
+     "z_zuoshangbi",
+     "z_zuoshou1",
+     "z_zuoshou2",
+     "z_zuotui",
+     "z_zuoxiaobi_x"
+    ],
+    "slotIndices": [
+     10,
+     11,
+     14,
+     15,
+     16,
+     17,
+     18,
+     54,
+     55,
+     56,
+     57,
+     58,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "attack",
+      "die",
+      "hit",
+      "idle",
+      "run",
+      "skill1",
+      "skill2",
+      "skill3",
+      "stun"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.4666666984558105,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.453,
+      "mountedRegionCount": 38
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "skill3",
+        "sourceTimeSeconds": 1.5666667222976685,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.566667,
+        "effectiveTimeMicros": 1566667,
+        "durationSeconds": 2.4000000953674316,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill3:at_key:1.566667"
+       },
+       "foregroundVisibility": 0.475,
+       "mountedRegionCount": 38
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 1.100000023841858,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.100001,
+        "effectiveTimeMicros": 1100001,
+        "durationSeconds": 1.899999976158142,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:1.100001"
+       },
+       "foregroundVisibility": 0.445,
+       "mountedRegionCount": 38
+      },
+      {
+       "sampleTime": {
+        "animation": "skill3",
+        "sourceTimeSeconds": 0.3428571564810617,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.3428571564810617,
+        "effectiveTimeMicros": 342857,
+        "durationSeconds": 2.4000000953674316,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill3:continuous:0.3428571564810617"
+       },
+       "foregroundVisibility": 0.418,
+       "mountedRegionCount": 36
+      },
+      {
+       "sampleTime": {
+        "animation": "skill3",
+        "sourceTimeSeconds": 0.13333334028720856,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.133334,
+        "effectiveTimeMicros": 133334,
+        "durationSeconds": 2.4000000953674316,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill3:at_key:0.133334"
+       },
+       "foregroundVisibility": 0.441,
+       "mountedRegionCount": 36
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 1,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1,
+        "effectiveTimeMicros": 1000000,
+        "durationSeconds": 1.899999976158142,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:1"
+       },
+       "foregroundVisibility": 0.437,
+       "mountedRegionCount": 38
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [],
+   "sharedLrPairs": [
+    {
+     "regionName": "z_youjiao",
+     "anatomyRole": "r_foot",
+     "label": "FOOT",
+     "leftSlots": [
+      67
+     ],
+     "rightSlots": [
+      69
+     ],
+     "leftSlotNames": [
+      "z_zuojiao2"
+     ],
+     "rightSlotNames": [
+      "z_youjiao2"
+     ],
+     "leftBones": [
+      23
+     ],
+     "rightBones": [
+      19
+     ],
+     "liveBothSides": false,
+     "splitByDefault": false
+    },
+    {
+     "regionName": "z_zuojiao",
+     "anatomyRole": "r_foot",
+     "label": "FOOT",
+     "leftSlots": [
+      67
+     ],
+     "rightSlots": [
+      69
+     ],
+     "leftSlotNames": [
+      "z_zuojiao2"
+     ],
+     "rightSlotNames": [
+      "z_youjiao2"
+     ],
+     "leftBones": [
+      23
+     ],
+     "rightBones": [
+      19
+     ],
+     "liveBothSides": false,
+     "splitByDefault": false
+    }
+   ],
+   "effectRegions": [
+    "eff/atk/zhang",
+    "eff/pifeng0001",
+    "eff/pifeng0002",
+    "eff/pifeng0003",
+    "eff/pifeng0004",
+    "eff/pifeng0005",
+    "eff/pifeng0006",
+    "eff/pifeng0007",
+    "eff/pifengup0001",
+    "eff/pifengup0002",
+    "eff/pifengup0003",
+    "eff/pifengup0004",
+    "eff/pifengup0005",
+    "eff/pifengup0006",
+    "eff/pifengup0007",
+    "eff/pifengup0008",
+    "eff/pifengup0009",
+    "eff/pifengup0010",
+    "eff/pifengup0011",
+    "eff/pifengup0012",
+    "eff/pifengup0013",
+    "eff/pifengup0014",
+    "eff/pifengup0015",
+    "eff/pifengup0016",
+    "eff/shoubi10001",
+    "eff/shoubi10002",
+    "eff/shoubi10003",
+    "eff/shoubi10004",
+    "eff/shoubi10005",
+    "eff/shoubi10006",
+    "eff/shoubi2",
+    "eff/shoubi20001",
+    "eff/shoubi20002",
+    "eff/shoubi20003",
+    "eff/shoubi20004",
+    "eff/shoubi20005",
+    "eff/shoubi20006",
+    "eff/zhang0001",
+    "eff/zhang0002",
+    "eff/zhang0003",
+    "eff/zhang0004",
+    "eff/zhang0005",
+    "kl_11",
+    "kl_12",
+    "kl_13",
+    "kl_3",
+    "kl_31",
+    "kl_32",
+    "kl_33",
+    "kl_34",
+    "kl_35",
+    "kl_36",
+    "kl_37",
+    "kl_38",
+    "kl_39",
+    "kl_4",
+    "kl_40",
+    "kl_42",
+    "kl_51",
+    "kl_52",
+    "kl_53",
+    "kl_54",
+    "kl_7",
+    "kl_8",
+    "kl_81",
+    "kl_9",
+    "kl_fa1",
+    "kl_fa10",
+    "kl_fa2",
+    "kl_fa3",
+    "kl_fa4",
+    "kl_fa5",
+    "kl_fa6",
+    "kl_fa7",
+    "kl_fa8",
+    "kl_fa9"
+   ],
+   "visibility": {
+    "totalRegions": 114,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [
+     "eff/atk/zhang",
+     "eff/pifeng0002",
+     "eff/pifeng0003",
+     "eff/pifeng0004",
+     "eff/pifeng0005",
+     "eff/pifeng0006",
+     "eff/pifeng0007",
+     "eff/pifengup0002",
+     "eff/pifengup0003",
+     "eff/pifengup0004",
+     "eff/pifengup0005",
+     "eff/pifengup0006",
+     "eff/pifengup0007",
+     "eff/pifengup0008",
+     "eff/pifengup0009",
+     "eff/pifengup0010",
+     "eff/pifengup0011",
+     "eff/pifengup0012",
+     "eff/pifengup0013",
+     "eff/pifengup0014",
+     "eff/pifengup0015",
+     "eff/pifengup0016",
+     "eff/shoubi10002",
+     "eff/shoubi10003",
+     "eff/shoubi10005",
+     "eff/shoubi10006",
+     "eff/shoubi20002",
+     "eff/shoubi20003",
+     "eff/shoubi20004",
+     "eff/shoubi20005",
+     "eff/shoubi20006",
+     "eff/zhang0002",
+     "eff/zhang0003",
+     "eff/zhang0004",
+     "eff/zhang0005",
+     "kl_81",
+     "kl_fa10",
+     "kl_fa3",
+     "kl_fa4",
+     "kl_fa5",
+     "kl_fa6",
+     "kl_fa7",
+     "z_qunbai"
+    ],
+    "visibleResidentRegions": [
+     "b_zuojianbang",
+     "bone12",
+     "eff/pifeng0001",
+     "eff/pifengup0001",
+     "eff/shoubi10001",
+     "eff/shoubi10004",
+     "eff/shoubi2",
+     "eff/shoubi20001",
+     "eff/zhang0001",
+     "jia1",
+     "jia2",
+     "jia3",
+     "jia4",
+     "kl_11",
+     "kl_12",
+     "kl_13",
+     "kl_3",
+     "kl_31",
+     "kl_32",
+     "kl_33",
+     "kl_34",
+     "kl_35",
+     "kl_36",
+     "kl_37",
+     "kl_38",
+     "kl_39",
+     "kl_4",
+     "kl_40",
+     "kl_42",
+     "kl_51",
+     "kl_52",
+     "kl_53",
+     "kl_54",
+     "kl_7",
+     "kl_8",
+     "kl_9",
+     "kl_fa1",
+     "kl_fa2",
+     "kl_fa8",
+     "kl_fa9",
+     "s_tou",
+     "wuqibing",
+     "yidai1",
+     "yidai2",
+     "yidai3",
+     "yidai4",
+     "z_dang",
+     "z_houfa",
+     "z_liuhai",
+     "z_liuhai2",
+     "z_liuhai5",
+     "z_maozi",
+     "z_shenti",
+     "z_yaodai",
+     "z_youdatui",
+     "z_youjiao",
+     "z_youqunbai",
+     "z_youshangbi",
+     "z_youtui",
+     "z_youxiaobi_x",
+     "z_z_yuoyixiu22",
+     "z_z_zuoyixiu22",
+     "z_zuodatui",
+     "z_zuojianjia",
+     "z_zuojiao",
+     "z_zuoqunbai",
+     "z_zuoshangbi",
+     "z_zuoshou1",
+     "z_zuoshou2",
+     "z_zuotui",
+     "z_zuoxiaobi_x"
+    ],
+    "byRegion": {
+     "b_zuojianbang": {
+      "regionName": "b_zuojianbang",
+      "tier": "visible_resident",
+      "idleVisibility": 0.647,
+      "maxVisibility": 0.665,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "bone12": {
+      "regionName": "bone12",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/atk/zhang": {
+      "regionName": "eff/atk/zhang",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.285714,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "eff/pifeng0001": {
+      "regionName": "eff/pifeng0001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.157,
+      "maxVisibility": 0.309,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0002": {
+      "regionName": "eff/pifeng0002",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.339,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.066667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0003": {
+      "regionName": "eff/pifeng0003",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.335,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0004": {
+      "regionName": "eff/pifeng0004",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.337,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.200001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0005": {
+      "regionName": "eff/pifeng0005",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.337,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0006": {
+      "regionName": "eff/pifeng0006",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.32,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifeng0007": {
+      "regionName": "eff/pifeng0007",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.297,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0001": {
+      "regionName": "eff/pifengup0001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.131,
+      "maxVisibility": 0.21,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.761905,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0002": {
+      "regionName": "eff/pifengup0002",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.25,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.766667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0003": {
+      "regionName": "eff/pifengup0003",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.187,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.109524,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0004": {
+      "regionName": "eff/pifengup0004",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.18,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.166667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0005": {
+      "regionName": "eff/pifengup0005",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.197,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0006": {
+      "regionName": "eff/pifengup0006",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.198,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.266667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0007": {
+      "regionName": "eff/pifengup0007",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.263,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.328571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0008": {
+      "regionName": "eff/pifengup0008",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.265,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0009": {
+      "regionName": "eff/pifengup0009",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.309,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0010": {
+      "regionName": "eff/pifengup0010",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.276,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.433334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0011": {
+      "regionName": "eff/pifengup0011",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.215,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.466667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0012": {
+      "regionName": "eff/pifengup0012",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.2,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0013": {
+      "regionName": "eff/pifengup0013",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.209,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.628571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0014": {
+      "regionName": "eff/pifengup0014",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.209,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0015": {
+      "regionName": "eff/pifengup0015",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.2,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/pifengup0016": {
+      "regionName": "eff/pifengup0016",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.198,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.733334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10001": {
+      "regionName": "eff/shoubi10001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.706,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10002": {
+      "regionName": "eff/shoubi10002",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0.066667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10003": {
+      "regionName": "eff/shoubi10003",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0.600001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10004": {
+      "regionName": "eff/shoubi10004",
+      "tier": "visible_resident",
+      "idleVisibility": 0.677,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10005": {
+      "regionName": "eff/shoubi10005",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0.300001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi10006": {
+      "regionName": "eff/shoubi10006",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.706,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 1.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi2": {
+      "regionName": "eff/shoubi2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.446,
+      "maxVisibility": 0.48,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.628571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20001": {
+      "regionName": "eff/shoubi20001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.303,
+      "maxVisibility": 0.331,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.5,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20002": {
+      "regionName": "eff/shoubi20002",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.318,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20003": {
+      "regionName": "eff/shoubi20003",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.338,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.309524,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20004": {
+      "regionName": "eff/shoubi20004",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.292,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20005": {
+      "regionName": "eff/shoubi20005",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.308,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.4,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/shoubi20006": {
+      "regionName": "eff/shoubi20006",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.303,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.433333,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "eff/zhang0001": {
+      "regionName": "eff/zhang0001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.794,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "eff/zhang0002": {
+      "regionName": "eff/zhang0002",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.400001,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "eff/zhang0003": {
+      "regionName": "eff/zhang0003",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.466667,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "eff/zhang0004": {
+      "regionName": "eff/zhang0004",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.542857,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "eff/zhang0005": {
+      "regionName": "eff/zhang0005",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.271429,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "jia1": {
+      "regionName": "jia1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.446,
+      "maxVisibility": 0.7,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 1.028571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "jia2": {
+      "regionName": "jia2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.963,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.400001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "jia3": {
+      "regionName": "jia3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.602,
+      "maxVisibility": 0.727,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.309524,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "jia4": {
+      "regionName": "jia4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.4,
+      "maxVisibility": 0.551,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_11": {
+      "regionName": "kl_11",
+      "tier": "visible_resident",
+      "idleVisibility": 0.114,
+      "maxVisibility": 0.391,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.200001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_12": {
+      "regionName": "kl_12",
+      "tier": "visible_resident",
+      "idleVisibility": 0.245,
+      "maxVisibility": 1,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_13": {
+      "regionName": "kl_13",
+      "tier": "visible_resident",
+      "idleVisibility": 0.188,
+      "maxVisibility": 0.875,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_3": {
+      "regionName": "kl_3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.503,
+      "maxVisibility": 0.688,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.766667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_31": {
+      "regionName": "kl_31",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_32": {
+      "regionName": "kl_32",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_33": {
+      "regionName": "kl_33",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_34": {
+      "regionName": "kl_34",
+      "tier": "visible_resident",
+      "idleVisibility": 0.415,
+      "maxVisibility": 0.48,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.685714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_35": {
+      "regionName": "kl_35",
+      "tier": "visible_resident",
+      "idleVisibility": 0.156,
+      "maxVisibility": 0.295,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_36": {
+      "regionName": "kl_36",
+      "tier": "visible_resident",
+      "idleVisibility": 0.782,
+      "maxVisibility": 0.963,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.866667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_37": {
+      "regionName": "kl_37",
+      "tier": "visible_resident",
+      "idleVisibility": 0.333,
+      "maxVisibility": 0.581,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_38": {
+      "regionName": "kl_38",
+      "tier": "visible_resident",
+      "idleVisibility": 0.101,
+      "maxVisibility": 0.244,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.766667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_39": {
+      "regionName": "kl_39",
+      "tier": "visible_resident",
+      "idleVisibility": 0.037,
+      "maxVisibility": 0.192,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_4": {
+      "regionName": "kl_4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.097,
+      "maxVisibility": 0.413,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 1.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_40": {
+      "regionName": "kl_40",
+      "tier": "visible_resident",
+      "idleVisibility": 0.232,
+      "maxVisibility": 0.339,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.9,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_42": {
+      "regionName": "kl_42",
+      "tier": "visible_resident",
+      "idleVisibility": 0.604,
+      "maxVisibility": 0.852,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_51": {
+      "regionName": "kl_51",
+      "tier": "visible_resident",
+      "idleVisibility": 0.588,
+      "maxVisibility": 0.632,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_52": {
+      "regionName": "kl_52",
+      "tier": "visible_resident",
+      "idleVisibility": 0.391,
+      "maxVisibility": 0.391,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_53": {
+      "regionName": "kl_53",
+      "tier": "visible_resident",
+      "idleVisibility": 0.191,
+      "maxVisibility": 0.414,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.066667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_54": {
+      "regionName": "kl_54",
+      "tier": "visible_resident",
+      "idleVisibility": 0.084,
+      "maxVisibility": 0.215,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.866667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_7": {
+      "regionName": "kl_7",
+      "tier": "visible_resident",
+      "idleVisibility": 0.456,
+      "maxVisibility": 0.876,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_8": {
+      "regionName": "kl_8",
+      "tier": "visible_resident",
+      "idleVisibility": 0.449,
+      "maxVisibility": 1,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_81": {
+      "regionName": "kl_81",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_9": {
+      "regionName": "kl_9",
+      "tier": "visible_resident",
+      "idleVisibility": 0.416,
+      "maxVisibility": 0.854,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa1": {
+      "regionName": "kl_fa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.266,
+      "maxVisibility": 0.67,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.833334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa10": {
+      "regionName": "kl_fa10",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.062,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa2": {
+      "regionName": "kl_fa2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.078,
+      "maxVisibility": 0.159,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa3": {
+      "regionName": "kl_fa3",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.008,
+      "maxVisibility": 0.111,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.933334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa4": {
+      "regionName": "kl_fa4",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.001,
+      "maxVisibility": 0.079,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.547619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa5": {
+      "regionName": "kl_fa5",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.001,
+      "maxVisibility": 0.078,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.547619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa6": {
+      "regionName": "kl_fa6",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.012,
+      "maxVisibility": 0.179,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa7": {
+      "regionName": "kl_fa7",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.005,
+      "maxVisibility": 0.077,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.547619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa8": {
+      "regionName": "kl_fa8",
+      "tier": "visible_resident",
+      "idleVisibility": 0.043,
+      "maxVisibility": 0.219,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.166667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "kl_fa9": {
+      "regionName": "kl_fa9",
+      "tier": "visible_resident",
+      "idleVisibility": 0.115,
+      "maxVisibility": 0.452,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.166667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "s_tou": {
+      "regionName": "s_tou",
+      "tier": "visible_resident",
+      "idleVisibility": 0.388,
+      "maxVisibility": 0.509,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "wuqibing": {
+      "regionName": "wuqibing",
+      "tier": "visible_resident",
+      "idleVisibility": 0.61,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.271429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "yidai1": {
+      "regionName": "yidai1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.02,
+      "maxVisibility": 0.648,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 1.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "yidai2": {
+      "regionName": "yidai2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.035,
+      "maxVisibility": 0.211,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.833334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "yidai3": {
+      "regionName": "yidai3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.099,
+      "maxVisibility": 0.363,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 1.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "yidai4": {
+      "regionName": "yidai4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.047,
+      "maxVisibility": 0.281,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_dang": {
+      "regionName": "z_dang",
+      "tier": "visible_resident",
+      "idleVisibility": 0.842,
+      "maxVisibility": 0.862,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.714286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_houfa": {
+      "regionName": "z_houfa",
+      "tier": "visible_resident",
+      "idleVisibility": 0.83,
+      "maxVisibility": 0.968,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 1.028571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_liuhai": {
+      "regionName": "z_liuhai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.382,
+      "maxVisibility": 0.913,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_liuhai2": {
+      "regionName": "z_liuhai2",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_liuhai5": {
+      "regionName": "z_liuhai5",
+      "tier": "visible_resident",
+      "idleVisibility": 0.109,
+      "maxVisibility": 0.573,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_maozi": {
+      "regionName": "z_maozi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.823,
+      "maxVisibility": 0.883,
+      "bestAnimation": "stun",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_qunbai": {
+      "regionName": "z_qunbai",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.008,
+      "maxVisibility": 0.066,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_shenti": {
+      "regionName": "z_shenti",
+      "tier": "visible_resident",
+      "idleVisibility": 0.288,
+      "maxVisibility": 0.393,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_yaodai": {
+      "regionName": "z_yaodai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.938,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youdatui": {
+      "regionName": "z_youdatui",
+      "tier": "visible_resident",
+      "idleVisibility": 0.284,
+      "maxVisibility": 0.446,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youjiao": {
+      "regionName": "z_youjiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.61,
+      "maxVisibility": 0.827,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.857143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youqunbai": {
+      "regionName": "z_youqunbai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.627,
+      "maxVisibility": 0.761,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.833334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youshangbi": {
+      "regionName": "z_youshangbi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.321,
+      "maxVisibility": 0.342,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youtui": {
+      "regionName": "z_youtui",
+      "tier": "visible_resident",
+      "idleVisibility": 0.499,
+      "maxVisibility": 0.631,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.5,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_youxiaobi_x": {
+      "regionName": "z_youxiaobi_x",
+      "tier": "visible_resident",
+      "idleVisibility": 0.822,
+      "maxVisibility": 0.902,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.047619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_z_yuoyixiu22": {
+      "regionName": "z_z_yuoyixiu22",
+      "tier": "visible_resident",
+      "idleVisibility": 0.145,
+      "maxVisibility": 0.436,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_z_zuoyixiu22": {
+      "regionName": "z_z_zuoyixiu22",
+      "tier": "visible_resident",
+      "idleVisibility": 0.215,
+      "maxVisibility": 0.805,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuodatui": {
+      "regionName": "z_zuodatui",
+      "tier": "visible_resident",
+      "idleVisibility": 0.043,
+      "maxVisibility": 0.159,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuojianjia": {
+      "regionName": "z_zuojianjia",
+      "tier": "visible_resident",
+      "idleVisibility": 0.184,
+      "maxVisibility": 0.295,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuojiao": {
+      "regionName": "z_zuojiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.498,
+      "maxVisibility": 0.74,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuoqunbai": {
+      "regionName": "z_zuoqunbai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.266,
+      "maxVisibility": 0.728,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuoshangbi": {
+      "regionName": "z_zuoshangbi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.024,
+      "maxVisibility": 0.097,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuoshou1": {
+      "regionName": "z_zuoshou1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.937,
+      "maxVisibility": 1,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.309524,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuoshou2": {
+      "regionName": "z_zuoshou2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.079,
+      "maxVisibility": 0.736,
+      "bestAnimation": "skill3",
+      "bestTimeSeconds": 0.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuotui": {
+      "regionName": "z_zuotui",
+      "tier": "visible_resident",
+      "idleVisibility": 0.495,
+      "maxVisibility": 0.889,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.733334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "z_zuoxiaobi_x": {
+      "regionName": "z_zuoxiaobi_x",
+      "tier": "visible_resident",
+      "idleVisibility": 0.052,
+      "maxVisibility": 0.276,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.3,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": []
   }
  }
 }

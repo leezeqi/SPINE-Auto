@@ -133,7 +133,12 @@ export function extractModelIds(
         .map((item) => {
           if (typeof item === 'string') return item.trim();
           if (!isRecord(item)) return '';
-          return String(item.id ?? item.model ?? item.name ?? '').trim();
+          if (typeof item.id === 'string' && item.id.trim()) return item.id.trim();
+          if (typeof item.model === 'string' && item.model.trim()) return item.model.trim();
+          if (typeof item.name === 'string' && item.name.trim()) {
+            return item.name.trim().replace(/^models\//u, '');
+          }
+          return '';
         })
         .filter(Boolean),
     ),

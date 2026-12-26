@@ -10,7 +10,14 @@ import { compileWorkflowPrompt, syncReskinPromptBackgroundHex } from '../src/mod
 import { fitsReskinShape, reskinRolePosition } from '../src/modules/workflow-generation/reskinReferenceShapes.ts';
 import { freeSheetSlotNote } from '../src/modules/reskin/core/freePart.ts';
 import { createImage } from '../src/modules/reskin/core/image.ts';
+import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { repaintPrompt } from '../src/modules/reskin/core/revisions.ts';
+import {
+  buildSlotLabels,
+  chineseSlotLabelOf,
+  resolveSlotLabelInput,
+  SLOT_LABEL_PRESETS,
+} from '../src/modules/reskin/core/slotLabels.ts';
 import {
   composeOriginalStyleAnchorImage,
   DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
@@ -820,7 +827,6 @@ await runTests({
     const designStepView = readReskinUi('DesignStepView.tsx');
     const poseStepView = readReskinUi('PoseStepView.tsx');
     const repaintPanel = readReskinUi('RepaintPanel.tsx');
-    const explodedPanel = readReskinUi('ExplodedPanel.tsx');
     const batchComposer = readReskinUi('BatchComposer.tsx');
     const stylePresetBox = readReskinUi('StylePresetBox.tsx');
     const previewBox = readReskinUi('PromptPreviewBox.tsx');
@@ -829,7 +835,6 @@ await runTests({
     assert.ok(designStepView.includes('data-reskin-prompt-input="step-design"'));
     assert.ok(poseStepView.includes('data-reskin-prompt-input="step-pose"'));
     assert.ok(repaintPanel.includes('data-reskin-prompt-input="repaint"'));
-    assert.ok(explodedPanel.includes('data-reskin-prompt-input="exploded"'));
     assert.ok(batchComposer.includes('data-reskin-prompt-input="batch-composer"'));
     assert.ok(stylePresetBox.includes('data-reskin-prompt-input={promptInputScope}'));
 
@@ -1134,5 +1139,67 @@ await runTests({
       };
       visit(sf);
     }
+  },
+
+  'Chinese slot label mapping and per-run customSlotLabels override repaint titles & prompts': () => {
+    assert.equal(chineseSlotLabelOf('R ARMOR 1'), '右护甲 1');
+    assert.equal(chineseSlotLabelOf('HEAD'), '头部');
+    assert.equal(chineseSlotLabelOf('R RIBBON UP'), '右飘带（上）');
+    assert.equal(chineseSlotLabelOf('L RIBBON'), '左飘带');
+    assert.equal(chineseSlotLabelOf('FRONT HEM'), '前下摆');
+    assert.equal(chineseSlotLabelOf('BACK HAIR'), '后发');
+    assert.equal(chineseSlotLabelOf('TORSO'), '躯干');
+    assert.equal(chineseSlotLabelOf('BELT'), '腰带');
+    assert.equal(chineseSlotLabelOf('BK R SHLDR'), '背面右肩部');
+
+    assert.equal(resolveSlotLabelInput('披风'), 'CAPE');
+    assert.equal(resolveSlotLabelInput('右领口'), 'R COLLAR');
+    assert.equal(resolveSlotLabelInput('左衣袖'), 'L SLEEVE');
+    assert.equal(resolveSlotLabelInput('背面右肩甲'), 'BK R SHLDR');
+    assert.equal(resolveSlotLabelInput('cape'), 'CAPE');
+
+    for (const preset of SLOT_LABEL_PRESETS) {
+      const zh = chineseSlotLabelOf(preset);
+      assert.equal(/region|atlas|mesh/iu.test(`${preset} ${zh}`), false, `preset ${preset} (${zh}) has no banned technical words`);
+    }
+
+    const tpl = template;
+    const overriddenLabels = buildSlotLabels(tpl, classifyParts(tpl), undefined, undefined, undefined, { jia2: 'CAPE' });
+    assert.equal(overriddenLabels.get('jia2'), 'CAPE');
+
+    const rec = {
+      runId: 'r-label-override',
+      createdAt: '2026-12-25T10:00:00Z',
+      templateId: tpl.templateId,
+      templateVersion: tpl.version,
+      userPrompt: '暗金国师',
+      status: 'waiting',
+      checkpoint: 'preview',
+      partMode: 'free',
+      customSlotLabels: { jia2: 'CAPE' },
+      requests: [],
+      picks: { jia2: -1 },
+      lastRepaint: null,
+      sheetCount: 1,
+      warnings: [],
+      suspectRegions: [],
+      errorCode: null,
+      fake: true,
+      remoteModelId: null,
+    };
+    const previews = buildRepaintPromptPreviews({
+      record: rec,
+      template: tpl,
+      selectedRegions: ['jia2'],
+      partMode: 'free',
+      note: '',
+      hasPartReference: false,
+      templateSizes: [{ regionName: 'jia2', width: 180, height: 100 }],
+      freeSizes: [{ regionName: 'jia2', width: 220, height: 140 }],
+      backgroundColor: '#22d922',
+    });
+    assert.equal(previews.length, 1);
+    assert.ok(previews[0].title.includes('披风（CAPE · jia2）'), `title shows mapped Chinese + prompt label + raw id: ${previews[0].title}`);
+    assert.ok(previews[0].finalPrompt.includes('【本次重画槽位：CAPE（披风）】'), 'finalPrompt carries overridden slot label + Chinese name');
   },
 });

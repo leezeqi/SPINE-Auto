@@ -18,7 +18,7 @@ import { executeAutoAdvancePipeline } from '../src/modules/reskin/core/autoAdvan
 import { combineBatchZipFiles, sanitizeFileSegment } from '../src/modules/reskin/core/batchFiles.ts';
 import { describeGenerationModel } from '../src/modules/reskin/messages.ts';
 import {
-  BatchStatusPoller, LocalComputeMutex, QueueCancelledError, RequestConcurrencyPool,
+  BatchStatusPoller, DEFAULT_CONCURRENCY, LocalComputeMutex, MAX_CONCURRENCY, MIN_CONCURRENCY, QueueCancelledError, RequestConcurrencyPool,
 } from '../src/modules/reskin/scheduler.ts';
 import { compileWorkflowPrompt, STYLE_LOCK_PROMPT, WORKFLOW_REFERENCE_RULE_VERSION } from '../src/modules/workflow-generation/prompts.ts';
 import { createLocalWorkflowGenerationHost } from './host-modules/localWorkflowGenerationHost.mjs';
@@ -91,6 +91,11 @@ function fakeRecord(overrides = {}) {
 
 await runTests({
   async concurrencyPoolBoundsResizeAndCancels() {
+    assert.equal(MIN_CONCURRENCY, 1);
+    assert.equal(DEFAULT_CONCURRENCY, 10);
+    assert.ok(MAX_CONCURRENCY >= DEFAULT_CONCURRENCY);
+    assert.equal(new RequestConcurrencyPool(undefined, false).maxConcurrency, 10);
+
     const pool = new RequestConcurrencyPool(2, false);
     let active = 0, peak = 0, queuedCalls = 0;
     const releases = [];
@@ -246,7 +251,7 @@ await runTests({
     // Verify component-workspace-host separates read vs write rate limits.
     const hostSource = fs.readFileSync(path.join(codeRoot, 'scripts', 'component-workspace-host.mjs'), 'utf8');
     assert.match(hostSource, /isReadRateTier\s*=\s*method\s*===\s*'GET'\s*\|\|/u);
-    assert.match(hostSource, /const limit = isRead \? 600 : 240;/u);
+    assert.match(hostSource, /const limit = isRead \? 1200 : 600;/u);
   },
 
   async autoAdvanceHappyPathSkipFailureAndManualHandoff() {

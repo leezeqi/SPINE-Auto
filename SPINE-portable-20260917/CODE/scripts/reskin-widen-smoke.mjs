@@ -684,8 +684,8 @@ await runTests({
   },
 
   widenedPartsAndWeaponTogether() {
-    const { posed, found, pagePma, prepared, versions, atlasText } = widenedRun('205张让');
-    const target = RESKIN_PRESETS['205张让'].weapon.target, weaponOriginal = prepared.originals.get(target.regionName), plan = planWeaponCanvas(target.regionName, weaponOriginal, '#22cc44');
+    const { posed, found, pagePma, prepared, versions, atlasText } = widenedRun('6028吕布');
+    const target = RESKIN_PRESETS['6028吕布'].weapon.target, weaponOriginal = prepared.originals.get(target.regionName), plan = planWeaponCanvas(target.regionName, weaponOriginal, '#22cc44');
     const extracted = extractWeapon(plan, fakeRepaintWeapon(plan, weaponOriginal));
     const widened = [...found.parts].map(([regionName, part]) => ({ regionName, original: prepared.templateOriginals.get(regionName), widened: part, image: versions.get(regionName).image }));
     const output = buildShapedOutput({ skelBytes: posed.skel, atlasText, pagesPma: [pagePma], idle: posed.frame, widened, weapon: { target, original: weaponOriginal, image: extracted.image, placement: extracted.placement } });

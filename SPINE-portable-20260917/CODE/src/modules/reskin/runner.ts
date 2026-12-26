@@ -26,6 +26,7 @@ export {
   type WeaponSlotInfo,
 } from './runner/types.ts';
 
+export type { SheetSlotBoxExpansion } from './core/contracts.ts';
 export { isReskinModel, normalizeReferenceImage } from './runner/state.ts';
 export { capturePoseFrame } from './runner/capture.ts';
 export { widenChoiceOf } from './runner/widen.ts';
@@ -42,6 +43,7 @@ export {
   generateExplodedSheet,
   generateReskinRun,
   loadReskinSheetPartBaseline,
+  loadReskinSheetPartOverride,
   prepareReskinRun,
   redrawDesign,
   repaintReskinParts,
@@ -51,6 +53,7 @@ export {
   saveReskinSheetPartOverride,
   setReskinCheckpoint,
   setReskinPartMode,
+  setReskinSlotLabel,
   setReskinWiden,
   turnPoseHead,
   updateReskinSlotAlignment,

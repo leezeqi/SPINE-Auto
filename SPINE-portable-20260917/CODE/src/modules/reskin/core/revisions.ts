@@ -30,11 +30,54 @@ export function latestDesign(requests: ReskinRequest[]): number | null {
   return null;
 }
 
-/** The last pose image that came back for this design sheet (or without one when `design` is null), or null. */
-export function latestPose(requests: ReskinRequest[], design: number | null | undefined): number | null {
+/** The last protagonist pose image (`trackRole !== 'companion-pose'`) that came back for this design sheet (or without one when `design` is null), or null. */
+export function latestPose(requests: readonly ReskinRequest[], design: number | null | undefined): number | null {
   const target = design ?? null;
   for (let index = requests.length - 1; index >= 0; index -= 1) {
-    if (requests[index].kind === 'pose' && requests[index].status === 'received' && (requests[index].design ?? null) === target) return index;
+    const req = requests[index];
+    if (
+      req.kind === 'pose'
+      && req.trackRole !== 'companion-pose'
+      && req.status === 'received'
+      && (req.design ?? null) === target
+    ) {
+      return index;
+    }
+  }
+  return null;
+}
+
+/** The last companion pose image (`trackRole === 'companion-pose'`) for `assetId` (and optional `design`), or null. */
+export function latestCompanionPose(
+  requests: readonly ReskinRequest[],
+  assetId: string,
+  design?: number | null,
+): number | null;
+export function latestCompanionPose(
+  requests: readonly ReskinRequest[],
+  design: number | null | undefined,
+  assetId: string,
+): number | null;
+export function latestCompanionPose(
+  requests: readonly ReskinRequest[],
+  arg2: string | number | null | undefined,
+  arg3?: string | number | null,
+): number | null {
+  const assetFirst = typeof arg2 === 'string';
+  const assetId = assetFirst ? arg2 : (arg3 as string);
+  const filterByDesign = assetFirst ? arg3 !== undefined : true;
+  const targetDesign = assetFirst ? (arg3 as number | null | undefined ?? null) : (arg2 ?? null);
+  for (let index = requests.length - 1; index >= 0; index -= 1) {
+    const req = requests[index];
+    if (
+      req.kind === 'pose'
+      && req.trackRole === 'companion-pose'
+      && req.trackEntityId === assetId
+      && req.status === 'received'
+      && (!filterByDesign || (req.design ?? null) === targetDesign)
+    ) {
+      return index;
+    }
   }
   return null;
 }

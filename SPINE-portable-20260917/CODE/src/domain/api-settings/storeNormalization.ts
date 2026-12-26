@@ -21,6 +21,7 @@ import {
   inferFunctionTagsForRemoteModel,
 } from './remoteModelClassification';
 import { findModelCapabilityProfile } from './modelCapabilityRegistry';
+import { isCustomReskinImageProfileId } from './dmxImageBindingManifest';
 import { reasoningModelProtocolForRemoteModel } from './reasoningModelProtocolRegistry';
 import { buildCallableEndpoint } from './providerEndpoint.ts';
 import { isPlaceholderModelListBaseUrl } from './providerProbe';
@@ -406,9 +407,14 @@ export function normalizeModel(
     persistedAudioProfile && allowedAudioProfiles.includes(persistedAudioProfile)
       ? persistedAudioProfile
       : defaultAudioOperationProfileForModel(operationTag, model.remoteModelId);
+  const persistedImageProfile =
+    model.category === 'image' && isCustomReskinImageProfileId(model.operation?.profileId)
+      ? model.operation.profileId
+      : undefined;
   const fallbackOperation = modelOperationForFunctionTag(operationTag, {
     providerProfileId,
     remoteModelId: model.remoteModelId,
+    imageOperationProfileId: persistedImageProfile,
     audioOperationProfileId,
   });
   const persistedOperation = model.operation ?? fallbackOperation;

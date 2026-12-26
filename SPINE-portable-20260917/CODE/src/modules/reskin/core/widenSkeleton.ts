@@ -6,7 +6,15 @@ import { refString, type SkelDeformFrame, type SkelDoc, type SkelMesh } from '..
 import { decoupleLinkedMeshes, expandEnclosingClippingMasks, setupWorldTransforms, toBoneLocal, type BoneWorld } from '../skel/pose.ts';
 import { extractMeshBoneChain } from './clothChains.ts';
 import type { PartPlacement, RgbaImage, WidenedPart } from './contracts.ts';
-import { attachmentName, firstDeform, meshWorldPoints, type PoseBones } from './poseGeometry.ts';
+import {
+  attachmentName,
+  firstDeform,
+  meshWorldPoints,
+  poseAttachmentDeform,
+  resolvePoseDeforms,
+  type PoseBones,
+  type PoseDeformEvalOptions,
+} from './poseGeometry.ts';
 import { smoothMap } from './smoothMap.ts';
 import { attachmentPath, resizeRegionAttachment } from './weaponSkeleton.ts';
 
@@ -299,11 +307,23 @@ function applyRing(doc: SkelDoc, use: PartUse, mesh: SkelMesh, original: { width
  * the atlas picture needs, in the original picture's pixels: `widened.placement`, or larger where a new
  * vertex stands outside it (the picture is transparent there).
  */
-export function widenInPlace(doc: SkelDoc, regionName: string, original: RgbaImage, widened: WidenedPart, idle: PoseBones | null = null): PartPlacement {
+export function widenInPlace(
+  doc: SkelDoc,
+  regionName: string,
+  original: RgbaImage,
+  widened: WidenedPart,
+  idle: PoseBones | null = null,
+  options?: PoseDeformEvalOptions,
+): PartPlacement {
+  void firstDeform;
   decoupleLinkedMeshes(doc, regionName);
   const uses = partUses(doc, regionName);
   if (!uses.length) throw new Error('RESKIN_WIDEN_UNSUPPORTED');
   const setup = setupWorldTransforms(doc), grown = grownPixels(original, widened);
+  const resolvedDeforms = idle ? resolvePoseDeforms(doc, idle, options) : null;
+  const effectiveOpts: PoseDeformEvalOptions | undefined = resolvedDeforms
+    ? { ...options, deforms: resolvedDeforms }
+    : options;
   const meshes = uses.flatMap((use) => { const { attachment } = entryOf(doc, use); return attachment.type === 'mesh' ? [{ use, mesh: attachment, ring: ringOf(attachment, original, grown) }] : []; });
   let left = Math.min(0, widened.placement.offsetX), top = Math.min(0, widened.placement.offsetY);
   let right = Math.max(original.width, widened.placement.offsetX + widened.placement.width), bottom = Math.max(original.height, widened.placement.offsetY + widened.placement.height);
@@ -311,9 +331,13 @@ export function widenInPlace(doc: SkelDoc, regionName: string, original: RgbaIma
   const canvas: PartPlacement = { offsetX: Math.floor(left), offsetY: Math.floor(top), width: Math.ceil(right) - Math.floor(left), height: Math.ceil(bottom) - Math.floor(top) };
   const maxPixelPad = Math.max(0, -canvas.offsetX, -canvas.offsetY, canvas.offsetX + canvas.width - original.width, canvas.offsetY + canvas.height - original.height);
   for (const { use, mesh, ring } of meshes) {
-    const key = entryOf(doc, use).key, shown = idle?.active.some((entry) => entry.slot === use.slot && entry.attachment === attachmentName(doc, key, mesh));
+    const key = entryOf(doc, use).key;
+    const shown = idle?.active.some((entry) => entry.slot === use.slot && (entry.attachment === attachmentName(doc, key, mesh) || entry.attachment === refString(doc, key)));
     const poseWorld = shown ? idle!.bones : setup;
-    if (ring) applyRing(doc, use, mesh, original, ring, poseWorld, shown ? firstDeform(doc, idle!.animation, use.skin, use.slot, key) : null);
+    if (ring) {
+      const deformOffsets = shown ? poseAttachmentDeform(doc, idle!, use.skin, use.slot, key, effectiveOpts) : null;
+      applyRing(doc, use, mesh, original, ring, poseWorld, deformOffsets);
+    }
     mesh.uvs = mesh.uvs.map((value, index) => (index % 2 ? (value * original.height - canvas.offsetY) / canvas.height : (value * original.width - canvas.offsetX) / canvas.width));
     if (mesh.nonessential) { mesh.nonessential.width *= canvas.width / original.width; mesh.nonessential.height *= canvas.height / original.height; }
     if (maxPixelPad > 0) expandEnclosingClippingMasks(doc, use.slot, maxPixelPad * 1.15, poseWorld);

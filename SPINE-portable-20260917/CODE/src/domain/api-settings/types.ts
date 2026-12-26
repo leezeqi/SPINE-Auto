@@ -566,6 +566,7 @@ export interface ManualModelInput {
   capabilities: ModelCapability[];
   functionTag: ModelFunctionTag;
   operationProfileId?: ReasoningOperationProfileId;
+  imageOperationProfileId?: ImageOperationProfileId;
   videoOperationProfileId?: VideoOperationProfileId;
   audioOperationProfileId?: AudioOperationProfileId;
   authStrategy?: ModelInvocationAuthStrategy;

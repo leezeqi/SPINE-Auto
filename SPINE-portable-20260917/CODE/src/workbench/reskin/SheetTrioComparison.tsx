@@ -49,7 +49,15 @@ export function SheetTrioComparison({
     <div className="rs-sheet-trio-list" data-reskin-sheet-trio-list>
       {urls.sheets.map((sheet, index) => {
         const rawSheet = activeView.sheets[index];
-        const sheetTitle = urls.sheets.length > 1 ? `部件版 ${index + 1}` : '部件版';
+        const baseSheetTitle = urls.sheets.length > 1 ? `部件版 ${index + 1}` : '部件版';
+        const isPhantomCompletionSheet = rawSheet?.trackRole === 'phantom-completion';
+        const isCompanionSheet = rawSheet?.trackRole === 'companion-sheet';
+        const sheetTitle = isPhantomCompletionSheet
+          ? `${baseSheetTitle} · 魔神法相补全`
+          : isCompanionSheet
+            ? `${baseSheetTitle} · 副主体/坐骑`
+            : baseSheetTitle;
+        const uvDirectCount = rawSheet?.uvDirectCount ?? 0;
         const planSlots = (sheet.plan?.slots ?? []).map((slot) => {
           const label = (labelMap[slot.regionName] ?? slot.regionName).trim();
           const zhLabel = chineseSlotLabelOf(label);
@@ -115,18 +123,19 @@ export function SheetTrioComparison({
           <article key={sheet.original || index} className="rs-sheet-trio-block" data-reskin-sheet-trio={index}>
             <div className="rs-sheet-trio-bar">
               <div className="rs-sheet-trio-bar-title">
-                <strong>{urls.sheets.length > 1 ? `${sheetTitle} · 三图对比` : '部件拆解与发送轮廓三图对比'}</strong>
+                <strong>{sheetTitle}</strong>
                 <span>
                   {planSlots.length > 0
-                    ? (interactiveSlots
-                      ? `共 ${planSlots.length} 个部位槽位 · 悬停同步高亮，点击图 ②/③ 任一部件或下方标签即可单独裁剪/擦除`
-                      : `共 ${planSlots.length} 个部位槽位 · 悬停任一部件三图同步高亮，点击任意图可 100% 放大`)
-                    : '点击任意图可 100% 放大查看'}
+                    ? (isPhantomCompletionSheet && uvDirectCount > 0
+                      ? `${planSlots.length} 个后层/被遮挡补全槽位 · 其余 ${uvDirectCount} 件正面法相部件由法相同姿势图直接 UV 切取（可在下一步逐件精修）`
+                      : interactiveSlots
+                        ? `${planSlots.length} 个槽位 · 悬停同步高亮，点选部件可单独裁剪或擦除`
+                        : `${planSlots.length} 个槽位 · 悬停同步高亮，点图放大`)
+                    : '点击图片可放大查看'}
                 </span>
               </div>
               {activeHover && (
                 <span className="rs-sheet-hover-pill" data-reskin-sheet-hover-pill>
-                  <span>对照部位：</span>
                   <strong>{activeHover.zhLabel}</strong>
                   <span>{activeHover.label}</span>
                   <code>{activeHover.regionName}</code>
@@ -138,131 +147,131 @@ export function SheetTrioComparison({
               <figure className="rs-sheet-trio-col" data-reskin-sheet-col="template">
                 <div className="rs-sheet-col-head">
                   <span className="rs-sheet-col-num">1</span>
-                  <strong>模板的原始部件图</strong>
+                  <strong>模板原部件</strong>
+                  {allowDownload && rawSheet?.templateOriginal && (
+                    <button
+                      type="button"
+                      className="rs-icon-mini"
+                      disabled={panelBusy}
+                      title="下载模板原始部件图"
+                      onClick={() => onDownloadBlob(rawSheet.templateOriginal!, `${runFullTitle}-${sheetTitle}-1-模板原始部件图.png`)}
+                    >
+                      <Download size={12} />
+                    </button>
+                  )}
                 </div>
                 {sheet.templateOriginal ? (
                   <div
                     className="rs-sheet-trio-media is-checker rs-zoomable"
-                    title="点击放大查看模板的原始部件图"
+                    title="点击放大查看模板原始部件图"
                     onMouseLeave={() => onHoverSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                    onClick={() => onOpenLightbox(sheet.templateOriginal, `${runFullTitle} · ${sheetTitle} · 1. 模板的原始部件图`, true)}
+                    onClick={() => onOpenLightbox(sheet.templateOriginal, `${runFullTitle} · ${sheetTitle} · 模板原部件`, true)}
                   >
                     <div className="rs-sheet-trio-canvas">
-                      <img src={sheet.templateOriginal} alt={`${sheetTitle} · 模板的原始部件图`} className="rs-image-reveal" />
+                      <img src={sheet.templateOriginal} alt={`${sheetTitle} · 模板原部件`} className="rs-image-reveal" />
                       {renderSlotOverlay(false, false)}
                     </div>
                   </div>
                 ) : (
-                  <div className="rs-sheet-trio-empty">未读取到模板原始部件图</div>
+                  <div className="rs-sheet-trio-empty">无模板部件图</div>
                 )}
-                <figcaption className="rs-sheet-col-caption">
-                  <span>原 Spine 模板各槽位原始部件（同版位 1:1 排布）</span>
-                  {allowDownload && rawSheet?.templateOriginal && (
-                    <button
-                      type="button"
-                      className="rs-quiet"
-                      disabled={panelBusy}
-                      onClick={() => onDownloadBlob(rawSheet.templateOriginal!, `${runFullTitle}-${sheetTitle}-1-模板原始部件图.png`)}
-                    >
-                      <Download size={12} />下载
-                    </button>
-                  )}
-                </figcaption>
               </figure>
 
               <figure className="rs-sheet-trio-col" data-reskin-sheet-col="pose">
                 <div className="rs-sheet-col-head">
                   <span className="rs-sheet-col-num">2</span>
-                  <strong>姿势图按模板拆解后的部件图</strong>
+                  <strong>姿势图拆解</strong>
+                  <span className="rs-sheet-col-tools">
+                    {interactiveSlots && sheet.poseDecomposed && (
+                      <button
+                        type="button"
+                        className="rs-icon-mini"
+                        disabled={panelBusy}
+                        title="全屏放大查看"
+                        onClick={() => onOpenLightbox(sheet.poseDecomposed, `${runFullTitle} · ${sheetTitle} · 姿势图拆解`, true)}
+                      >
+                        <Maximize2 size={12} />
+                      </button>
+                    )}
+                    {allowDownload && rawSheet?.poseDecomposed && (
+                      <button
+                        type="button"
+                        className="rs-icon-mini"
+                        disabled={panelBusy}
+                        title="下载姿势图拆解部件图"
+                        onClick={() => onDownloadBlob(rawSheet.poseDecomposed!, `${runFullTitle}-${sheetTitle}-2-姿势图拆解部件图.png`)}
+                      >
+                        <Download size={12} />
+                      </button>
+                    )}
+                  </span>
                 </div>
                 {sheet.poseDecomposed ? (
                   <div
                     className="rs-sheet-trio-media is-checker rs-zoomable"
-                    title={interactiveSlots ? '点击任一部件可单独裁剪/擦除；点击空白处可放大全图' : '点击放大查看姿势图按模板部件拆解后的部件图'}
+                    title={interactiveSlots ? '点击任一部件单独裁剪/擦除' : '点击放大查看'}
                     onMouseLeave={() => onHoverSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                    onClick={() => onOpenLightbox(sheet.poseDecomposed, `${runFullTitle} · ${sheetTitle} · 2. 姿势图按模板拆解后的部件图`, true)}
+                    onClick={() => onOpenLightbox(sheet.poseDecomposed, `${runFullTitle} · ${sheetTitle} · 姿势图拆解`, true)}
                   >
                     <div className="rs-sheet-trio-canvas">
-                      <img src={sheet.poseDecomposed} alt={`${sheetTitle} · 姿势图按模板拆解后的部件图`} className="rs-image-reveal" />
+                      <img src={sheet.poseDecomposed} alt={`${sheetTitle} · 姿势图拆解`} className="rs-image-reveal" />
                       {renderSlotOverlay(false, interactiveSlots)}
                     </div>
                   </div>
                 ) : (
                   <div className="rs-sheet-trio-empty">
-                    本次未生成同姿势图，跳过姿势图拆解，右侧直接按模板部件生成纯轮廓
+                    {isPhantomCompletionSheet
+                      ? (uvDirectCount > 0
+                        ? `正面 ${uvDirectCount} 件核心法相部件已由法相同姿势图直接 UV 切取；本版仅补全被遮挡与后层条带`
+                        : '法相后层/遮挡补全槽位（按轮廓独立生成）')
+                      : isCompanionSheet
+                        ? '副主体/坐骑独立拆件槽位'
+                        : '未启用同姿势图'}
                   </div>
                 )}
-                <figcaption className="rs-sheet-col-caption">
-                  <span>{sheet.poseDecomposed ? '皮肤同姿势图按模板部件拆解切片并补齐关节遮挡后的部件图' : '未启用同姿势图时无姿势拆解图'}</span>
-                  {interactiveSlots && sheet.poseDecomposed && (
-                    <button
-                      type="button"
-                      className="rs-quiet"
-                      disabled={panelBusy}
-                      onClick={() => onOpenLightbox(sheet.poseDecomposed, `${runFullTitle} · ${sheetTitle} · 2. 姿势图按模板拆解后的部件图`, true)}
-                    >
-                      <Maximize2 size={12} />放大
-                    </button>
-                  )}
-                  {allowDownload && rawSheet?.poseDecomposed && (
-                    <button
-                      type="button"
-                      className="rs-quiet"
-                      disabled={panelBusy}
-                      onClick={() => onDownloadBlob(rawSheet.poseDecomposed!, `${runFullTitle}-${sheetTitle}-2-姿势图拆解部件图.png`)}
-                    >
-                      <Download size={12} />下载
-                    </button>
-                  )}
-                </figcaption>
               </figure>
 
               <figure className="rs-sheet-trio-col is-send" data-reskin-sheet-col="ai-input">
                 <div className="rs-sheet-col-head">
                   <span className="rs-sheet-col-num is-send">3</span>
-                  <strong>{runPartMode === 'free' ? '即将发送给 AI 生图的纯轮廓部件图' : '即将发送给 AI 生图的部件底图'}</strong>
-                  <span className="rs-sheet-send-badge">发送给 AI</span>
+                  <strong>{runPartMode === 'free' ? 'AI 发送纯轮廓' : 'AI 发送底图'}</strong>
+                  <span className="rs-sheet-send-badge">发送</span>
+                  <span className="rs-sheet-col-tools">
+                    {interactiveSlots && sheet.original && (
+                      <button
+                        type="button"
+                        className="rs-icon-mini"
+                        disabled={panelBusy}
+                        title="全屏放大查看"
+                        onClick={() => onOpenLightbox(sheet.original, `${runFullTitle} · ${sheetTitle} · AI 发送轮廓`)}
+                      >
+                        <Maximize2 size={12} />
+                      </button>
+                    )}
+                    {allowDownload && rawSheet?.original && (
+                      <button
+                        type="button"
+                        className="rs-icon-mini"
+                        disabled={panelBusy}
+                        title="下载发送给 AI 的底图"
+                        onClick={() => onDownloadBlob(rawSheet.original, `${runFullTitle}-${sheetTitle}-3-AI发送底图.png`)}
+                      >
+                        <Download size={12} />
+                      </button>
+                    )}
+                  </span>
                 </div>
                 <div
                   className="rs-sheet-trio-media rs-zoomable"
-                  title={interactiveSlots ? '点击任一纯轮廓可单独裁剪/擦除；点击空白处可放大全图' : '点击放大查看即将发送给 AI 生图的纯轮廓部件图'}
+                  title={interactiveSlots ? '点击任一轮廓单独裁剪/擦除' : '点击放大查看'}
                   onMouseLeave={() => onHoverSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
-                  onClick={() => onOpenLightbox(sheet.original, `${runFullTitle} · ${sheetTitle} · 3. ${runPartMode === 'free' ? '即将发送给 AI 生图的纯轮廓部件图' : '即将发送给 AI 生图的部件底图'}`)}
+                  onClick={() => onOpenLightbox(sheet.original, `${runFullTitle} · ${sheetTitle} · AI 发送轮廓`)}
                 >
                   <div className="rs-sheet-trio-canvas">
-                    <img src={sheet.original} alt={`${sheetTitle} · 即将发送给 AI 生图的纯轮廓部件图`} className="rs-image-reveal" />
+                    <img src={sheet.original} alt={`${sheetTitle} · AI 发送轮廓`} className="rs-image-reveal" />
                     {renderSlotOverlay(true, interactiveSlots)}
                   </div>
                 </div>
-                <figcaption className="rs-sheet-col-caption">
-                  <span>
-                    {runPartMode === 'free'
-                      ? (sheet.poseDecomposed
-                        ? '按左图拆解后的部件进行轮廓纯色填充，并在每个轮廓上方标注对应部位'
-                        : '按模板部件进行轮廓纯色填充，并在每个轮廓上方标注对应部位')
-                      : '发送给生图模型上色换装的部件底图'}
-                  </span>
-                  {interactiveSlots && sheet.original && (
-                    <button
-                      type="button"
-                      className="rs-quiet"
-                      disabled={panelBusy}
-                      onClick={() => onOpenLightbox(sheet.original, `${runFullTitle} · ${sheetTitle} · 3. 即将发送给 AI 生图的纯轮廓部件图`)}
-                    >
-                      <Maximize2 size={12} />放大
-                    </button>
-                  )}
-                  {allowDownload && rawSheet?.original && (
-                    <button
-                      type="button"
-                      className="rs-quiet"
-                      disabled={panelBusy}
-                      onClick={() => onDownloadBlob(rawSheet.original, `${runFullTitle}-${sheetTitle}-3-AI生图纯轮廓部件图.png`)}
-                    >
-                      <Download size={12} />下载
-                    </button>
-                  )}
-                </figcaption>
               </figure>
             </div>
 
@@ -273,12 +282,13 @@ export function SheetTrioComparison({
                 onMouseLeave={() => onHoverSlot((cur) => (cur?.sheetIndex === index ? null : cur))}
               >
                 <span className="rs-sheet-legend-title">
-                  {interactiveSlots ? '部位对照（点击单个裁剪）：' : '部位标注对照：'}
+                  {interactiveSlots ? '点击部件裁剪：' : '部位对照：'}
                 </span>
                 {planSlots.map((slot) => {
                   const isActive = activeHover?.regionName === slot.regionName;
                   const isOverridden = Boolean(overriddenRegions?.has(slot.regionName));
                   const isTrimmed = !isOverridden && Boolean(trimmedRegions?.has(slot.regionName));
+                  const isCustomNamed = Boolean(activeView.record.customSlotLabels?.[slot.regionName]);
                   return (
                     <button
                       key={slot.regionName}
@@ -288,10 +298,11 @@ export function SheetTrioComparison({
                       data-editable={interactiveSlots || undefined}
                       data-overridden={isOverridden || undefined}
                       data-trimmed={isTrimmed || undefined}
+                      data-custom-label={isCustomNamed || undefined}
                       data-reskin-sheet-chip={slot.regionName}
                       title={interactiveSlots
-                        ? `点击单独裁剪/擦除「${slot.zhLabel} · ${slot.label}」（${slot.regionName}）`
-                        : `${slot.zhLabel} · ${slot.label}（模板部件名：${slot.regionName}）`}
+                        ? `点击单独裁剪或修改部位名：「${slot.zhLabel} · ${slot.label}」（原部件：${slot.regionName}）`
+                        : `${slot.zhLabel} · ${slot.label}（原部件：${slot.regionName}）`}
                       onMouseEnter={() => onHoverSlot({
                         sheetIndex: index,
                         regionName: slot.regionName,
@@ -313,7 +324,8 @@ export function SheetTrioComparison({
                     >
                       <strong>{slot.zhLabel}</strong>
                       <span>{slot.label}</span>
-                      {isOverridden && <em className="rs-sheet-chip-badge">已裁剪</em>}
+                      {isCustomNamed && <em className="rs-sheet-chip-badge">已改名</em>}
+                      {isOverridden && <em className="rs-sheet-chip-badge">已裁</em>}
                       {isTrimmed && <em className="rs-sheet-chip-badge is-trim">缩减</em>}
                     </button>
                   );

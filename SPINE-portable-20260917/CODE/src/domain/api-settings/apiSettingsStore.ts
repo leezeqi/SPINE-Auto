@@ -2186,11 +2186,13 @@ export class ApiSettingsStore {
     const operationProfileId =
       input.category === 'reasoning_multimodal'
         ? input.operationProfileId
-        : input.category === 'video'
-          ? input.videoOperationProfileId
-          : input.category === 'audio'
-            ? input.audioOperationProfileId
-            : undefined;
+        : input.category === 'image'
+          ? input.imageOperationProfileId
+          : input.category === 'video'
+            ? input.videoOperationProfileId
+            : input.category === 'audio'
+              ? input.audioOperationProfileId
+              : undefined;
     const protocolSegment = operationProfileId ? `.${slug(operationProfileId)}` : '';
     const modelId = uniqueBindingId(
       `model.${input.category}.${input.functionTag}${protocolSegment}.${input.providerId}.${identitySegment(remoteModelId)}`,
@@ -2205,6 +2207,7 @@ export class ApiSettingsStore {
       providerProfileId: provider?.profileId,
       remoteModelId,
       operationProfileId: input.operationProfileId,
+      imageOperationProfileId: input.imageOperationProfileId,
       videoOperationProfileId: input.videoOperationProfileId,
       audioOperationProfileId: input.audioOperationProfileId,
       authStrategy: input.authStrategy,
@@ -2231,7 +2234,36 @@ export class ApiSettingsStore {
       operation,
       createdAt: now.toISOString(),
     };
-    return this.saveFromState({ ...state, models: upsertModel(state.models, model) });
+    const existingIndex = state.modelIndexes.find((idx) => idx.providerId === input.providerId);
+    let nextModelIndexes = state.modelIndexes;
+    if (existingIndex && !existingIndex.models.some((item) => item.remoteModelId === remoteModelId)) {
+      const augmentedIds = [...existingIndex.models.map((item) => item.remoteModelId), remoteModelId];
+      nextModelIndexes = upsertModelIndex(
+        state.modelIndexes,
+        createProviderModelIndex(
+          input.providerId,
+          augmentedIds,
+          now,
+          provider?.configRevision ?? existingIndex.configRevision ?? 0,
+        ),
+      );
+    }
+    const saved = this.saveFromState({
+      ...state,
+      modelIndexes: nextModelIndexes,
+      models: upsertModel(state.models, model),
+    });
+    return this.activateModel(saved, model.id, true);
+  }
+
+  /** Re-activates all valid models belonging to `providerId` after a Key update or fresh model-list pull. */
+  reactivateProviderModels(state: ApiSettingsState, providerId: string): ApiSettingsState {
+    let current = state;
+    for (const model of state.models) {
+      if (model.providerId !== providerId || model.requiresProtocolReview) continue;
+      current = this.activateModel(current, model.id, true);
+    }
+    return current;
   }
 
   updateModelBindingName(state: ApiSettingsState, modelId: string, modelName: string) {

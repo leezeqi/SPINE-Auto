@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import {
+  PROVIDER_DRIVER_PRESETS,
   PROVIDER_PROFILE_LABELS,
   modelListContractForProviderProfile,
+  suggestDistinctProviderName,
+  type ProviderCardState,
+  type ProviderDriverPreset,
   type ProviderProfileId,
   type SanitizedImportPreview,
 } from '../../domain/api-settings';
 import { SecretInput } from './SecretInput';
 import { useApiDialogFocusTrap } from './useApiDialogFocusTrap';
 import {
-  DMXAPI_BASE_URL,
+  GEMINI_OFFICIAL_BASE_URL,
   type ApiToast,
   type ProviderDialogDraft,
 } from './workbenchHelpers';
@@ -50,15 +54,12 @@ export function ApiImportPreviewDialog({
       className="api-settings-import-preview"
       role="dialog"
       aria-modal="true"
-      aria-label="脱敏配置导入预览"
+      aria-label="团队配置模板导入预览"
       tabIndex={-1}
     >
-      <strong>确认导入脱敏配置</strong>
+      <strong>确认导入配置模板</strong>
       <span>
-        将新增 {preview.added} 个停用 Provider、替换 {preview.replaced} 个、丢弃{' '}
-        {preview.dropped} 个冲突绑定，并写入 {preview.modelBindings.length} 个模型绑定；Provider ID
-        重映射 {preview.remappedProviderIds.length} 个，需要重新填写 Key {preview.needsKeyCount}{' '}
-        个，过期绑定 {preview.staleBindingCount} 个。
+        将导入 {preview.added} 个接口通道与 {preview.modelBindings.length} 个模型配置（导入后默认停用且不含他人密钥，只需填入你自己的 API Key 即可使用）。
       </span>
       <div>
         <button data-dialog-initial-focus className="secondary-action" type="button" onClick={onClose}>
@@ -78,12 +79,23 @@ export function ApiImportPreviewDialog({
   );
 }
 
+function inferPresetIdFromDraft(draft: ProviderDialogDraft): ProviderDriverPreset['presetId'] {
+  const url = draft.baseUrl.trim().toLowerCase();
+  if (draft.profileId === 'gemini' || url.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (url.includes('api.hajimi.chat')) return 'hajimi';
+  if (draft.profileId === 'dmxapi' && (!url || url.includes('dmxapi.cn'))) return 'dmxapi';
+  return 'custom';
+}
+
 export function ProviderDialog({
   error,
   draft,
+  existingProviders = [],
+  editingProviderId = '',
   hasStoredSecret,
   mutationsBlocked,
   isEdit,
+  isSaving = false,
   onChange,
   onClearSecret,
   onClose,
@@ -91,71 +103,155 @@ export function ProviderDialog({
 }: {
   error: string;
   draft: ProviderDialogDraft;
+  existingProviders?: ReadonlyArray<Pick<ProviderCardState, 'id' | 'name' | 'profileId' | 'baseUrl'>>;
+  editingProviderId?: string;
   hasStoredSecret: boolean;
   mutationsBlocked: boolean;
   isEdit: boolean;
+  isSaving?: boolean;
   onChange: (draft: ProviderDialogDraft) => void;
   onClearSecret: () => void;
   onClose: () => void;
   onSave: () => void;
 }) {
   const [confirmingClearSecret, setConfirmingClearSecret] = useState(false);
+  const [selectedPresetId, setSelectedPresetId] = useState<ProviderDriverPreset['presetId']>(() =>
+    inferPresetIdFromDraft(draft),
+  );
   const dialogRef = useApiDialogFocusTrap<HTMLElement>(onClose);
-  const canSave = !mutationsBlocked && Boolean(draft.name.trim() && draft.baseUrl.trim());
+  const activePreset =
+    PROVIDER_DRIVER_PRESETS.find((item) => item.presetId === selectedPresetId) ??
+    PROVIDER_DRIVER_PRESETS[0];
+
+  const sameHostCount = existingProviders.filter((p) => {
+    if (p.id === editingProviderId) return false;
+    if (selectedPresetId === 'gemini') return p.profileId === 'gemini';
+    if (selectedPresetId === 'dmxapi') return p.baseUrl.toLowerCase().includes('dmxapi.cn');
+    if (selectedPresetId === 'hajimi') return p.baseUrl.toLowerCase().includes('hajimi.chat');
+    return false;
+  }).length;
+
+  const selectPreset = (preset: ProviderDriverPreset) => {
+    setSelectedPresetId(preset.presetId);
+    const nextContract = modelListContractForProviderProfile(preset.profileId);
+    const suggestedName = suggestDistinctProviderName(
+      preset.defaultAlias,
+      existingProviders,
+      editingProviderId,
+    );
+    onChange({
+      ...draft,
+      name: suggestedName,
+      baseUrl: preset.defaultBaseUrl,
+      profileId: preset.profileId,
+      modelListPath: nextContract.path,
+      modelsUrl: '',
+      modelListUser: preset.profileId === 'dmxapi' ? draft.modelListUser : '',
+    });
+  };
+
+  const showDirectBaseUrl = isEdit || activePreset.needsBaseUrlInput;
+  const canSave = !mutationsBlocked && !isSaving && Boolean(draft.name.trim() && draft.baseUrl.trim());
+
   return (
     <div className="api-dialog-backdrop" role="presentation">
       <section
         ref={dialogRef}
-        className="api-dialog api-provider-dialog"
+        className="api-dialog api-provider-dialog st-provider-dialog"
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
-        aria-label={isEdit ? '管理中转站' : '新增中转站'}
+        aria-label={isEdit ? '修改配置通道' : '新增配置通道'}
         aria-describedby={error ? 'api-provider-save-error' : undefined}
       >
         <header className="api-dialog-head">
           <div>
-            <span className="section-kicker">{isEdit ? '管理' : '新增'}</span>
-            <h2>{isEdit ? '管理中转站' : '新增中转站'}</h2>
+            <span className="section-kicker">{isEdit ? '编辑配置通道' : '一步接入 API 通道'}</span>
+            <h2>{isEdit ? `修改「${draft.name || '接口配置'}」` : '新增 API 配置通道'}</h2>
           </div>
           <button
             className="icon-tool"
             type="button"
             title="关闭"
             aria-label="关闭中转站配置"
+            disabled={isSaving}
             onClick={onClose}
           >
             <X size={16} />
             <span className="sr-only">关闭</span>
           </button>
         </header>
-        <div className="api-dialog-grid">
+
+        {!isEdit && (
+          <div className="st-preset-picker" role="radiogroup" aria-label="选择接口平台类型">
+            {PROVIDER_DRIVER_PRESETS.map((preset) => {
+              const active = preset.presetId === selectedPresetId;
+              return (
+                <button
+                  key={preset.presetId}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`st-preset-card ${active ? 'is-active' : ''}`}
+                  onClick={() => selectPreset(preset)}
+                >
+                  <div className="st-preset-card-top">
+                    <span className={`st-channel-badge is-${preset.kind}`}>
+                      {preset.kind === 'official' ? '官方' : preset.kind === 'relay' ? '中转' : '自定义'}
+                    </span>
+                    <strong>{preset.title}</strong>
+                  </div>
+                  <small>{preset.subtitle}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="st-provider-form">
           <label className="field-stack">
-            <span>名称</span>
+            <span>配置别名（选模型时显示，方便区分不同额度/账号）</span>
             <input
-              data-dialog-initial-focus
+              data-dialog-initial-focus={!isEdit ? undefined : true}
               value={draft.name}
+              placeholder="例如：DMX-项目组正式 / Gemini 个人付费号"
               onChange={(event) => onChange({ ...draft, name: event.target.value })}
             />
+            {sameHostCount > 0 && !isEdit ? (
+              <small className="field-help is-highlight">
+                检测到你已有 {sameHostCount} 个同平台配置，建议用别名注明用途（如「个人测试」「项目组」），选模型时会自动按此别名分组并显示 Key 尾号。
+              </small>
+            ) : null}
           </label>
-          <label className="field-stack">
-            <span>中转站地址</span>
-            <input
-              aria-label="中转站地址"
-              value={draft.baseUrl}
-              onChange={(event) => onChange({ ...draft, baseUrl: event.target.value })}
-              placeholder="https://example.com/v1"
-            />
-            <small className="field-help">填写该中转站自己的 API 基址；可包含网关前缀和版本，例如 https://example.com/openai/v1。具体模型端点由调用协议拼接。</small>
-          </label>
+
+          {showDirectBaseUrl && (
+            <label className="field-stack">
+              <span>接口地址 (Base URL)</span>
+              <input
+                aria-label="中转站地址"
+                value={draft.baseUrl}
+                onChange={(event) => onChange({ ...draft, baseUrl: event.target.value })}
+                placeholder={
+                  draft.profileId === 'gemini' ? GEMINI_OFFICIAL_BASE_URL : 'https://example.com/v1'
+                }
+              />
+            </label>
+          )}
+
           <div className="field-stack api-provider-secret-field">
-            <span>API Key</span>
+            <span>{isEdit && hasStoredSecret ? '更换 API Key（留空则保留原 Key）' : 'API Key'}</span>
             <SecretInput
               value={draft.apiKeyDraft}
               onChange={(apiKeyDraft) => onChange({ ...draft, apiKeyDraft })}
-              placeholder={isEdit ? '留空则不覆盖' : ''}
+              placeholder={
+                isEdit && hasStoredSecret
+                  ? '已保存加密 Key；如需更换请粘贴新 Key'
+                  : activePreset.keyPlaceholder
+              }
             />
-            <small>Key 使用加密 Vault 保存；不会写入配置 DTO、日志、文件或导出包。通过 SPINE Host 启动时会同步到当前 Node 会话。</small>
+            <small className="field-help">
+              {activePreset.keyHelp} 密钥仅加密保存在本机浏览器与当前本地会话，不会写入任何导出文件。
+            </small>
             {isEdit && hasStoredSecret ? (
               confirmingClearSecret ? (
                 <SecretClearDialog
@@ -177,90 +273,104 @@ export function ProviderDialog({
                   disabled={mutationsBlocked}
                   onClick={() => setConfirmingClearSecret(true)}
                 >
-                  清除当前会话 Key
+                  清除已保存的 Key
                 </button>
               )
             ) : null}
           </div>
-          <label className="field-stack">
-            <span>服务类型</span>
-            <select
-              value={draft.profileId}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  profileId: event.target.value as ProviderProfileId,
-                  modelListPath: modelListContractForProviderProfile(
-                    event.target.value as ProviderProfileId,
-                  ).path,
-                  modelsUrl: '',
-                  modelListUser: event.target.value === 'dmxapi' ? draft.modelListUser : '',
-                })
-              }
-            >
-              {Object.entries(PROVIDER_PROFILE_LABELS).map(([profileId, label]) => (
-                <option key={profileId} value={profileId}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            {draft.profileId === 'dmxapi' ? (
-              <small className="field-help">DMXAPI 只需要地址和 Key；地址填 {DMXAPI_BASE_URL}。</small>
-            ) : null}
-          </label>
-          {draft.profileId === 'dmxapi' ? (
-            <label className="field-stack">
-              <span>模型列表账号标识（可选）</span>
-              <textarea
-                aria-label="模型列表账号标识"
-                aria-multiline="false"
-                autoCapitalize="none"
-                autoComplete="off"
-                data-1p-ignore="true"
-                data-bwignore="true"
-                data-form-type="other"
-                data-lpignore="true"
-                value={draft.modelListUser}
-                rows={1}
-                spellCheck={false}
-                wrap="off"
-                onChange={(event) =>
-                  onChange({ ...draft, modelListUser: event.target.value.replace(/[\r\n]/g, '') })
-                }
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.preventDefault();
-                }}
-                placeholder="一般留空"
-              />
-            </label>
-          ) : null}
-          <label className="field-stack">
-            <span>模型列表路径</span>
-            <input
-              value={draft.modelListPath}
-              onChange={(event) => onChange({ ...draft, modelListPath: event.target.value })}
-              placeholder="/models 或 /v1/models"
-            />
-            <small className="field-help">按该中转站文档填写；版本段会自动去重，且会保留中转站地址中的网关前缀。</small>
-          </label>
-          <label className="field-stack">
-            <span>模型列表完整地址（可选）</span>
-            <input
-              value={draft.modelsUrl}
-              onChange={(event) => onChange({ ...draft, modelsUrl: event.target.value })}
-              placeholder="留空则使用上方路径"
-            />
-            <small className="field-help">只允许与中转站地址同源的 HTTP/HTTPS 地址。</small>
-          </label>
+
+          <details className="st-advanced-details">
+            <summary>
+              <span>高级连接参数（协议类型 / 接口基址 / 列表路径，一般无需修改）</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </summary>
+            <div className="st-advanced-grid">
+              {!showDirectBaseUrl && (
+                <label className="field-stack">
+                  <span>接口地址（已自动预填，可改为自建反代地址）</span>
+                  <input
+                    aria-label="中转站地址"
+                    value={draft.baseUrl}
+                    onChange={(event) => onChange({ ...draft, baseUrl: event.target.value })}
+                  />
+                </label>
+              )}
+              <label className="field-stack">
+                <span>底层服务类型</span>
+                <select
+                  value={draft.profileId}
+                  onChange={(event) => {
+                    const nextProfileId = event.target.value as ProviderProfileId;
+                    const nextContract = modelListContractForProviderProfile(nextProfileId);
+                    onChange({
+                      ...draft,
+                      profileId: nextProfileId,
+                      modelListPath: nextContract.path,
+                      modelsUrl: '',
+                      modelListUser: nextProfileId === 'dmxapi' ? draft.modelListUser : '',
+                    });
+                  }}
+                >
+                  {Object.entries(PROVIDER_PROFILE_LABELS).map(([profileId, label]) => (
+                    <option key={profileId} value={profileId}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field-stack">
+                <span>模型列表路径</span>
+                <input
+                  value={draft.modelListPath}
+                  onChange={(event) => onChange({ ...draft, modelListPath: event.target.value })}
+                  placeholder="/models 或 /v1/models"
+                />
+              </label>
+              <label className="field-stack">
+                <span>模型列表完整地址（可选，同源覆盖）</span>
+                <input
+                  value={draft.modelsUrl}
+                  onChange={(event) => onChange({ ...draft, modelsUrl: event.target.value })}
+                  placeholder="留空则自动按上方路径拼接"
+                />
+              </label>
+              {draft.profileId === 'dmxapi' ? (
+                <label className="field-stack">
+                  <span>DMX 账号标识头（可选，一般留空）</span>
+                  <input
+                    aria-label="模型列表账号标识"
+                    autoComplete="off"
+                    value={draft.modelListUser}
+                    onChange={(event) =>
+                      onChange({ ...draft, modelListUser: event.target.value.replace(/[\r\n]/g, '') })
+                    }
+                    placeholder="一般留空"
+                  />
+                </label>
+              ) : null}
+            </div>
+          </details>
         </div>
-        {error ? <p className="api-provider-save-error" id="api-provider-save-error" role="alert">{error}</p> : null}
+
+        {error ? (
+          <p className="api-provider-save-error" id="api-provider-save-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
         <footer className="api-dialog-actions">
-          <button className="secondary-action" type="button" onClick={onClose}>
+          <button className="secondary-action" type="button" disabled={isSaving} onClick={onClose}>
             取消
           </button>
           <button className="api-primary-icon" type="button" disabled={!canSave} onClick={onSave}>
             <Check size={16} />
-            <span>保存</span>
+            <span>
+              {isSaving
+                ? '正在保存并同步…'
+                : isEdit
+                  ? '保存并同步模型'
+                  : '保存并自动获取模型'}
+            </span>
           </button>
         </footer>
       </section>
@@ -287,7 +397,7 @@ export function SecretClearDialog({
       aria-label="确认清除 API Key"
       tabIndex={-1}
     >
-      <span>清除后，该中转站不能拉取模型或调用，直到重新填写 Key。</span>
+      <span>清除后，该通道不能获取模型或发起生成，直到重新填写 Key。</span>
       <span className="secret-clear-actions">
         <button data-dialog-initial-focus type="button" onClick={onCancel}>
           保留

@@ -289,6 +289,7 @@ const { computeRigViewport } = await import('../src/modules/reskin/core/mannequi
 const { fakePoseImage } = await import('../src/modules/reskin/core/poseImage.ts');
 const { fakeRepaintWeapon } = await import('../src/modules/reskin/core/weaponImage.ts');
 const { executeAutoAdvancePipeline } = await import('../src/modules/reskin/core/autoAdvance.ts');
+const { resolveTemplateDnaForPlan } = await import('../src/modules/reskin/requestPlan.ts');
 const { setNeuralProbabilityPredictor } = await import('../src/modules/reskin/mattingClient.ts');
 const { prepareCrossStructurePoseStage } = await import('../src/modules/reskin/crossStructurePipeline.ts');
 const { readSkel } = await import('../src/modules/reskin/skel/codec.ts');
@@ -365,8 +366,9 @@ await runTests({
     assert.equal(rec.dualDomain, null, 'Dual-Domain must stay disabled on 1:1 free-mode runs');
     const sheetReqs = rec.requests.filter((r) => r.kind === 'sheet');
     const weaponReqs = rec.requests.filter((r) => r.kind === 'weapon');
-    assert.ok(sheetReqs.length >= 1 && sheetReqs.length <= 3, `Expected 1..3 spacious free sheets, got ${sheetReqs.length}`);
-    assert.equal(weaponReqs.length, 1, 'Expected 1 dedicated weapon request');
+    const isRigidWpn = Boolean(runner.reshapedWeaponOf ? runner.reshapedWeaponOf(tpl) : tpl.templateId !== '6020貂蝉');
+    assert.ok(sheetReqs.length >= 1 && sheetReqs.length <= 4, `Expected 1..4 spacious free sheets, got ${sheetReqs.length}`);
+    assert.equal(weaponReqs.length, isRigidWpn ? 1 : 0, isRigidWpn ? 'Expected 1 dedicated weapon request' : 'Deforming mesh weapon (6020貂蝉 sanbing) stays protected on-sheet via mesh_preserving_repaint');
     assert.equal(sheetReqs.every((r) => !r.dualDomainKind && r.partMode === 'free'), true);
     assert.equal(sheetReqs.every((r) => isNeutralStudioBackground(r.plan.backgroundColor) === false), true, 'Free sheets must use high-saturation palette-disjoint chroma background so gray/white faces, blindfolds & armor never suffer X-ray holes');
 
@@ -399,13 +401,29 @@ await runTests({
       );
     }
 
+    const dna = resolveTemplateDnaForPlan(tpl);
+    const deadRegionSet = new Set([
+      ...(dna?.visibility.staticUnmountedRegions ?? []),
+      ...(dna?.visibility.staticUnreferencedRegions ?? []),
+    ]);
+    const activeLrSplitCount = (dna?.sharedLrPairs ?? []).filter(
+      (p) => p.splitByDefault && !deadRegionSet.has(p.regionName),
+    ).length;
+
     const plannedSlotNames = sheetReqs.flatMap((r) => r.plan.slots.map((s) => s.regionName));
+    const baseOnSheetParts = (isRigidWpn ? expectedCharParts : expectedRedrawnParts).filter(
+      (p) => !deadRegionSet.has(p.regionName),
+    );
+    const expectedOnSheetCount = baseOnSheetParts.length + activeLrSplitCount;
     assert.equal(
       plannedSlotNames.length + expectedAutoHidden.length,
-      expectedCharParts.length,
-      `Every non-suppressed character part must be planned 1:1 (${plannedSlotNames.length} + ${expectedAutoHidden.length} vs ${expectedCharParts.length})`,
+      expectedOnSheetCount,
+      `Every non-suppressed active on-sheet part (incl. LRshare splits, excl. dead parts) must be planned 1:1 (${plannedSlotNames.length} + ${expectedAutoHidden.length} vs ${expectedOnSheetCount})`,
     );
-    assert.equal(new Set(plannedSlotNames).size, plannedSlotNames.length, 'Every planned character part appears strictly once');
+    assert.equal(new Set(plannedSlotNames).size, plannedSlotNames.length, 'Every planned on-sheet part appears strictly once');
+    if (tpl.templateId === '6020貂蝉') {
+      assert.equal(plannedSlotNames.includes('sanbing'), true, '6020貂蝉 sanbing stays on-sheet in 1:1 contour-locked mesh_preserving_repaint mode');
+    }
 
     // Multi-bone sleeve/skirt/ribbon chains on 6020貂蝉 must receive generous >=0.40x anti-clipping padding.
     if (tpl.templateId === '6020貂蝉') {
@@ -437,7 +455,8 @@ await runTests({
     assert.equal(rec.errorCode, null);
 
     const view = await runner.loadReskinRunView(rec.runId);
-    assert.equal(view.parts.length, expectedRedrawnParts.length, `Parts count must match original template 1:1 (${view.parts.length} vs ${expectedRedrawnParts.length})`);
+    const expectedViewPartsCount = expectedRedrawnParts.length + activeLrSplitCount;
+    assert.equal(view.parts.length, expectedViewPartsCount, `Parts count must match template + LRshare split views (${view.parts.length} vs ${expectedViewPartsCount})`);
     assert.equal(view.parts.some((p) => p.regionName.startsWith('ext_')), false, 'Zero newly invented ext_* parts allowed');
     if (tpl.templateId === '6020貂蝉') {
       const actualAutoHidden = view.parts.filter((p) => p.autoHidden).map((p) => p.regionName).sort();
@@ -456,12 +475,29 @@ await runTests({
       assert.ok(lastIdleIdx < firstSwitchIdx, 'All idle main character parts must sort before animation switch-frame parts');
     }
 
-    // Step 4 Local Edit: 1-click hide & 1-click undo on a real original template part
+    // Step 4 Local Edit: 1-click hide & 1-click undo on a real original template part (including hide -> undo -> re-hide via version chip or hide button)
     const targetHidePart = view.parts.find((p) => p.lane === 'character' && !p.regionName.includes('tou') && p.regionName !== 'daiji')?.regionName ?? view.parts[0].regionName;
     await runner.hideReskinPart(rec.runId, targetHidePart);
     const afterHide = await runner.loadReskinRunView(rec.runId);
     const hiddenEntry = afterHide.parts.find((p) => p.regionName === targetHidePart);
-    assert.ok(hiddenEntry && hiddenEntry.hiddenVersions.includes(hiddenEntry.current));
+    assert.ok(hiddenEntry && hiddenEntry.hiddenVersions.includes(hiddenEntry.current) && hiddenEntry.isNew, 'First hide must mark part hidden and undoable (isNew)');
+    const hiddenVersionIdx = hiddenEntry.current;
+
+    await runner.undoReskinRepaint(rec.runId);
+
+    // Re-hiding via existing '已隐藏' version chip must also restore undo tracking (isNew)
+    await runner.chooseReskinPartVersion(rec.runId, targetHidePart, hiddenVersionIdx);
+    const afterVersionRehide = await runner.loadReskinRunView(rec.runId);
+    const rehiddenViaChip = afterVersionRehide.parts.find((p) => p.regionName === targetHidePart);
+    assert.ok(rehiddenViaChip && rehiddenViaChip.current === hiddenVersionIdx && rehiddenViaChip.isNew, 'Re-hiding via 已隐藏 version chip must keep undo banner active');
+
+    await runner.undoReskinRepaint(rec.runId);
+
+    // Re-hiding via hideReskinPart must reuse the single hidden version without piling up duplicates
+    await runner.hideReskinPart(rec.runId, targetHidePart);
+    const afterSecondHide = await runner.loadReskinRunView(rec.runId);
+    const rehiddenViaBtn = afterSecondHide.parts.find((p) => p.regionName === targetHidePart);
+    assert.ok(rehiddenViaBtn && rehiddenViaBtn.hiddenVersions.length === 1 && rehiddenViaBtn.isNew, 'Re-hiding via hide button must reuse hidden version and stay undoable');
 
     await runner.undoReskinRepaint(rec.runId);
     await runner.setReskinCheckpoint(rec.runId, 'done');
@@ -724,16 +760,27 @@ await runTests({
     assert.equal(issuedKinds.at(-1).outputKind, 'reskin-weapon');
 
     const liveView = await runner.loadReskinRunView(startRec.runId);
-    const expectedPartsCount = classifyParts(tpl).filter((p) => p.lane === 'character' || p.lane === 'weapon').length;
-    assert.equal(liveView.parts.length, expectedPartsCount, '1:1 original template parts count preserved');
+    const liveDna = resolveTemplateDnaForPlan(tpl);
+    const liveDeadSet = new Set([
+      ...(liveDna?.visibility.staticUnmountedRegions ?? []),
+      ...(liveDna?.visibility.staticUnreferencedRegions ?? []),
+    ]);
+    const liveLrSplitCount = (liveDna?.sharedLrPairs ?? []).filter(
+      (p) => p.splitByDefault && !liveDeadSet.has(p.regionName),
+    ).length;
+    const expectedPartsCount = classifyParts(tpl).filter((p) => p.lane === 'character' || p.lane === 'weapon').length + liveLrSplitCount;
+    assert.equal(liveView.parts.length, expectedPartsCount, 'Template + LRshare split parts count preserved');
     assert.equal(liveView.parts.some((p) => p.regionName.startsWith('ext_')), false);
     if (tpl.templateId === '217双刀兵') {
       const freeSheets = liveView.record.requests.filter((r) => r.kind === 'sheet');
       const mergedFree = Object.assign({}, ...freeSheets.map((r) => r.freeParts ?? {}));
-      assert.equal('youshou' in mergedFree && 'zuoshou' in mergedFree, true, '217双刀兵 sword-gripping hands enter freeParts with grip-centered padding');
-      assert.ok(mergedFree.youshou.offsetX < 0 && mergedFree.youshou.offsetX === mergedFree.youshou.offsetY);
+      const hasYoushouFree = 'youshou' in mergedFree || ('youshou__LR_L' in mergedFree && 'youshou__LR_R' in mergedFree);
+      const youshouBox = mergedFree.youshou ?? mergedFree.youshou__LR_L;
+      assert.equal(hasYoushouFree && 'zuoshou' in mergedFree, true, '217双刀兵 sword-gripping hands enter freeParts with grip-centered padding');
+      assert.ok(youshouBox.offsetX < 0 && youshouBox.offsetX === youshouBox.offsetY);
       assert.ok(mergedFree.zuoshou.offsetX < 0 && mergedFree.zuoshou.offsetX === mergedFree.zuoshou.offsetY);
-      assert.equal('jiao1' in mergedFree && 'jiao2' in mergedFree, true, '217双刀兵 footwear opens up freely');
+      const hasJiao2Free = 'jiao2' in mergedFree || ('jiao2__LR_L' in mergedFree && 'jiao2__LR_R' in mergedFree);
+      assert.equal('jiao1' in mergedFree && hasJiao2Free, true, '217双刀兵 footwear opens up freely');
     }
     assert.equal(liveView.qaReport?.ok, true);
   },

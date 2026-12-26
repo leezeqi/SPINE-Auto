@@ -3,21 +3,39 @@ import { workflowBlobHash, type WorkflowReferenceInput } from '../../workflow-ge
 import { WORKFLOW_POLL_MS } from '../../workflow-generation/readScheduler';
 import { parseFocusedRepaintContext } from '../../workflow-generation/prompts';
 import type { ReskinOutputKind } from '../../workflow-generation/reskinReferenceShapes';
+import {
+  ensureOperationBudgetReservation,
+  markBudgetReservationConsumed,
+  markBudgetReservationSubmitted,
+  markBudgetReservationUnknown,
+  normalizeAutoBudgetCap,
+  releaseBudgetReservation,
+  releaseBudgetReservationBySelector,
+  reserveBudgetSlot,
+} from '../budgetLedger.ts';
+import { classifyParts } from '../core/classify.ts';
 import type { ReskinRunRecord, RgbaImage } from '../core/contracts.ts';
 import { STUDIO_MID_GRAY_HEX } from '../core/neuralMatting.ts';
+import { latestCompanionPose } from '../core/revisions.ts';
+import { parseVirtualLrRegionName } from '../core/sharedLrSplit.ts';
 import {
   composeOriginalStyleAnchorImage, isReskinStyleLockActive, resolveReskinStylePrompt,
   shouldAttachOriginalStyleAnchorForSheet,
 } from '../core/stylePresets.ts';
+import { resolveTemplateDnaForPlan } from '../requestPlan.ts';
 import { matteRgbaImage } from '../mattingClient';
 import { QueueCancelledError, requestConcurrencyPool } from '../scheduler';
+import { readSkel } from '../skel/codec.ts';
 import { blobKey, getBlob } from '../storage';
 import { decodePng } from '../templateFiles';
-import { guideOf, poseAiGuideOf } from './capture.ts';
+import {
+  companionAiPoseGuideOf, companionTemplateGuideOf, guideOf, poseAiGuideOf,
+  protagonistPoseAiGuideOf, protagonistTemplateGuideOf,
+} from './capture.ts';
 import {
   bytesOf, cancelRequested, cancelledOperations, decodeResult, errorCode, imageCache, isDeleted,
   isRateLimitedCode, notReady, outcomeKnown, persistBlob, persistRun, pngBlob, poseBlob,
-  poseMasterMattedBlobKey, projectIdOf, sleep,
+  poseMasterMattedBlobKey, projectIdOf, sleep, spineFilesOf,
 } from './state.ts';
 import {
   defaultBatchPoller, defaultReskinDeps, MAX_BACKOFF_MS, MAX_TRANSIENT_FAILURES,
@@ -124,28 +142,85 @@ export function withoutRepeats(references: WorkflowReferenceInput[]): WorkflowRe
  */
 export async function sheetReferences(record: ReskinRunRecord, index: number, sheet: Blob, reference: Blob, template: StaticTemplate, extra: { anchor?: Blob | null; part?: Blob | null }): Promise<WorkflowReferenceInput[]> {
   const start = [await referenceInput(`sheet-${index + 1}`, sheet, 'reskin-parts-sheet', 'composed')];
+  const req = record.requests[index];
+  const isCompanionTrack = req?.trackRole === 'phantom-completion' || req?.trackRole === 'companion-sheet';
   // An uploaded design sheet or pose image is sent as if drawn here: the request shapes (reskinReferenceShapes.ts) know them so.
   // A pose image goes with a design sheet; with an uploaded one and none, the character picture stands in for it.
   const character = await characterInput(record, reference);
-  const pose = record.pose == null ? null : await referenceInput('pose', (await poseBlob(record, record.pose))!, 'reskin-pose-image', 'generated');
+
+  let pose: WorkflowReferenceInput | null = null;
+  if (isCompanionTrack) {
+    // Companion & phantom completion sheets MUST reference that companion's own approved `companion-pose` image, NEVER the protagonist's pose!
+    const storedCompPoseIdx = req?.trackEntityId ? record.companionPoses?.[req.trackEntityId] : undefined;
+    const validStored = storedCompPoseIdx !== undefined
+      && record.requests[storedCompPoseIdx]?.kind === 'pose'
+      && record.requests[storedCompPoseIdx]?.status === 'received'
+      ? storedCompPoseIdx
+      : undefined;
+    const fallbackCompPoseIdx = validStored === undefined && req?.trackEntityId
+      ? latestCompanionPose(record.requests, record.design, req.trackEntityId) ?? undefined
+      : undefined;
+    const validCompPose = validStored ?? fallbackCompPoseIdx;
+    const compPoseFile = validCompPose !== undefined ? await poseBlob(record, validCompPose) : undefined;
+    pose = compPoseFile ? await referenceInput('pose', compPoseFile, 'reskin-pose-image', 'generated') : null;
+  } else {
+    pose = record.pose == null ? null : await referenceInput('pose', (await poseBlob(record, record.pose))!, 'reskin-pose-image', 'generated');
+  }
+
   // The same picture twice (a pose image that is the character picture) would be refused: then it goes as without one.
   if (pose && pose.sha256 !== character.sha256) {
     const design = character.roles[0] === 'reskin-design-sheet' ? character : { ...character, imageId: 'design', roles: ['reskin-design-sheet'] as WorkflowReferenceInput['roles'], sourceKind: 'generated' as const };
     // Both template and free-shape modes put the approved pose image BEFORE the design sheet so the pose image is authoritative for visible details.
     start.push(pose, design);
-  }
-  else start.push(
-    character,
-    await referenceInput(
-      'guide',
-      (record.partMode ?? 'template') === 'free'
+  } else {
+    const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
+    const dna = resolveTemplateDnaForPlan(template, { doc });
+    let guideBlob: Blob;
+    if (isCompanionTrack && dna) {
+      const comp = (req?.trackEntityId ? dna.companions.find((c) => c.assetId === req.trackEntityId) : undefined) ?? dna.companions[0];
+      if (comp) {
+        guideBlob = (record.partMode ?? 'template') === 'free'
+          ? await companionAiPoseGuideOf(record.runId, template, comp)
+          : await companionTemplateGuideOf(record.runId, template, comp);
+      } else {
+        guideBlob = (record.partMode ?? 'template') === 'free'
+          ? await poseAiGuideOf(record.runId, template)
+          : await guideOf(record.runId, template);
+      }
+    } else if (dna && dna.companions.length > 0 && dna.primaryEntity.entityKind === 'humanoid_protagonist') {
+      guideBlob = (record.partMode ?? 'template') === 'free'
+        ? await protagonistPoseAiGuideOf(record.runId, template)
+        : await protagonistTemplateGuideOf(record.runId, template);
+    } else {
+      guideBlob = (record.partMode ?? 'template') === 'free'
         ? await poseAiGuideOf(record.runId, template)
-        : await guideOf(record.runId, template),
-      'reskin-assembly-guide',
-      'composed',
-    ),
-  );
-  const withPart = extra.part ? withoutRepeats([...start, await referenceInput('part-reference', extra.part, 'reskin-part-reference', 'uploaded')]) : start;
+        : await guideOf(record.runId, template);
+    }
+    start.push(
+      character,
+      await referenceInput('guide', guideBlob, 'reskin-assembly-guide', 'composed'),
+    );
+  }
+  let effectivePart = extra.part ?? null;
+  const effectiveWeaponPolicy = record.weaponPolicy ?? record.userConfig?.weaponPolicy ?? (record.hasWeaponReference ? 'custom_ref' : 'keep_original');
+  if (!effectivePart && record.hasWeaponReference && effectiveWeaponPolicy === 'custom_ref' && !recordHasAiDesign(record)) {
+    const dedicatedWeaponRegionsInWave = new Set<string>(
+      record.requests
+        .filter((r) => r.kind === 'weapon' && r.group === (req?.group ?? 0))
+        .flatMap((r) => r.plan.slots.map((s) => parseVirtualLrRegionName(s.regionName)?.baseRegionName ?? s.regionName)),
+    );
+    const weaponRegionSet = new Set(classifyParts(template).filter((p) => p.lane === 'weapon').map((p) => p.regionName));
+    const hasEmbeddedWeaponSlot = Boolean(
+      req?.plan.slots.some((slot) => {
+        const baseName = parseVirtualLrRegionName(slot.regionName)?.baseRegionName ?? slot.regionName;
+        return weaponRegionSet.has(baseName) && !dedicatedWeaponRegionsInWave.has(baseName);
+      }),
+    );
+    if (hasEmbeddedWeaponSlot) {
+      effectivePart = (await getBlob(blobKey.weaponReference(record.runId))) ?? null;
+    }
+  }
+  const withPart = effectivePart ? withoutRepeats([...start, await referenceInput('part-reference', effectivePart, 'reskin-part-reference', 'uploaded')]) : start;
   if (withPart.length > start.length) return withPart;
   if (extra.anchor) return [...start, await referenceInput(`anchor-${index + 1}`, extra.anchor, 'reskin-style-anchor', 'composed')];
   if (shouldAttachOriginalStyleAnchorForSheet({
@@ -188,27 +263,87 @@ export async function cancelOperation(operationId: string, projectId: string, de
  */
 export async function waitForRequest(record: ReskinRunRecord, index: number, deps: ReskinServiceDeps): Promise<Outcome> {
   const operationId = record.requests[index].operationId!, projectId = projectIdOf(record.runId), pollMs = deps.pollMs ?? WORKFLOW_POLL_MS;
+  if (operationId) {
+    // Re-polling or reconnecting an existing operationId reuses its reservation without double counting (always tracked even when autoBudgetCap == null)!
+    await ensureOperationBudgetReservation({
+      runId: record.runId,
+      ...(record.batchId ? { batchId: record.batchId } : {}),
+      requestIndex: index,
+      operationId,
+    });
+  }
   const useBatch = deps.get === defaultReskinDeps.get && deps.getBatch === defaultReskinDeps.getBatch;
   let failures = 0;
   for (;;) {
-    if (cancelRequested.has(record.runId) || isDeleted(record.runId)) { await cancelOperation(operationId, projectId, deps); return { outcome: 'cancelled', errorCode: null }; }
+    if (cancelRequested.has(record.runId) || isDeleted(record.runId)) {
+      await cancelOperation(operationId, projectId, deps);
+      await releaseBudgetReservationBySelector({
+        operationId,
+        runId: record.runId,
+        requestIndex: index,
+        allowSubmitted: true,
+      });
+      return { outcome: 'cancelled', errorCode: null };
+    }
     try {
       const receipt = useBatch ? await defaultBatchPoller.poll(operationId, projectId) : await deps.get(operationId, projectId);
       if (receipt.status === 'complete') {
+        // Immediately transition reservation to terminal `consumed` as soon as upstream model output exists!
+        // Even if downstream blob decode, matting, cutout, or skeleton assembly later sets `request.status = 'failed'`,
+        // this quota stays `consumed` and is never refunded.
+        await markBudgetReservationConsumed({ operationId, runId: record.runId, requestIndex: index });
         await deps.receive(receipt, async (output) => { if (output.outputIndex === 0) await persistBlob(blobKey.result(record.runId, index), output.blob); });
         if (!(await getBlob(blobKey.result(record.runId, index)))) throw new Error('RESKIN_RESULT_MISSING');
         return { outcome: 'received', errorCode: null };
       }
-      if (receipt.status === 'failed' || receipt.status === 'unknown' || receipt.status === 'cancelled') return { outcome: receipt.status, errorCode: receipt.errorCode ?? null };
+      if (receipt.status === 'unknown') {
+        await markBudgetReservationUnknown({ operationId });
+      }
+      if (receipt.status === 'failed' || receipt.status === 'cancelled') {
+        const hasOutputs = Array.isArray((receipt as { outputs?: unknown[] }).outputs)
+          && ((receipt as { outputs?: unknown[] }).outputs?.length ?? 0) > 0;
+        if (hasOutputs) {
+          await markBudgetReservationConsumed({ operationId, runId: record.runId, requestIndex: index });
+        } else {
+          await releaseBudgetReservationBySelector({
+            operationId,
+            runId: record.runId,
+            requestIndex: index,
+            allowSubmitted: true,
+          });
+        }
+        return { outcome: receipt.status, errorCode: receipt.errorCode ?? null };
+      }
+      if (receipt.status === 'unknown') return { outcome: receipt.status, errorCode: receipt.errorCode ?? null };
       failures = 0;
       // Synchronize multi-run poll ticks to the same pollMs boundary so BatchStatusPoller merges them into 1 HTTP call.
       await sleep(useBatch ? Math.max(300, pollMs - (Date.now() % pollMs)) : pollMs);
     } catch (error) {
-      if (isDeleted(record.runId) || errorCode(error) === 'RESKIN_RUN_DELETED') { await cancelOperation(operationId, projectId, deps); return { outcome: 'cancelled', errorCode: null }; }
-      if (errorCode(error) === 'WORKFLOW_REQUEST_NOT_FOUND') return { outcome: 'failed', errorCode: 'RESKIN_INTERRUPTED_BEFORE_SEND' };
+      if (isDeleted(record.runId) || errorCode(error) === 'RESKIN_RUN_DELETED') {
+        await cancelOperation(operationId, projectId, deps);
+        await releaseBudgetReservationBySelector({
+          operationId,
+          runId: record.runId,
+          requestIndex: index,
+          allowSubmitted: true,
+        });
+        return { outcome: 'cancelled', errorCode: null };
+      }
+      if (errorCode(error) === 'WORKFLOW_REQUEST_NOT_FOUND') {
+        await releaseBudgetReservationBySelector({
+          operationId,
+          runId: record.runId,
+          requestIndex: index,
+          allowSubmitted: true,
+        });
+        return { outcome: 'failed', errorCode: 'RESKIN_INTERRUPTED_BEFORE_SEND' };
+      }
       if (outcomeKnown(error)) return { outcome: 'failed', errorCode: errorCode(error) };
       failures += 1;
-      if (failures >= MAX_TRANSIENT_FAILURES) return { outcome: 'paused', errorCode: 'RESKIN_RECEIVE_PAUSED' };
+      if (failures >= MAX_TRANSIENT_FAILURES) {
+        await markBudgetReservationUnknown({ operationId });
+        return { outcome: 'paused', errorCode: 'RESKIN_RECEIVE_PAUSED' };
+      }
       await sleep(Math.min(MAX_BACKOFF_MS, pollMs * 2 ** failures));
     }
   }
@@ -227,6 +362,7 @@ export async function sendRequest(
   customFinalPrompt?: string | null,
 ): Promise<Outcome> {
   const request = record.requests[index], plan = request.plan, runId = record.runId;
+  const budgetCap = normalizeAutoBudgetCap(record.autoBudgetCap);
   let releaseSlot: (() => void) | null = null;
   try {
     releaseSlot = await requestConcurrencyPool.acquire({
@@ -242,6 +378,22 @@ export async function sendRequest(
   }
   onSlotState?.('active');
   try {
+    if (cancelRequested.has(runId) || isDeleted(runId)) {
+      return { outcome: 'cancelled', errorCode: null };
+    }
+    const reserved = await reserveBudgetSlot({
+      runId,
+      ...(record.batchId ? { batchId: record.batchId } : {}),
+      requestIndex: index,
+      operationId: request.operationId,
+      cap: budgetCap,
+      recordRequests: record.requests,
+    });
+    if (!reserved.ok) {
+      return { outcome: 'failed', errorCode: reserved.errorCode };
+    }
+    const reservationId = reserved.reservation.reservationId;
+
     let frozen;
     try {
       const trimmedCustom = typeof customFinalPrompt === 'string' ? customFinalPrompt.trim() : '';
@@ -261,23 +413,34 @@ export async function sendRequest(
         parameters: { size: `${plan.width}x${plan.height}`, background: 'solid', backgroundColor: plan.backgroundColor, ...(choice.detail?.resolution ? { resolution: choice.detail.resolution } : {}), quality: choice.detail?.quality ?? 'auto' }, references,
       });
     } catch (error) {
-      // Uploading the pictures failed: no request exists, so nothing was charged.
+      // Uploading the pictures failed before upstream submission: release the pre-reserved slot.
+      await releaseBudgetReservation(reservationId);
       const code = errorCode(error);
       if (isRateLimitedCode(code)) requestConcurrencyPool.triggerCooldown(10_000);
       return cancelRequested.has(runId) || isDeleted(runId) ? { outcome: 'cancelled', errorCode: null } : { outcome: 'failed', errorCode: code };
     }
-    // Cancelled while the pictures were uploading: stop before the paid request is created.
-    if (cancelRequested.has(runId) || isDeleted(runId)) return { outcome: 'cancelled', errorCode: null };
+    // Cancelled while the pictures were uploading: release before `deps.start` creates the paid upstream request.
+    if (cancelRequested.has(runId) || isDeleted(runId)) {
+      await releaseBudgetReservation(reservationId);
+      return { outcome: 'cancelled', errorCode: null };
+    }
     request.operationId = frozen.operationId;
     request.finalPrompt = frozen.finalPrompt;
     request.remoteModelId = choice.remoteModelId;
     request.modelName = choice.modelName;
     request.status = 'sent';
     record.remoteModelId = choice.remoteModelId;
-    await persistRun(record);
+    try {
+      await persistRun(record);
+    } catch (error) {
+      await releaseBudgetReservation(reservationId);
+      throw error;
+    }
+    await markBudgetReservationSubmitted(reservationId, frozen.operationId);
     try { await deps.start(frozen); }
     catch (error) {
       if (outcomeKnown(error)) {
+        await releaseBudgetReservation(reservationId, { allowBeforeStartSubmitted: true });
         const code = errorCode(error);
         if (isRateLimitedCode(code)) requestConcurrencyPool.triggerCooldown(10_000);
         return { outcome: 'failed', errorCode: code };

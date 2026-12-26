@@ -711,7 +711,11 @@ await runTests({
     }
     const diaochan = loadDistTemplate('6020貂蝉').template;
     const diaochanPlans = estimateFirstGenerationSheets(diaochan, 'free', firstGenerationSkippedWeapons(diaochan, 'free', true));
-    assert.deepEqual(firstGenerationRequests(diaochan, diaochanPlans.length, true), { sheets: diaochanPlans.length, weapon: 1, total: diaochanPlans.length + 1 });
+    // 6020貂蝉's sanbing has active mesh deform keyframes, so 4-gate audit protects it on-sheet (mesh_preserving_repaint, weapon: 0):
+    assert.deepEqual(firstGenerationRequests(diaochan, diaochanPlans.length, true), { sheets: diaochanPlans.length, weapon: 0, total: diaochanPlans.length });
+    const zhenji = loadDistTemplate('6019甄姬').template;
+    const zhenjiPlans = estimateFirstGenerationSheets(zhenji, 'free', firstGenerationSkippedWeapons(zhenji, 'free', true));
+    assert.deepEqual(firstGenerationRequests(zhenji, zhenjiPlans.length, true), { sheets: zhenjiPlans.length, weapon: 1, total: zhenjiPlans.length + 1 });
     const wpn = reshapedWeaponOf(loaded.template);
     assert.ok(wpn, '217双刀兵 has reshapable weapon');
     const skip = new Set([wpn, ...modExt.absentRegions]);
@@ -735,20 +739,31 @@ await runTests({
   },
 
   defaultTemplateWeaponSkipsWeaponsWithoutReference() {
+    const t6014 = loadDistTemplate('6014蔡文姬').template;
     const t205 = loadDistTemplate('205张让').template;
     const t216 = loadDistTemplate('216火攻兵1').template;
-    // Without a weapon reference: all weapon parts are skipped and no weapon request is planned.
+    // 1. Rigid weapon template (6014蔡文姬): without reference -> skipped; with reference -> dedicated weapon request (weapon: 1).
+    assert.deepEqual([...firstGenerationSkippedWeapons(t6014, 'template', false)], ['dizi']);
+    assert.deepEqual([...firstGenerationSkippedWeapons(t6014, 'free', false)], ['dizi']);
+    assert.deepEqual(firstGenerationRequests(t6014, 1, false), { sheets: 1, weapon: 0, total: 1 });
+    assert.deepEqual([...firstGenerationSkippedWeapons(t6014, 'template', true)], []);
+    assert.deepEqual([...firstGenerationSkippedWeapons(t6014, 'free', true)], ['dizi']);
+    assert.deepEqual(firstGenerationRequests(t6014, 1, true), { sheets: 1, weapon: 1, total: 2 });
+
+    // 2. Protected non-rigid mesh weapon template (205张让): without reference -> skipped;
+    //    with reference -> kept on sheet in 1:1 original mesh silhouette (`mesh_preserving_repaint`), weapon: 0!
     const skip205Template = firstGenerationSkippedWeapons(t205, 'template', false);
     const skip205Free = firstGenerationSkippedWeapons(t205, 'free', false);
     assert.deepEqual([...skip205Template], ['fuchen1']);
     assert.deepEqual([...skip205Free], ['fuchen1']);
     assert.deepEqual(firstGenerationRequests(t205, 1, false), { sheets: 1, weapon: 0, total: 1 });
     assert.equal(estimateFirstGenerationSheets(t205, 'template', skip205Template).flatMap((s) => s.slots).some((s) => s.regionName === 'fuchen1'), false);
-    // With a weapon reference: dedicated weapon request is planned; template mode keeps fallback slot, free mode skips it.
     assert.deepEqual([...firstGenerationSkippedWeapons(t205, 'template', true)], []);
-    assert.deepEqual([...firstGenerationSkippedWeapons(t205, 'free', true)], ['fuchen1']);
-    assert.deepEqual(firstGenerationRequests(t205, 1, true), { sheets: 1, weapon: 1, total: 2 });
-    // Multi-part weapon template: skips all weapon regions without a weapon reference, never adds a weapon request.
+    assert.deepEqual([...firstGenerationSkippedWeapons(t205, 'free', true)], []);
+    assert.deepEqual(firstGenerationRequests(t205, 1, true), { sheets: 1, weapon: 0, total: 1 });
+    assert.equal(estimateFirstGenerationSheets(t205, 'free', new Set()).flatMap((s) => s.slots).some((s) => s.regionName === 'fuchen1'), true);
+
+    // 3. Multi-part weapon template: skips all weapon regions without a weapon reference, never adds a dedicated weapon request.
     const skip216 = firstGenerationSkippedWeapons(t216, 'template', false);
     const expected216Weapons = classifyParts(t216).filter((p) => p.lane === 'weapon').map((p) => p.regionName);
     assert.ok(expected216Weapons.length >= 2, '216 has multi-part weapons');

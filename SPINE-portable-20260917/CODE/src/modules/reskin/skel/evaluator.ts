@@ -12,6 +12,7 @@
 import {
   internString,
   refString,
+  type Color8888,
   type SkelAnimation,
   type SkelAttachment,
   type SkelBone,
@@ -58,6 +59,8 @@ const BONE_TRANSLATE = 1;
 const BONE_SCALE = 2;
 const BONE_SHEAR = 3;
 const SLOT_ATTACHMENT = 0;
+const SLOT_COLOR = 1;
+const SLOT_TWO_COLOR = 2;
 const PATH_POSITION = 0;
 const PATH_SPACING = 1;
 const PATH_MIX = 2;
@@ -70,6 +73,27 @@ const PATH_EPSILON = 1e-5;
 const cosDeg = (deg: number) => Math.cos(deg * DEG_RAD);
 const sinDeg = (deg: number) => Math.sin(deg * DEG_RAD);
 const clamp = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+/** Decodes a Spine 32-bit `RGBA8888` integer into normalized `[r, g, b, a]` floats in `[0, 1]`. */
+export function decodeRgba8888(color: Color8888): [number, number, number, number] {
+  const u = color >>> 0;
+  return [
+    ((u >>> 24) & 0xff) / 255,
+    ((u >>> 16) & 0xff) / 255,
+    ((u >>> 8) & 0xff) / 255,
+    (u & 0xff) / 255,
+  ];
+}
+
+/** Decodes a Spine 32-bit `RGB888` dark-tint integer into normalized `[r, g, b]` floats in `[0, 1]`. */
+export function decodeRgb888(color: Color8888): [number, number, number] {
+  const u = color >>> 0;
+  return [
+    ((u >>> 16) & 0xff) / 255,
+    ((u >>> 8) & 0xff) / 255,
+    (u & 0xff) / 255,
+  ];
+}
 
 function wrapDegDelta(r: number): number {
   return r - (16384 - ((16384.499999999996 - r / 360) | 0)) * 360;
@@ -108,7 +132,7 @@ export function evaluateSpineCurvePercent(curve: SkelCurve | null, linearPercent
     x += dfx;
     y += dfy;
   }
-  return x >= 1 ? prevY : prevY + ((1 - prevY) * (percent - prevX)) / (1 - prevX);
+  return prevX >= 1 ? prevY : prevY + ((1 - prevY) * (percent - prevX)) / (1 - prevX);
 }
 
 /** Finds index `idx >= 1` of the first frame whose time `> target` (assuming `frames[0].time <= target < frames[last].time`). */
@@ -174,6 +198,11 @@ type EvalSlot = {
   bone: EvalBone;
   setupAttachment: string | null;
   attachmentName: string | null;
+  setupColor: [number, number, number, number];
+  color: [number, number, number, number];
+  hasDarkColor: boolean;
+  setupDarkColor: [number, number, number] | null;
+  darkColor: [number, number, number] | null;
 };
 
 type EvalIk = {
@@ -230,6 +259,12 @@ export type EvaluatedPoseSnapshot = {
   activeSlots: Array<{ slot: number; attachment: string }>;
   drawOrder: number[];
   deforms: Map<string, number[]>;
+  /** Evaluated per-slot alpha (`0..1`) indexed by `slotIndex` (`0 .. doc.slots.length - 1`). */
+  slotAlphas: number[];
+  /** Evaluated per-slot RGBA (`[r, g, b, a]` in `0..1`) indexed by `slotIndex` (`0 .. doc.slots.length - 1`). */
+  slotColors: Array<[number, number, number, number]>;
+  /** Evaluated per-slot dark tint RGB (`[r, g, b]` in `0..1`, or `null` for single-color slots) indexed by `slotIndex`. */
+  slotDarkColors?: Array<[number, number, number] | null>;
 };
 
 export type SkeletonEvaluator = {
@@ -1287,11 +1322,19 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
 
   const slots: EvalSlot[] = doc.slots.map((s, index) => {
     const setupAttachment = refString(doc, s.attachment);
+    const setupColor = decodeRgba8888(s.color);
+    const hasDarkColor = s.darkColor !== -1;
+    const setupDarkColor = hasDarkColor ? decodeRgb888(s.darkColor) : null;
     return {
       index,
       bone: bones[s.bone] ?? bones[0],
       setupAttachment,
       attachmentName: setupAttachment,
+      setupColor,
+      color: [...setupColor],
+      hasDarkColor,
+      setupDarkColor,
+      darkColor: setupDarkColor ? [...setupDarkColor] : null,
     };
   });
   let drawOrder: number[] = slots.map((_, i) => i);
@@ -1499,7 +1542,11 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
       bone.shearX = bone.data.shearX;
       bone.shearY = bone.data.shearY;
     }
-    for (const slot of slots) slot.attachmentName = slot.setupAttachment;
+    for (const slot of slots) {
+      slot.attachmentName = slot.setupAttachment;
+      slot.color = [...slot.setupColor];
+      slot.darkColor = slot.setupDarkColor ? [...slot.setupDarkColor] : null;
+    }
     drawOrder = slots.map((_, i) => i);
     deforms.clear();
     for (const ik of ikConstraints) {
@@ -1615,19 +1662,79 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
     const dur = skelAnimationDuration(anim);
     const time = loop && dur > 0 ? ((rawTime % dur) + dur) % dur : Math.max(0, rawTime);
 
-    // 1. Slot attachment timelines
+    // 1. Slot attachment & color/two-color timelines
     for (const sEntry of anim.slots) {
       const slot = slots[sEntry.slot];
       if (!slot) continue;
       for (const tl of sEntry.timelines) {
-        if (tl.type !== SLOT_ATTACHMENT || !tl.frames.length) continue;
-        if (time < (tl.frames[0].values[0] as number)) {
-          slot.attachmentName = slot.setupAttachment;
-        } else {
-          const idx = time >= (tl.frames[tl.frames.length - 1].values[0] as number)
-            ? tl.frames.length - 1
-            : findNextSkelFrameIndex(tl.frames, time) - 1;
-          slot.attachmentName = refString(doc, tl.frames[idx].values[1] as number);
+        if (!tl.frames.length) continue;
+        if (tl.type === SLOT_ATTACHMENT) {
+          if (time < (tl.frames[0].values[0] as number)) {
+            slot.attachmentName = slot.setupAttachment;
+          } else {
+            const idx = time >= (tl.frames[tl.frames.length - 1].values[0] as number)
+              ? tl.frames.length - 1
+              : findNextSkelFrameIndex(tl.frames, time) - 1;
+            slot.attachmentName = refString(doc, tl.frames[idx].values[1] as number);
+          }
+        } else if (tl.type === SLOT_COLOR) {
+          if (!slot.bone.active) continue;
+          const frames = tl.frames;
+          if (time < (frames[0].values[0] as number)) {
+            slot.color = [...slot.setupColor];
+          } else if (time >= (frames[frames.length - 1].values[0] as number)) {
+            slot.color = decodeRgba8888(frames[frames.length - 1].values[1] as number);
+          } else {
+            const nextIdx = findNextSkelFrameIndex(frames, time);
+            const prev = frames[nextIdx - 1];
+            const next = frames[nextIdx];
+            const t0 = prev.values[0] as number;
+            const t1 = next.values[0] as number;
+            const pct = evaluateSpineCurvePercent(prev.curve, t1 > t0 ? (time - t0) / (t1 - t0) : 0);
+            const c0 = decodeRgba8888(prev.values[1] as number);
+            const c1 = decodeRgba8888(next.values[1] as number);
+            slot.color = [
+              c0[0] + (c1[0] - c0[0]) * pct,
+              c0[1] + (c1[1] - c0[1]) * pct,
+              c0[2] + (c1[2] - c0[2]) * pct,
+              c0[3] + (c1[3] - c0[3]) * pct,
+            ];
+          }
+        } else if (tl.type === SLOT_TWO_COLOR) {
+          if (!slot.bone.active) continue;
+          const frames = tl.frames;
+          if (time < (frames[0].values[0] as number)) {
+            slot.color = [...slot.setupColor];
+            slot.darkColor = slot.setupDarkColor ? [...slot.setupDarkColor] : null;
+          } else if (time >= (frames[frames.length - 1].values[0] as number)) {
+            const last = frames[frames.length - 1];
+            slot.color = decodeRgba8888(last.values[1] as number);
+            if (slot.hasDarkColor) slot.darkColor = decodeRgb888(last.values[2] as number);
+          } else {
+            const nextIdx = findNextSkelFrameIndex(frames, time);
+            const prev = frames[nextIdx - 1];
+            const next = frames[nextIdx];
+            const t0 = prev.values[0] as number;
+            const t1 = next.values[0] as number;
+            const pct = evaluateSpineCurvePercent(prev.curve, t1 > t0 ? (time - t0) / (t1 - t0) : 0);
+            const c0 = decodeRgba8888(prev.values[1] as number);
+            const c1 = decodeRgba8888(next.values[1] as number);
+            slot.color = [
+              c0[0] + (c1[0] - c0[0]) * pct,
+              c0[1] + (c1[1] - c0[1]) * pct,
+              c0[2] + (c1[2] - c0[2]) * pct,
+              c0[3] + (c1[3] - c0[3]) * pct,
+            ];
+            if (slot.hasDarkColor) {
+              const d0 = decodeRgb888(prev.values[2] as number);
+              const d1 = decodeRgb888(next.values[2] as number);
+              slot.darkColor = [
+                d0[0] + (d1[0] - d0[0]) * pct,
+                d0[1] + (d1[1] - d0[1]) * pct,
+                d0[2] + (d1[2] - d0[2]) * pct,
+              ];
+            }
+          }
         }
       }
     }
@@ -1836,7 +1943,25 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
       const name = slots[slotIdx]?.attachmentName;
       if (name) activeSlots.push({ slot: slotIdx, attachment: name });
     }
-    return { bones: worldBones, activeSlots, drawOrder: [...drawOrder], deforms: new Map(deforms) };
+    const slotColors: Array<[number, number, number, number]> = slots.map((s) => [
+      s.color[0],
+      s.color[1],
+      s.color[2],
+      s.color[3],
+    ]);
+    const slotAlphas: number[] = slotColors.map((c) => clamp(c[3], 0, 1));
+    const slotDarkColors: Array<[number, number, number] | null> = slots.map((s) => (
+      s.darkColor ? [s.darkColor[0], s.darkColor[1], s.darkColor[2]] : null
+    ));
+    return {
+      bones: worldBones,
+      activeSlots,
+      drawOrder: [...drawOrder],
+      deforms: new Map(deforms),
+      slotAlphas,
+      slotColors,
+      slotDarkColors,
+    };
   }
 
   setToSetupPose();
@@ -1871,6 +1996,57 @@ export function evaluateAnimationPose(
   evaluator.setToSetupPose();
   evaluator.applyAnimation(animationName, time, options.loop ?? false);
   return evaluator.snapshot();
+}
+
+/** Resolves an attachment entry `(skinIndex, key, attachment)` on `slotIndex` matching active skin + default skin fallback. */
+export function resolvePoseSkinAttachment(
+  doc: SkelDoc,
+  slotIndex: number,
+  attachmentName: string,
+  skinName?: string | null,
+): { skinIndex: number; key: StringRef; attachment: SkelAttachment } | null {
+  const skinIndex = findActiveSkinIndex(doc, skinName);
+  const defaultSkinIndex = doc.skins.findIndex((s) => s.isDefault);
+  const searchIn = (sIdx: number) => {
+    const skin = doc.skins[sIdx];
+    const group = skin?.slots.find((g) => g.slot === slotIndex);
+    if (!group) return null;
+    for (const entry of group.entries) {
+      if (refString(doc, entry.key) === attachmentName || entryNameOf(doc, entry.key, entry.attachment) === attachmentName) {
+        return { skinIndex: sIdx, key: entry.key, attachment: entry.attachment };
+      }
+    }
+    return null;
+  };
+  if (skinIndex >= 0) {
+    const hit = searchIn(skinIndex);
+    if (hit) return hit;
+  }
+  if (defaultSkinIndex >= 0 && defaultSkinIndex !== skinIndex) {
+    return searchIn(defaultSkinIndex);
+  }
+  return null;
+}
+
+/** Looks up the interpolated deform vector for `(slotIndex, attachmentName)` from an `EvaluatedPoseSnapshot`. */
+export function getPoseAttachmentDeform(
+  doc: SkelDoc,
+  pose: Pick<EvaluatedPoseSnapshot, 'deforms'>,
+  slotIndex: number,
+  attachmentName: string,
+  skinName?: string | null,
+): number[] | null {
+  const found = resolvePoseSkinAttachment(doc, slotIndex, attachmentName, skinName);
+  if (!found) return null;
+  if (found.attachment.type === 'linkedmesh') {
+    const parentInfo = resolveLinkedMeshParent(doc, slotIndex, found.skinIndex, found.attachment);
+    if (parentInfo && found.attachment.inheritDeform) {
+      return pose.deforms.get(`${found.skinIndex}:${slotIndex}:${found.key}`)
+        ?? pose.deforms.get(`${parentInfo.skinIndex}:${slotIndex}:${parentInfo.key}`)
+        ?? null;
+    }
+  }
+  return pose.deforms.get(`${found.skinIndex}:${slotIndex}:${found.key}`) ?? null;
 }
 
 /** Finds the concrete `SkelMesh` parent of a `SkelLinkedMesh`. */

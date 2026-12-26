@@ -7,6 +7,7 @@ import { MAX_CONCURRENCY, MIN_CONCURRENCY, type PoolSnapshot } from '../../modul
 import type { LiveTask } from '../../modules/reskin/taskManager';
 import { splitKey } from '../../modules/reskin/templateLibrary';
 import { formatClock } from './GeneratingFeedback';
+import { extractProviderFromModelTitle } from './ModelSourceSelect';
 
 type FilterKind = 'all' | 'active' | 'waiting' | 'done';
 
@@ -32,8 +33,9 @@ const runTemplateName = (run: ReskinRunRecord) => run.templateName ?? splitKey(r
 function liveModelInfo(task: LiveTask | undefined, run: ReskinRunRecord): { text: string; title: string } | null {
   if (task && task.kind !== 'edit') {
     if (task.kind === 'prepare' || task.fake || !task.modelName) return null;
-    const text = task.modelDetail ? `${task.modelName} · ${task.modelDetail}` : task.modelName;
-    return { text, title: task.modelTitle ?? `当前调用模型：${task.modelName}` };
+    const provider = extractProviderFromModelTitle(task.modelTitle);
+    const parts = [task.modelName, provider, task.modelDetail].filter(Boolean);
+    return { text: parts.join(' · '), title: task.modelTitle ?? `当前调用模型：${task.modelName}` };
   }
   if (isPendingStatus(run.status) && !run.fake) {
     const sentReq = [...(run.requests ?? [])].reverse().find((req) => req.status === 'sent' && (req.modelName || req.remoteModelId));

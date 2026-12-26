@@ -1,16 +1,38 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ArrowUp, CopyPlus, ImagePlus, LoaderCircle, Sword, Trash2, X, Zap } from 'lucide-react';
+import { ArrowRight, CopyPlus, Dna, ImagePlus, LoaderCircle, Settings2, Sword, Trash2, X, Zap } from 'lucide-react';
 import type { ImageDetail, ImageQuality, ImageResolution } from '../../domain/api-settings/imageDetail';
 import { imagePixels } from '../../domain/api-settings/imageDetail';
 import type { HostGenerationModelChoice } from '../../modules/component-editor/generationModelChoices';
-import type { ReskinPartMode } from '../../modules/reskin/core/contracts.ts';
+import { classifyParts } from '../../modules/reskin/core/classify.ts';
+import type {
+  ReskinCompanionPolicy,
+  ReskinPartMode,
+  ReskinSharedLrPolicy,
+  ReskinWeaponPolicy,
+  UserReskinConfig,
+} from '../../modules/reskin/core/contracts.ts';
 import type { ReskinStylePresetId } from '../../modules/reskin/core/stylePresets.ts';
+import {
+  buildTemplateDna,
+  defaultUserReskinConfig,
+  type TemplateDnaUserOverrides,
+  type TemplateDnaV23,
+} from '../../modules/reskin/core/templateDna.ts';
 import { skinNameFromFile } from '../../modules/reskin/messages';
 import { buildComposerPromptPreviews } from '../../modules/reskin/promptPreview';
-import { canReshapeWeaponInMode, estimateFirstGenerationSheets, firstGenerationRequests, firstGenerationSkippedWeapons } from '../../modules/reskin/requestPlan';
+import {
+  canReshapeWeaponInMode,
+  estimateBatchRequestBudget,
+  formatBudgetCountText,
+  resolveTemplateDnaForPlan,
+} from '../../modules/reskin/requestPlan';
+import { readSkel } from '../../modules/reskin/skel/codec.ts';
+import { loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
 import { templateLabel } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
+import { GenerationModelSourceSelect } from './ModelSourceSelect';
 import { PromptPreviewBox } from './PromptPreviewBox';
+import { formatCompanionDisplayName } from './SingleComposerPanel';
 import { StylePresetBox } from './StylePresetBox';
 import { VlmReviewingInlineStatus, type VlmReviewLiveProgress } from './GeneratingFeedback';
 
@@ -61,10 +83,23 @@ type Props = {
     skinName: string;
     prompt: string;
     customPrompts?: Readonly<Record<string, string>>;
+    userConfig: UserReskinConfig;
+    weaponPolicy: ReskinWeaponPolicy;
+    companionPolicies: Record<string, ReskinCompanionPolicy>;
+    sharedLRPolicy: ReskinSharedLrPolicy;
+    harmonizeEffects: boolean;
+    autoBudgetCap: number | null;
   }>) => Promise<boolean>;
 };
 
 const QUALITY_TEXT: Record<ImageQuality, string> = { auto: '自动', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
+
+function templateHasEffectsOrCompanions(tpl: StaticTemplate, dna: TemplateDnaV23 | null): boolean {
+  if (dna && (dna.effectRegions.length > 0 || dna.companions.length > 0 || dna.visibility.sampledOccludedRegions.length > 0)) {
+    return true;
+  }
+  return classifyParts(tpl).some((p) => p.lane === 'effect');
+}
 
 function makeId(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -83,6 +118,12 @@ export function BatchComposer({
   const [items, setItems] = useState<BatchDraftItem[]>([]);
   const [dragging, setDragging] = useState(false);
   const [previewItemId, setPreviewItemId] = useState('');
+  const [batchCompanionPolicy, setBatchCompanionPolicy] = useState<ReskinCompanionPolicy>('redesign');
+  const [batchDefaultWeaponPolicy, setBatchDefaultWeaponPolicy] = useState<Exclude<ReskinWeaponPolicy, 'custom_ref'>>('keep_original');
+  const [batchSplitSharedLr, setBatchSplitSharedLr] = useState(true);
+  const [batchHarmonizeEffects, setBatchHarmonizeEffects] = useState(true);
+  const [batchAutoBudgetCap, setBatchAutoBudgetCap] = useState<number | null>(null);
+  const [asyncDnaByKey, setAsyncDnaByKey] = useState<Record<string, TemplateDnaV23>>({});
   const multiInput = useRef<HTMLInputElement>(null);
   const weaponInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const itemsRef = useRef(items);
@@ -97,6 +138,53 @@ export function BatchComposer({
 
   const templateMap = useMemo(() => new Map(templates.map((tpl) => [tpl.templateId, tpl])), [templates]);
   const fallbackTemplateId = defaultTemplateId || templates[0]?.templateId || '';
+
+  const syncDnaMap = useMemo(() => {
+    const map = new Map<string, TemplateDnaV23 | null>();
+    for (const tpl of templates) {
+      map.set(tpl.templateId, resolveTemplateDnaForPlan(tpl));
+    }
+    return map;
+  }, [templates]);
+
+  useEffect(() => {
+    const wantedIds = new Set<string>();
+    if (fallbackTemplateId) wantedIds.add(fallbackTemplateId);
+    for (const item of items) if (item.templateId) wantedIds.add(item.templateId);
+    const missing: StaticTemplate[] = [];
+    for (const id of wantedIds) {
+      const tpl = templateMap.get(id);
+      if (!tpl) continue;
+      if (syncDnaMap.get(id)) continue;
+      const key = `${tpl.templateId}:${tpl.version}`;
+      if (asyncDnaByKey[key]) continue;
+      missing.push(tpl);
+    }
+    if (!missing.length) return undefined;
+    const controller = new AbortController();
+    void Promise.all(missing.map(async (tpl) => {
+      try {
+        const { skeletonBytes } = await loadTemplateSpineFiles(tpl, controller.signal);
+        if (controller.signal.aborted) return;
+        const doc = readSkel(skeletonBytes);
+        const overrides = (tpl.custom as (StaticTemplate['custom'] & { templateDnaOverrides?: TemplateDnaUserOverrides | null }) | undefined)?.templateDnaOverrides ?? null;
+        const dna = buildTemplateDna(tpl, doc, {
+          rigProfile: tpl.custom?.rigProfile,
+          overrides,
+        });
+        const key = `${tpl.templateId}:${tpl.version}`;
+        setAsyncDnaByKey((prev) => (prev[key] ? prev : { ...prev, [key]: dna }));
+      } catch {
+        // Non-fatal fallback
+      }
+    }));
+    return () => { controller.abort(); };
+  }, [items, fallbackTemplateId, templateMap, syncDnaMap, asyncDnaByKey]);
+
+  const dnaOfTemplate = (tpl: StaticTemplate | undefined | null): TemplateDnaV23 | null => {
+    if (!tpl) return null;
+    return syncDnaMap.get(tpl.templateId) ?? asyncDnaByKey[`${tpl.templateId}:${tpl.version}`] ?? null;
+  };
 
   const addFiles = (files: FileList | File[] | null | undefined) => {
     const list = [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
@@ -130,7 +218,7 @@ export function BatchComposer({
     return () => window.removeEventListener('paste', onPaste);
   });
 
-  const batchPromptScope = `${partMode}:${stylePresetId}:${stylePresetId === 'custom' ? customStylePrompt : ''}`;
+  const batchPromptScope = `${partMode}:${stylePresetId}:${stylePresetId === 'custom' ? customStylePrompt : ''}:${batchCompanionPolicy}:${batchDefaultWeaponPolicy}:${batchSplitSharedLr ? '1' : '0'}:${batchHarmonizeEffects ? '1' : '0'}:${batchAutoBudgetCap ?? ''}`;
   const [syncedBatchScope, setSyncedBatchScope] = useState(batchPromptScope);
   if (syncedBatchScope !== batchPromptScope) {
     setSyncedBatchScope(batchPromptScope);
@@ -215,39 +303,93 @@ export function BatchComposer({
     )));
   };
 
+  const resolveConfigForItem = (tpl: StaticTemplate, dna: TemplateDnaV23 | null, weaponBlob: Blob | null): UserReskinConfig => {
+    const canReshape = canReshapeWeaponInMode(tpl, partMode, dna);
+    const hasWeaponRef = Boolean(weaponBlob && canReshape);
+    const hasAnyWeapons = Boolean((dna?.weaponGroups.length ?? 0) > 0 || canReshape || classifyParts(tpl).some((p) => p.lane === 'weapon'));
+    const companionPolicies: Record<string, ReskinCompanionPolicy> = {};
+    for (const comp of dna?.companions ?? []) {
+      companionPolicies[comp.assetId] = batchCompanionPolicy;
+    }
+    const weaponPolicy: ReskinWeaponPolicy = hasWeaponRef
+      ? 'custom_ref'
+      : hasAnyWeapons
+        ? batchDefaultWeaponPolicy
+        : 'keep_original';
+    const sharedLRPolicy: ReskinSharedLrPolicy =
+      batchSplitSharedLr && dna?.sharedLrPairs.some((p) => p.splitByDefault)
+        ? 'auto_dna'
+        : 'force_symmetric_reuse';
+    const harmonizeEffects = Boolean(batchHarmonizeEffects && templateHasEffectsOrCompanions(tpl, dna));
+    return defaultUserReskinConfig(dna, {
+      partMode,
+      withDesign,
+      hasWeaponReference: hasWeaponRef,
+      weaponPolicy,
+      companionPolicies,
+      sharedLRPolicy,
+      harmonizeEffects,
+      autoBudgetCap: batchAutoBudgetCap,
+    });
+  };
+
   const resolvedItems = useMemo(() => items.flatMap((item) => {
     const tpl = templateMap.get(item.templateId);
     if (!tpl) return [];
-    const canReshape = canReshapeWeaponInMode(tpl, partMode);
+    const dna = dnaOfTemplate(tpl);
+    const canReshape = canReshapeWeaponInMode(tpl, partMode, dna);
+    const weaponPic = canReshape ? item.weaponPicture : null;
+    const userConfig = resolveConfigForItem(tpl, dna, weaponPic);
     return [{
       template: tpl,
+      dna,
       reference: item.reference,
-      weaponPicture: canReshape ? item.weaponPicture : null,
+      weaponPicture: weaponPic,
       skinName: item.skinName.trim(),
       prompt: item.prompt.trim(),
       customPrompts: item.promptOverrides,
+      userConfig,
+      weaponPolicy: userConfig.weaponPolicy,
+      companionPolicies: userConfig.companionPolicies,
+      sharedLRPolicy: userConfig.sharedLRPolicy,
+      harmonizeEffects: userConfig.harmonizeEffects,
+      autoBudgetCap: userConfig.autoBudgetCap,
     }];
-  }), [items, templateMap, partMode]);
+  }), [
+    items, templateMap, syncDnaMap, asyncDnaByKey, partMode, withDesign,
+    batchCompanionPolicy, batchDefaultWeaponPolicy, batchSplitSharedLr, batchHarmonizeEffects, batchAutoBudgetCap,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const batchBudgetSummary = useMemo(() => estimateBatchRequestBudget(
+    resolvedItems.map((entry) => ({
+      template: entry.template,
+      partMode,
+      withDesign,
+      hasWeaponReference: entry.userConfig.hasWeaponReference,
+      userPrompt: entry.prompt,
+      dna: entry.dna,
+      weaponPolicy: entry.weaponPolicy,
+      companionPolicies: entry.companionPolicies,
+      sharedLRPolicy: entry.sharedLRPolicy,
+      harmonizeEffects: entry.harmonizeEffects,
+      autoBudgetCap: entry.autoBudgetCap,
+    })),
+  ), [resolvedItems, partMode, withDesign]);
 
   const estimateSummary = useMemo(() => {
-    if (!resolvedItems.length) return '先拖入或选择一张或多张角色图，可同模板多皮肤，也可每条单独选不同模板。';
+    if (!resolvedItems.length) return '先在左侧拖入一张或多张角色原画，每条可独立指定不同模板。';
     const count = resolvedItems.length;
-    const fakeText = fake ? '（离线模拟，不会真正发送）' : '';
+    const fakeText = fake ? '（离线模拟）' : '';
+    const budgetText = formatBudgetCountText(batchBudgetSummary);
     if (!autoAdvance) {
-      if (withDesign) return `共 ${count} 个任务：先各自生成三视图（共 ${count} 次请求，按 ${maxConcurrency} 路并发），画完等你逐个确认${fakeText}`;
-      return `共 ${count} 个任务：先本地排好部件版（暂不发请求），确认后再开始生成${fakeText}`;
+      if (withDesign) return `共 ${count} 个任务 · 先各自生成三视图（全流程共${budgetText} · ${maxConcurrency} 路并发）${fakeText}`;
+      return `共 ${count} 个任务 · 先排部件版待确认（确认后共${budgetText}）${fakeText}`;
     }
-    let totalRequests = 0;
-    for (const entry of resolvedItems) {
-      const hasWeaponRef = Boolean(entry.weaponPicture && canReshapeWeaponInMode(entry.template, partMode));
-      const skip = firstGenerationSkippedWeapons(entry.template, partMode, hasWeaponRef);
-      const sheets = estimateFirstGenerationSheets(entry.template, partMode, skip.size ? skip : undefined).length;
-      const first = firstGenerationRequests(entry.template, sheets, hasWeaponRef).total;
-      totalRequests += (withDesign ? 2 : 0) + first;
+    if (batchBudgetSummary.dynamicAfterPose && batchBudgetSummary.minTotal !== batchBudgetSummary.maxTotal) {
+      return `共 ${count} 个任务 · 自动直出预计 ${batchBudgetSummary.likelyTotal} 次请求（范围 ${batchBudgetSummary.minTotal}–${batchBudgetSummary.maxTotal} 次 · ${maxConcurrency} 路并发）${fakeText}`;
     }
-    const detailWarn = (detail.resolution === '2K' || detail.resolution === '4K') ? `。${detail.resolution} 比 1K 慢，也更贵` : '';
-    return `共 ${count} 个任务 · 自动直出到贴回预览，预计共 ${totalRequests} 次生图请求 · 按 ${maxConcurrency} 路并发执行${fakeText}${detailWarn}`;
-  }, [resolvedItems, autoAdvance, withDesign, partMode, maxConcurrency, fake, detail.resolution]);
+    return `共 ${count} 个任务 · 自动直出预计 ${batchBudgetSummary.likelyTotal} 次请求（${maxConcurrency} 路并发）${fakeText}`;
+  }, [resolvedItems.length, batchBudgetSummary, autoAdvance, withDesign, maxConcurrency, fake]);
 
   const canSubmit = resolvedItems.length > 0 && !submitting && (fake || Boolean(model));
 
@@ -259,22 +401,34 @@ export function BatchComposer({
   const batchPreview = useMemo(() => {
     const tpl = activePreviewItem ? (templateMap.get(activePreviewItem.templateId) ?? null) : (templateMap.get(fallbackTemplateId) ?? null);
     if (!tpl) return { immediateSend: withDesign || autoAdvance, items: [], label: '' };
+    const dna = dnaOfTemplate(tpl);
+    const cfg = resolveConfigForItem(tpl, dna, activePreviewItem?.weaponPicture ?? null);
     const built = buildComposerPromptPreviews({
       template: tpl,
       userPrompt: activePreviewItem?.prompt ?? '',
       partMode,
       withDesign,
       autoAdvance,
-      hasWeaponReference: Boolean(activePreviewItem?.weaponPicture),
+      hasWeaponReference: cfg.hasWeaponReference,
       stylePresetId,
       stylePrompt: stylePresetId === 'custom' ? customStylePrompt : undefined,
+      dna,
+      weaponPolicy: cfg.weaponPolicy,
+      companionPolicies: cfg.companionPolicies,
+      sharedLRPolicy: cfg.sharedLRPolicy,
+      harmonizeEffects: cfg.harmonizeEffects,
+      autoBudgetCap: cfg.autoBudgetCap,
     });
     const idx = activePreviewItem ? items.indexOf(activePreviewItem) : -1;
     const label = activePreviewItem
       ? `第 ${idx + 1} 条 · ${activePreviewItem.skinName || templateLabel(tpl).name}`
       : `默认模板 · ${templateLabel(tpl).name}`;
     return { ...built, label };
-  }, [items, activePreviewItem, templateMap, fallbackTemplateId, partMode, withDesign, autoAdvance, stylePresetId, customStylePrompt]);
+  }, [
+    items, activePreviewItem, templateMap, fallbackTemplateId, syncDnaMap, asyncDnaByKey,
+    partMode, withDesign, autoAdvance, stylePresetId, customStylePrompt,
+    batchCompanionPolicy, batchDefaultWeaponPolicy, batchSplitSharedLr, batchHarmonizeEffects, batchAutoBudgetCap,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [batchVlmState, setBatchVlmState] = useState<{ itemId: string; progress: VlmReviewLiveProgress } | null>(null);
   const activePreviewItemId = activePreviewItem?.id ?? 'batch-empty';
@@ -302,45 +456,23 @@ export function BatchComposer({
 
   return (
     <div
-      className="rs-batch-composer"
+      className="rs-batch-studio"
       data-reskin-batch-composer
       data-dragging={dragging || undefined}
       onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDropZone}
     >
-      <div className="rs-composer-body">
-        <div className="rs-batch-default-tpl">
-          <label>
-            <span>默认模板</span>
-            <select
-              aria-label="批量默认模板"
-              data-reskin-batch-default-template
-              value={fallbackTemplateId}
-              onChange={(event) => onDefaultTemplateChange(event.target.value)}
-            >
-              {templates.map((tpl) => {
-                const { name, code } = templateLabel(tpl);
-                return <option key={tpl.templateId} value={tpl.templateId}>{code ? `${name} (${code})` : name}</option>;
-              })}
-            </select>
-          </label>
-          {items.length > 1 && (
-            <button type="button" className="rs-quiet rs-batch-apply-all" onClick={() => applyTemplateToAll(fallbackTemplateId)}>
-              全部套用
-            </button>
-          )}
-        </div>
-
+      <div className="rs-batch-main">
         <button
           type="button"
           className="rs-batch-dropzone"
           data-reskin-batch-add
           onClick={() => multiInput.current?.click()}
         >
-          <ImagePlus size={18} aria-hidden="true" />
-          <strong>拖入或多选角色图（支持一次选多张）</strong>
-          <small>每张图会自动按文件名命名；也可点卡片里的复制按钮把同一皮肤派给多个模板</small>
+          <ImagePlus size={22} aria-hidden="true" />
+          <strong>拖入或多选角色原画（支持一次批量导入多张）</strong>
+          <small>每张图自动按文件名提取皮肤名；点卡片右上角复制按钮可将同一皮肤同时投递给多个模板</small>
         </button>
         <input
           ref={multiInput}
@@ -359,15 +491,18 @@ export function BatchComposer({
 
         {items.length > 0 && (
           <div className="rs-batch-list-head">
-            <span>待投递列表（{items.length} 条）</span>
-            <button type="button" className="rs-quiet" onClick={clearAll}>清空</button>
+            <strong>待投递队列（{items.length} 条）</strong>
+            <button type="button" className="rs-quiet" onClick={clearAll}>清空全部</button>
           </div>
         )}
 
         <ul className="rs-batch-list" data-reskin-batch-list>
           {items.map((item, idx) => {
             const tpl = templateMap.get(item.templateId);
-            const canWeapon = tpl ? canReshapeWeaponInMode(tpl, partMode) : false;
+            const itemDna = dnaOfTemplate(tpl);
+            const canWeapon = tpl ? canReshapeWeaponInMode(tpl, partMode, itemDna) : false;
+            const hasCompanions = (itemDna?.companions.length ?? 0) > 0;
+            const hasSplitLr = Boolean(batchSplitSharedLr && itemDna?.sharedLrPairs.some((p) => p.splitByDefault));
             return (
               <li key={item.id} className="rs-batch-card" data-reskin-batch-item={idx}>
                 <div className="rs-batch-card-top">
@@ -415,6 +550,18 @@ export function BatchComposer({
                     </button>
                   </div>
                 </div>
+                {(hasCompanions || hasSplitLr) && itemDna && (
+                  <div className="rs-batch-dna-tags">
+                    {itemDna.companions.map((comp) => (
+                      <em key={comp.assetId} className="rs-strategy-pill is-accent">
+                        {formatCompanionDisplayName(comp)} · {batchCompanionPolicy === 'redesign' ? '重画' : batchCompanionPolicy === 'harmonize' ? '同调' : '隐藏'}
+                      </em>
+                    ))}
+                    {hasSplitLr && (
+                      <em className="rs-strategy-pill">左右拆槽</em>
+                    )}
+                  </div>
+                )}
                 <div className="rs-batch-card-extra">
                   <input
                     type="text"
@@ -435,7 +582,7 @@ export function BatchComposer({
                       <button
                         type="button"
                         className="rs-quiet rs-batch-weapon-btn"
-                        title="可选上传武器图（不传时默认直接沿用模板原版武器）"
+                        title="可选上传独立武器图"
                         onClick={() => weaponInputs.current[item.id]?.click()}
                       >
                         <Sword size={13} aria-hidden="true" />武器图
@@ -459,50 +606,192 @@ export function BatchComposer({
             );
           })}
         </ul>
+      </div>
 
-        <div className="rs-composer-settings">
-          <div className="rs-composer-options">
-            {fake ? <span className="rs-model">离线模拟</span>
-              : models.length > 1 ? <select className="rs-model" aria-label="批量生图模型" value={modelId} onChange={(event) => onPickModel(event.target.value)}>{models.map((entry) => <option key={entry.id} value={entry.id}>{models.some((other) => other.providerId !== entry.providerId) ? entry.label || entry.modelName : entry.modelName}</option>)}</select>
-                : model ? <span className="rs-model">{model.modelName}</span> : null}
-            {model && detailOptions && <label className="rs-detail">画质
-              <select aria-label="批量画质" value={detail.resolution} disabled={detailOptions.resolutions.length < 2} onChange={(event) => onPickDetail({ resolution: event.target.value as ImageResolution })}>
-                {detailOptions.resolutions.map((entry) => <option key={entry} value={entry}>{entry}（{imagePixels(model.remoteModelId, '1536x1024', entry).replace('x', '×')}）</option>)}
-              </select></label>}
-            {model && detailOptions && detailOptions.qualities.length > 0 && <label className="rs-detail">精细度
-              <select aria-label="批量精细度" value={detail.quality} onChange={(event) => onPickDetail({ quality: event.target.value as ImageQuality })}>
-                {detailOptions.qualities.map((entry) => <option key={entry} value={entry}>{QUALITY_TEXT[entry]}</option>)}
-              </select></label>}
-            <label className="rs-design-toggle">
-              <input type="checkbox" checked={withDesign} onChange={(event) => onWithDesignChange(event.target.checked)} />
-              先生成三视图和同姿势图（推荐，每条多 2 次请求）
-            </label>
-            <label className="rs-design-toggle rs-auto-toggle">
-              <input type="checkbox" data-reskin-batch-auto-toggle checked={autoAdvance} onChange={(event) => onAutoAdvanceChange(event.target.checked)} />
-              <Zap size={13} aria-hidden="true" />
-              <span>自动直出到贴回预览（中间免确认，跑完统一验收微调）</span>
-            </label>
+      <div className="rs-batch-side">
+        <section className="rs-studio-card">
+          <div className="rs-card-title-row">
+            <strong>批量全局参数</strong>
+            {!fake && (
+              <button type="button" className="rs-link-btn" onClick={onOpenSettings}>
+                <Settings2 size={12} />管理模型
+              </button>
+            )}
           </div>
+
+          <div className="rs-batch-default-tpl">
+            <label>
+              <span>默认模板</span>
+              <select
+                aria-label="批量默认模板"
+                data-reskin-batch-default-template
+                value={fallbackTemplateId}
+                onChange={(event) => onDefaultTemplateChange(event.target.value)}
+              >
+                {templates.map((tpl) => {
+                  const { name, code } = templateLabel(tpl);
+                  return <option key={tpl.templateId} value={tpl.templateId}>{code ? `${name} (${code})` : name}</option>;
+                })}
+              </select>
+            </label>
+            {items.length > 1 && (
+              <button type="button" className="rs-quiet rs-batch-apply-all" onClick={() => applyTemplateToAll(fallbackTemplateId)}>
+                全部套用
+              </button>
+            )}
+          </div>
+
+          <div className="rs-composer-options">
+            {fake ? (
+              <span className="rs-model">离线模拟</span>
+            ) : (
+              <GenerationModelSourceSelect
+                models={models}
+                model={model}
+                modelId={modelId}
+                ariaLabel="批量生图模型"
+                disabled={submitting}
+                onPickModel={onPickModel}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
+
+            {model && detailOptions && (
+              <label className="rs-detail" title={`输出像素：${imagePixels(model.remoteModelId, '1536x1024', detail.resolution ?? detailOptions.resolutions[0] ?? '2K')}`}>
+                <span>画质</span>
+                <select aria-label="批量画质" value={detail.resolution} disabled={detailOptions.resolutions.length < 2} onChange={(event) => onPickDetail({ resolution: event.target.value as ImageResolution })}>
+                  {detailOptions.resolutions.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
+                </select>
+              </label>
+            )}
+            {model && detailOptions && detailOptions.qualities.length > 0 && (
+              <label className="rs-detail">
+                <span>精细度</span>
+                <select aria-label="批量精细度" value={detail.quality} onChange={(event) => onPickDetail({ quality: event.target.value as ImageQuality })}>
+                  {detailOptions.qualities.map((entry) => <option key={entry} value={entry}>{QUALITY_TEXT[entry]}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+
           <div className="rs-mode-row">
-            <span>部件生成方式</span>
+            <span>生成模式</span>
             <div className="rs-segment" role="group" aria-label="批量部件生成方式">
-              <button type="button" aria-pressed={partMode === 'template'} onClick={() => onPartModeChange('template')}>沿用模板轮廓</button>
               <button type="button" aria-pressed={partMode === 'free'} onClick={() => onPartModeChange('free')}>按皮肤全新生成</button>
+              <button type="button" aria-pressed={partMode === 'template'} onClick={() => onPartModeChange('template')}>沿用模板轮廓</button>
             </div>
           </div>
+
           <StylePresetBox
             scope="batch-composer"
+            compact
             presetId={stylePresetId}
             customPrompt={customStylePrompt}
             disabled={submitting}
             onChangePreset={onStylePresetChange}
             onChangeCustomPrompt={onCustomStylePromptChange}
           />
-        </div>
+
+          <div className="rs-strategy-card" data-reskin-batch-dna-strategy>
+            <div className="rs-strategy-head">
+              <span className="rs-strategy-title">
+                <Dna size={14} aria-hidden="true" />
+                <strong>模板专属换皮策略（DNA 自动识别）</strong>
+              </span>
+            </div>
+
+            <div className="rs-strategy-row">
+              <span className="rs-strategy-label">副主体默认策略</span>
+              <select
+                className="rs-strategy-select"
+                aria-label="批量副主体默认策略"
+                value={batchCompanionPolicy}
+                disabled={submitting}
+                onChange={(event) => setBatchCompanionPolicy(event.target.value as ReskinCompanionPolicy)}
+              >
+                <option value="redesign">全新重画（按新角色主题）</option>
+                <option value="harmonize">仅同调换色</option>
+                <option value="hide">隐藏副主体</option>
+              </select>
+            </div>
+
+            <div className="rs-strategy-row">
+              <span className="rs-strategy-label">未传武器图时</span>
+              <select
+                className="rs-strategy-select"
+                aria-label="批量默认武器策略"
+                value={batchDefaultWeaponPolicy}
+                disabled={submitting}
+                onChange={(event) => setBatchDefaultWeaponPolicy(event.target.value as Exclude<ReskinWeaponPolicy, 'custom_ref'>)}
+              >
+                <option value="keep_original">保留原版武器</option>
+                <option value="auto_theme">按新角色自动配武</option>
+                <option value="hide">隐藏武器</option>
+              </select>
+            </div>
+
+            <div className="rs-strategy-toggles">
+              <label className="rs-design-toggle">
+                <input
+                  type="checkbox"
+                  checked={batchSplitSharedLr}
+                  disabled={submitting}
+                  onChange={(event) => setBatchSplitSharedLr(event.target.checked)}
+                />
+                <span>左右共用部件独立生成（避免顺拐镜像）</span>
+              </label>
+              <label className="rs-design-toggle">
+                <input
+                  type="checkbox"
+                  checked={batchHarmonizeEffects}
+                  disabled={submitting}
+                  onChange={(event) => setBatchHarmonizeEffects(event.target.checked)}
+                />
+                <span>特效序列帧主色自动同调</span>
+              </label>
+            </div>
+
+            <label className="rs-strategy-budget-row">
+              <span>单任务自动请求上限（可选）</span>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                step={1}
+                className="rs-strategy-budget-input"
+                aria-label="批量单任务自动请求上限"
+                placeholder="不设上限"
+                disabled={submitting}
+                value={batchAutoBudgetCap ?? ''}
+                onChange={(event) => {
+                  const raw = event.target.value.trim();
+                  if (!raw) {
+                    setBatchAutoBudgetCap(null);
+                    return;
+                  }
+                  const parsed = Math.floor(Number(raw));
+                  setBatchAutoBudgetCap(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="rs-toggle-stack">
+            <label className="rs-design-toggle">
+              <input type="checkbox" checked={withDesign} onChange={(event) => onWithDesignChange(event.target.checked)} />
+              <span>先生成三视图和同姿势图（推荐）</span>
+            </label>
+            <label className="rs-design-toggle rs-auto-toggle">
+              <input type="checkbox" data-reskin-batch-auto-toggle checked={autoAdvance} onChange={(event) => onAutoAdvanceChange(event.target.checked)} />
+              <Zap size={13} aria-hidden="true" />
+              <span>自动直出到动画预览（免中间确认）</span>
+            </label>
+          </div>
+        </section>
 
         {items.length > 1 && (
           <label className="rs-batch-prompt-picker">
-            <span>预览哪条任务的提示词</span>
+            <span>审稿预览条目</span>
             <select
               aria-label="选择要预览提示词的批量任务"
               value={items.some((entry) => entry.id === previewItemId) ? previewItemId : items[0].id}
@@ -536,37 +825,34 @@ export function BatchComposer({
             });
           }}
           disabled={submitting || !activePreviewItem}
-          heading={batchPreview.immediateSend
-            ? (autoAdvance ? '批量自动直出即将发送的提示词' : '批量开始即将发送的提示词')
-            : '批量排好部件版后即将发送的提示词'}
+          heading="批量提示词"
           badge={batchPreview.label || undefined}
-          emptyHint="先选择一个模板并拖入角色图，这里会实时显示并可直接编辑即将发送给生图模型的完整中文提示词"
         />
-      </div>
 
-      <div className="rs-composer-bar">
-        {batchVlmProgress ? (
-          <VlmReviewingInlineStatus progress={batchVlmProgress} />
-        ) : (
-          <p className="rs-cost">{estimateSummary}</p>
-        )}
-        {needsSetup ? (
-          <button type="button" className="rs-send rs-send-full" onClick={onOpenSettings}>先配置接口</button>
-        ) : (
-          <button
-            type="button"
-            className="rs-send rs-send-full"
-            data-reskin-batch-submit
-            disabled={!canSubmit || Boolean(batchVlmProgress)}
-            onClick={() => void handleSubmit()}
-          >
-            {submitting
-              ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在加入并行队列…</>
-              : batchVlmProgress
-                ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿优化中，请稍候…</>
-                : <>全部开始{resolvedItems.length > 0 ? `（${resolvedItems.length} 个任务）` : ''}<ArrowUp size={16} /></>}
-          </button>
-        )}
+        <div className="rs-composer-bar">
+          {batchVlmProgress ? (
+            <VlmReviewingInlineStatus progress={batchVlmProgress} />
+          ) : (
+            <p className="rs-cost">{estimateSummary}</p>
+          )}
+          {needsSetup ? (
+            <button type="button" className="rs-send rs-send-full" onClick={onOpenSettings}>先配置模型接口</button>
+          ) : (
+            <button
+              type="button"
+              className="rs-send rs-send-full"
+              data-reskin-batch-submit
+              disabled={!canSubmit || Boolean(batchVlmProgress)}
+              onClick={() => void handleSubmit()}
+            >
+              {submitting
+                ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在加入队列…</>
+                : batchVlmProgress
+                  ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
+                  : <>全部开始{resolvedItems.length > 0 ? `（${resolvedItems.length} 个任务）` : ''}<ArrowRight size={16} /></>}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

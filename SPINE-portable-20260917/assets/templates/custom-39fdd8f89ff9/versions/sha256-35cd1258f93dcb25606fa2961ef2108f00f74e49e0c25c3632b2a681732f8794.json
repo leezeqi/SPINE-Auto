@@ -1905,6 +1905,1124 @@
      }
     ]
    }
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-39fdd8f89ff9",
+   "templateKey": "210南蛮女卫",
+   "templateVersion": "sha256-35cd1258f93dcb25606fa2961ef2108f00f74e49e0c25c3632b2a681732f8794",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "bone",
+    "regions": [
+     "l2",
+     "youjianmao",
+     "znv1",
+     "znv12",
+     "znv13",
+     "znv14",
+     "znv15",
+     "znv16",
+     "znv18",
+     "znv21",
+     "znv22",
+     "znv23",
+     "znv24",
+     "znv24_1",
+     "znv25",
+     "znv25_1",
+     "znv26",
+     "znv27",
+     "znv28",
+     "znv3",
+     "znv30",
+     "znv31",
+     "znv32",
+     "znv33",
+     "znv34",
+     "znv36",
+     "znv37",
+     "znv38",
+     "znv4",
+     "znv6",
+     "znv7",
+     "znv8",
+     "znv9",
+     "znvhou",
+     "zuojianmao"
+    ],
+    "slotIndices": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     35,
+     37
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "attack",
+      "die",
+      "hit",
+      "idle",
+      "idle2",
+      "run",
+      "skill1",
+      "stun",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.399999976158142,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.401,
+      "mountedRegionCount": 35
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "attack",
+        "sourceTimeSeconds": 0.11904761620930263,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.11904761620930263,
+        "effectiveTimeMicros": 119048,
+        "durationSeconds": 0.8333333134651184,
+        "boundaryState": "ok",
+        "cacheKeyToken": "attack:continuous:0.11904761620930263"
+       },
+       "foregroundVisibility": 0.375,
+       "mountedRegionCount": 35
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 0.5523809364863804,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.5523809364863804,
+        "effectiveTimeMicros": 552381,
+        "durationSeconds": 1.9333332777023315,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:continuous:0.5523809364863804"
+       },
+       "foregroundVisibility": 0.434,
+       "mountedRegionCount": 30
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 1.9333332777023315,
+        "samplingMode": "animation_end",
+        "effectiveMode": "animation_end",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.9333332777023315,
+        "effectiveTimeMicros": 1933333,
+        "durationSeconds": 1.9333332777023315,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:animation_end:1.9333332777023315"
+       },
+       "foregroundVisibility": 0.465,
+       "mountedRegionCount": 34
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [
+    {
+     "groupId": "weapon_group_1",
+     "label": "主武器组（wuqi1）",
+     "relation": "single",
+     "enforceSharedGeometry": false,
+     "constraints": {
+      "hasStateSwap": false,
+      "hasSharedTexture": false,
+      "hasPivotCoupling": false,
+      "hasSlotTransfer": true,
+      "hasRigidAssembly": true
+     },
+     "gripBone": 27,
+     "gripBoneName": "wuqi1",
+     "slotIndices": [
+      0,
+      34,
+      36
+     ],
+     "activation": {
+      "presenceMode": "resident",
+      "activeAnimations": [
+       "attack",
+       "die",
+       "hit",
+       "idle",
+       "idle2",
+       "run",
+       "skill1",
+       "stun",
+       "win"
+      ],
+      "referenceFrame": {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0,
+        "effectiveTimeMicros": 0,
+        "durationSeconds": 1.399999976158142,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:continuous:0"
+       },
+       "foregroundVisibility": 1,
+       "mountedRegionCount": 1
+      },
+      "supplementaryRevealFrames": []
+     },
+     "units": [
+      {
+       "unitId": "weapon_unit_znv40_1",
+       "regionName": "znv40_1",
+       "label": "WEAPON",
+       "originalSize": {
+        "width": 235,
+        "height": 51
+       },
+       "primaryBone": 27,
+       "primaryBoneName": "wuqi1",
+       "slotIndices": [
+        0,
+        34,
+        36
+       ],
+       "activeSlotIndices": [
+        0,
+        34,
+        36
+       ],
+       "uses": [
+        {
+         "skin": 0,
+         "slot": 0,
+         "attachment": "znv40_1",
+         "kind": "region"
+        },
+        {
+         "skin": 0,
+         "slot": 34,
+         "attachment": "znv40_1",
+         "kind": "region"
+        },
+        {
+         "skin": 0,
+         "slot": 36,
+         "attachment": "znv40_2",
+         "kind": "region"
+        }
+       ],
+       "isRepeatingChainLink": false,
+       "isPivotRivet": false,
+       "visibilityTier": "visible_resident",
+       "gateMetrics": {
+        "passesAllGates": true,
+        "failureReason": null,
+        "minDominantBoneShare": 1,
+        "minFullControlBoneShare": 1,
+        "maxSetupFitErrorPx": 0,
+        "deformKeyframeCount": 0,
+        "nonZeroDeformKeyframeCount": 0,
+        "maxDeformOffset": 0,
+        "maxWorldResidual": 0,
+        "worstAnimation": null
+       },
+       "strategy": "rigid_free_reshape"
+      }
+     ]
+    }
+   ],
+   "sharedLrPairs": [],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 36,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [
+     "znv28",
+     "znv34"
+    ],
+    "visibleResidentRegions": [
+     "l2",
+     "youjianmao",
+     "znv1",
+     "znv12",
+     "znv13",
+     "znv14",
+     "znv15",
+     "znv16",
+     "znv18",
+     "znv21",
+     "znv22",
+     "znv23",
+     "znv24",
+     "znv24_1",
+     "znv25",
+     "znv25_1",
+     "znv26",
+     "znv27",
+     "znv3",
+     "znv30",
+     "znv31",
+     "znv32",
+     "znv33",
+     "znv36",
+     "znv37",
+     "znv38",
+     "znv4",
+     "znv40_1",
+     "znv6",
+     "znv7",
+     "znv8",
+     "znv9",
+     "znvhou",
+     "zuojianmao"
+    ],
+    "byRegion": {
+     "l2": {
+      "regionName": "l2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.199,
+      "maxVisibility": 0.306,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youjianmao": {
+      "regionName": "youjianmao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.735,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv1": {
+      "regionName": "znv1",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv12": {
+      "regionName": "znv12",
+      "tier": "visible_resident",
+      "idleVisibility": 0.086,
+      "maxVisibility": 0.27,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.12381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv13": {
+      "regionName": "znv13",
+      "tier": "visible_resident",
+      "idleVisibility": 0.302,
+      "maxVisibility": 0.716,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv14": {
+      "regionName": "znv14",
+      "tier": "visible_resident",
+      "idleVisibility": 0.91,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv15": {
+      "regionName": "znv15",
+      "tier": "visible_resident",
+      "idleVisibility": 0.045,
+      "maxVisibility": 0.189,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv16": {
+      "regionName": "znv16",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv18": {
+      "regionName": "znv18",
+      "tier": "visible_resident",
+      "idleVisibility": 0.833,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.47619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv21": {
+      "regionName": "znv21",
+      "tier": "visible_resident",
+      "idleVisibility": 0.509,
+      "maxVisibility": 0.854,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv22": {
+      "regionName": "znv22",
+      "tier": "visible_resident",
+      "idleVisibility": 0.836,
+      "maxVisibility": 0.922,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.095238,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv23": {
+      "regionName": "znv23",
+      "tier": "visible_resident",
+      "idleVisibility": 0.701,
+      "maxVisibility": 0.866,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.714286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv24": {
+      "regionName": "znv24",
+      "tier": "visible_resident",
+      "idleVisibility": 0.552,
+      "maxVisibility": 0.907,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv24_1": {
+      "regionName": "znv24_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.376,
+      "maxVisibility": 0.711,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.866667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv25": {
+      "regionName": "znv25",
+      "tier": "visible_resident",
+      "idleVisibility": 0.498,
+      "maxVisibility": 0.742,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.185714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv25_1": {
+      "regionName": "znv25_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.415,
+      "maxVisibility": 0.707,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.104762,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv26": {
+      "regionName": "znv26",
+      "tier": "visible_resident",
+      "idleVisibility": 0.068,
+      "maxVisibility": 0.411,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv27": {
+      "regionName": "znv27",
+      "tier": "visible_resident",
+      "idleVisibility": 0.067,
+      "maxVisibility": 0.117,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv28": {
+      "regionName": "znv28",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.02,
+      "maxVisibility": 0.783,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.104762,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv3": {
+      "regionName": "znv3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.481,
+      "maxVisibility": 0.694,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv30": {
+      "regionName": "znv30",
+      "tier": "visible_resident",
+      "idleVisibility": 0.217,
+      "maxVisibility": 0.537,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.133334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv31": {
+      "regionName": "znv31",
+      "tier": "visible_resident",
+      "idleVisibility": 0.235,
+      "maxVisibility": 0.458,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv32": {
+      "regionName": "znv32",
+      "tier": "visible_resident",
+      "idleVisibility": 0.146,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv33": {
+      "regionName": "znv33",
+      "tier": "visible_resident",
+      "idleVisibility": 0.036,
+      "maxVisibility": 0.74,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv34": {
+      "regionName": "znv34",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.013,
+      "maxVisibility": 0.133,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv36": {
+      "regionName": "znv36",
+      "tier": "visible_resident",
+      "idleVisibility": 0.209,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv37": {
+      "regionName": "znv37",
+      "tier": "visible_resident",
+      "idleVisibility": 0.292,
+      "maxVisibility": 0.422,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv38": {
+      "regionName": "znv38",
+      "tier": "visible_resident",
+      "idleVisibility": 0.567,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.552381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv4": {
+      "regionName": "znv4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.553,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.27619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv40_1": {
+      "regionName": "znv40_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.62,
+      "maxVisibility": 1,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.285714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv6": {
+      "regionName": "znv6",
+      "tier": "visible_resident",
+      "idleVisibility": 0.459,
+      "maxVisibility": 0.831,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv7": {
+      "regionName": "znv7",
+      "tier": "visible_resident",
+      "idleVisibility": 0.121,
+      "maxVisibility": 0.234,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.119048,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv8": {
+      "regionName": "znv8",
+      "tier": "visible_resident",
+      "idleVisibility": 0.27,
+      "maxVisibility": 0.64,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.657143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znv9": {
+      "regionName": "znv9",
+      "tier": "visible_resident",
+      "idleVisibility": 0.263,
+      "maxVisibility": 0.302,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.12381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "znvhou": {
+      "regionName": "znvhou",
+      "tier": "visible_resident",
+      "idleVisibility": 0.256,
+      "maxVisibility": 0.454,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuojianmao": {
+      "regionName": "zuojianmao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.55,
+      "maxVisibility": 0.957,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.933333,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "grip",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 0.833333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.183,
+     "baselineMaxAnchorGap": 13.105
+    },
+    {
+     "type": "grip",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.133333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.129,
+     "baselineMaxAnchorGap": 10.244
+    },
+    {
+     "type": "grip",
+     "animation": "die",
+     "startTime": 0.133333,
+     "endTime": 1,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 60,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.433333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.129,
+     "baselineMaxAnchorGap": 10.244
+    },
+    {
+     "type": "grip",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.4,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.129,
+     "baselineMaxAnchorGap": 10.244
+    },
+    {
+     "type": "grip",
+     "animation": "idle2",
+     "startTime": 0,
+     "endTime": 0.333333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.154,
+     "baselineMaxAnchorGap": 7.774
+    },
+    {
+     "type": "grip",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.666667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 1.729,
+     "baselineMaxAnchorGap": 10.98
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 0.033333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.129,
+     "baselineMaxAnchorGap": 10.244
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0.033333,
+     "endTime": 0.866667,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0.866667,
+     "endTime": 1.033333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 27.037,
+     "baselineMaxAnchorGap": 61.616
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 1.033333,
+     "endTime": 1.166667,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 1.166667,
+     "endTime": 1.333333,
+     "expectedState": "transition",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 77.378,
+     "baselineMaxAnchorGap": 99.409
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 1.333333,
+     "endTime": 1.933333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 19.033,
+     "baselineMaxAnchorGap": 32.908
+    },
+    {
+     "type": "grip",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 1.855,
+     "baselineMaxAnchorGap": 9.403
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 0.433333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 36.5,
+     "baselineMaxAnchorGap": 57.653
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 0.433333,
+     "endTime": 2.333333,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 60,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 2.333333,
+     "endTime": 2.666667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（znv40_1）",
+     "primaryBone": 26,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "znv33",
+      "znv32",
+      "znv14",
+      "znv16"
+     ],
+     "secondaryRegions": [
+      "znv40_1"
+     ],
+     "slots": [
+      0,
+      36,
+      34
+     ],
+     "baselineMaxOpaqueGap": 2.129,
+     "baselineMaxAnchorGap": 10.244
+    }
+   ]
   }
  }
 }

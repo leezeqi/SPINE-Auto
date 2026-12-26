@@ -1190,6 +1190,915 @@
   "weapon": {
    "ok": false,
    "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-0203b873c76f",
+   "templateKey": "6011郭嘉",
+   "templateVersion": "sha256-0a159d2e5b057df49f168b217dfdd92784cea0df2fd019288a2662d25cf089ad",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "all",
+    "regions": [
+     "00bu001",
+     "00bu_7",
+     "00z_10",
+     "00z_19",
+     "00z_20",
+     "00z_23",
+     "00z_29",
+     "00z_34",
+     "00z_35",
+     "00z_36",
+     "00z_37",
+     "00z_38",
+     "00z_39",
+     "00z_40",
+     "00z_41",
+     "00z_43",
+     "00z_44",
+     "00z_45",
+     "00z_48",
+     "00z_49",
+     "00z_51",
+     "00z_8",
+     "00z_9",
+     "11z_22",
+     "11z_33",
+     "11z_34",
+     "11z_341",
+     "xiashen",
+     "youshou1"
+    ],
+    "slotIndices": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     30
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "attack",
+      "coming",
+      "hit",
+      "idle",
+      "run",
+      "skill1",
+      "stun",
+      "style",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.3333333730697632,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.468,
+      "mountedRegionCount": 28
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "coming",
+        "sourceTimeSeconds": 0.45714286395481657,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.45714286395481657,
+        "effectiveTimeMicros": 457143,
+        "durationSeconds": 1.600000023841858,
+        "boundaryState": "ok",
+        "cacheKeyToken": "coming:continuous:0.45714286395481657"
+       },
+       "foregroundVisibility": 0.472,
+       "mountedRegionCount": 28
+      },
+      {
+       "sampleTime": {
+        "animation": "win",
+        "sourceTimeSeconds": 0.5238095351627895,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.5238095351627895,
+        "effectiveTimeMicros": 523810,
+        "durationSeconds": 3.6666667461395264,
+        "boundaryState": "ok",
+        "cacheKeyToken": "win:continuous:0.5238095351627895"
+       },
+       "foregroundVisibility": 0.467,
+       "mountedRegionCount": 28
+      },
+      {
+       "sampleTime": {
+        "animation": "attack",
+        "sourceTimeSeconds": 0.5714285714285714,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.5714285714285714,
+        "effectiveTimeMicros": 571429,
+        "durationSeconds": 1,
+        "boundaryState": "ok",
+        "cacheKeyToken": "attack:continuous:0.5714285714285714"
+       },
+       "foregroundVisibility": 0.464,
+       "mountedRegionCount": 28
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [
+    {
+     "groupId": "weapon_group_1",
+     "label": "武器组 1（bone21）",
+     "relation": "single",
+     "enforceSharedGeometry": false,
+     "constraints": {
+      "hasStateSwap": false,
+      "hasSharedTexture": false,
+      "hasPivotCoupling": false,
+      "hasSlotTransfer": true,
+      "hasRigidAssembly": true
+     },
+     "gripBone": 12,
+     "gripBoneName": "bone21",
+     "slotIndices": [
+      1,
+      29
+     ],
+     "activation": {
+      "presenceMode": "resident",
+      "activeAnimations": [
+       "attack",
+       "coming",
+       "hit",
+       "idle",
+       "run",
+       "skill1",
+       "stun",
+       "style",
+       "win"
+      ],
+      "referenceFrame": {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0,
+        "effectiveTimeMicros": 0,
+        "durationSeconds": 1.3333333730697632,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:continuous:0"
+       },
+       "foregroundVisibility": 1,
+       "mountedRegionCount": 1
+      },
+      "supplementaryRevealFrames": []
+     },
+     "units": [
+      {
+       "unitId": "weapon_unit_00z_5",
+       "regionName": "00z_5",
+       "label": "WEAPON",
+       "originalSize": {
+        "width": 38,
+        "height": 32
+       },
+       "primaryBone": 12,
+       "primaryBoneName": "bone21",
+       "slotIndices": [
+        1,
+        29
+       ],
+       "activeSlotIndices": [
+        29
+       ],
+       "uses": [
+        {
+         "skin": 0,
+         "slot": 1,
+         "attachment": "00z_5",
+         "kind": "region"
+        },
+        {
+         "skin": 0,
+         "slot": 29,
+         "attachment": "00z_5",
+         "kind": "region"
+        }
+       ],
+       "isRepeatingChainLink": false,
+       "isPivotRivet": false,
+       "visibilityTier": "visible_resident",
+       "gateMetrics": {
+        "passesAllGates": true,
+        "failureReason": null,
+        "minDominantBoneShare": 1,
+        "minFullControlBoneShare": 1,
+        "maxSetupFitErrorPx": 0,
+        "deformKeyframeCount": 0,
+        "nonZeroDeformKeyframeCount": 0,
+        "maxDeformOffset": 0,
+        "maxWorldResidual": 0,
+        "worstAnimation": null
+       },
+       "strategy": "rigid_free_reshape"
+      }
+     ]
+    },
+    {
+     "groupId": "weapon_group_2",
+     "label": "武器组 2（bone83）",
+     "relation": "single",
+     "enforceSharedGeometry": false,
+     "constraints": {
+      "hasStateSwap": false,
+      "hasSharedTexture": false,
+      "hasPivotCoupling": false,
+      "hasSlotTransfer": false,
+      "hasRigidAssembly": false
+     },
+     "gripBone": 33,
+     "gripBoneName": "bone83",
+     "slotIndices": [
+      0
+     ],
+     "activation": {
+      "presenceMode": "resident",
+      "activeAnimations": [
+       "attack",
+       "coming",
+       "hit",
+       "idle",
+       "run",
+       "skill1",
+       "stun",
+       "style",
+       "win"
+      ],
+      "referenceFrame": {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0,
+        "effectiveTimeMicros": 0,
+        "durationSeconds": 1.3333333730697632,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:continuous:0"
+       },
+       "foregroundVisibility": 1,
+       "mountedRegionCount": 1
+      },
+      "supplementaryRevealFrames": []
+     },
+     "units": [
+      {
+       "unitId": "weapon_unit_00z_511",
+       "regionName": "00z_511",
+       "label": "WEAPON",
+       "originalSize": {
+        "width": 357,
+        "height": 216
+       },
+       "primaryBone": 33,
+       "primaryBoneName": "bone83",
+       "slotIndices": [
+        0
+       ],
+       "activeSlotIndices": [
+        0
+       ],
+       "uses": [
+        {
+         "skin": 0,
+         "slot": 0,
+         "attachment": "00z_511",
+         "kind": "mesh"
+        }
+       ],
+       "isRepeatingChainLink": false,
+       "isPivotRivet": false,
+       "visibilityTier": "visible_resident",
+       "gateMetrics": {
+        "passesAllGates": false,
+        "failureReason": "not-rigid-grip",
+        "minDominantBoneShare": 0.5,
+        "minFullControlBoneShare": 0.5,
+        "maxSetupFitErrorPx": 0.007,
+        "deformKeyframeCount": 9,
+        "nonZeroDeformKeyframeCount": 0,
+        "maxDeformOffset": 0,
+        "maxWorldResidual": 36.228,
+        "worstAnimation": "hit"
+       },
+       "strategy": "mesh_preserving_repaint"
+      }
+     ]
+    }
+   ],
+   "sharedLrPairs": [],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 31,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [
+     "xiashen"
+    ],
+    "visibleIntermittentRegions": [
+     "00z_37",
+     "00z_43",
+     "youshou1"
+    ],
+    "visibleResidentRegions": [
+     "00bu001",
+     "00bu_7",
+     "00z_10",
+     "00z_19",
+     "00z_20",
+     "00z_23",
+     "00z_29",
+     "00z_34",
+     "00z_35",
+     "00z_36",
+     "00z_38",
+     "00z_39",
+     "00z_40",
+     "00z_41",
+     "00z_44",
+     "00z_45",
+     "00z_48",
+     "00z_49",
+     "00z_5",
+     "00z_51",
+     "00z_511",
+     "00z_8",
+     "00z_9",
+     "11z_22",
+     "11z_33",
+     "11z_34",
+     "11z_341"
+    ],
+    "byRegion": {
+     "00bu001": {
+      "regionName": "00bu001",
+      "tier": "visible_resident",
+      "idleVisibility": 0.322,
+      "maxVisibility": 0.46,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00bu_7": {
+      "regionName": "00bu_7",
+      "tier": "visible_resident",
+      "idleVisibility": 0.861,
+      "maxVisibility": 0.88,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_10": {
+      "regionName": "00z_10",
+      "tier": "visible_resident",
+      "idleVisibility": 0.575,
+      "maxVisibility": 0.61,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 1.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_19": {
+      "regionName": "00z_19",
+      "tier": "visible_resident",
+      "idleVisibility": 0.372,
+      "maxVisibility": 0.567,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.714286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_20": {
+      "regionName": "00z_20",
+      "tier": "visible_resident",
+      "idleVisibility": 0.093,
+      "maxVisibility": 0.271,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_23": {
+      "regionName": "00z_23",
+      "tier": "visible_resident",
+      "idleVisibility": 0.136,
+      "maxVisibility": 0.244,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_29": {
+      "regionName": "00z_29",
+      "tier": "visible_resident",
+      "idleVisibility": 0.229,
+      "maxVisibility": 0.837,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_34": {
+      "regionName": "00z_34",
+      "tier": "visible_resident",
+      "idleVisibility": 0.133,
+      "maxVisibility": 0.376,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_35": {
+      "regionName": "00z_35",
+      "tier": "visible_resident",
+      "idleVisibility": 0.325,
+      "maxVisibility": 0.48,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_36": {
+      "regionName": "00z_36",
+      "tier": "visible_resident",
+      "idleVisibility": 0.233,
+      "maxVisibility": 0.482,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_37": {
+      "regionName": "00z_37",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.01,
+      "maxVisibility": 0.035,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_38": {
+      "regionName": "00z_38",
+      "tier": "visible_resident",
+      "idleVisibility": 0.589,
+      "maxVisibility": 0.707,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_39": {
+      "regionName": "00z_39",
+      "tier": "visible_resident",
+      "idleVisibility": 0.66,
+      "maxVisibility": 0.824,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_40": {
+      "regionName": "00z_40",
+      "tier": "visible_resident",
+      "idleVisibility": 0.173,
+      "maxVisibility": 0.52,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_41": {
+      "regionName": "00z_41",
+      "tier": "visible_resident",
+      "idleVisibility": 0.688,
+      "maxVisibility": 0.688,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_43": {
+      "regionName": "00z_43",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.005,
+      "maxVisibility": 0.046,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_44": {
+      "regionName": "00z_44",
+      "tier": "visible_resident",
+      "idleVisibility": 0.401,
+      "maxVisibility": 0.407,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_45": {
+      "regionName": "00z_45",
+      "tier": "visible_resident",
+      "idleVisibility": 0.681,
+      "maxVisibility": 0.766,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.600001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_48": {
+      "regionName": "00z_48",
+      "tier": "visible_resident",
+      "idleVisibility": 0.668,
+      "maxVisibility": 0.868,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.600001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_49": {
+      "regionName": "00z_49",
+      "tier": "visible_resident",
+      "idleVisibility": 0.42,
+      "maxVisibility": 0.748,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_5": {
+      "regionName": "00z_5",
+      "tier": "visible_resident",
+      "idleVisibility": 0.697,
+      "maxVisibility": 0.707,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.714286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_51": {
+      "regionName": "00z_51",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_511": {
+      "regionName": "00z_511",
+      "tier": "visible_resident",
+      "idleVisibility": 0.639,
+      "maxVisibility": 0.718,
+      "bestAnimation": "coming",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_8": {
+      "regionName": "00z_8",
+      "tier": "visible_resident",
+      "idleVisibility": 0.61,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "00z_9": {
+      "regionName": "00z_9",
+      "tier": "visible_resident",
+      "idleVisibility": 0.442,
+      "maxVisibility": 0.545,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "11z_22": {
+      "regionName": "11z_22",
+      "tier": "visible_resident",
+      "idleVisibility": 0.797,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "11z_33": {
+      "regionName": "11z_33",
+      "tier": "visible_resident",
+      "idleVisibility": 0.368,
+      "maxVisibility": 0.451,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.466667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "11z_34": {
+      "regionName": "11z_34",
+      "tier": "visible_resident",
+      "idleVisibility": 0.922,
+      "maxVisibility": 0.965,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "11z_341": {
+      "regionName": "11z_341",
+      "tier": "visible_resident",
+      "idleVisibility": 0.891,
+      "maxVisibility": 1,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.52381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xiashen": {
+      "regionName": "xiashen",
+      "tier": "sampled_occluded",
+      "idleVisibility": 0.001,
+      "maxVisibility": 0.019,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshou1": {
+      "regionName": "youshou1",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "ankle",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "coming",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.8,
+     "expectedState": "detached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.5,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.8,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 2.1,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "style",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 3.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（00z_41）",
+     "primaryBone": 26,
+     "secondaryBone": 59,
+     "primaryRegions": [
+      "00z_43",
+      "00z_40"
+     ],
+     "secondaryRegions": [
+      "00z_41"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.215,
+     "baselineMaxAnchorGap": 21.018
+    }
+   ]
   }
  }
 }

@@ -90,7 +90,11 @@ const VAULT_VERSION = 3 as const;
 const ALGORITHM = 'aes-256-cbc+hmac-sha256' as const;
 
 export class BrowserProviderSecretVault implements ProviderSecretVault {
-  constructor(private readonly storage: Storage = window.localStorage) {}
+  private readonly storage: Storage;
+
+  constructor(storage: Storage = window.localStorage) {
+    this.storage = storage;
+  }
 
   hasSecret(providerId: string): boolean {
     const result = this.readSecretResult(providerId);
@@ -624,4 +628,38 @@ function asVaultFailure(
 ): Extract<SecretVaultResult<never>, { ok: false }> {
   if (isVaultFailure(value)) return { ok: false, code: value.code, message: value.message };
   return { ok: false, code: 'corrupted', message: 'API Key Vault 操作失败，未读取任何明文。' };
+}
+
+/**
+ * Reads local-only masked key fingerprints from BrowserProviderSecretVault for UI disambiguation.
+ * Full secrets never leave this function; returns empty map if localStorage is inaccessible.
+ */
+export function readLocalProviderFingerprints(providerIds?: Iterable<string>): Record<string, string> {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const vault = new BrowserProviderSecretVault(window.localStorage);
+    const ids = providerIds
+      ? [...providerIds]
+      : (() => {
+          const listed = vault.listProviderIdsResult();
+          return listed.ok ? listed.value : [];
+        })();
+    const out: Record<string, string> = {};
+    for (const id of ids) {
+      if (!id || id === 'idraw-personal' || id === 'idraw') continue;
+      const res = vault.readSecretResult(id);
+      if (res.ok && res.value) {
+        const trimmed = res.value.trim();
+        if (!trimmed) continue;
+        const masked =
+          trimmed.length <= 8
+            ? '已配Key'
+            : `${trimmed.slice(0, trimmed.startsWith('AIza') ? 4 : 3)}…${trimmed.slice(-4)}`;
+        if (masked) out[id] = masked;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }

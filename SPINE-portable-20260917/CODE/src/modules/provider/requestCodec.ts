@@ -3,8 +3,9 @@ import type { GenerationRequestEvidence, ProviderOperationProfile } from './cont
 import type { DmxImageBinding, DmxRequestCodecId } from './dmxImageContract.ts';
 
 export type ProviderArtifactResolver = (artifactRef: string) => { bytes: Uint8Array; mediaType: string };
+export type DmxRequestCodecOptions = { endpoint?: string; providerProfileId?: string };
 export type EncodedDmxImageRequest = { body: string | FormData; contentType: 'application/json' | 'multipart/form-data'; accept: 'application/json' | 'text/event-stream' };
-export type DmxRequestCodec = (binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver) => EncodedDmxImageRequest;
+export type DmxRequestCodec = (binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver, options?: DmxRequestCodecOptions) => EncodedDmxImageRequest;
 
 const REQUEST_CODECS: Readonly<Record<DmxRequestCodecId, DmxRequestCodec>> = Object.freeze({
   'openai-images-json': encodeOpenAiImagesJson,
@@ -17,11 +18,11 @@ const REQUEST_CODECS: Readonly<Record<DmxRequestCodecId, DmxRequestCodec>> = Obj
 
 export function hasDmxRequestCodec(codecId: string): codecId is DmxRequestCodecId { return Object.hasOwn(REQUEST_CODECS, codecId); }
 
-export function encodeDmxImageRequest(binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver): EncodedDmxImageRequest {
+export function encodeDmxImageRequest(binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver, options?: DmxRequestCodecOptions): EncodedDmxImageRequest {
   const codec = REQUEST_CODECS[binding.requestCodecId];
   if (!codec) throw new ProviderRequestCodecError('request codec is not registered', 'provider-request-codec-unavailable');
   assertBindingEvidence(binding, evidence);
-  return codec(binding, evidence, resolveArtifact);
+  return codec(binding, evidence, resolveArtifact, options);
 }
 
 export function encodeDmxTextRequest(profile: ProviderOperationProfile, evidence: GenerationRequestEvidence) {
@@ -82,14 +83,14 @@ function encodeOpenAiImagesMultipart(binding: DmxImageBinding, evidence: Generat
 
 function encodeResponsesImage(binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver): EncodedDmxImageRequest {
   const references = referenceDataUrls(binding, evidence, resolveArtifact);
-  if (binding.exactRemoteModelId.startsWith('doubao-seedream-5')) {
+  if (binding.exactRemoteModelId.startsWith('doubao-seedream-5') || (binding.bindingId.startsWith('dmx-custom-') && binding.apiOperationProfileId === 'dmx.seedream.responses-image.v1')) {
     const body: Record<string, unknown> = { model: binding.exactRemoteModelId, input: evidence.sentPrompt, size: binding.exactRemoteModelId === 'doubao-seedream-5.0-lite' && !evidence.technicalParameters.resolution ? seedreamRecommendedSize(evidence.technicalParameters.size, '2K') : pixelSize(binding, evidence), output_format: 'png', response_format: 'b64_json', watermark: false, stream: false };
     if (references.length) body.image = references.length === 1 ? references[0] : references;
     if (binding.exactRemoteModelId === 'doubao-seedream-5-0-flash-260915') body.background = evidence.technicalParameters.background ?? 'opaque';
     if (binding.exactRemoteModelId === 'doubao-seedream-5.0-lite') body.sequential_image_generation = 'disabled';
     return jsonRequest(body);
   }
-  if (binding.exactRemoteModelId.startsWith('wan')) {
+  if (binding.exactRemoteModelId.startsWith('wan') || (binding.bindingId.startsWith('dmx-custom-') && binding.apiOperationProfileId === 'dmx.wan.responses-image.v1')) {
     const size = binding.exactRemoteModelId === 'wan2.6-t2i' ? wan26TextSize(evidence.technicalParameters.size) : starSize(pixelSize(binding, evidence));
     // Only wan2.6 rewrites prompts; a rewritten layout prompt no longer says what the parts sheet needs.
     return jsonRequest({ model: binding.exactRemoteModelId, input: messageInput(references, evidence.sentPrompt), parameters: { n: 1, size, watermark: false, stream: false, ...(binding.exactRemoteModelId.startsWith('wan2.6-') ? { prompt_extend: false } : {}) } });
@@ -104,17 +105,31 @@ function encodeResponsesImage(binding: DmxImageBinding, evidence: GenerationRequ
   throw new ProviderRequestCodecError('responses request variant is unsupported', 'provider-request-variant-unsupported');
 }
 
-function encodeGeminiGenerateContent(binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver): EncodedDmxImageRequest {
+function usesOfficialGeminiDeveloperApi(options?: DmxRequestCodecOptions): boolean {
+  if (options?.providerProfileId === 'gemini') return true;
+  if (!options?.endpoint) return false;
+  try {
+    return new URL(options.endpoint).hostname.toLowerCase() === 'generativelanguage.googleapis.com';
+  } catch {
+    return false;
+  }
+}
+
+function encodeGeminiGenerateContent(binding: DmxImageBinding, evidence: GenerationRequestEvidence, resolveArtifact: ProviderArtifactResolver, options?: DmxRequestCodecOptions): EncodedDmxImageRequest {
   const parts: Array<Record<string, unknown>> = referencePayloads(binding, evidence, resolveArtifact).map((entry) => ({ inlineData: { mimeType: entry.mediaType, data: entry.base64 } }));
   parts.push({ text: evidence.sentPrompt });
   const generationConfig: Record<string, unknown> = { responseModalities: ['IMAGE'] };
   const isNanoBanana3 = binding.exactRemoteModelId.startsWith('gemini-nano-banana-3');
-  // 2.5 has no size tiers, and 3.1 Lite only 1K; Nano Banana 3 supports background and defaults opaque outputs to JPEG without imageOutputOptions.
+  const officialGemini = usesOfficialGeminiDeveloperApi(options);
+  // 2.5 has no size tiers, and 3.1 Lite only 1K.
+  // Official Gemini Developer API v1beta generateContent ImageConfig only accepts aspectRatio and imageSize
+  // (background and imageOutputOptions are Vertex-only and return HTTP 400 INVALID_ARGUMENT on generativelanguage.googleapis.com),
+  // whereas DMXAPI's Vertex-backed endpoint uses them for Nano Banana 3 PNG/alpha output.
   generationConfig.imageConfig = {
     aspectRatio: aspectRatio(evidence.technicalParameters.size),
     ...(binding.exactRemoteModelId.startsWith('gemini-2.5-') ? {} : { imageSize: binding.exactRemoteModelId.startsWith('gemini-3.1-flash-lite-image') ? '1K' : sizeTier(evidence) }),
-    ...(binding.supportsAlpha === true && evidence.technicalParameters.background ? { background: evidence.technicalParameters.background === 'transparent' ? 'TRANSPARENT' : 'OPAQUE' } : {}),
-    ...(isNanoBanana3 ? { imageOutputOptions: { mimeType: 'image/png' } } : {}),
+    ...(!officialGemini && binding.supportsAlpha === true && evidence.technicalParameters.background ? { background: evidence.technicalParameters.background === 'transparent' ? 'TRANSPARENT' : 'OPAQUE' } : {}),
+    ...(!officialGemini && isNanoBanana3 ? { imageOutputOptions: { mimeType: 'image/png' } } : {}),
   };
   return jsonRequest({ contents: [{ role: 'user', parts }], generationConfig });
 }

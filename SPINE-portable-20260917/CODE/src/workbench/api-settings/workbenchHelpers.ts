@@ -1,5 +1,6 @@
 import {
   FUNCTION_TAG_LABELS,
+  GEMINI_OFFICIAL_BASE_URL,
   VIDEO_OPERATION_PROFILE_LABELS,
   cloneModelListContract,
   defaultVideoOperationProfileForFunctionTag,
@@ -118,7 +119,7 @@ export interface ModelGroupConnectionUiState {
   connectionIdentity: string;
 }
 
-export const CATEGORY_ORDER: SupportedModelCategory[] = ['reasoning_multimodal', 'image'];
+export const CATEGORY_ORDER: SupportedModelCategory[] = ['image', 'reasoning_multimodal'];
 export const SUPPORTED_CATEGORY_SET = new Set<ModelCategory>(CATEGORY_ORDER);
 
 export const CATEGORY_TONE: Record<ModelCategory, string> = {
@@ -508,13 +509,17 @@ export function providerModelListRecovery(
     case 'FORBIDDEN':
       return provider.profileId === 'dmxapi'
         ? '服务返回 403，请在 DMXAPI 后台检查这个 Key 的额度和分组'
-        : '服务返回 403，请核对 Key 与模型列表权限';
+        : provider.profileId === 'gemini'
+          ? '服务返回 403，请在 Google AI Studio 检查 API Key 权限或计费状态'
+          : '服务返回 403，请核对 Key 与模型列表权限';
     case 'RATE_LIMITED':
       return '服务正在限流，请稍后重拉';
     case 'TIMEOUT':
       return '请求超时，请检查中转站可用性后重拉';
     case 'BROWSER_NETWORK_BLOCKED':
-      return '浏览器未收到响应，请检查中转站 CORS、证书或本机网络';
+      return provider.profileId === 'gemini'
+        ? '未收到 Google API 响应，请检查本机网络或系统代理设置后重试'
+        : '浏览器未收到响应，请检查中转站 CORS、证书或本机网络';
     case 'WORKSPACE_SESSION_UNAVAILABLE':
       return '先通过页面顶部的恢复入口重新连接工作台，再重试；无需重填 Key';
     case 'INVALID_JSON':
@@ -538,7 +543,9 @@ export function providerModelListRecovery(
     default:
       return provider.profileId === 'dmxapi'
         ? `检查地址（${DMXAPI_BASE_URL}）和 Key 后重拉`
-        : '检查地址、Key 与模型列表权限后重拉';
+        : provider.profileId === 'gemini'
+          ? `检查官方地址（${GEMINI_OFFICIAL_BASE_URL}）、Key 与代理网络后重拉`
+          : '检查地址、Key 与模型列表权限后重拉';
   }
 }
 
@@ -567,14 +574,34 @@ export function modelConnectionBlockReason(provider: ProviderCardState | undefin
 
 /** https://doc.dmxapi.cn/baseurl.html; a new relay starts as DMXAPI, so only the key is left to fill in. */
 export const DMXAPI_BASE_URL = 'https://www.dmxapi.cn/v1';
+export const DMXAPI_DEFAULT_NAME = 'DMXAPI 默认配置';
+export const GEMINI_OFFICIAL_DEFAULT_NAME = 'Gemini 官方 API';
+export { GEMINI_OFFICIAL_BASE_URL };
 
-export function createProviderDraft(provider?: ProviderCardState): ProviderDialogDraft {
+export function createProviderDraft(
+  provider?: ProviderCardState,
+  initialProfileId?: ProviderProfileId,
+): ProviderDialogDraft {
   const profileId =
-    provider?.profileId ?? inferProviderProfileFromContract(provider?.modelListContract);
+    provider?.profileId ??
+    initialProfileId ??
+    inferProviderProfileFromContract(provider?.modelListContract);
   const contract = provider?.modelListContract ?? modelListContractForProviderProfile(profileId);
+  const defaultName =
+    profileId === 'gemini'
+      ? GEMINI_OFFICIAL_DEFAULT_NAME
+      : profileId === 'dmxapi'
+        ? DMXAPI_DEFAULT_NAME
+        : '';
+  const defaultBaseUrl =
+    profileId === 'gemini'
+      ? GEMINI_OFFICIAL_BASE_URL
+      : profileId === 'dmxapi'
+        ? DMXAPI_BASE_URL
+        : '';
   return {
-    name: provider?.name ?? 'DMXAPI 默认配置',
-    baseUrl: provider?.baseUrl ?? DMXAPI_BASE_URL,
+    name: provider?.name ?? defaultName,
+    baseUrl: provider?.baseUrl ?? defaultBaseUrl,
     apiKeyDraft: '',
     profileId,
     modelListPath: contract.path || '/models',

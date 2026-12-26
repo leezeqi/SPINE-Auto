@@ -25,6 +25,7 @@ import {
   type VlmModelChoice,
 } from '../../modules/reskin/vlmClient';
 import type { VlmReviewLiveProgress } from './GeneratingFeedback';
+import { VlmModelSourceSelect } from './ModelSourceSelect';
 import { PromptItemDetail } from './PromptItemDetail';
 import {
   blobObjectId,
@@ -90,8 +91,7 @@ export function PromptPreviewBox({
   heading = '即将发送给生图模型的提示词（可编辑）',
   sentTabLabel = '当前已发送',
   badge,
-  emptyHint,
-  defaultOpen = true,
+  defaultOpen = false,
   compact = false,
   scope,
 }: Props) {
@@ -292,9 +292,15 @@ export function PromptPreviewBox({
       completedSigByKeyRef.current = {};
       refreshVlmChoices(true);
     };
+    const onVlmPrefsChanged = () => {
+      setAutoReview(readVlmAutoReviewEnabled());
+      setPreferredVlmId(readPreferredVlmModelId());
+    };
     window.addEventListener('spine:api-settings-changed', onSettingsChanged);
+    window.addEventListener('spine:vlm-prefs-changed', onVlmPrefsChanged);
     return () => {
       window.removeEventListener('spine:api-settings-changed', onSettingsChanged);
+      window.removeEventListener('spine:vlm-prefs-changed', onVlmPrefsChanged);
     };
   }, [supportsVlmReview, refreshVlmChoices]);
 
@@ -786,26 +792,10 @@ export function PromptPreviewBox({
   }, [shouldAutoTrigger, items, reviewImages, activeVlmChoice, computeEntrySig, slotReviews]);
 
   if (!items.length && !hasSent) {
-    if (!emptyHint) return null;
-    return (
-      <div className="rs-prompt-box is-empty" data-reskin-prompt-preview={scope}>
-        <div className="rs-prompt-empty-row">
-          <FileText size={14} aria-hidden="true" />
-          <span>{emptyHint}</span>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   const countText = badge ?? (activeList.length > 1 ? `共 ${activeList.length} 次请求` : '1 次请求');
-
-  const handleCopyCurrent = async () => {
-    if (!current) return;
-    if (await copyTextToClipboard(textOf(current))) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    }
-  };
 
   const handleCopyAll = async () => {
     if (!activeList.length) return;
@@ -901,21 +891,15 @@ export function PromptPreviewBox({
         </div>
 
         <div className="rs-vlm-bar-controls" data-reskin-vlm-controls>
-          {vlmChoices.length > 1 ? (
-            <select
-              className="rs-vlm-select"
-              aria-label="选择视觉审稿模型"
-              value={activeVlmChoice.id}
-              disabled={disabled || isReviewing}
-              onChange={(e) => handleSelectVlmModel(e.target.value)}
-            >
-              {vlmChoices.map((c) => (
-                <option key={c.id} value={c.id}>{c.label}</option>
-              ))}
-            </select>
-          ) : (
-            <span className="rs-vlm-model-tag" title="当前使用的视觉推理模型">{activeVlmChoice.label}</span>
-          )}
+          <VlmModelSourceSelect
+            choices={vlmChoices}
+            selectedId={activeVlmChoice.id}
+            ariaLabel="选择视觉审稿模型"
+            className="rs-vlm-select"
+            disabled={disabled || isReviewing}
+            showSingleTag
+            onSelect={handleSelectVlmModel}
+          />
           <label className="rs-vlm-auto-toggle" title="开启后，上传参考图或输完修改说明（离开输入框 / 按 Ctrl+Enter）时自动让视觉 AI 审核优化提示词">
             <input
               type="checkbox"
@@ -967,59 +951,48 @@ export function PromptPreviewBox({
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          {isEditable ? <PencilLine size={14} aria-hidden="true" className="rs-prompt-icon" /> : <FileText size={14} aria-hidden="true" className="rs-prompt-icon" />}
-          <strong className="rs-prompt-heading">{effectiveMode === 'sent' ? `${sentTabLabel}的提示词` : heading}</strong>
+          {isEditable ? <Sparkles size={13} aria-hidden="true" className="rs-prompt-icon" /> : <FileText size={13} aria-hidden="true" className="rs-prompt-icon" />}
+          <strong className="rs-prompt-heading">{effectiveMode === 'sent' ? `${sentTabLabel}提示词` : isEditable ? '提示词与视觉审稿' : heading}</strong>
           <span className="rs-prompt-count">{countText}</span>
           {isReviewing && <span className="rs-prompt-ai-pill"><LoaderCircle size={10} className="rs-spin" aria-hidden="true" />AI 审稿中</span>}
-          {!isReviewing && aiOptimizedCount > 0 && <span className="rs-prompt-ai-pill"><Sparkles size={10} aria-hidden="true" />AI 已优化 {aiOptimizedCount} 条</span>}
-          {manualEditedCount > 0 && <span className="rs-prompt-edited-pill">已改 {manualEditedCount} 条</span>}
-          <ChevronDown size={14} aria-hidden="true" className="rs-prompt-chevron" />
+          {!isReviewing && aiOptimizedCount > 0 && <span className="rs-prompt-ai-pill"><Sparkles size={10} aria-hidden="true" />AI 优化 {aiOptimizedCount}</span>}
+          {manualEditedCount > 0 && <span className="rs-prompt-edited-pill">已改 {manualEditedCount}</span>}
+          {!isReviewing && aiOptimizedCount === 0 && manualEditedCount === 0 && isEditable && activeVlmChoice && autoReview && (
+            <span className="rs-prompt-count">自动审稿开</span>
+          )}
+          <ChevronDown size={13} aria-hidden="true" className="rs-prompt-chevron" />
         </button>
 
-        <div className="rs-prompt-actions">
-          {hasSent && items.length > 0 && (
-            <div className="rs-prompt-mode-switch" role="group" aria-label="切换提示词视图">
-              <button
-                type="button"
-                aria-pressed={effectiveMode === 'primary'}
-                onClick={() => { setMode('primary'); setOpen(true); }}
-              >即将发送</button>
-              <button
-                type="button"
-                aria-pressed={effectiveMode === 'sent'}
-                onClick={() => { setMode('sent'); setOpen(true); }}
-              >{sentTabLabel}</button>
-            </div>
-          )}
-          {(manualEditedCount + aiOptimizedCount) > 0 && isEditable && (
+        <div className="rs-prompt-actions" data-reskin-vlm-controls>
+          {isReviewing && (
             <button
               type="button"
               className="rs-prompt-mini-btn is-reset"
-              disabled={disabled || isReviewing}
-              title="全部恢复为系统默认原提示词"
-              onClick={handleResetAll}
+              onClick={skipActiveReview}
+              title="跳过本次视觉审稿，立即解锁生图按钮"
             >
-              <RotateCcw size={11} aria-hidden="true" />恢复原词
+              跳过审稿
             </button>
           )}
-          {current && (
+          {(manualEditedCount + aiOptimizedCount) > 0 && isEditable && !isReviewing && (
             <button
               type="button"
-              className="rs-prompt-mini-btn"
-              title={activeList.length > 1 ? '复制当前选中这条请求的完整提示词' : '复制完整提示词'}
-              onClick={() => void handleCopyCurrent()}
+              className="rs-prompt-mini-btn is-reset"
+              disabled={disabled}
+              title="恢复为系统默认原提示词"
+              onClick={handleResetAll}
             >
-              {copied ? <><Check size={12} aria-hidden="true" />已复制</> : <><Copy size={12} aria-hidden="true" />复制</>}
+              <RotateCcw size={11} aria-hidden="true" />恢复
             </button>
           )}
           {activeList.length > 0 && (
             <button
               type="button"
               className="rs-prompt-mini-btn"
-              title={isEditable ? '在大窗口展开查看与二次编辑全部提示词' : '在大窗口展开查看全部提示词'}
+              title={isEditable ? '展开窗口查看或编辑完整提示词与视觉审稿设置' : '展开窗口查看完整提示词记录'}
               onClick={() => setDialogOpen(true)}
             >
-              <Maximize2 size={12} aria-hidden="true" />{isEditable ? '大窗编辑' : '大窗'}
+              <Maximize2 size={11} aria-hidden="true" />{isEditable ? '编辑提示词' : '查看记录'}
             </button>
           )}
         </div>
@@ -1132,6 +1105,7 @@ export function PromptPreviewBox({
             </div>
           </header>
           <div className="rs-prompt-dialog-body">
+            {renderVlmToolbar()}
             {activeList.map((entry) => {
               const key = promptKeyOf(entry);
               return (

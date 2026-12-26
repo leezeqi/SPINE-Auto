@@ -1,240 +1,203 @@
+import { Check, RefreshCw, Trash2, X } from 'lucide-react';
 import {
-  Boxes,
-  Check,
-  DownloadCloud,
-  KeyRound,
-  List,
-  Power,
-  Settings2,
-  Trash2,
-  Wifi,
-  X,
-} from 'lucide-react';
-import type { ProviderCardState, ToolModelRecord } from '../../domain/api-settings';
+  resolveSourceIdentity,
+  type ProviderCardState,
+} from '../../domain/api-settings';
 import {
-  providerHealthStatus,
-  providerModelCountState,
+  providerFailureSummary,
   providerPullBlockReason,
-  type ProviderConnectionUiState,
 } from './workbenchHelpers';
 
 export function ProviderCard({
   provider,
-  providerModels,
+  keyFingerprint,
   isPulling,
-  isTestingConnection,
-  connectionTest,
-  isSelected,
   isConfirmingDelete,
   mutationsBlocked,
-  onSelect,
   onPull,
-  onTestConnection,
-  onSetDefault,
   onToggle,
   onEdit,
-  onManageModels,
-  onManageAvailableModels,
   onRequestDelete,
   onDelete,
   onCancelDelete,
 }: {
   provider: ProviderCardState;
-  providerModels: ToolModelRecord[];
+  keyFingerprint?: string;
   isPulling: boolean;
-  isTestingConnection: boolean;
-  connectionTest?: ProviderConnectionUiState;
-  isSelected: boolean;
   isConfirmingDelete: boolean;
   mutationsBlocked: boolean;
-  onSelect: () => void;
   onPull: () => void;
-  onTestConnection: () => void;
-  onSetDefault: () => void;
   onToggle: () => void;
   onEdit: () => void;
-  onManageModels: () => void;
-  onManageAvailableModels: () => void;
   onRequestDelete: () => void;
   onDelete: () => void;
   onCancelDelete: () => void;
 }) {
-  const status = providerHealthStatus(
-    provider,
-    providerModels,
-    connectionTest,
-    isTestingConnection,
-  );
+  const identity = resolveSourceIdentity({
+    providerId: provider.id,
+    providerName: provider.name,
+    providerProfileId: provider.profileId,
+    baseUrl: provider.baseUrl,
+    fingerprints: keyFingerprint ? { [provider.id]: keyFingerprint } : undefined,
+  });
+
   const pullBlockReason = providerPullBlockReason(provider, isPulling);
-  const modelCountState = providerModelCountState(provider, isPulling);
+  const syncing = isPulling || provider.modelIndexStatus === 'loading';
+  const indexFailed =
+    provider.enabled &&
+    provider.apiKeyStored &&
+    (provider.modelIndexState === 'failed' || provider.modelIndexStatus === 'failed');
+
+  const dotTone = !provider.enabled
+    ? 'is-muted'
+    : !provider.apiKeyStored
+      ? 'is-warn'
+      : indexFailed && provider.remoteModelCount === 0
+        ? 'is-danger'
+        : provider.remoteModelCount > 0
+          ? 'is-ok'
+          : 'is-warn';
+
+  const hostDisplay = identity.hostHint || provider.baseUrl || '未填写地址';
+
   return (
-    <article
-      className={`provider-strip-card ${provider.isDefault ? 'is-default' : ''} ${
-        isSelected ? 'is-selected' : ''
-      } ${provider.enabled ? '' : 'is-disabled'} ${status.className}`}
-      aria-label={`${provider.name}中转站`}
-      data-status={status.badgeClass.replace(/^is-/, '')}
-      title={status.title}
+    <div
+      className={`st-channel-row ${provider.enabled ? '' : 'is-disabled'}`}
+      aria-label={`${provider.name}接口配置`}
     >
-      <div className="provider-card-heading">
-        <button
-          className="provider-card-main"
-          type="button"
-          aria-label={`选择${provider.name}中转站`}
-          onClick={onSelect}
-        >
-          <span className="provider-card-check">
-            <KeyRound size={14} />
-          </span>
-          <span className="provider-card-copy">
-            <strong>{provider.name}</strong>
-            <small title={provider.baseUrl}>{provider.baseUrl || '未填写地址'}</small>
-          </span>
-        </button>
-        <div className="provider-card-top-status" aria-label={`${provider.name}状态`}>
-          <span
-            className={`provider-status-light ${status.badgeClass}`}
-            role="img"
-            tabIndex={0}
-            aria-label={status.label}
-          >
-            <span className="status-dot" aria-hidden="true" />
-          </span>
+      <div className="st-channel-main">
+        <span className={`st-status-dot ${dotTone}`} aria-hidden="true" />
+        <div className="st-channel-info">
+          <div className="st-channel-title-line">
+            <strong className="st-channel-name" title={provider.name}>
+              {provider.name}
+            </strong>
+            <span className="st-channel-kind-tag">{identity.kindLabel}</span>
+          </div>
+          <div className="st-channel-meta-line">
+            {provider.apiKeyStored ? (
+              <span>{identity.credentialHint || 'Key 已保存'}</span>
+            ) : (
+              <span className="is-warn-text">尚未填写 Key</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span className="st-channel-host" title={provider.baseUrl}>
+              {hostDisplay}
+            </span>
+            {indexFailed && provider.probeMessage ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="is-danger-text" role="status">
+                  {providerFailureSummary(provider.probeMessage)}
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
-      <div className="provider-card-metrics">
-        <span className={`provider-state-badge ${provider.apiKeyStored ? 'is-key' : 'is-warning'}`}>
-          {provider.apiKeyStored ? 'Vault 已保存' : '缺少 Key'}
-        </span>
-        {provider.isDefault ? <span className="provider-state-badge is-default">默认</span> : null}
-        <button
-          className="provider-model-count"
-          type="button"
-          title={`${modelCountState.title}；点击查看远端模型索引`}
-          aria-label={`${provider.name}远端模型索引，${provider.remoteModelCount} 个`}
-          disabled={mutationsBlocked}
-          onClick={onManageModels}
-        >
-          <Boxes className="provider-model-count-icon" size={13} aria-hidden="true" />
-          <strong>{provider.remoteModelCount}</strong>
-        </button>
+
+      <div className="st-channel-controls">
+        {isConfirmingDelete ? (
+          <div className="st-channel-confirm" role="group" aria-label={`${provider.name}删除确认`}>
+            <span>确认删除？</span>
+            <button
+              type="button"
+              className="st-mini-icon-btn is-danger"
+              title="确认删除"
+              aria-label="确认删除中转站"
+              disabled={mutationsBlocked}
+              onClick={onDelete}
+            >
+              <Check size={13} />
+            </button>
+            <button
+              type="button"
+              className="st-mini-icon-btn"
+              title="取消删除"
+              aria-label="取消删除中转站"
+              onClick={onCancelDelete}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ) : (
+          <>
+            {!provider.apiKeyStored ? (
+              <button
+                type="button"
+                className="st-inline-link is-accent"
+                disabled={mutationsBlocked}
+                onClick={onEdit}
+              >
+                填写 Key
+              </button>
+            ) : syncing ? (
+              <span className="st-channel-count">正在同步…</span>
+            ) : provider.remoteModelCount > 0 ? (
+              <span className="st-channel-count">{provider.remoteModelCount} 款可用</span>
+            ) : provider.enabled ? (
+              <button
+                type="button"
+                className="st-inline-link"
+                disabled={mutationsBlocked || Boolean(pullBlockReason)}
+                title={pullBlockReason || '从该通道获取可用模型'}
+                onClick={onPull}
+              >
+                同步模型
+              </button>
+            ) : null}
+
+            {provider.apiKeyStored && (
+              <button
+                type="button"
+                className="st-mini-icon-btn"
+                title={pullBlockReason || '同步远端模型库'}
+                aria-label={`${provider.name}刷新模型列表`}
+                disabled={mutationsBlocked || syncing || Boolean(pullBlockReason)}
+                onClick={onPull}
+              >
+                <RefreshCw className={syncing ? 'spin' : ''} size={13} aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="st-ghost-btn is-compact"
+              title="编辑通道名称、API Key 或接口地址"
+              aria-label={`修改配置：${provider.name}`}
+              disabled={mutationsBlocked}
+              onClick={onEdit}
+            >
+              编辑
+            </button>
+
+            <button
+              type="button"
+              className="st-mini-icon-btn is-danger-hover"
+              title="删除此通道及本地保存的 Key"
+              aria-label={`删除${provider.name}`}
+              disabled={mutationsBlocked}
+              onClick={onRequestDelete}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={provider.enabled}
+              aria-label={provider.enabled ? `停用${provider.name}` : `启用${provider.name}`}
+              title={provider.enabled ? '停用此通道' : '启用此通道'}
+              className="st-ui-switch"
+              data-on={provider.enabled}
+              disabled={mutationsBlocked}
+              onClick={onToggle}
+            >
+              <span className="st-ui-switch-thumb" aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
-      <div className="provider-card-actions">
-        <button
-          className="provider-card-action"
-          type="button"
-          title={isTestingConnection ? '正在测速' : '测速（只测试连接，不发起生成）'}
-          aria-label={`${provider.name}测试连接`}
-          disabled={
-            mutationsBlocked ||
-            isTestingConnection ||
-            isPulling ||
-            Boolean(providerPullBlockReason(provider, false))
-          }
-          onClick={onTestConnection}
-        >
-          <Wifi size={16} aria-hidden="true" />
-          <span className="sr-only">测速</span>
-        </button>
-        <button
-          className="provider-card-action"
-          type="button"
-          title={pullBlockReason || '拉取模型'}
-          aria-label={`${provider.name}拉取模型`}
-          disabled={mutationsBlocked || isPulling || isTestingConnection || Boolean(pullBlockReason)}
-          onClick={onPull}
-        >
-          <DownloadCloud size={16} aria-hidden="true" />
-          <span className="sr-only">拉取模型</span>
-        </button>
-        <button
-          className="provider-card-action"
-          type="button"
-          title={provider.isDefault ? '当前默认中转站' : '设为默认中转站'}
-          aria-label={
-            provider.isDefault ? `${provider.name}默认中转站` : `设${provider.name}为默认`
-          }
-          disabled={mutationsBlocked || provider.isDefault || !provider.enabled}
-          onClick={onSetDefault}
-        >
-          <Check size={16} aria-hidden="true" />
-          <span className="sr-only">{provider.isDefault ? '默认中转站' : '设为默认'}</span>
-        </button>
-        <button
-          className="provider-card-action"
-          type="button"
-          title="修改配置"
-          aria-label={`修改中转站：${provider.name}`}
-          disabled={mutationsBlocked}
-          onClick={onEdit}
-        >
-          <Settings2 size={16} aria-hidden="true" />
-          <span className="sr-only">修改配置</span>
-        </button>
-        <button
-          className="provider-card-action"
-          type="button"
-          title="管理可供四类能力模块选择的模型"
-          aria-label={`管理${provider.name}可用模型`}
-          disabled={mutationsBlocked}
-          onClick={onManageAvailableModels}
-        >
-          <List size={16} aria-hidden="true" />
-          <span className="sr-only">可用模型</span>
-        </button>
-        <button
-          className="provider-card-action"
-          type="button"
-          title={provider.enabled ? '停用中转站' : '启用中转站'}
-          aria-label={provider.enabled ? `停用${provider.name}` : `启用${provider.name}`}
-          disabled={mutationsBlocked}
-          onClick={onToggle}
-        >
-          <Power size={16} aria-hidden="true" />
-          <span className="sr-only">{provider.enabled ? '停用中转站' : '启用中转站'}</span>
-        </button>
-        <button
-          className="provider-card-action is-danger"
-          type="button"
-          title="删除中转站"
-          aria-label={`删除${provider.name}中转站`}
-          disabled={mutationsBlocked}
-          onClick={onRequestDelete}
-        >
-          <Trash2 size={16} aria-hidden="true" />
-          <span className="sr-only">删除中转站</span>
-        </button>
-      </div>
-      {isConfirmingDelete ? (
-        <div
-          className="provider-delete-confirm"
-          role="group"
-          aria-label={`${provider.name}删除确认`}
-        >
-          <span>删除?</span>
-          <button
-            className="confirm-icon-action is-danger"
-            type="button"
-            title="确认删除"
-            aria-label="确认删除中转站"
-            disabled={mutationsBlocked}
-            onClick={onDelete}
-          >
-            <Check size={13} />
-            <span className="sr-only">确认删除</span>
-          </button>
-          <button
-            className="confirm-icon-action"
-            type="button"
-            title="取消删除"
-            aria-label="取消删除中转站"
-            onClick={onCancelDelete}
-          >
-            <X size={13} />
-            <span className="sr-only">取消删除</span>
-          </button>
-        </div>
-      ) : null}
-    </article>
+    </div>
   );
 }

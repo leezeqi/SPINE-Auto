@@ -4,11 +4,57 @@ import { ATLAS_MAX_SIDE } from '../core/atlasWrite.ts';
 import { isFreeShapeCandidate, isHead, isJointAnchor } from '../core/bodyParts.ts';
 import { classifyParts, idleAnimationOf, idleReferenceTimeOf, presetOf } from '../core/classify.ts';
 import { clothChainRegions, detectClothChains, type ClothChainInfo } from '../core/clothChains.ts';
+import {
+  planCompanionCaptureIsolation,
+  planCompanionPartsSheets,
+  type CompanionCaptureIsolation,
+  type PlannedCompanionSheets,
+} from '../core/companionAssembly.ts';
 import type {
-  PartPlacement, ReskinPartMode, ReskinPartWiden, ReskinRunRecord, RgbaImage, SheetPlan, WeaponTarget, WidenedPart,
+  PartPlacement,
+  ReskinPartMode,
+  ReskinPartWiden,
+  ReskinRunRecord,
+  ReskinSharedLrPolicy,
+  ReskinWeaponPolicy,
+  RgbaImage,
+  SheetPlan,
+  UserReskinConfig,
+  WeaponTarget,
+  WidenedPart,
 } from '../core/contracts.ts';
 import type { Mask } from '../core/distance.ts';
+import {
+  compilePreExecutionPlan,
+  freezePostPoseExecutionPlan,
+  summarizeExecutionPlan,
+  type FrozenExecutionPlan,
+  type PreExecutionPlan,
+} from '../core/executionPlan.ts';
 import { freePlacement } from '../core/freePart.ts';
+import {
+  planWeaponGroupRequests,
+  resolveWeaponGroups,
+  type PlannedWeaponGroupRequests,
+  type ResolvedWeaponGroup,
+} from '../core/multiWeaponAssembly.ts';
+import {
+  planAndExtractPhantomAvatar,
+  type PhantomAvatarSplitPlanResult,
+} from '../core/phantomSplit.ts';
+import type { TargetOklchPaletteInput } from '../core/effectHarmonizer.ts';
+import {
+  expandSharedLrVirtualParts,
+  parseVirtualLrRegionName,
+  type ExpandedSharedLrLayout,
+} from '../core/sharedLrSplit.ts';
+import {
+  applyTemplateDnaOverrides,
+  buildTemplateDna,
+  defaultUserReskinConfig,
+  type TemplateDnaUserOverrides,
+  type TemplateDnaV23,
+} from '../core/templateDna.ts';
 import {
   analyzeHandTopology,
   gripHandRegionsFromTopology,
@@ -40,7 +86,7 @@ import { decodePng, loadTemplateForReskin } from '../templateFiles';
 import {
   listVlmModelChoices, readPreferredVlmModelId, readVlmAutoReviewEnabled, requestVlmSlotAlignment,
 } from '../vlmClient';
-import { cachedPoseFrame } from './capture.ts';
+import { cachedPoseFrame, computeCompanionCanonicalViewport, type TrackCaptureOptions } from './capture.ts';
 import {
   active, activeCompletedGroup, bytesOf, cachedEvenWiden, clothChainsCache, configuredRibbonMode, decodeResult,
   handTopologyCache, headExtraRegionsCache, isMannequinPoseRequest, isRedrawn, notReady, outlinesKey, poseBlob,
@@ -136,13 +182,17 @@ export function savedFreePartsOf(record: ReskinRunRecord): Map<string, PartPlace
   return map.size ? map : undefined;
 }
 
-/** Detects and caches template built-in multi-bone cloth chains per template version + frame mode (`idle` or `setup`). */
+/** Detects and caches template built-in multi-bone cloth chains per template version + frame viewport & reference pose. */
 export function cachedClothChains(
   template: StaticTemplate,
   doc: ReturnType<typeof readSkel>,
   frame?: Pick<PoseFrame, 'bones' | 'worldToImage' | 'active'>,
+  framingKey = 'full-skeleton',
 ): ClothChainInfo[] {
-  const key = `${template.templateId}:${template.version}:${frame ? 'idle' : 'setup'}`;
+  const frameSig = frame
+    ? `idle:${idleAnimationOf(template)}@${idleReferenceTimeOf(template)}:${frame.worldToImage ? frame.worldToImage.map((v) => Math.round(v * 1e4)).join(',') : framingKey}`
+    : 'setup';
+  const key = `${template.templateId}:${template.version}:${frameSig}`;
   let chains = clothChainsCache.get(key);
   if (!chains) {
     if (clothChainsCache.size >= 16) clothChainsCache.delete(clothChainsCache.keys().next().value!);
@@ -214,19 +264,17 @@ export async function headExtraRegionsForRecord(record: ReskinRunRecord, knownTe
   return headExtraRegionsOfDoc(tpl, doc);
 }
 
-/** Resolves template cloth chains, preferring the cached idle `PoseFrame` when `preferIdleFrame` is true. */
+/** Resolves template cloth chains, preferring the cached idle `PoseFrame` (with protagonist `visible-slots` framing on multi-entity rigs) when `preferIdleFrame` is true. */
 export async function clothChainsOf(
   template: StaticTemplate,
   doc: ReturnType<typeof readSkel>,
   preferIdleFrame = true,
 ): Promise<ClothChainInfo[]> {
-  const idleKey = `${template.templateId}:${template.version}:idle`;
-  const cachedIdle = clothChainsCache.get(idleKey);
-  if (cachedIdle) return cachedIdle;
   if (preferIdleFrame) {
+    const framingOpts = protagonistPoseFramingOf(template, doc);
     try {
-      const frame = await cachedPoseFrame(template, doc);
-      return cachedClothChains(template, doc, frame);
+      const frame = await cachedPoseFrame(template, doc, framingOpts);
+      return cachedClothChains(template, doc, frame, framingOpts.framing ?? 'full-skeleton');
     } catch {
       // Fall back to setup pose detection when WebGL frame capture is unavailable.
     }
@@ -252,6 +300,14 @@ export type FreeModeContext = {
   gripHandRegions: Set<string>;
 };
 
+/** Framing options for the primary protagonist track: isolates protagonist (`visible-slots`) when companion entities exist. */
+export function protagonistPoseFramingOf(template: StaticTemplate, doc: SkelDoc): TrackCaptureOptions {
+  const dna = templateDnaOfDoc(template, doc);
+  return dna.companions.length > 0 && dna.primaryEntity.entityKind === 'humanoid_protagonist'
+    ? { framing: 'visible-slots' }
+    : {};
+}
+
 /**
  * Pure-CPU extraction & caching of active idle `HEAD` cutouts from the run's approved Pose Image.
  * Used both to pre-anchor the `HEAD` slot on `free`-mode parts sheets and to enforce 1:1 Pose-vs-Head horizontal facing consistency.
@@ -273,11 +329,12 @@ export async function poseHeadsOfRecord(
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
         const rigProfile = template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+        const framingOpts = protagonistPoseFramingOf(template, doc);
         let frame: PoseFrame;
         try {
-          frame = await cachedPoseFrame(template, doc);
+          frame = await cachedPoseFrame(template, doc, framingOpts);
         } catch {
-          frame = buildRigPoseFrame(template, doc, templateOriginals, { rigProfile, canvasSize: GUIDE_SIZE }).frame;
+          frame = buildRigPoseFrame(template, doc, templateOriginals, { rigProfile, canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
         }
         if (isMannequinPoseRequest(record, record.pose)) {
           const { mannequinGuide } = buildAlignedMannequinData(
@@ -375,11 +432,12 @@ export async function prepareFreeModeBase(
     if (record.pose != null) {
       poseHeads = await poseHeadsOfRecord(record, template, templateOriginals);
     }
+    const framingOpts = protagonistPoseFramingOf(template, doc);
     let frame: PoseFrame | undefined;
     try {
-      frame = await cachedPoseFrame(template, doc);
+      frame = await cachedPoseFrame(template, doc, framingOpts);
     } catch {
-      frame = buildRigPoseFrame(template, doc, templateOriginals, { canvasSize: GUIDE_SIZE }).frame;
+      frame = buildRigPoseFrame(template, doc, templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
     }
     const chains = cachedClothChains(template, doc, frame);
     const allChainMap = new Map(chains.map((chain) => [chain.regionName, chain]));
@@ -462,7 +520,7 @@ export async function prepareFreeModeBase(
       }
     }
     if (!hints && frame) hints = anatomicalHintsFromFrame(template, doc, frame, templateOriginals);
-    resolvedLabels = buildSlotLabels(template, parts, hints, activeChainMap, handTopology);
+    resolvedLabels = buildSlotLabels(template, parts, hints, activeChainMap, handTopology, record.customSlotLabels);
     const slotDescriptors = describeTemplateAlignmentSlots({
       template,
       doc,
@@ -649,7 +707,7 @@ export function finalizeFreeModeContext(
     occludedMasks: base.occludedMasks,
     absentMasks: base.absentMasks,
     absentRegions,
-    labels: base.resolvedLabels ?? buildSlotLabels(template, parts, base.hints, base.activeChainMap, base.handTopology),
+    labels: base.resolvedLabels ?? buildSlotLabels(template, parts, base.hints, base.activeChainMap, base.handTopology, record.customSlotLabels),
     clothChainRegions: base.activeClothRegions,
     slotAlignment: resolvedAlignment,
     handTopology: base.handTopology,
@@ -702,7 +760,11 @@ export async function decomposePoseForRecord(
     .map(([k, p]) => `${k}:${p.width}x${p.height}@${p.offsetX},${p.offsetY}`)
     .join(';');
   const absorbedSig = (record.slotAlignment?.absorptions ?? []).map((a) => a.hostRegion).sort().join(',');
-  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${absorbedSig}:${placeSig}`;
+  const trimsSig = (record.slotAlignment?.trims ?? [])
+    .map((t) => `${t.regionName}:${[...t.trimEdges].sort().join('')}:${Math.round(t.trimRatio * 100)}`)
+    .sort()
+    .join(',');
+  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${absorbedSig}:${trimsSig}:${placeSig}`;
   let cached = poseDecomposeCache.get(key);
   if (!cached) {
     cached = (async () => {
@@ -712,11 +774,12 @@ export async function decomposePoseForRecord(
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
         const origMap = new Map(templateOriginals);
+        const framingOpts = protagonistPoseFramingOf(template, doc);
         let frame: PoseFrame;
         try {
-          frame = await cachedPoseFrame(template, doc);
+          frame = await cachedPoseFrame(template, doc, framingOpts);
         } catch {
-          frame = buildRigPoseFrame(template, doc, origMap, { canvasSize: GUIDE_SIZE }).frame;
+          frame = buildRigPoseFrame(template, doc, origMap, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
         }
         const chains = cachedClothChains(template, doc, frame);
         const activeChainMap = chains.length > 0 && configuredRibbonMode(record) !== 'off'
@@ -902,4 +965,347 @@ export async function preparedForRecord(record: ReskinRunRecord): Promise<{ temp
 export async function editablePrepared(record: ReskinRunRecord): Promise<PreparedReskin> {
   if (active.has(record.runId) || record.status !== 'waiting' || (record.checkpoint !== 'generated' && record.checkpoint !== 'preview')) throw notReady();
   return (await preparedForRecord(record)).prepared;
+}
+
+// ============================================================================
+// Stage 2–6 Unified Runner Helpers (DNA v2.3, Two-Stage Plan, LRshare, Multi-Entity)
+// ============================================================================
+
+export { parseVirtualLrRegionName, summarizeExecutionPlan };
+
+const templateDnaCache = new Map<string, TemplateDnaV23>();
+
+export const phantomUvBlobKey = (runId: string, regionName: string): string =>
+  `${runId}:phantom-uv:${regionName}`;
+
+/** Computes (and caches per template version + overrides) the objective `TemplateDnaV23` profile. */
+export function templateDnaOfDoc(template: StaticTemplate, doc: SkelDoc): TemplateDnaV23 {
+  const customInfo = template.custom as (StaticTemplate['custom'] & {
+    templateDna?: TemplateDnaV23 | null;
+    templateDnaOverrides?: TemplateDnaUserOverrides | null;
+  }) | undefined;
+  const overrides = customInfo?.templateDnaOverrides ?? null;
+  const ovSig = overrides ? JSON.stringify(overrides) : '';
+  const key = `${template.templateId}:${template.version}:${ovSig}`;
+  const cached = templateDnaCache.get(key);
+  if (cached) return cached;
+
+  let dna: TemplateDnaV23;
+  const presetDna = presetOf(template)?.templateDna;
+  if (customInfo?.templateDna) {
+    dna = overrides && !customInfo.templateDna.overrides
+      ? applyTemplateDnaOverrides(customInfo.templateDna, overrides)
+      : customInfo.templateDna;
+  } else if (presetDna) {
+    dna = overrides && !presetDna.overrides
+      ? applyTemplateDnaOverrides(presetDna, overrides)
+      : presetDna;
+  } else {
+    dna = buildTemplateDna(template, doc, {
+      rigProfile: template.custom?.rigProfile,
+      overrides,
+    });
+  }
+  if (templateDnaCache.size >= 24) {
+    const firstKey = templateDnaCache.keys().next().value;
+    if (firstKey !== undefined) templateDnaCache.delete(firstKey);
+  }
+  templateDnaCache.set(key, dna);
+  return dna;
+}
+
+export async function templateDnaOf(template: StaticTemplate): Promise<TemplateDnaV23> {
+  const files = await spineFilesOf(template);
+  return templateDnaOfDoc(template, readSkel(files.skeletonBytes));
+}
+
+/** Extracts straight-alpha originals across ALL runtime parts (including `mount` companions and `effect` sequences). */
+export function allTemplateOriginalsOf(
+  template: StaticTemplate,
+  loaded: { pagePma: RgbaImage; originals: ReadonlyMap<string, RgbaImage | null> },
+): Map<string, RgbaImage> {
+  const out = new Map<string, RgbaImage>();
+  for (const part of template.runtimeSets[0]?.parts ?? []) {
+    out.set(part.regionName, loaded.originals.get(part.regionName) ?? extractOriginalPart(loaded.pagePma, part.region));
+  }
+  return out;
+}
+
+/**
+ * Resolves `UserReskinConfig` for a `ReskinRunRecord`.
+ * - Multi-entity templates (`dna.companions.length > 0`) default each companion to `c.defaultPolicy` (`'redesign'`),
+ *   `harmonizeEffects` to `true`, and `sharedLRPolicy` to `'auto_dna'` when `dna.sharedLrPairs.some(p => p.splitByDefault)`.
+ * - Legacy single-entity records omitting `userConfig` & `sharedLRPolicy` preserve `'force_symmetric_reuse'`.
+ */
+export function resolveRunUserConfig(
+  record: Pick<
+    ReskinRunRecord,
+    | 'partMode'
+    | 'design'
+    | 'pose'
+    | 'requests'
+    | 'hasWeaponReference'
+    | 'autoBudgetCap'
+    | 'userConfig'
+    | 'weaponPolicy'
+    | 'companionPolicies'
+    | 'sharedLRPolicy'
+    | 'harmonizeEffects'
+  >,
+  dna?: TemplateDnaV23 | null,
+): UserReskinConfig {
+  const hasCompanions = Boolean(dna && dna.companions.length > 0);
+  const explicitLr: ReskinSharedLrPolicy | undefined = record.sharedLRPolicy ?? record.userConfig?.sharedLRPolicy;
+  const explicitCompanions = record.companionPolicies ?? record.userConfig?.companionPolicies;
+  const explicitWeapon: ReskinWeaponPolicy | undefined = record.weaponPolicy ?? record.userConfig?.weaponPolicy;
+  const explicitHarmonize = record.harmonizeEffects ?? record.userConfig?.harmonizeEffects;
+  const withDesign = Boolean(
+    record.userConfig?.withDesign
+    ?? (record.design != null || record.requests.some((r) => r.kind === 'design' || r.kind === 'pose')),
+  );
+  const hasWeaponReference = Boolean(record.hasWeaponReference);
+  const defaultLr: ReskinSharedLrPolicy =
+    dna?.sharedLrPairs.some((p) => p.splitByDefault)
+      ? 'auto_dna'
+      : 'force_symmetric_reuse';
+  return defaultUserReskinConfig(dna, {
+    partMode: record.partMode ?? record.userConfig?.partMode ?? 'template',
+    withDesign,
+    hasWeaponReference,
+    weaponPolicy: explicitWeapon ?? (hasWeaponReference ? 'custom_ref' : 'keep_original'),
+    ...(explicitCompanions ? { companionPolicies: { ...explicitCompanions } } : {}),
+    sharedLRPolicy: explicitLr ?? defaultLr,
+    harmonizeEffects: explicitHarmonize ?? (hasCompanions ? true : false),
+    autoBudgetCap: record.autoBudgetCap ?? record.userConfig?.autoBudgetCap ?? null,
+  });
+}
+
+/** Compiles Stage A `PreExecutionPlan` for a `ReskinRunRecord`. */
+export async function compileRunPreExecutionPlan(
+  record: ReskinRunRecord,
+  template: StaticTemplate,
+  doc?: SkelDoc,
+  backgroundHex?: string,
+): Promise<{ dna: TemplateDnaV23; config: UserReskinConfig; prePlan: PreExecutionPlan }> {
+  const resolvedDoc = doc ?? readSkel((await spineFilesOf(template)).skeletonBytes);
+  const dna = templateDnaOfDoc(template, resolvedDoc);
+  const config = resolveRunUserConfig(record, dna);
+  const hasOwnDesign = Boolean(record.design != null && record.requests[record.design]?.uploaded);
+  const hasOwnPose = Boolean(record.pose != null && record.requests[record.pose]?.uploaded);
+  const prePlan = compilePreExecutionPlan({
+    template,
+    dna,
+    config: { ...config, hasOwnDesign, hasOwnPose },
+    ...(backgroundHex ? { backgroundHex } : {}),
+  });
+  return { dna, config, prePlan };
+}
+
+/** Freezes Stage B `FrozenExecutionPlan` after Pose / Phantom visibility evaluation. */
+export function freezeRunPostPosePlan(
+  record: Pick<ReskinRunRecord, 'requests'>,
+  prePlan: PreExecutionPlan,
+  actualCompletionRegions: readonly string[],
+): FrozenExecutionPlan {
+  const consumedSoFar = record.requests.filter(
+    (req) => !req.uploaded && (req.status === 'received' || req.status === 'sent' || (req.status === 'unknown' && Boolean(req.operationId))),
+  ).length;
+  return freezePostPoseExecutionPlan(prePlan, actualCompletionRegions, consumedSoFar);
+}
+
+/** Resolves all `WeaponGroup`s on `template` via `multiWeaponAssembly.ts` + `TemplateDnaV23`. */
+export async function weaponGroupsOf(template: StaticTemplate, doc?: SkelDoc): Promise<ResolvedWeaponGroup[]> {
+  const resolvedDoc = doc ?? readSkel((await spineFilesOf(template)).skeletonBytes);
+  const dna = templateDnaOfDoc(template, resolvedDoc);
+  return resolveWeaponGroups(template, resolvedDoc, dna.weaponGroups);
+}
+
+export interface RigidWeaponUnitDescriptor {
+  target: WeaponTarget;
+  groupId: string;
+  relation: ResolvedWeaponGroup['relation'];
+  groupUnits: ResolvedWeaponGroup['units'];
+  unit: ResolvedWeaponGroup['units'][number];
+}
+
+/**
+ * Returns every rigid reshapable weapon unit (`strategy === 'rigid_free_reshape'`) across both legacy
+ * single-weapon `weaponTargetOf` and multi-weapon `dna.weaponGroups` (`228 庞德`, `206 樊稠`, `201 张宝`, `233 华佗`, `6011 郭嘉`).
+ */
+export async function rigidWeaponUnitsOf(
+  template: StaticTemplate,
+  doc?: SkelDoc,
+): Promise<Map<string, RigidWeaponUnitDescriptor>> {
+  const resolvedDoc = doc ?? readSkel((await spineFilesOf(template)).skeletonBytes);
+  const dna = templateDnaOfDoc(template, resolvedDoc);
+  const groups = resolveWeaponGroups(template, resolvedDoc, dna.weaponGroups);
+  const map = new Map<string, RigidWeaponUnitDescriptor>();
+  for (const g of groups) {
+    for (const u of g.units) {
+      if (u.strategy === 'rigid_free_reshape' && u.uses.length > 0) {
+        map.set(u.regionName, {
+          target: { regionName: u.regionName, uses: u.uses },
+          groupId: g.groupId,
+          relation: g.relation,
+          groupUnits: g.units,
+          unit: u,
+        });
+      }
+    }
+  }
+  const single = await weaponTargetOf(template);
+  if (single && !map.has(single.regionName)) {
+    const matchedGroup = groups.find((g) => g.units.some((u) => u.regionName === single.regionName));
+    const matchedUnit = matchedGroup?.units.find((u) => u.regionName === single.regionName);
+    if (matchedGroup && matchedUnit) {
+      map.set(single.regionName, {
+        target: single,
+        groupId: matchedGroup.groupId,
+        relation: matchedGroup.relation,
+        groupUnits: matchedGroup.units,
+        unit: matchedUnit,
+      });
+    }
+  }
+  return map;
+}
+
+/**
+ * Plans dedicated multi-weapon rigid canvases (e.g. `228 庞德` `00z_7` + `dun`, `206 樊稠` `tieqiu`, `201 张宝` `shanzi + shanzi1`)
+ * when the template has multi-part weapon groups not handled by legacy single-part `weaponTargetOf`.
+ */
+export async function multiWeaponPlansOf(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  dna: TemplateDnaV23,
+  config: UserReskinConfig,
+  originals: ReadonlyMap<string, RgbaImage>,
+  backgroundColor: string,
+): Promise<PlannedWeaponGroupRequests | null> {
+  const active = (config.weaponPolicy === 'custom_ref' && config.hasWeaponReference)
+    || config.weaponPolicy === 'auto_theme';
+  if (!active) return null;
+  const groups = resolveWeaponGroups(template, doc, dna.weaponGroups);
+  if (!groups.some((g) => g.units.some((u) => u.strategy === 'rigid_free_reshape'))) return null;
+  return planWeaponGroupRequests({
+    groups,
+    originals,
+    backgroundColor,
+    independentMode: 'per-unit',
+  });
+}
+
+/** Expands shared L/R parts into `${region}__LR_L` and `${region}__LR_R` descriptors when `policy === 'auto_dna'`. */
+export function expandedLrLayoutOf<T extends { regionName: string; label?: string }>(
+  dna: TemplateDnaV23,
+  parts: readonly T[],
+  policy: ReskinSharedLrPolicy,
+  options?: {
+    baseLabels?: ReadonlyMap<string, string>;
+    originals?: ReadonlyMap<string, RgbaImage>;
+    placements?: ReadonlyMap<string, PartPlacement>;
+  },
+): ExpandedSharedLrLayout<T> {
+  return expandSharedLrVirtualParts(parts, dna.sharedLrPairs, policy, options);
+}
+
+/**
+ * Plans companion capture isolations & parts sheets / phantom 2D hybrid split for configured `'redesign'` companions.
+ * - Uses each companion's own matted transparent RGBA `companion-pose` image from `companionPoseImages` (NEVER the protagonist's `record.pose`!).
+ * - When `comp.kind === 'phantom_avatar'` has a matted companion pose image, aligns UV back-projection to the phantom's
+ *   exact `CanonicalTrackViewport`; when the pose step was skipped (`!companionPoseImages.has(comp.assetId)`), routes all
+ *   active phantom regions to `planCompanionPartsSheets` (`phantomFallbackSheets`) so direct sheet-only runs also redraw the phantom!
+ */
+export function planCompanionAndPhantomTracks(input: {
+  template: StaticTemplate;
+  doc: SkelDoc;
+  dna: TemplateDnaV23;
+  config: UserReskinConfig;
+  originals: ReadonlyMap<string, RgbaImage>;
+  companionPoseImages: ReadonlyMap<string, RgbaImage>;
+  targetPalette?: TargetOklchPaletteInput | null;
+  backgroundColor: string;
+  customSlotLabels?: Readonly<Record<string, string>> | null;
+}): {
+  companionSheets: Array<{ assetId: string; kind: TemplateDnaV23['companions'][number]['kind']; isolation: CompanionCaptureIsolation; planned: PlannedCompanionSheets }>;
+  phantomSplits: Array<{ assetId: string; split: PhantomAvatarSplitPlanResult }>;
+  actualCompletionRegions: string[];
+} {
+  const companionSheets: Array<{ assetId: string; kind: TemplateDnaV23['companions'][number]['kind']; isolation: CompanionCaptureIsolation; planned: PlannedCompanionSheets }> = [];
+  const phantomSplits: Array<{ assetId: string; split: PhantomAvatarSplitPlanResult }> = [];
+  const actualCompletionRegions: string[] = [];
+
+  for (const comp of input.dna.companions) {
+    const policy = input.config.companionPolicies[comp.assetId];
+    if (policy !== 'redesign' || comp.activeRegions.length === 0) continue;
+
+    const isolation = planCompanionCaptureIsolation({
+      template: input.template,
+      doc: input.doc,
+      targetAsset: comp,
+    });
+
+    if (comp.kind === 'phantom_avatar') {
+      const phantomPose = input.companionPoseImages.get(comp.assetId);
+      if (phantomPose) {
+        const { viewport } = computeCompanionCanonicalViewport(
+          input.template,
+          input.doc,
+          comp,
+          input.originals,
+          { width: phantomPose.width, height: phantomPose.height },
+        );
+        const split = planAndExtractPhantomAvatar({
+          doc: input.doc,
+          template: input.template,
+          originals: input.originals,
+          phantomPoseImage: phantomPose,
+          phantomRegions: comp.activeRegions,
+          phantomSlots: isolation.visibleSlotIndices,
+          phantomRootBone: comp.subtreeRootBone,
+          referenceAnimation: isolation.referenceFrame.sampleTime.animation,
+          referenceTimeSeconds: isolation.referenceFrame.sampleTime.effectiveTimeSeconds,
+          viewport,
+          sheetBackgroundHex: input.backgroundColor,
+          targetPalette: input.targetPalette ?? null,
+          slotLabels: input.customSlotLabels ?? null,
+        });
+        phantomSplits.push({ assetId: comp.assetId, split });
+        actualCompletionRegions.push(...split.completionRegions);
+      } else {
+        // Pose step was skipped (`withDesign === false`): route all active phantom regions to direct completion/parts sheets!
+        const planned = planCompanionPartsSheets({
+          template: input.template,
+          doc: input.doc,
+          asset: comp,
+          backgroundColor: input.backgroundColor,
+          partMode: input.config.partMode,
+          customLabels: input.customSlotLabels ?? null,
+        });
+        if (planned.sheets.length > 0) {
+          companionSheets.push({ assetId: comp.assetId, kind: comp.kind, isolation, planned });
+          for (const sh of planned.sheets) {
+            for (const sl of sh.slots) actualCompletionRegions.push(sl.regionName);
+          }
+        }
+      }
+    } else {
+      const planned = planCompanionPartsSheets({
+        template: input.template,
+        doc: input.doc,
+        asset: comp,
+        backgroundColor: input.backgroundColor,
+        partMode: input.config.partMode,
+      });
+      if (planned.sheets.length > 0) {
+        companionSheets.push({ assetId: comp.assetId, kind: comp.kind, isolation, planned });
+      }
+    }
+  }
+
+  return {
+    companionSheets,
+    phantomSplits,
+    actualCompletionRegions: [...new Set(actualCompletionRegions)],
+  };
 }

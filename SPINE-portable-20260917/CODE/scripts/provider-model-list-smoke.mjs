@@ -92,6 +92,177 @@ const tests = {
     assert.deepEqual(modelListPathCandidates('https://a.test', { contractId: 'openai-model-list-v1', path: '/models', modelsUrl: '/list' }), ['/models']);
     assert.deepEqual(modelListPathCandidates('https://a.test', { contractId: 'custom-model-list-v1', path: '/models' }), ['/models']);
     assert.deepEqual(modelListPathCandidates('https://a.test', { contractId: 'dmx-model-list-v1', path: '/v1/models' }), ['/v1/models']);
+    assert.deepEqual(modelListPathCandidates('https://generativelanguage.googleapis.com', { contractId: 'gemini-model-list-v1', path: '/models' }), ['/v1beta/models', '/models']);
+    assert.deepEqual(modelListPathCandidates('https://generativelanguage.googleapis.com/v1beta', { contractId: 'gemini-model-list-v1', path: '/models' }), ['/models']);
+    assert.deepEqual(modelListPathCandidates('https://generativelanguage.googleapis.com', { contractId: 'gemini-model-list-v1', path: '/v1beta/models' }), ['/v1beta/models']);
+  },
+  'Gemini official model list strips models/ prefix, follows nextPageToken, and uses x-goog-api-key': async () => {
+    for (const baseUrl of [
+      'https://generativelanguage.googleapis.com',
+      'https://generativelanguage.googleapis.com/',
+      'https://generativelanguage.googleapis.com/v1beta',
+    ]) {
+      const calls = [];
+      const fetchImpl = async (url, init) => {
+        const parsed = new URL(url);
+        calls.push({ pathname: parsed.pathname, search: parsed.search, headers: new Headers(init.headers) });
+        if (parsed.pathname !== '/v1beta/models') return json(404, { error: { message: 'not found' } });
+        if (!parsed.searchParams.get('pageToken')) {
+          return json(200, {
+            models: [
+              { name: 'models/gemini-helium', displayName: 'Gemini Helium' },
+              { name: 'models/gemini-nano-banana-3', displayName: 'Nano Banana 3' },
+            ],
+            nextPageToken: 'page-2-token',
+          });
+        }
+        return json(200, {
+          models: [
+            { name: 'models/gemini-nano-banana-2.1', displayName: 'Nano Banana 2.1' },
+            { name: 'models/gemini-4-neon', displayName: 'Gemini 4 Neon' },
+          ],
+        });
+      };
+      const result = await api.fetchProviderModelList({
+        providerId: 'gemini-official',
+        baseUrl,
+        profileId: 'gemini',
+        apiKey: 'AIza-test-key',
+        configRevision: 1,
+        modelListContract: api.modelListContractForProviderProfile('gemini'),
+        fetchImpl,
+      });
+      assert.equal(result.ok, true, `${baseUrl}: ${result.error?.message}`);
+      assert.deepEqual(
+        result.value.models.map((item) => item.remoteModelId),
+        ['gemini-4-neon', 'gemini-helium', 'gemini-nano-banana-2.1', 'gemini-nano-banana-3'],
+      );
+      assert.equal(result.value.requestedUrl, 'https://generativelanguage.googleapis.com/v1beta/models');
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].headers.get('x-goog-api-key'), 'AIza-test-key');
+      assert.equal(calls[0].headers.has('authorization'), false);
+      assert.match(calls[0].search, /pageSize=1000/u);
+      assert.match(calls[1].search, /pageToken=page-2-token/u);
+    }
+  },
+  'Host projection supports Gemini official model list pagination, image choices, and VLM thought filtering': async () => {
+    const { createProviderConfigProjectionHost } = await import('./host-modules/providerConfigProjectionHost.mjs');
+    const { createVlmAnalysisHost } = await import('./host-modules/vlmAnalysisHost.mjs');
+    const { ProcessSessionStore } = await import('./host/session-store.mjs');
+    const { resolvePinnedProviderTarget } = await import('./host/provider-network-guard.mjs');
+    const crypto = await import('node:crypto');
+
+    const token = crypto.randomBytes(32).toString('base64url');
+    const sessions = new ProcessSessionStore(token);
+    const { cookieValue } = sessions.redeemBootstrapToken(token);
+    const sessionHash = sessions.resolveSession(cookieValue);
+    sessions.setProviderConfigs(sessionHash, [{
+      providerId: 'gemini-official',
+      profileId: 'gemini',
+      name: 'Gemini 官方 API',
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      enabled: true,
+      configRevision: 1,
+      models: [
+        { localModelId: 'm-nb3', remoteModelId: 'gemini-nano-banana-3', displayName: 'Nano Banana 3', enabled: true, activeForTools: true, indexed: true, verificationState: 'fixture_verified', category: 'image', requiresProtocolReview: false },
+        { localModelId: 'm-gpt2', remoteModelId: 'gpt-image-2', displayName: 'GPT Image 2', enabled: true, activeForTools: true, indexed: true, verificationState: 'fixture_verified', category: 'image', requiresProtocolReview: false },
+        { localModelId: 'm-helium', remoteModelId: 'gemini-helium', displayName: 'Gemini Helium', enabled: true, activeForTools: true, indexed: true, verificationState: 'fixture_verified', category: 'reasoning_multimodal', requiresProtocolReview: false, operationProfileId: 'gemini.generate-content.v1beta', authStrategy: 'x-goog-api-key' },
+      ],
+    }], 'gemini-official');
+    sessions.setCredential(sessionHash, 'gemini-official', 'AIza-host-test', 'https://generativelanguage.googleapis.com');
+
+    const hostCalls = [];
+    const host = createProviderConfigProjectionHost({
+      sessions,
+      providerCanaries: { ensurePending: () => ({ state: 'pending', updatedAt: new Date().toISOString() }) },
+      getProjectionState: () => ({ status: 'saved', revision: 1 }),
+      allowLocalProviderFixture: false,
+      normalizeProviderPng: (bytes) => bytes,
+      guardedProviderFetch: async (url, init) => {
+        const parsed = new URL(url);
+        hostCalls.push({ pathname: parsed.pathname, search: parsed.search, key: new Headers(init.headers).get('x-goog-api-key') });
+        if (!parsed.searchParams.get('pageToken')) {
+          return json(200, { models: [{ name: 'models/gemini-nano-banana-3', displayName: 'Nano Banana 3' }], nextPageToken: 'p2' });
+        }
+        return json(200, { models: [{ name: 'models/gemini-helium', displayName: 'Gemini Helium' }] });
+      },
+    });
+
+    // 1. Host model list fallback paginates and strips `models/`
+    const hostList = await host.fetchProviderModelListFromHost({
+      providerId: 'gemini-official',
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      profileId: 'gemini',
+      configRevision: 1,
+      modelListContract: api.modelListContractForProviderProfile('gemini'),
+    }, 'AIza-host-test');
+    assert.equal(hostList.ok, true, hostList.error?.message);
+    assert.deepEqual(hostList.value.models.map((item) => item.remoteModelId), ['gemini-helium', 'gemini-nano-banana-3']);
+    assert.equal(hostCalls.length, 2);
+    assert.equal(hostCalls[0].key, 'AIza-host-test');
+
+    // 2. Host image choices expose Gemini models on a `gemini` provider and reject non-Gemini models
+    const catalog = host.projectProviderModelChoices(sessionHash, 'image-edit');
+    assert.deepEqual(catalog.choices.map((item) => item.remoteModelId), ['gemini-nano-banana-3']);
+    assert.equal(catalog.choices[0].providerProfileId, 'gemini');
+    assert.equal(catalog.choices[0].capabilities.supportsAlpha, null);
+    assert.equal(catalog.unavailable.some((item) => item.remoteModelId === 'gpt-image-2' && /Gemini/.test(item.reason)), true);
+
+    // 3. Host VLM omits temperature on Gemini Helium and ignores `thought: true` parts
+    let vlmSentBody = null;
+    let vlmSentKey = '';
+    const vlm = createVlmAnalysisHost({
+      sessions,
+      assertPublicProviderEndpoint: async () => {},
+      fetchImpl: async (url, init) => {
+        assert.equal(String(url), 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent');
+        vlmSentKey = new Headers(init.headers).get('x-goog-api-key');
+        vlmSentBody = JSON.parse(init.body);
+        return json(200, {
+          candidates: [{
+            content: {
+              parts: [
+                { thought: true, text: 'Let me think {not valid json}' },
+                { text: JSON.stringify({ status: 'pass', summary: '画面完整', issues: [], visualGuidance: '' }) },
+              ],
+            },
+          }],
+        });
+      },
+    });
+    const vlmResult = await vlm.analyze(sessionHash, {
+      task: 'prompt-review-optimize',
+      modelId: 'gemini-helium',
+      images: [{ label: 'ref', pngBase64: Buffer.from([1, 2, 3]).toString('base64') }],
+      context: { outputKind: 'reskin-pose', originalPrompt: 'test prompt' },
+    });
+    assert.equal(vlmResult.status, 200);
+    assert.equal(vlmResult.body.ok, true, JSON.stringify(vlmResult.body));
+    assert.equal(vlmResult.body.data.status, 'pass');
+    assert.equal(vlmSentKey, 'AIza-host-test');
+    assert.equal(vlmSentBody.generationConfig.temperature, undefined);
+    assert.equal(vlmSentBody.generationConfig.responseMimeType, 'application/json');
+
+    // 4. Network guard accepts TUN Fake-IP (198.18.0.0/15) only for official Gemini HTTPS host, while still blocking LAN IPs
+    const tunPinned = await resolvePinnedProviderTarget('https://generativelanguage.googleapis.com/v1beta/models', {
+      disableProxy: true,
+      lookup: async () => [{ address: '198.18.0.42', family: 4 }],
+    });
+    assert.equal(tunPinned.address, '198.18.0.42');
+    await assert.rejects(
+      resolvePinnedProviderTarget('https://evil.example.com/v1/models', {
+        disableProxy: true,
+        lookup: async () => [{ address: '198.18.0.42', family: 4 }],
+      }),
+      { safeCode: 'PROVIDER_SELECTION_ENDPOINT_PRIVATE' },
+    );
+    await assert.rejects(
+      resolvePinnedProviderTarget('https://generativelanguage.googleapis.com/v1beta/models', {
+        disableProxy: true,
+        lookup: async () => [{ address: '127.0.0.1', family: 4 }],
+      }),
+      { safeCode: 'PROVIDER_SELECTION_ENDPOINT_PRIVATE' },
+    );
   },
 };
 

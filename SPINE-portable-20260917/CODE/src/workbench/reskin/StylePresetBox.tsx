@@ -22,7 +22,7 @@ function promptInputScopeFor(styleScope: string): string {
   if (styleScope === 'run-design') return 'step-design';
   if (styleScope === 'run-pose') return 'step-pose';
   if (styleScope === 'run-sheets') return 'step-sheets';
-  if (styleScope === 'run-generated' || styleScope === 'run-preview') return 'repaint,exploded';
+  if (styleScope === 'run-generated' || styleScope === 'run-preview') return 'repaint';
   return styleScope;
 }
 
@@ -32,7 +32,7 @@ export function StylePresetBox({
   disabled = false,
   compact = false,
   scope,
-  label = '画风与比例锁定',
+  label = '画风锁定',
   onChangePreset,
   onChangeCustomPrompt,
 }: Props) {
@@ -46,6 +46,7 @@ export function StylePresetBox({
       data-reskin-style-lock={scope}
       data-locked={isLocked || undefined}
       data-compact={compact || undefined}
+      title={activeDef.description}
     >
       <div className="rs-style-lock-head">
         <span className="rs-style-lock-title">
@@ -67,17 +68,16 @@ export function StylePresetBox({
           ))}
         </select>
       </div>
-      <small className="rs-style-lock-desc">{activeDef.description}</small>
       {presetId === 'custom' && (
         <div className="rs-style-lock-custom">
           <textarea
-            rows={compact ? 2 : 3}
+            rows={2}
             maxLength={MAX_RESKIN_STYLE_PROMPT_LENGTH}
             aria-label={`自定义画风锁定词（${scope}）`}
             data-reskin-style-custom-input={scope}
             data-reskin-prompt-input={promptInputScope}
             disabled={disabled}
-            placeholder="填写需要全局锁定的画风、勾线、上色明暗、头身比与负面禁令…"
+            placeholder="填写需全局锁定的画风、勾线、上色明暗与头身比要求…"
             value={customPrompt}
             onChange={(event) => onChangeCustomPrompt(event.target.value)}
           />
@@ -90,7 +90,7 @@ export function StylePresetBox({
                 onClick={() => onChangeCustomPrompt(DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT)}
               >
                 <RotateCcw size={12} aria-hidden="true" />
-                填入暗黑国风4头身默认模板
+                填入暗黑国风 4 头身预设
               </button>
             </div>
           )}

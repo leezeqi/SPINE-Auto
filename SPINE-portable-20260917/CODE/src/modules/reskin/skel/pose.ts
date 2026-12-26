@@ -118,3 +118,58 @@ export function dominantBoneShare(mesh: SkelMesh, bone: number): number {
   const dominant = lists.filter((list) => list.reduce((best, entry) => (entry[3] > best[3] ? entry : best))[0] === bone).length;
   return dominant / lists.length;
 }
+
+export const MIN_FULL_CONTROL_WEIGHT = 0.98;
+
+/**
+ * Share of vertices (0..1) whose accumulated weight on `bone` is `>= minWeight` (default `0.98`).
+ * Unlike `dominantBoneShare` (which can return 1.0 even when every vertex is split e.g. 0.40/0.35/0.25),
+ * `fullControlBoneShare` enforces true single-bone rigid control on each passing vertex.
+ */
+export function fullControlBoneShare(mesh: SkelMesh, bone: number, minWeight = MIN_FULL_CONTROL_WEIGHT): number {
+  if (!mesh.vertices.weighted) return 1;
+  const lists = mesh.vertices.perVertex;
+  if (!lists.length) return 0;
+  let full = 0;
+  for (const list of lists) {
+    let weightOnBone = 0;
+    for (const [bIdx, , , w] of list) {
+      if (bIdx === bone) weightOnBone += w;
+    }
+    if (weightOnBone >= minWeight) full += 1;
+  }
+  return full / lists.length;
+}
+
+/** The mesh's vertices in world space in any evaluated pose, with optional deform vertex offsets. */
+export function meshWorldPoints(
+  mesh: SkelMesh,
+  slotBone: number,
+  bones: readonly BoneWorld[],
+  offsets: readonly number[] | null,
+): Array<[number, number]> {
+  const shift = (index: number) => offsets?.[index] ?? 0;
+  if (!mesh.vertices.weighted) {
+    const { xy } = mesh.vertices;
+    const bone = bones[slotBone];
+    return Array.from({ length: xy.length / 2 }, (_, i) => {
+      const x = xy[i * 2] + shift(i * 2);
+      const y = xy[i * 2 + 1] + shift(i * 2 + 1);
+      return [bone.a * x + bone.b * y + bone.worldX, bone.c * x + bone.d * y + bone.worldY];
+    });
+  }
+  let at = 0;
+  return mesh.vertices.perVertex.map((list) => {
+    let wx = 0;
+    let wy = 0;
+    for (const [index, vx, vy, weight] of list) {
+      const bone = bones[index];
+      const x = vx + shift(at);
+      const y = vy + shift(at + 1);
+      at += 2;
+      wx += (bone.a * x + bone.b * y + bone.worldX) * weight;
+      wy += (bone.c * x + bone.d * y + bone.worldY) * weight;
+    }
+    return [wx, wy];
+  });
+}

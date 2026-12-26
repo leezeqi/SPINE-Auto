@@ -8,15 +8,25 @@ import { PART_KINDS } from '../../modules/reskin/core/partKinds.ts';
 import type { PoseFrame } from '../../modules/reskin/core/poseGeometry.ts';
 import { buildTemplateRigProfile, projectRulesFromRigProfile, type VlmRigCalibrationPatch } from '../../modules/reskin/core/rigProfiler.ts';
 import { auditTemplateParts, buildSlotLabels, sanitizeSlotLabel, slotLabelOf, type AnatomicalHint, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
+import { applyTemplateDnaOverrides, buildTemplateDna, type BuildTemplateDnaOptions, type TemplateDnaUserOverrides } from '../../modules/reskin/core/templateDna.ts';
 import { weaponSlots } from '../../modules/reskin/core/weaponSkeleton.ts';
 import { capturePoseFrame } from '../../modules/reskin/runner';
 import { readSkel, type SkelDoc } from '../../modules/reskin/skel/codec.ts';
 import { loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
 import { discardDraft, inspectTemplateFiles, saveTemplate, templateErrorText, TemplateLibraryError, updateTemplate, weaponWith, type TemplateRules, type UploadFile } from '../../modules/reskin/templateLibrary';
 import { listVlmModelChoices, requestVlmTemplateCalibration, type VlmModelChoice } from '../../modules/reskin/vlmClient';
-import type { StaticTemplate, TemplatePartKind, TemplateRigArchetype, TemplateRigProfile } from '../../modules/template-index/staticTemplateContracts';
+import { VlmModelSourceSelect } from './ModelSourceSelect';
+import type { CustomTemplateInfo, StaticTemplate, TemplatePartKind, TemplateRigArchetype, TemplateRigProfile } from '../../modules/template-index/staticTemplateContracts';
 import { partsText, TemplateWindow, weaponText } from './TemplateDialog';
+import { hasActiveDnaOverrides, TemplateDnaPanel } from './TemplateDnaPanel';
 import { KIND_TEXT, TemplateParts, TemplateStage, usePartPictures } from './TemplateParts';
+
+type CustomInfoWithDna = CustomTemplateInfo & {
+  templateDnaOverrides?: TemplateDnaUserOverrides;
+};
+type TemplateRulesWithDna = TemplateRules & {
+  templateDnaOverrides?: TemplateDnaUserOverrides;
+};
 
 type Props = {
   /** The uploaded template to change; without one, a new one is uploaded. */
@@ -258,8 +268,8 @@ function RigCalibrationOverlay({
 
 /** 核对: the name, the pose, the kind, visual rig anchors, and free-mode label of every part. */
 function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTemplate; isNew: boolean; onSaved: (template: StaticTemplate) => void; onClose: () => void }) {
-  const custom = draft.custom!, { pictures, failed } = usePartPictures(draft);
-  const [rules, setRules] = useState<TemplateRules>(() => ({
+  const custom = draft.custom! as CustomInfoWithDna, { pictures, failed } = usePartPictures(draft);
+  const [rules, setRules] = useState<TemplateRulesWithDna>(() => ({
     name: custom.name,
     code: custom.code,
     kinds: { ...custom.kinds },
@@ -268,11 +278,13 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     idleReferenceTime: custom.idleReferenceTime ?? custom.rigProfile?.idleReferenceTime ?? 0,
     faces: custom.faces,
     rigProfile: custom.rigProfile ? structuredClone(custom.rigProfile) : undefined,
+    templateDnaOverrides: custom.templateDnaOverrides ? structuredClone(custom.templateDnaOverrides) : undefined,
   }));
   const [animation, setAnimation] = useState(custom.idleAnimation);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false), [leaving, setLeaving] = useState(false), [problem, setProblem] = useState('');
   const [weapon, setWeapon] = useState<WeaponTargetResult | null>(null);
+  const [skelDoc, setSkelDoc] = useState<SkelDoc | null>(null);
   const [poseData, setPoseData] = useState<{ animation: string; refTime: number; doc: SkelDoc; frame: PoseFrame } | null>(null);
   const [auditState, setAuditState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [pickMode, setPickMode] = useState<AnchorPickMode>('none');
@@ -292,11 +304,12 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     || (rules.idleReferenceTime ?? 0) !== (custom.idleReferenceTime ?? custom.rigProfile?.idleReferenceTime ?? 0)
     || rules.faces !== custom.faces
     || JSON.stringify(rules.kinds) !== JSON.stringify(custom.kinds)
-    || JSON.stringify(rules.rigProfile ?? null) !== JSON.stringify(custom.rigProfile ?? null);
+    || JSON.stringify(rules.rigProfile ?? null) !== JSON.stringify(custom.rigProfile ?? null)
+    || JSON.stringify(rules.templateDnaOverrides ?? null) !== JSON.stringify(custom.templateDnaOverrides ?? null);
   const labelsChanged = labelsSignature(rules.labels) !== labelsSignature(custom.labels)
     || Object.values(rules.labels ?? {}).some((value) => value.trim() !== '' && !sanitizeSlotLabel(value));
   const changed = isNew || baseChanged || labelsChanged;
-  const change = (part: Partial<TemplateRules>) => { setRules((now) => ({ ...now, ...part })); setLeaving(false); };
+  const change = (part: Partial<TemplateRulesWithDna>) => { setRules((now) => ({ ...now, ...part })); setLeaving(false); };
   const heads = Object.values(rules.kinds).filter((kind) => kind === 'head').length;
 
   useEffect(() => {
@@ -316,6 +329,16 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
   }, [draft, rules.kinds]);
 
   useEffect(() => {
+    let cancelled = false;
+    loadTemplateSpineFiles(draft)
+      .then((files) => {
+        if (!cancelled) setSkelDoc(readSkel(files.skeletonBytes));
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [draft]);
+
+  useEffect(() => {
     if (!pictures) return;
     let cancelled = false;
     setAuditState('loading');
@@ -323,6 +346,7 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     (async () => {
       const files = await loadTemplateSpineFiles(draft);
       const doc = readSkel(files.skeletonBytes);
+      if (!cancelled) setSkelDoc((prev) => prev ?? doc);
       const probe: StaticTemplate = {
         ...draft,
         custom: {
@@ -356,6 +380,17 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     return () => { cancelled = true; };
   }, [draft, pictures, rules.idleAnimation, rules.idleReferenceTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const syncedRigProfile = useMemo<TemplateRigProfile | undefined>(
+    () => (rules.rigProfile
+      ? {
+          ...rules.rigProfile,
+          idleAnimation: rules.idleAnimation,
+          idleReferenceTime: rules.idleReferenceTime ?? 0,
+          facing: rules.faces === 'other' ? 'front' : rules.faces,
+        }
+      : undefined),
+    [rules.rigProfile, rules.idleAnimation, rules.idleReferenceTime, rules.faces],
+  );
   const effectiveTemplate = useMemo(
     () => ({
       ...draft,
@@ -363,14 +398,36 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
         ...custom,
         kinds: rules.kinds,
         idleAnimation: rules.idleAnimation,
-        idleReferenceTime: rules.idleReferenceTime,
+        idleReferenceTime: rules.idleReferenceTime ?? 0,
         faces: rules.faces,
-        rigProfile: rules.rigProfile,
+        rigProfile: syncedRigProfile,
         labels: undefined,
       },
     }),
-    [draft, custom, rules.kinds, rules.idleAnimation, rules.idleReferenceTime, rules.faces, rules.rigProfile],
+    [draft, custom, rules.kinds, rules.idleAnimation, rules.idleReferenceTime, rules.faces, syncedRigProfile],
   );
+  const activeSkelDoc = skelDoc ?? poseData?.doc ?? null;
+  const allRegionNames = useMemo(
+    () => draft.runtimeSets[0].parts.map((p) => p.regionName),
+    [draft],
+  );
+  const effectiveTemplateDna = useMemo(() => {
+    if (!activeSkelDoc) return null;
+    try {
+      const dnaOpts: BuildTemplateDnaOptions = {
+        rigProfile: syncedRigProfile,
+        idleAnimation: rules.idleAnimation,
+        idleReferenceTime: rules.idleReferenceTime ?? 0,
+        overrides: rules.templateDnaOverrides ?? null,
+      };
+      const built = buildTemplateDna(effectiveTemplate, activeSkelDoc, dnaOpts);
+      return rules.templateDnaOverrides && !built.overrides
+        ? applyTemplateDnaOverrides(built, rules.templateDnaOverrides)
+        : built;
+    } catch {
+      return null;
+    }
+  }, [effectiveTemplate, activeSkelDoc, syncedRigProfile, rules.idleAnimation, rules.idleReferenceTime, rules.templateDnaOverrides]);
   const hints = useMemo(() => {
     if (!poseData || !pictures || poseData.animation !== rules.idleAnimation) return new Map<string, AnatomicalHint>();
     return anatomicalHintsFromFrame(effectiveTemplate, poseData.doc, poseData.frame, pictures);
@@ -557,7 +614,7 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
       if (!cleaned) { setProblem(templateErrorText(new TemplateLibraryError('TEMPLATE_LABELS_INVALID'))); return; }
       cleanLabels[key] = cleaned;
     }
-    const payload: TemplateRules = {
+    const payload: TemplateRulesWithDna = {
       name: rules.name,
       code: rules.code,
       kinds: rules.kinds,
@@ -566,9 +623,12 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
       faces: rules.faces,
       ...(Object.keys(cleanLabels).length ? { labels: cleanLabels } : {}),
       ...(rules.rigProfile ? { rigProfile: rules.rigProfile } : {}),
+      ...(hasActiveDnaOverrides(rules.templateDnaOverrides)
+        ? { templateDnaOverrides: rules.templateDnaOverrides }
+        : (!isNew && custom.templateDnaOverrides ? { templateDnaOverrides: {} } : {})),
     };
     setSaving(true); setProblem('');
-    try { onSaved(await (isNew ? saveTemplate : updateTemplate)(draft, payload)); }
+    try { onSaved(await (isNew ? saveTemplate : updateTemplate)(draft, payload as TemplateRules)); }
     catch (reason) { setProblem(templateErrorText(reason)); setSaving(false); }
   }
   const close = () => { if (saving) return; if (changed) setLeaving(true); else onClose(); };
@@ -581,7 +641,15 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     <div className="rs-window-body" data-reskin-template-review={draft.templateId}>
       <div className="rs-review-left">
         <TemplateStage template={draft} animation={animation} onAnimation={setAnimation} />
-        <label className="rs-field"><span>待机动作</span><select aria-label="待机动作" value={rules.idleAnimation} disabled={saving} onChange={(event) => { change({ idleAnimation: event.target.value, idleReferenceTime: 0 }); setAnimation(event.target.value); }}>{draft.runtimeSets[0].animations.map(({ name }) => <option key={name} value={name}>{name}</option>)}</select>
+        <label className="rs-field"><span>待机动作</span><select aria-label="待机动作" value={rules.idleAnimation} disabled={saving} onChange={(event) => {
+          const nextAnim = event.target.value;
+          change({
+            idleAnimation: nextAnim,
+            idleReferenceTime: 0,
+            ...(rules.rigProfile ? { rigProfile: { ...rules.rigProfile, idleAnimation: nextAnim, idleReferenceTime: 0 } } : {}),
+          });
+          setAnimation(nextAnim);
+        }}>{draft.runtimeSets[0].animations.map(({ name }) => <option key={name} value={name}>{name}</option>)}</select>
           <small>换皮时照该动作的基准帧摆姿势</small></label>
         {idleMaxSeconds > 0 && (
           <label className="rs-field">
@@ -595,7 +663,13 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
                 step={0.033}
                 disabled={saving}
                 value={rules.idleReferenceTime ?? 0}
-                onChange={(e) => change({ idleReferenceTime: Math.round(Number(e.target.value) * 1000) / 1000 })}
+                onChange={(e) => {
+                  const nextRefTime = Math.round(Number(e.target.value) * 1000) / 1000;
+                  change({
+                    idleReferenceTime: nextRefTime,
+                    ...(rules.rigProfile ? { rigProfile: { ...rules.rigProfile, idleAnimation: rules.idleAnimation, idleReferenceTime: nextRefTime } } : {}),
+                  });
+                }}
               />
               <code>{(rules.idleReferenceTime ?? 0).toFixed(2)}s</code>
             </div>
@@ -687,15 +761,15 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
             <RefreshCw size={14} />一键拓扑智能标定
           </button>
           {vlmChoices.length > 1 && (
-            <select
-              aria-label="选择视觉分析模型"
+            <VlmModelSourceSelect
+              choices={vlmChoices}
+              selectedId={selectedVlmId}
+              ariaLabel="选择视觉分析模型"
               className="rs-vlm-select"
-              value={selectedVlmId}
               disabled={saving || vlmBusy}
-              onChange={(e) => setSelectedVlmId(e.target.value)}
-            >
-              {vlmChoices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+              showSingleTag={false}
+              onSelect={(val) => setSelectedVlmId(val)}
+            />
           )}
           <button
             type="button"
@@ -709,6 +783,18 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
           {unusedCount > 0 && <small className="rs-unused-pill">已自动隔离 {unusedCount} 张图集未引用废切片</small>}
         </div>
         {vlmNotice && <p className="rs-audit-note">{vlmNotice}</p>}
+
+        {effectiveTemplateDna && (
+          <TemplateDnaPanel
+            dna={effectiveTemplateDna}
+            overrides={rules.templateDnaOverrides}
+            animations={draft.runtimeSets[0].animations}
+            doc={activeSkelDoc}
+            allRegionNames={allRegionNames}
+            disabled={saving}
+            onChangeOverrides={(next) => change({ templateDnaOverrides: next })}
+          />
+        )}
 
         <p>核对每个部件是什么。点选部件可批量改类别；输入框是分层生图时使用的英文部位语义标签。</p>
         {failed && <p className="rs-notice">部件图没有读出来，换皮时多半也读不出来。关掉窗口再来一次试试。</p>}

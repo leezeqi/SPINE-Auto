@@ -34,10 +34,10 @@ const answers = {
 };
 
 /** Sends one request the way the Host does and returns what the fake DMXAPI received. */
-async function send(model, operation, { size = '1536x1024', references = operation === 'image-edit' ? 4 : 0, answer = 'url', prompt = 'redraw it', baseUrl = 'https://www.dmxapi.cn/v1' } = {}) {
+async function send(model, operation, { size = '1536x1024', references = operation === 'image-edit' ? 4 : 0, answer = 'url', prompt = 'redraw it', baseUrl = 'https://www.dmxapi.cn/v1', profileId = 'dmxapi' } = {}) {
   const binding = resolveDmxImageBinding(model, operation);
   assert.ok(binding, `${model} has no ${operation} binding`);
-  const endpoint = buildCallableEndpoint(baseUrl, binding.path.replace('{model}', model), 'dmxapi');
+  const endpoint = buildCallableEndpoint(baseUrl, binding.path.replace('{model}', model), profileId);
   const calls = [];
   const fetchImpl = async (url, init) => {
     if (init.method === 'GET') { calls.push({ download: String(url) }); return new Response(PNG, { headers: { 'content-type': 'image/png' } }); }
@@ -46,7 +46,7 @@ async function send(model, operation, { size = '1536x1024', references = operati
     calls.push({ url: String(url), headers, body });
     return new Response(JSON.stringify(answers[answer]()), { headers: { 'content-type': 'application/json; charset=utf-8' } });
   };
-  const adapter = createDmxHostImageAdapter({ binding, profile: dmxapiProfileForBinding(binding, { providerId: 'p', endpoint }), credential: KEY, fetchImpl, resolveArtifact: () => ({ bytes: PNG, mediaType: 'image/png' }) });
+  const adapter = createDmxHostImageAdapter({ binding, profile: dmxapiProfileForBinding(binding, { providerId: 'p', endpoint }), providerProfileId: profileId, credential: KEY, fetchImpl, resolveArtifact: () => ({ bytes: PNG, mediaType: 'image/png' }) });
   const background = resolveDmxWorkflowBackground(binding, 'solid');
   const result = await adapter.execute({ request: {
     schemaVersion: 'image-execution-request-1', requestId: 'r', draftId: 'd', source: 'provider', operation, prompt, promptHash: sha(prompt), size,
@@ -138,6 +138,58 @@ const tests = {
           };
       assert.deepEqual(request.body, { contents: [{ role: 'user', parts: [image, image, image, image, { text: 'redraw it' }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig } }, model);
     }
+  },
+  'Gemini official API omits Vertex-only imageConfig fields on bare, /v1beta, and proxy URLs': async () => {
+    const image = { inlineData: { mimeType: 'image/png', data: B64 } };
+    for (const model of ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image']) {
+      for (const baseUrl of ['https://generativelanguage.googleapis.com', 'https://generativelanguage.googleapis.com/v1beta', 'https://gemini-proxy.example.com']) {
+        const request = await send(model, 'image-edit', { answer: 'gemini', baseUrl, profileId: 'gemini' });
+        const expectedHost = new URL(baseUrl).origin;
+        assert.equal(request.url, `${expectedHost}/v1beta/models/${model}:generateContent`);
+        assert.equal(request.headers.get('x-goog-api-key'), KEY);
+        assert.equal(request.headers.has('authorization'), false);
+        const expectedImageConfig = model === 'gemini-2.5-flash-image'
+          ? { aspectRatio: '3:2' }
+          : { aspectRatio: '3:2', imageSize: model.startsWith('gemini-3.1-flash-lite-image') ? '1K' : '2K' };
+        assert.deepEqual(request.body, {
+          contents: [{ role: 'user', parts: [image, image, image, image, { text: 'redraw it' }] }],
+          generationConfig: { responseModalities: ['IMAGE'], imageConfig: expectedImageConfig },
+        }, `${model} @ ${baseUrl}`);
+        assert.equal(Object.hasOwn(request.body.generationConfig.imageConfig, 'background'), false, `${model} must omit background on official Gemini API`);
+        assert.equal(Object.hasOwn(request.body.generationConfig.imageConfig, 'imageOutputOptions'), false, `${model} must omit imageOutputOptions on official Gemini API`);
+      }
+    }
+  },
+  'Gemini RPC errors and empty safety candidates report specific safe codes': async () => {
+    const binding = resolveDmxImageBinding('gemini-nano-banana-3', 'image-edit');
+    const endpoint = buildCallableEndpoint('https://generativelanguage.googleapis.com', binding.path.replace('{model}', 'gemini-nano-banana-3'), 'gemini');
+    const runWithResponse = (status, payload) => {
+      const adapter = createDmxHostImageAdapter({
+        binding,
+        profile: dmxapiProfileForBinding(binding, { providerId: 'gemini-api', endpoint }),
+        providerProfileId: 'gemini',
+        credential: KEY,
+        resolveArtifact: () => ({ bytes: PNG, mediaType: 'image/png' }),
+        fetchImpl: async () => new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } }),
+      });
+      return adapter.execute({ request: { schemaVersion: 'image-execution-request-1', requestId: 'r', draftId: 'd', source: 'provider', operation: 'image-edit', prompt: 'redraw it', promptHash: sha('redraw it'), size: '1024x1024', background: 'opaque', referenceArtifactRefs: ['workflow-ref:0'] } });
+    };
+    await assert.rejects(
+      runWithResponse(400, { error: { code: 400, message: 'API key not valid.', status: 'INVALID_ARGUMENT', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' }] } }),
+      { code: 'provider-http-400-api-key-invalid' },
+    );
+    await assert.rejects(
+      runWithResponse(400, { error: { code: 400, message: 'User location is not supported.', status: 'FAILED_PRECONDITION' } }),
+      { code: 'provider-http-400-failed-precondition' },
+    );
+    await assert.rejects(
+      runWithResponse(400, { error: { code: 400, message: 'Invalid JSON payload.', status: 'INVALID_ARGUMENT' } }),
+      { code: 'provider-http-400-invalid-argument' },
+    );
+    await assert.rejects(
+      runWithResponse(200, { candidates: [{ finishReason: 'IMAGE_SAFETY' }] }),
+      { code: 'provider-result-empty' },
+    );
   },
   'Seedream 5.5: /api/v3 address': async () => {
     const model = 'doubao-seedream-5-5-261028';

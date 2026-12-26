@@ -1,15 +1,4 @@
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Minus,
-  Plus,
-  RefreshCw,
-  Settings2,
-  Upload,
-  Wifi,
-} from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { fetchProviderModelListWithHostFallback } from './providerModelListHostFallback';
 import { ensureWorkspaceNodeSession, hasWorkspaceNodeSession } from '../sessionBootstrap';
@@ -19,135 +8,101 @@ import {
   API_SECRET_STORAGE_KEY,
   API_SECRET_V3_STORAGE_KEY,
   API_SETTINGS_STORAGE_KEY,
-  FUNCTION_TAG_LABELS,
-  MODEL_CATEGORY_LABELS,
-  defaultAudioOperationProfileForModel,
   defaultReasoningAuthStrategy,
-  defaultVideoOperationProfileForFunctionTag,
-  providerVerificationFingerprint,
-  reasoningModelProtocolForRemoteModel,
+  findModelCapabilityProfile,
+  inferReasoningProtocolForProvider,
+  isCustomReskinImageProfileId,
+  pickRecommendedRemoteModelsForSlot,
+  readLocalProviderFingerprints,
+  reskinModelIssue,
+  resolveSourceIdentity,
+  suggestDistinctProviderName,
+  supportsProviderImageExecution,
   type ApiSettingsState,
-  type ModelCategory,
-  type ModelFunctionTag,
+  type ImageOperationProfileId,
   type ModelInvocationAuthStrategy,
   type ProviderCardState,
   type ReasoningOperationProfileId,
   type SanitizedImportPreview,
   type ToolModelRecord,
 } from '../../domain/api-settings';
+import { IDRAW_PROVIDER_ID } from '../../domain/api-settings/idrawImageCatalog';
+import type { IdrawAccountStatus } from './idrawClient';
 import { ProviderCard } from './ProviderCard';
 import { ApiImportPreviewDialog, ApiToastRegion, ProviderDialog } from './ProviderDialogs';
+import { CapabilityModelManagerDialog } from './ModelManagerDialogs';
 import {
-  ProviderAvailableModelsDialog,
-  ProviderModelIndexDialog,
-  laneIcon,
-} from './ProviderModelDialogs';
-import { CapabilityModelManagerDialog, ModelDetailDialog } from './ModelManagerDialogs';
-import {
-  CATEGORY_ORDER,
-  CATEGORY_TONE,
-  EMPTY_DRAFT_BY_CATEGORY,
   FUNCTION_TAG_CAPABILITIES,
-  FUNCTION_TAG_CATEGORY,
-  addModelBlockReason,
-  chooseFunctionTagForBinding,
   clearSessionCredential,
-  createEmptyAddModelDraft,
   createModelListContract,
   createProviderDraft,
-  defaultFunctionTagForCategory,
-  defaultProviderId,
   downloadBlob,
-  isRemoteModelInIndex,
-  isSameProviderOperation,
-  isSupportedModelCategory,
   loadDiagnosticReason,
-  modelConnectionBlockReason,
   modelDisplayName,
-  modelGroupConnectionIdentity,
-  parseRemoteSelectionValue,
   providerIndexFailureToast,
   providerName,
-  providerPullBlockReason,
   readImportFileText,
-  recommendedModelName,
   safeUiErrorMessage,
   sanitizeProbeMessage,
   saveSessionCredential,
-  sumIndexedModels,
-  uniqueFunctionTags,
   visibleModelState,
-  type AddModelDraft,
   type ApiSettingsWorkbenchProps,
   type ApiToast,
   type ApiToastTone,
-  type ModelConnectionUiState,
-  type ModelGroupConnectionUiState,
-  type ProviderConnectionUiState,
   type ProviderDialogDraft,
-  type RemoteModelProviderGroup,
+  type SupportedModelCategory,
 } from './workbenchHelpers';
+
+export interface EnhancedApiSettingsWorkbenchProps extends ApiSettingsWorkbenchProps {
+  idrawStatus?: IdrawAccountStatus | null;
+  activePrimaryImageKey?: string;
+  activePrimaryVlmKey?: string;
+  vlmMasterEnabled?: boolean;
+  onToggleVlmMaster?: (enabled: boolean) => void;
+  onPickPrimaryImageModel?: (providerId: string, remoteModelId: string, displayName: string) => void;
+  onPickPrimaryVlmModel?: (providerId: string, localModelId: string, displayName: string) => void;
+}
 
 export function ApiSettingsWorkbench({
   initialCategory,
+  idrawStatus,
+  activePrimaryImageKey = '',
+  activePrimaryVlmKey = '',
+  vlmMasterEnabled = true,
+  onToggleVlmMaster,
+  onPickPrimaryImageModel,
+  onPickPrimaryVlmModel,
   onSettingsChanged,
-}: ApiSettingsWorkbenchProps) {
+}: EnhancedApiSettingsWorkbenchProps) {
   const store = useMemo(() => new ApiSettingsStore(), []);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const initialLoad = useMemo(() => store.loadWithDiagnostic(), [store]);
   const [state, setState] = useState<ApiSettingsState>(() => initialLoad.state);
   const [loadDiagnostic, setLoadDiagnostic] = useState(() => initialLoad.diagnostic);
+  const [fingerprints, setFingerprints] = useState<Record<string, string>>(() =>
+    readLocalProviderFingerprints(initialLoad.state.providers.map((p) => p.id)),
+  );
+
   const [providerDialogMode, setProviderDialogMode] = useState<'create' | 'edit' | ''>('');
   const [editingProviderId, setEditingProviderId] = useState('');
   const [providerDraft, setProviderDraft] = useState<ProviderDialogDraft>(createProviderDraft());
   const [providerDialogError, setProviderDialogError] = useState('');
-  const [selectedProviderId, setSelectedProviderId] = useState(() => defaultProviderId(state));
-  // Requests are allowed to run for different Providers at the same time.
-  // Keep a per-Provider busy map so one request finishing cannot clear the
-  // loading state of another Provider (a single shared ID caused that race).
+  const [savingProvider, setSavingProvider] = useState(false);
+
   const [pullingProviderIds, setPullingProviderIds] = useState<Record<string, true>>({});
-  const [testingProviderIds, setTestingProviderIds] = useState<Record<string, true>>({});
-  const [providerConnectionTests, setProviderConnectionTests] = useState<
-    Record<string, ProviderConnectionUiState>
-  >({});
-  const [managingProviderId, setManagingProviderId] = useState('');
-  const [managingAvailableProviderId, setManagingAvailableProviderId] = useState('');
-  const [managingProviderScopeId, setManagingProviderScopeId] = useState('');
-  const [managingCategory, setManagingCategory] = useState<ModelCategory | ''>(
+  const [managingCategory, setManagingCategory] = useState<SupportedModelCategory | ''>(
     initialCategory ?? '',
   );
-  const [managerInitialView, setManagerInitialView] = useState<'added' | 'add'>('added');
-  const [detailModelId, setDetailModelId] = useState('');
+  const [managingProviderFilter, setManagingProviderFilter] = useState<string>('all');
   const [confirmingDeleteProviderId, setConfirmingDeleteProviderId] = useState('');
-  const [addDrafts, setAddDrafts] = useState<Record<ModelCategory, AddModelDraft>>({
-    ...EMPTY_DRAFT_BY_CATEGORY,
-  });
-  const [showAllModelsByCategory, setShowAllModelsByCategory] = useState<
-    Record<ModelCategory, boolean>
-  >({
-    image: true,
-    video: false,
-    audio: false,
-    reasoning_multimodal: false,
-  });
-  const [collapsedCategories, setCollapsedCategories] = useState<Record<ModelCategory, boolean>>({
-    image: false,
-    video: false,
-    audio: false,
-    reasoning_multimodal: false,
-  });
+
   const [toast, setToast] = useState<ApiToast | null>(null);
   const toastIdRef = useRef(0);
   const [pendingImport, setPendingImport] = useState<{
     value: unknown;
     preview: SanitizedImportPreview;
   } | null>(null);
-  const [modelConnectionTests, setModelConnectionTests] = useState<
-    Record<string, ModelConnectionUiState>
-  >({});
-  const [modelGroupConnectionTests, setModelGroupConnectionTests] = useState<
-    Partial<Record<ModelCategory, ModelGroupConnectionUiState>>
-  >({});
+
   const notify = (message: string, tone: ApiToastTone = 'info', providerId?: string) => {
     toastIdRef.current += 1;
     setToast({ id: toastIdRef.current, message, tone, providerId });
@@ -161,6 +116,10 @@ export function ApiSettingsWorkbench({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const refreshFingerprints = (nextState: ApiSettingsState) => {
+    setFingerprints(readLocalProviderFingerprints(nextState.providers.map((p) => p.id)));
+  };
+
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       const secretKeyChanged = [
@@ -170,14 +129,10 @@ export function ApiSettingsWorkbench({
       ].includes(event.key ?? '');
       if (event.key !== API_SETTINGS_STORAGE_KEY && !secretKeyChanged) return;
       if (secretKeyChanged) {
-        // The secret itself is never read into React state. Only refresh the
-        // redacted presence projection so another tab's Key edit cannot leave
-        // stale "已保存/缺少 Key" controls or test gates on this page.
         const loaded = store.loadWithDiagnostic();
         setState(loaded.state);
         setLoadDiagnostic(loaded.diagnostic);
-        setProviderConnectionTests({});
-        setModelConnectionTests({});
+        refreshFingerprints(loaded.state);
         return;
       }
       setLoadDiagnostic({
@@ -191,128 +146,16 @@ export function ApiSettingsWorkbench({
     return () => window.removeEventListener('storage', onStorage);
   }, [store]);
 
-  const defaultProvider = state.providers.find((provider) => provider.isDefault);
-  const selectedProvider =
-    state.providers.find((provider) => provider.id === selectedProviderId) ??
-    defaultProvider ??
-    state.providers[0];
-  const managingProvider =
-    state.providers.find((provider) => provider.id === managingProviderId) ?? null;
-  const managingAvailableProvider =
-    state.providers.find((provider) => provider.id === managingAvailableProviderId) ?? null;
-  const managingAvailableProviderModels = managingAvailableProvider
-    ? (state.modelIndexes.find((index) => index.providerId === managingAvailableProvider.id)
-        ?.models.filter((model) => isSupportedModelCategory(model.inferredCategory)) ?? [])
-    : [];
-  const managingAvailableModelIds = managingAvailableProviderModels
-    .filter((model) =>
-      store.isIndexedModelAvailable(
-        state,
-        managingAvailableProvider?.id ?? '',
-        model.remoteModelId,
-      ),
-    )
-    .map((model) => model.remoteModelId);
-  const managingProviderModels = managingProvider
-    ? (state.modelIndexes
-        .find((index) => index.providerId === managingProvider.id)
-        ?.models.filter((model) => isSupportedModelCategory(model.inferredCategory)) ?? [])
-    : [];
-  const managingCategoryModels = managingCategory
-    ? state.models.filter(
-        (model) =>
-          model.category === managingCategory &&
-          (!managingProviderScopeId || model.providerId === managingProviderScopeId),
-      )
-    : [];
-  const currentModelConnectionTests = Object.fromEntries(
-    Object.entries(modelConnectionTests).filter(([modelId, connectionTest]) => {
-      const model = state.models.find((item) => item.id === modelId);
-      const provider = model
-        ? state.providers.find((item) => item.id === model.providerId)
-        : undefined;
-      return Boolean(
-        model &&
-        provider &&
-        isRemoteModelInIndex(state, model) &&
-        connectionTest.remoteModelId === model.remoteModelId &&
-        connectionTest.providerFingerprint === providerVerificationFingerprint(provider) &&
-        connectionTest.configRevision !== undefined &&
-        connectionTest.configRevision === provider.configRevision,
-      );
-    }),
-  );
-  const detailModel = state.models.find((model) => model.id === detailModelId) ?? null;
   const refresh = (next: ApiSettingsState) => {
-    // Runtime connection results are intentionally ephemeral.  Re-project
-    // them against the committed state on every Store mutation so a provider
-    // edit, Key change, disable or import cannot leave a stale “已连通” chip
-    // visible while React batches the surrounding updates.
-    setModelConnectionTests((current) =>
-      Object.fromEntries(
-        Object.entries(current).filter(([modelId, connectionTest]) => {
-          const model = next.models.find((item) => item.id === modelId);
-          const provider = model
-            ? next.providers.find((item) => item.id === model.providerId)
-            : undefined;
-          return Boolean(
-            model &&
-            provider &&
-            isRemoteModelInIndex(next, model) &&
-            connectionTest.remoteModelId === model.remoteModelId &&
-            connectionTest.providerFingerprint === providerVerificationFingerprint(provider) &&
-            connectionTest.configRevision !== undefined &&
-            connectionTest.configRevision === provider.configRevision,
-          );
-        }),
-      ),
-    );
-    // Provider connection probes are also ephemeral. Any committed provider
-    // mutation (edit, Key change, enable/disable, delete, or import) must
-    // invalidate the old dot; otherwise the card can keep showing a green
-    // result for a configuration that has already changed.
-    setProviderConnectionTests({});
     setState(next);
     setLoadDiagnostic(store.loadDiagnostic());
-    setSelectedProviderId((current) => {
-      if (next.providers.some((provider) => provider.id === current)) return current;
-      return defaultProviderId(next);
-    });
+    refreshFingerprints(next);
     onSettingsChanged();
   };
 
   const reportMutationError = (error: unknown, fallbackMessage: string, providerId?: string) => {
     notify(safeUiErrorMessage(error, fallbackMessage), 'error', providerId);
     setLoadDiagnostic(store.loadDiagnostic());
-  };
-
-  const clearOrphanSecrets = () => {
-    try {
-      const preview = store.createRecoveryPreview();
-      if (!preview.orphanSecretIds.length) {
-        notify('未发现可清理的孤立 Key。', 'info');
-        setLoadDiagnostic(store.loadDiagnostic());
-        return;
-      }
-      if (
-        !window.confirm(
-          `将清理 ${preview.orphanSecretIds.length} 个未关联中转站的本地 Key，是否继续？`,
-        )
-      ) {
-        return;
-      }
-      const result = store.clearOrphanSecrets(preview.orphanSecretIds, true);
-      if (!result.ok) {
-        notify(sanitizeProbeMessage(result.message).trim(), 'error');
-        setLoadDiagnostic(store.loadDiagnostic());
-        return;
-      }
-      refresh(store.load());
-      notify(`已清理 ${result.providerIds?.length ?? 0} 个孤立 Key。`, 'success');
-    } catch (error) {
-      notify(safeUiErrorMessage(error, '孤立 Key 清理失败。'), 'error');
-      setLoadDiagnostic(store.loadDiagnostic());
-    }
   };
 
   const runStateMutation = (
@@ -332,9 +175,43 @@ export function ApiSettingsWorkbench({
     }
   };
 
-  const openCreateDialog = () => {
+  const clearOrphanSecrets = () => {
+    try {
+      const preview = store.createRecoveryPreview();
+      if (!preview.orphanSecretIds.length) {
+        notify('未发现可清理的孤立 Key。', 'info');
+        setLoadDiagnostic(store.loadDiagnostic());
+        return;
+      }
+      if (
+        !window.confirm(
+          `将清理 ${preview.orphanSecretIds.length} 个未关联配置通道的本地 Key，是否继续？`,
+        )
+      ) {
+        return;
+      }
+      const result = store.clearOrphanSecrets(preview.orphanSecretIds, true);
+      if (!result.ok) {
+        notify(sanitizeProbeMessage(result.message).trim(), 'error');
+        setLoadDiagnostic(store.loadDiagnostic());
+        return;
+      }
+      refresh(store.load());
+      notify(`已清理 ${result.providerIds?.length ?? 0} 个孤立 Key。`, 'success');
+    } catch (error) {
+      notify(safeUiErrorMessage(error, '孤立 Key 清理失败。'), 'error');
+      setLoadDiagnostic(store.loadDiagnostic());
+    }
+  };
+
+  const openCreateDialog = (presetProfile: 'dmxapi' | 'gemini' = 'dmxapi') => {
     setProviderDialogError('');
-    setProviderDraft(createProviderDraft());
+    const baseDraft = createProviderDraft(undefined, presetProfile);
+    const distinctName = suggestDistinctProviderName(
+      presetProfile === 'gemini' ? 'Gemini 官方直连' : 'DMXAPI 中转',
+      state.providers,
+    );
+    setProviderDraft({ ...baseDraft, name: distinctName });
     setEditingProviderId('');
     setProviderDialogMode('create');
   };
@@ -350,87 +227,99 @@ export function ApiSettingsWorkbench({
     setProviderDialogError('');
     setProviderDialogMode('');
     setEditingProviderId('');
-    // Drop the transient Key draft as soon as the dialog closes.
+    setSavingProvider(false);
     setProviderDraft(createProviderDraft());
   };
 
-  const saveProviderDialog = async () => {
-    if (mutationsBlocked) {
-      setProviderDialogError('API 配置当前不可保存，请关闭弹窗后重新加载配置。');
-      return;
+  const autoOnboardAndReactivateProvider = (
+    latestState: ApiSettingsState,
+    providerId: string,
+  ): { nextState: ApiSettingsState; autoAddedNames: string[] } => {
+    let working = store.reactivateProviderModels(latestState, providerId);
+    const provider = working.providers.find((p) => p.id === providerId);
+    const index = working.modelIndexes.find((idx) => idx.providerId === providerId);
+    if (!provider || !provider.enabled || !index || !index.models.length) {
+      return { nextState: working, autoAddedNames: [] };
     }
-    setProviderDialogError('');
-    try {
-      const credentialDraft = providerDraft.apiKeyDraft.trim();
-      const input = {
-        name: providerDraft.name,
-        baseUrl: providerDraft.baseUrl,
-        profileId: providerDraft.profileId,
-        apiKeyDraft: providerDraft.apiKeyDraft,
-        modelListAccountId: providerDraft.modelListUser,
-        modelListContract: createModelListContract(providerDraft),
-      };
-      const next =
-        providerDialogMode === 'edit' && editingProviderId
-          ? store.updateProvider(state, editingProviderId, input)
-          : store.addProvider(state, input);
-      const providerId =
-        providerDialogMode === 'edit'
-          ? editingProviderId
-          : (next.providers[next.providers.length - 1]?.id ?? '');
-      const savedMessage = providerDialogMode === 'edit' ? '中转站配置已保存。' : '中转站已添加。';
-      setModelConnectionTests({});
-      setSelectedProviderId(providerId);
-      refresh(next);
-      if (
-        credentialDraft &&
-        providerId &&
-        hasWorkspaceNodeSession() &&
-        await ensureWorkspaceNodeSession()
-      ) {
-        try {
-          await saveSessionCredential(providerId, credentialDraft);
-          notify(`${savedMessage} Key 已加密保存，并同步到当前 Node 会话。`, 'success', providerId);
-        } catch (error) {
-          notify(safeUiErrorMessage(error, `${savedMessage} 但当前 Node 会话同步失败，请重新打开本地工作台后重试。`), 'warning', providerId);
-        }
-      } else {
-        notify(savedMessage, 'success', providerId || undefined);
-      }
-      closeProviderDialog();
-    } catch (error) {
-      setProviderDialogError(safeUiErrorMessage(error, 'API 配置保存失败，原配置未改变。'));
-      setLoadDiagnostic(store.loadDiagnostic());
-      setProviderDraft((current) => ({ ...current, apiKeyDraft: '' }));
-    }
-  };
+    const indexedIds = index.models.map((m) => m.remoteModelId);
+    const autoAddedNames: string[] = [];
 
-  const clearEditingProviderSecret = async () => {
-    if (mutationsBlocked || !editingProviderId) return;
-    const cleared = runStateMutation(
-      () => store.clearProviderSecret(state, editingProviderId),
-      'API Key 清除失败，原配置未改变。',
-      () => {
-        setModelConnectionTests({});
-        setProviderDraft((current) => ({ ...current, apiKeyDraft: '' }));
-      },
+    const hasProviderImage = working.models.some(
+      (m) => m.providerId === providerId && m.category === 'image',
     );
-    if (cleared && hasWorkspaceNodeSession() && await ensureWorkspaceNodeSession()) {
-      try { await clearSessionCredential(editingProviderId); }
-      catch (error) { notify(safeUiErrorMessage(error, '浏览器临时 Key 已清除，但 Node 会话 Key 清除失败。'), 'warning', editingProviderId); }
+    if (!hasProviderImage && supportsProviderImageExecution(provider.profileId, provider.baseUrl)) {
+      const compatibleIds = indexedIds.filter((id) => {
+        if (reskinModelIssue(id) !== null) return false;
+        if (provider.profileId === 'gemini') {
+          const low = id.toLowerCase();
+          return low.startsWith('gemini-') || low.includes('banana');
+        }
+        return true;
+      });
+      const recommendedImgIds = pickRecommendedRemoteModelsForSlot('reskin_image', compatibleIds, 1);
+      const chosenImgId = recommendedImgIds[0] ?? compatibleIds[0];
+      if (chosenImgId) {
+        const displayName = findModelCapabilityProfile(chosenImgId)?.displayName || chosenImgId;
+        try {
+          working = store.addManualModel(working, {
+            providerId,
+            remoteModelId: chosenImgId,
+            displayName,
+            modelName: displayName,
+            category: 'image',
+            capabilities: FUNCTION_TAG_CAPABILITIES.image_edit,
+            functionTag: 'image_edit',
+            description: '',
+          });
+          autoAddedNames.push(displayName);
+        } catch {
+          // Ignore edge constraints
+        }
+      }
     }
+
+    const hasAnyActiveVlm = working.models.some(
+      (m) => m.category === 'reasoning_multimodal' && m.enabled,
+    );
+    if (!hasAnyActiveVlm) {
+      const recommendedVlmIds = pickRecommendedRemoteModelsForSlot('vlm_analysis', indexedIds, 1);
+      const chosenVlmId = recommendedVlmIds[0];
+      if (chosenVlmId) {
+        const prof = inferReasoningProtocolForProvider(chosenVlmId, provider.profileId);
+        const auth = defaultReasoningAuthStrategy(prof, provider.profileId);
+        try {
+          working = store.addManualModel(working, {
+            providerId,
+            remoteModelId: chosenVlmId,
+            displayName: chosenVlmId,
+            modelName: chosenVlmId,
+            category: 'reasoning_multimodal',
+            capabilities: FUNCTION_TAG_CAPABILITIES.reasoning,
+            functionTag: 'reasoning',
+            operationProfileId: prof,
+            authStrategy: auth,
+            description: '',
+          });
+          autoAddedNames.push(chosenVlmId);
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    return { nextState: working, autoAddedNames };
   };
 
-  const pullProviderModels = async (provider: ProviderCardState) => {
+  const pullProviderModels = async (
+    provider: ProviderCardState,
+    options?: { silentStart?: boolean; autoOnboard?: boolean },
+  ) => {
     if (mutationsBlocked) {
       notify('API 配置当前处于故障阻断状态，请先重试读取或执行恢复。', 'warning', provider.id);
       return;
     }
     setPullingProviderIds((current) => ({ ...current, [provider.id]: true }));
     try {
-      // The Store persists a short-lived "syncing" state before its first
-      // await. Synchronize that committed revision immediately so a CRUD
-      // action in this same tab does not submit an obsolete state snapshot.
       const pending = store.pullProviderModelIndex(
         provider.id,
         undefined,
@@ -442,19 +331,36 @@ export function ApiSettingsWorkbench({
       setState(runningState);
       setLoadDiagnostic(store.loadDiagnostic());
       const result = await pending;
-      const next = store.load();
-      refresh(next);
-      const indexedCount =
-        next.providers.find((item) => item.id === provider.id)?.remoteModelCount ?? 0;
+      let next = store.load();
+
       if (result.status === 'ready') {
-        notify(
-          indexedCount > 0 ? `已建立 ${indexedCount} 个模型索引` : '模型列表已更新，但没有可用模型',
-          'success',
-          provider.id,
-        );
+        const onboarded = autoOnboardAndReactivateProvider(next, provider.id);
+        next = onboarded.nextState;
+        refresh(next);
+        const indexedCount =
+          next.providers.find((item) => item.id === provider.id)?.remoteModelCount ?? 0;
+        if (options?.autoOnboard && onboarded.autoAddedNames.length > 0) {
+          notify(
+            `「${provider.name}」已连接，自动启用：${onboarded.autoAddedNames.join('、')}`,
+            'success',
+            provider.id,
+          );
+        } else {
+          notify(
+            indexedCount > 0
+              ? `「${provider.name}」已同步 ${indexedCount} 款模型`
+              : '模型列表已更新，但未返回可用模型',
+            'success',
+            provider.id,
+          );
+        }
       } else if (result.status === 'cancelled') {
-        notify('模型拉取已取消，现有索引未改变。', 'warning', provider.id);
+        refresh(next);
+        if (!options?.silentStart) notify('模型同步已取消。', 'warning', provider.id);
       } else {
+        refresh(next);
+        const indexedCount =
+          next.providers.find((item) => item.id === provider.id)?.remoteModelCount ?? 0;
         notify(
           providerIndexFailureToast(provider, indexedCount, result.message, result.errorCode),
           'error',
@@ -462,98 +368,107 @@ export function ApiSettingsWorkbench({
         );
       }
     } catch (error) {
+      const latest = store.load();
+      refresh(latest);
       notify(
         providerIndexFailureToast(
           provider,
-          store.load().providers.find((item) => item.id === provider.id)?.remoteModelCount ?? 0,
+          latest.providers.find((item) => item.id === provider.id)?.remoteModelCount ?? 0,
           error instanceof Error ? error.message : undefined,
         ),
         'error',
         provider.id,
       );
-      setLoadDiagnostic(store.loadDiagnostic());
     } finally {
       setPullingProviderIds((current) => {
         if (!current[provider.id]) return current;
-        const next = { ...current };
-        delete next[provider.id];
-        return next;
+        const copy = { ...current };
+        delete copy[provider.id];
+        return copy;
       });
     }
   };
 
-  const testProviderConnection = async (provider: ProviderCardState) => {
-    if (mutationsBlocked) {
-      notify('API 配置当前处于故障阻断状态，请先重试读取或执行恢复。', 'warning', provider.id);
+  const saveProviderDialog = async () => {
+    if (mutationsBlocked || savingProvider) {
+      setProviderDialogError('配置当前不可保存，请关闭弹窗后重试。');
       return;
     }
-    setTestingProviderIds((current) => ({ ...current, [provider.id]: true }));
-    setProviderConnectionTests((current) => ({
-      ...current,
-      [provider.id]: { status: 'testing', message: '正在测试 Provider 连接。' },
-    }));
+    setProviderDialogError('');
+    setSavingProvider(true);
     try {
-      const pending = store.testProviderConnection(
-        provider.id,
-        undefined,
-        undefined,
-        fetch,
-        fetchProviderModelListWithHostFallback,
-      );
-      const runningState = store.load();
-      setState(runningState);
-      setLoadDiagnostic(store.loadDiagnostic());
-      const result = await pending;
-      const capabilityMatrix = store.getProviderCapabilityMatrix(provider.id, store.load());
-      const asyncProtocolSummary =
-        result.status === 'passed' && capabilityMatrix?.asyncContracts.length
-          ? `；${capabilityMatrix.asyncProtocolProbe.reason}`
-          : '';
-      const rawConnectionMessage =
-        result.status === 'passed' && Number.isFinite(result.latencyMs)
-          ? `${result.message}（${Math.round(result.latencyMs)} ms）${asyncProtocolSummary}`
-          : result.message;
-      const connectionMessage = sanitizeProbeMessage(rawConnectionMessage).trim();
-      setProviderConnectionTests((current) => ({
-        ...current,
-        [provider.id]: {
-          status: result.status,
-          message: connectionMessage,
-        },
-      }));
-      const next = store.load();
-      setState(next);
-      setLoadDiagnostic(store.loadDiagnostic());
-      notify(
-        connectionMessage,
-        result.status === 'passed'
-          ? 'success'
-          : result.status === 'cancelled'
-            ? 'warning'
-            : 'error',
-        provider.id,
-      );
-      onSettingsChanged();
+      const credentialDraft = providerDraft.apiKeyDraft.trim();
+      const input = {
+        name: providerDraft.name,
+        baseUrl: providerDraft.baseUrl,
+        profileId: providerDraft.profileId,
+        apiKeyDraft: providerDraft.apiKeyDraft,
+        modelListAccountId: providerDraft.modelListUser,
+        modelListContract: createModelListContract(providerDraft),
+      };
+      const isEdit = providerDialogMode === 'edit' && Boolean(editingProviderId);
+      const next = isEdit
+        ? store.updateProvider(state, editingProviderId, input)
+        : store.addProvider(state, input);
+      const providerId = isEdit
+        ? editingProviderId
+        : (next.providers[next.providers.length - 1]?.id ?? '');
+      const savedProvider = next.providers.find((p) => p.id === providerId);
+
+      refresh(next);
+
+      if (
+        credentialDraft &&
+        providerId &&
+        hasWorkspaceNodeSession() &&
+        (await ensureWorkspaceNodeSession())
+      ) {
+        try {
+          await saveSessionCredential(providerId, credentialDraft);
+        } catch {
+          // Host sync will retry via ApiSettingsPage synchronize()
+        }
+      }
+
+      closeProviderDialog();
+
+      if (savedProvider && savedProvider.enabled && savedProvider.apiKeyStored) {
+        notify(`已保存「${savedProvider.name}」，正在同步模型…`, 'info', providerId);
+        void pullProviderModels(savedProvider, { silentStart: true, autoOnboard: true });
+      } else {
+        notify(
+          isEdit ? `「${savedProvider?.name ?? '通道'}」已保存。` : '通道已添加，填入 Key 后即可同步模型。',
+          'success',
+          providerId || undefined,
+        );
+      }
     } catch (error) {
-      const errorMessage = sanitizeProbeMessage(
-        error instanceof Error ? error.message : 'Provider 连接测试失败，请重试。',
-      ).trim();
-      setProviderConnectionTests((current) => ({
-        ...current,
-        [provider.id]: {
-          status: 'failed',
-          message: errorMessage,
-        },
-      }));
-      notify(errorMessage, 'error', provider.id);
+      setSavingProvider(false);
+      setProviderDialogError(safeUiErrorMessage(error, '配置保存失败，原配置未改变。'));
       setLoadDiagnostic(store.loadDiagnostic());
-    } finally {
-      setTestingProviderIds((current) => {
-        if (!current[provider.id]) return current;
-        const next = { ...current };
-        delete next[provider.id];
-        return next;
-      });
+      setProviderDraft((current) => ({ ...current, apiKeyDraft: '' }));
+    }
+  };
+
+  const clearEditingProviderSecret = async () => {
+    if (mutationsBlocked || !editingProviderId) return;
+    const cleared = runStateMutation(
+      () => store.clearProviderSecret(state, editingProviderId),
+      'API Key 清除失败，原配置未改变。',
+      () => {
+        setProviderDraft((current) => ({ ...current, apiKeyDraft: '' }));
+      },
+    );
+    if (cleared && hasWorkspaceNodeSession() && (await ensureWorkspaceNodeSession())) {
+      try {
+        await clearSessionCredential(editingProviderId);
+      } catch (error) {
+        notify(
+          safeUiErrorMessage(error, '浏览器 Key 已清除，但当前会话 Key 清除失败。'),
+          'warning',
+          editingProviderId,
+        );
+      }
     }
   };
 
@@ -561,556 +476,180 @@ export function ApiSettingsWorkbench({
     if (mutationsBlocked) return;
     runStateMutation(
       () => store.deleteProvider(state, provider.id),
-      'Provider 删除失败，原配置未改变。',
+      '通道删除失败，原配置未改变。',
       () => {
-        setModelConnectionTests({});
         setConfirmingDeleteProviderId('');
-        setManagingProviderId((current) => (current === provider.id ? '' : current));
         void clearSessionCredential(provider.id).catch(() => undefined);
       },
       provider.id,
     );
   };
 
-  const deleteIndexedModel = (providerId: string, remoteModelId: string) => {
-    if (mutationsBlocked) return;
-    runStateMutation(
-      () => store.deleteIndexedModel(state, providerId, remoteModelId),
-      '远端模型删除失败，原配置未改变。',
-    );
-  };
-
-  const saveIndexedModelAvailabilitySelection = (
-    providerId: string,
-    availableRemoteModelIds: string[],
-  ) => {
-    if (mutationsBlocked) return 'API 配置当前不可保存，请先完成恢复。';
-    try {
-      const next = store.setIndexedModelAvailabilitySelection(
-        state,
-        providerId,
-        availableRemoteModelIds,
-      );
-      refresh(next);
-      setManagingAvailableProviderId('');
-      notify('可用模型列表已保存。', 'success', providerId);
-      return null;
-    } catch (error) {
-      setLoadDiagnostic(store.loadDiagnostic());
-      return safeUiErrorMessage(error, '可用模型列表保存失败，原配置未改变。');
-    }
-  };
-
   const deleteModelBinding = (model: ToolModelRecord) => {
     if (mutationsBlocked) return;
-    runStateMutation(
-      () => store.deleteModelBinding(state, model.id),
-      '模型绑定删除失败，原配置未改变。',
-      () => setDetailModelId((current) => (current === model.id ? '' : current)),
-    );
+    runStateMutation(() => store.deleteModelBinding(state, model.id), '移除模型失败。');
   };
 
-  const updateModelBindingSettings = (
-    model: ToolModelRecord,
+  const toggleCatalogModel = (
+    category: SupportedModelCategory,
     input: {
-      modelName: string;
-      operationProfileId?: ReasoningOperationProfileId;
-      authStrategy?: ModelInvocationAuthStrategy;
+      providerId: string;
+      remoteModelId: string;
+      displayName: string;
+      enable: boolean;
     },
   ) => {
-    if (mutationsBlocked) return false;
-    return runStateMutation(
-      () => store.updateModelBindingSettings(state, model.id, input),
-      '模型配置修改失败，原配置未改变。',
-      () => {
-        setDetailModelId('');
-        setModelConnectionTests((current) => {
-          const next = { ...current };
-          delete next[model.id];
-          return next;
-        });
-        notify('模型配置已保存；协议或鉴权变化后请重新测试连通。', 'success', model.providerId);
-      },
-    );
-  };
-
-  const testModelConnection = async (model: ToolModelRecord) => {
     if (mutationsBlocked) return;
-    const provider = state.providers.find((item) => item.id === model.providerId);
-    const blockReason = modelConnectionBlockReason(provider, provider?.secretPresence === 'stored');
-    if (!provider || blockReason) {
-      setModelConnectionTests((current) => ({
-        ...current,
-        [model.id]: {
-          status: 'failed',
-          message: blockReason || '找不到模型所属中转站。',
-          remoteModelId: model.remoteModelId,
-        },
-      }));
-      return;
-    }
+    const lowerTarget = input.remoteModelId.trim().toLowerCase();
+    const existingMatches = state.models.filter(
+      (m) =>
+        m.category === category &&
+        m.providerId === input.providerId &&
+        m.remoteModelId.trim().toLowerCase() === lowerTarget,
+    );
 
-    const providerFingerprint = providerVerificationFingerprint(provider);
-    const connectionIdentity = {
-      providerFingerprint,
-      configRevision: provider.configRevision,
-      remoteModelId: model.remoteModelId,
-    };
-    setModelConnectionTests((current) => ({
-      ...current,
-      [model.id]: {
-        status: 'testing',
-        message: '正在测试模型连通。',
-        ...connectionIdentity,
-      },
-    }));
-    try {
-      const pending = store.testModelConnection(
-        model.id,
-        undefined,
-        fetch,
-        fetchProviderModelListWithHostFallback,
-      );
-      // The Store persists the running state before its first await. Refresh
-      // immediately so a user action during the probe uses the new revision
-      // instead of being mistaken for a cross-tab modification.
-      const runningState = store.load();
-      setState(runningState);
-      setLoadDiagnostic(store.loadDiagnostic());
-      const result = await pending;
-      let latestState = store.load();
-      setLoadDiagnostic(store.loadDiagnostic());
-      if (result.status === 'pass') {
-        const latestProvider = latestState.providers.find((item) => item.id === model.providerId);
-        if (
-          !latestProvider ||
-          providerVerificationFingerprint(latestProvider) !== providerFingerprint
-        ) {
-          setModelConnectionTests((current) => ({
-            ...current,
-            [model.id]: {
-              status: 'failed',
-              message: '中转站配置已变化，请重新测试。',
-              ...connectionIdentity,
-            },
-          }));
-          return;
+    if (!input.enable) {
+      if (!existingMatches.length) return;
+      runStateMutation(() => {
+        let working = state;
+        for (const m of existingMatches) {
+          working = store.deleteModelBinding(working, m.id);
         }
-        latestState = store.activateModel(latestState, model.id, true);
-        setState(latestState);
-        onSettingsChanged();
-        setModelConnectionTests((current) => ({
-          ...current,
-          [model.id]: { status: 'connected', message: result.message, ...connectionIdentity },
-        }));
-        return;
-      }
-      setState(latestState);
-      onSettingsChanged();
-      setModelConnectionTests((current) => ({
-        ...current,
-        [model.id]: { status: 'failed', message: result.message, ...connectionIdentity },
-      }));
-    } catch (error) {
-      const latestState = store.load();
-      setState(latestState);
-      setLoadDiagnostic(store.loadDiagnostic());
-      setModelConnectionTests((current) => ({
-        ...current,
-        [model.id]: {
-          status: 'failed',
-          message: safeUiErrorMessage(error, '模型连通测试失败。'),
-          ...connectionIdentity,
-        },
-      }));
-    }
-  };
-
-  const testCategoryConnections = async (category: ModelCategory) => {
-    if (mutationsBlocked) return;
-    const models = state.models.filter((model) => model.category === category);
-    if (!models.length) return;
-
-    const connectionIdentity = modelGroupConnectionIdentity(state, category);
-    setModelGroupConnectionTests((current) => ({
-      ...current,
-      [category]: {
-        status: 'testing',
-        successCount: 0,
-        failureCount: 0,
-        message: `正在测试 ${models.length} 个模型。`,
-        connectionIdentity,
-      },
-    }));
-    setModelConnectionTests((current) => ({
-      ...current,
-      ...Object.fromEntries(
-        models.map((model) => {
-          const provider = state.providers.find((item) => item.id === model.providerId);
-          return [
-            model.id,
-            {
-              status: 'testing' as const,
-              message: '正在测试模型连通。',
-              providerFingerprint: provider ? providerVerificationFingerprint(provider) : undefined,
-              configRevision: provider?.configRevision,
-              remoteModelId: model.remoteModelId,
-            },
-          ];
-        }),
-      ),
-    }));
-
-    let results: Record<
-      string,
-      Awaited<ReturnType<ApiSettingsStore['testModelGroupConnections']>>[string]
-    >;
-    try {
-      const pending = store.testModelGroupConnections(
-        models.map((model) => model.id),
-        undefined,
-        fetch,
-        fetchProviderModelListWithHostFallback,
-      );
-      // Group testing also records its running state synchronously. Keep the
-      // local command snapshot current while the free probes are in flight.
-      const runningState = store.load();
-      setState(runningState);
-      setLoadDiagnostic(store.loadDiagnostic());
-      results = await pending;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '模型批量连通测试失败，请重试。';
-      const failedTests = Object.fromEntries(
-        models.map((model) => [
-          model.id,
-          {
-            status: 'failed' as const,
-            message,
-            remoteModelId: model.remoteModelId,
-            providerFingerprint: state.providers.find((item) => item.id === model.providerId)
-              ? providerVerificationFingerprint(
-                  state.providers.find((item) => item.id === model.providerId)!,
-                )
-              : undefined,
-            configRevision: state.providers.find((item) => item.id === model.providerId)
-              ?.configRevision,
-          },
-        ]),
-      );
-      setModelConnectionTests((current) => ({ ...current, ...failedTests }));
-      setModelGroupConnectionTests((current) => ({
-        ...current,
-        [category]: {
-          status: 'complete',
-          successCount: 0,
-          failureCount: models.length,
-          message: `0 成功 · ${models.length} 失败`,
-          connectionIdentity,
-        },
-      }));
-      notify(sanitizeProbeMessage(message).trim(), 'error');
-      setLoadDiagnostic(store.loadDiagnostic());
+        return working;
+      }, '取消启用模型失败。');
       return;
     }
-    let latestState = store.load();
-    setLoadDiagnostic(store.loadDiagnostic());
-    const nextTests: Record<string, ModelConnectionUiState> = {};
-    let successCount = 0;
 
-    for (const model of models) {
-      const provider = state.providers.find((item) => item.id === model.providerId);
-      const latestModel = latestState.models.find((item) => item.id === model.id);
-      const latestProvider = latestState.providers.find((item) => item.id === model.providerId);
-      const providerFingerprint = provider ? providerVerificationFingerprint(provider) : undefined;
-      const identityMatches = Boolean(
-        provider &&
-        latestModel &&
-        latestProvider &&
-        latestModel.remoteModelId === model.remoteModelId &&
-        providerVerificationFingerprint(latestProvider) === providerFingerprint &&
-        latestProvider.configRevision === provider?.configRevision,
+    if (existingMatches.length > 0) {
+      runStateMutation(
+        () => store.activateModel(state, existingMatches[0].id, true),
+        '启用模型失败。',
       );
-      const result = results[model.id] ?? {
-        status: 'fail' as const,
-        message: '模型连通测试没有返回结果，请重试。',
-      };
-      const isConnected = identityMatches && result.status === 'pass';
-      if (isConnected) {
-        successCount += 1;
-        latestState = store.activateModel(latestState, model.id, true);
-      }
-      nextTests[model.id] = {
-        status: isConnected ? 'connected' : 'failed',
-        message: identityMatches ? result.message : '中转站或模型配置已变化，请重新测试。',
-        providerFingerprint,
-        configRevision: provider?.configRevision,
-        remoteModelId: model.remoteModelId,
-      };
-    }
-
-    const failureCount = models.length - successCount;
-    setState(latestState);
-    onSettingsChanged();
-    setModelConnectionTests((current) => ({ ...current, ...nextTests }));
-    setModelGroupConnectionTests((current) => ({
-      ...current,
-      [category]: {
-        status: 'complete',
-        successCount,
-        failureCount,
-        message: `${successCount} 成功 · ${failureCount} 失败`,
-        connectionIdentity,
-      },
-    }));
-  };
-
-  const updateAddDraft = (category: ModelCategory, patch: Partial<AddModelDraft>) => {
-    setAddDrafts((current) => ({
-      ...current,
-      [category]: {
-        ...current[category],
-        ...patch,
-      },
-    }));
-  };
-
-  const addDraftContext = (category: ModelCategory, providerScopeId = managingProviderScopeId) => {
-    const storedDraft = addDrafts[category];
-    const providerId =
-      providerScopeId ||
-      storedDraft.providerId ||
-      selectedProvider?.id ||
-      state.providers[0]?.id ||
-      '';
-    const provider = state.providers.find((item) => item.id === providerId);
-    const reasoningProtocol = reasoningModelProtocolForRemoteModel(storedDraft.remoteModelId);
-    const operationProfileId =
-      storedDraft.operationProfileId ?? reasoningProtocol.recommendedProfileId;
-    const reasoningProviderChanged =
-      Boolean(storedDraft.reasoningProviderProfileId) &&
-      storedDraft.reasoningProviderProfileId !== provider?.profileId;
-    const draft: AddModelDraft =
-      category === 'reasoning_multimodal'
-        ? {
-            ...storedDraft,
-            providerId,
-            operationProfileId,
-            authStrategy: operationProfileId
-              ? reasoningProviderChanged || !storedDraft.authStrategy
-                ? defaultReasoningAuthStrategy(operationProfileId, provider?.profileId)
-                : storedDraft.authStrategy
-              : undefined,
-            reasoningProviderProfileId: provider?.profileId,
-          }
-        : category === 'video'
-          ? {
-              ...storedDraft,
-              providerId,
-              videoOperationProfileId:
-                storedDraft.videoOperationProfileId ??
-                defaultVideoOperationProfileForFunctionTag(
-                  storedDraft.functionTag,
-                  storedDraft.remoteModelId,
-                ),
-            }
-          : category === 'audio'
-            ? {
-                ...storedDraft,
-                providerId,
-                audioOperationProfileId:
-                  storedDraft.audioOperationProfileId ??
-                  defaultAudioOperationProfileForModel(
-                    storedDraft.functionTag,
-                    storedDraft.remoteModelId,
-                  ),
-              }
-            : { ...storedDraft, providerId };
-    const providerGroups = state.providers
-      .filter((provider) => !providerScopeId || provider.id === providerScopeId)
-      .map(
-        (provider): RemoteModelProviderGroup => ({
-          provider,
-          options: store.listAvailableIndexedModels(state, provider.id, category, draft.search),
-        }),
-      )
-      .filter((group) => group.options.length > 0);
-    const unfilteredRemoteCount = state.providers
-      .filter((provider) => !providerScopeId || provider.id === providerScopeId)
-      .reduce(
-        (sum, provider) =>
-          sum + store.listAvailableIndexedModels(state, provider.id, category).length,
-        0,
-      );
-    const selectedRemote = draft.providerId
-      ? store
-          .listAvailableIndexedModels(state, draft.providerId, category)
-          .find((model) => model.remoteModelId === draft.remoteModelId)
-      : undefined;
-    return {
-      draft,
-      providerId,
-      providerGroups,
-      remoteOptionCount: providerGroups.reduce((sum, group) => sum + group.options.length, 0),
-      selectedRemote,
-      unfilteredRemoteCount,
-    };
-  };
-
-  const selectRemoteModel = (category: ModelCategory, selectionValue: string) => {
-    const { draft } = addDraftContext(category);
-    const selection = parseRemoteSelectionValue(selectionValue);
-    if (!selection) {
-      updateAddDraft(category, {
-        providerId: '',
-        remoteModelId: '',
-        functionTag: defaultFunctionTagForCategory(category),
-        modelName: '',
-        featureNote: '',
-        operationProfileId: undefined,
-        videoOperationProfileId: undefined,
-        audioOperationProfileId: undefined,
-        authStrategy: undefined,
-        reasoningProviderProfileId: undefined,
-      });
       return;
     }
-    const remote = store
-      .listAvailableIndexedModels(state, selection.providerId, category)
-      .find((model) => model.remoteModelId === selection.remoteModelId);
-    const selectedProviderProfile = state.providers.find(
-      (provider) => provider.id === selection.providerId,
-    )?.profileId;
-    const reasoningProtocol = reasoningModelProtocolForRemoteModel(selection.remoteModelId);
-    const operationProfileId = reasoningProtocol.recommendedProfileId;
-    const functionTag = chooseFunctionTagForBinding(
-      category,
-      draft.functionTag,
-      remote,
-      selection.remoteModelId,
-      selection.providerId,
-      state.models,
-      category === 'reasoning_multimodal' ? operationProfileId : undefined,
-      category === 'video'
-        ? defaultVideoOperationProfileForFunctionTag(draft.functionTag, selection.remoteModelId)
-        : undefined,
-      category === 'audio'
-        ? defaultAudioOperationProfileForModel(draft.functionTag, selection.remoteModelId)
-        : undefined,
-    );
-    updateAddDraft(category, {
-      providerId: selection.providerId,
-      remoteModelId: selection.remoteModelId,
-      functionTag,
-      modelName: remote ? recommendedModelName(remote, functionTag) : selection.remoteModelId,
-      featureNote: '',
-      ...(category === 'reasoning_multimodal'
-        ? {
-            operationProfileId,
-            authStrategy: operationProfileId
-              ? defaultReasoningAuthStrategy(operationProfileId, selectedProviderProfile)
-              : undefined,
-            reasoningProviderProfileId: selectedProviderProfile,
-          }
-        : {}),
-      ...(category === 'video'
-        ? {
-            videoOperationProfileId: defaultVideoOperationProfileForFunctionTag(
-              functionTag,
-              selection.remoteModelId,
-            ),
-          }
-        : {}),
-      ...(category === 'audio'
-        ? {
-            audioOperationProfileId: defaultAudioOperationProfileForModel(
-              functionTag,
-              selection.remoteModelId,
-            ),
-          }
-        : {}),
-    });
-  };
 
-  const changeFunctionTag = (category: ModelCategory, functionTag: ModelFunctionTag) => {
-    const { draft, selectedRemote } = addDraftContext(category);
-    updateAddDraft(category, {
-      functionTag,
-      modelName: selectedRemote
-        ? recommendedModelName(selectedRemote, functionTag)
-        : draft.modelName,
-      featureNote: '',
-      ...(category === 'video'
-        ? {
-            videoOperationProfileId: defaultVideoOperationProfileForFunctionTag(
-              functionTag,
-              draft.remoteModelId,
-            ),
-          }
-        : {}),
-      ...(category === 'audio'
-        ? {
-            audioOperationProfileId: defaultAudioOperationProfileForModel(
-              functionTag,
-              draft.remoteModelId,
-            ),
-          }
-        : {}),
-    });
-  };
+    const provider = state.providers.find((p) => p.id === input.providerId);
+    if (!provider) return;
 
-  const addModelBinding = (category: ModelCategory) => {
-    if (mutationsBlocked) return false;
-    const { draft, providerId, selectedRemote, unfilteredRemoteCount } = addDraftContext(category);
-    if (!providerId || !draft.remoteModelId.trim()) return false;
-    const bindingCategory = FUNCTION_TAG_CATEGORY[draft.functionTag];
-    const duplicate = state.models.find((model) =>
-      isSameProviderOperation(
-        model,
-        providerId,
-        draft.remoteModelId,
-        bindingCategory,
-        draft.functionTag,
-        draft.operationProfileId,
-        draft.videoOperationProfileId,
-        draft.audioOperationProfileId,
-      ),
-    );
-    const currentProvider = state.providers.find((provider) => provider.id === providerId);
-    const addBlockReason = addModelBlockReason(
-      draft,
-      providerId,
-      duplicate,
-      currentProvider,
-      unfilteredRemoteCount,
-      selectedRemote,
-    );
-    if (addBlockReason) {
-      notify(addBlockReason, 'warning');
-      return false;
-    }
-    try {
-      const next = store.addManualModel(state, {
-        providerId,
-        remoteModelId: draft.remoteModelId,
-        displayName: draft.modelName || draft.remoteModelId,
-        modelName: draft.modelName,
-        featureNote: '',
-        category: bindingCategory,
-        capabilities: FUNCTION_TAG_CAPABILITIES[draft.functionTag],
-        functionTag: draft.functionTag,
-        operationProfileId: draft.operationProfileId,
-        videoOperationProfileId: draft.videoOperationProfileId,
-        audioOperationProfileId: draft.audioOperationProfileId,
-        authStrategy: draft.authStrategy,
+    const ok = runStateMutation(() => {
+      if (category === 'image') {
+        return store.addManualModel(state, {
+          providerId: provider.id,
+          remoteModelId: input.remoteModelId,
+          displayName: input.displayName,
+          modelName: input.displayName,
+          category: 'image',
+          capabilities: FUNCTION_TAG_CAPABILITIES.image_edit,
+          functionTag: 'image_edit',
+          description: '',
+        });
+      }
+      const prof = inferReasoningProtocolForProvider(input.remoteModelId, provider.profileId);
+      const auth = defaultReasoningAuthStrategy(prof, provider.profileId);
+      return store.addManualModel(state, {
+        providerId: provider.id,
+        remoteModelId: input.remoteModelId,
+        displayName: input.displayName,
+        modelName: input.displayName,
+        category: 'reasoning_multimodal',
+        capabilities: FUNCTION_TAG_CAPABILITIES.reasoning,
+        functionTag: 'reasoning',
+        operationProfileId: prof,
+        authStrategy: auth,
         description: '',
       });
-      refresh(next);
-      updateAddDraft(category, createEmptyAddModelDraft(category));
-      return true;
-    } catch (error) {
-      notify(safeUiErrorMessage(error, '模型添加被阻断。'), 'error');
-      return false;
+    }, '启用模型失败。');
+
+    if (ok && category === 'image' && !activePrimaryImageKey) {
+      onPickPrimaryImageModel?.(provider.id, input.remoteModelId, input.displayName);
     }
+  };
+
+  const addCustomMappedModel = (
+    category: SupportedModelCategory,
+    input: {
+      providerId: string;
+      remoteModelId: string;
+      displayName: string;
+      imageOperationProfileId?: ImageOperationProfileId;
+      reasoningOperationProfileId?: ReasoningOperationProfileId;
+      authStrategy?: ModelInvocationAuthStrategy;
+    },
+  ): boolean => {
+    if (mutationsBlocked) return false;
+    const provider = state.providers.find((p) => p.id === input.providerId);
+    if (!provider) return false;
+    const lowerTarget = input.remoteModelId.trim().toLowerCase();
+
+    let addedModelId = '';
+    const ok = runStateMutation(() => {
+      let working = state;
+      for (const old of working.models.filter(
+        (m) =>
+          m.category === category &&
+          m.providerId === provider.id &&
+          m.remoteModelId.trim().toLowerCase() === lowerTarget,
+      )) {
+        working = store.deleteModelBinding(working, old.id);
+      }
+
+      if (category === 'image') {
+        const next = store.addManualModel(working, {
+          providerId: provider.id,
+          remoteModelId: input.remoteModelId,
+          displayName: input.displayName,
+          modelName: input.displayName,
+          category: 'image',
+          capabilities: FUNCTION_TAG_CAPABILITIES.image_edit,
+          functionTag: 'image_edit',
+          imageOperationProfileId: input.imageOperationProfileId,
+          description: '',
+        });
+        addedModelId =
+          next.models.find(
+            (m) =>
+              m.category === 'image' &&
+              m.providerId === provider.id &&
+              m.remoteModelId.trim().toLowerCase() === lowerTarget,
+          )?.id ?? '';
+        return next;
+      }
+
+      const prof =
+        input.reasoningOperationProfileId ??
+        inferReasoningProtocolForProvider(input.remoteModelId, provider.profileId);
+      const auth = input.authStrategy ?? defaultReasoningAuthStrategy(prof, provider.profileId);
+      const next = store.addManualModel(working, {
+        providerId: provider.id,
+        remoteModelId: input.remoteModelId,
+        displayName: input.displayName,
+        modelName: input.displayName,
+        category: 'reasoning_multimodal',
+        capabilities: FUNCTION_TAG_CAPABILITIES.reasoning,
+        functionTag: 'reasoning',
+        operationProfileId: prof,
+        authStrategy: auth,
+        description: '',
+      });
+      addedModelId =
+        next.models.find(
+          (m) =>
+            m.category === 'reasoning_multimodal' &&
+            m.providerId === provider.id &&
+            m.remoteModelId.trim().toLowerCase() === lowerTarget,
+        )?.id ?? '';
+      return next;
+    }, '自定义型号接入失败。');
+
+    if (ok) {
+      notify(`已接入「${input.displayName}」（${provider.name}）`, 'success', provider.id);
+      if (category === 'image') {
+        onPickPrimaryImageModel?.(provider.id, input.remoteModelId, input.displayName);
+      } else if (addedModelId) {
+        onPickPrimaryVlmModel?.(provider.id, addedModelId, input.displayName);
+      }
+    }
+    return ok;
   };
 
   const exportConfig = () => {
@@ -1119,8 +658,8 @@ export function ApiSettingsWorkbench({
       const blob = new Blob([JSON.stringify(sanitized, null, 2)], {
         type: 'application/json',
       });
-      downloadBlob(blob, 'gifcreate-api-settings.sanitized.json');
-      notify('配置已导出，密钥未写入文件。', 'success');
+      downloadBlob(blob, 'spine-studio-api-template.sanitized.json');
+      notify('已导出脱敏配置模板（不含个人 API Key）。', 'success');
     } catch (error) {
       notify(safeUiErrorMessage(error, '配置导出被阻断。'), 'error');
     }
@@ -1134,12 +673,8 @@ export function ApiSettingsWorkbench({
       const parsed = JSON.parse(await readImportFileText(file));
       const preview = store.previewSanitizedImport(parsed);
       setPendingImport({ value: parsed, preview });
-      notify(
-        `已生成导入预览：${preview.added} 个 Provider、${preview.modelBindings.length} 个模型绑定；确认后才会写入。`,
-        'info',
-      );
     } catch (error) {
-      notify(safeUiErrorMessage(error, '配置导入失败。'), 'error');
+      notify(safeUiErrorMessage(error, '配置模板导入失败。'), 'error');
     }
   };
 
@@ -1149,44 +684,17 @@ export function ApiSettingsWorkbench({
       const next = store.importSanitizedConfig(pendingImport.value);
       refresh(next);
       setPendingImport(null);
-      notify('脱敏配置已导入；Provider 默认停用，请重新填写 Key、测试连接并拉取模型。', 'success');
+      notify('模板已导入，点击通道「填写 Key」即可启用。', 'success');
     } catch (error) {
       notify(safeUiErrorMessage(error, '配置导入失败，原配置未改变。'), 'error');
     }
   };
 
-  const openCategoryManager = (
-    category: ModelCategory,
-    view: 'added' | 'add',
-    providerScopeId = '',
-  ) => {
-    setManagerInitialView(view);
-    setManagingProviderScopeId(providerScopeId);
-    if (providerScopeId) {
-      setAddDrafts((current) => {
-        const currentDraft = current[category];
-        const belongsToAnotherProvider =
-          (currentDraft.providerId && currentDraft.providerId !== providerScopeId) ||
-          (!currentDraft.providerId && Boolean(currentDraft.remoteModelId));
-        return {
-          ...current,
-          [category]: belongsToAnotherProvider
-            ? { ...createEmptyAddModelDraft(category), providerId: providerScopeId }
-            : { ...currentDraft, providerId: providerScopeId },
-        };
-      });
-    }
+  const openAddModelModal = (category: SupportedModelCategory, providerFilter = 'all') => {
+    setManagingProviderFilter(providerFilter);
     setManagingCategory(category);
   };
 
-  const selectedProviderPullBlockReason = providerPullBlockReason(
-    selectedProvider,
-    Boolean(selectedProvider && pullingProviderIds[selectedProvider.id]),
-  );
-  const selectedProviderBusy = Boolean(
-    selectedProvider &&
-      (pullingProviderIds[selectedProvider.id] || testingProviderIds[selectedProvider.id]),
-  );
   const mutationsBlocked =
     loadDiagnostic.status === 'failed' ||
     [
@@ -1202,89 +710,143 @@ export function ApiSettingsWorkbench({
   const showLoadDiagnostic =
     loadDiagnostic.status === 'failed' || loadDiagnostic.status === 'warning';
 
-  return (
-    <section className="api-settings-workbench" aria-label="API配置">
-      <header className="api-settings-header">
-        <div className="api-settings-title">
-          <span className="section-kicker">CONNECTIONS</span>
-          <h1>中转站与模型</h1>
-          <p>配置一次，创作流程直接使用已生效的生图模型。</p>
-        </div>
-        <div className="api-settings-tools">
-          <StatusPill label="中转站" value={state.providers.length} />
-          <StatusPill label="已索引" value={sumIndexedModels(state)} />
-          <StatusPill
-            label="生效模型"
-            value={state.models.filter(
-              (model) =>
-                isSupportedModelCategory(model.category) &&
-                visibleModelState(
-                  state.providers.find((provider) => provider.id === model.providerId),
-                  model,
-                ).key === 'active',
-            ).length}
-          />
-          <button
-            className="icon-tool"
-            type="button"
-            title={
-              selectedProviderBusy
-                ? '当前中转站正在执行请求'
-                : selectedProviderPullBlockReason || '拉取当前中转站模型'
-            }
-            aria-label="拉取当前中转站模型"
-            disabled={
-              mutationsBlocked || selectedProviderBusy || Boolean(selectedProviderPullBlockReason)
-            }
-            onClick={() => {
-              if (selectedProvider) void pullProviderModels(selectedProvider);
-            }}
-          >
-            <RefreshCw size={16} />
-            <span className="sr-only">拉取当前中转站模型</span>
-          </button>
-          <button
-            className="icon-tool"
-            type="button"
-            title="导入脱敏配置"
-            aria-label="导入脱敏配置"
-            onClick={() => importInputRef.current?.click()}
-          >
-            <Upload size={16} />
-            <span className="sr-only">导入脱敏配置</span>
-          </button>
-          <input
-            ref={importInputRef}
-            aria-label="导入脱敏配置文件"
-            className="sr-only"
-            type="file"
-            accept="application/json,.json"
-            onChange={(event) => void importConfig(event)}
-          />
-          <button
-            className="icon-tool"
-            type="button"
-            title="导出脱敏配置"
-            aria-label="导出脱敏配置"
-            disabled={mutationsBlocked}
-            onClick={exportConfig}
-          >
-            <Download size={16} />
-            <span className="sr-only">导出脱敏配置</span>
-          </button>
-          <button
-            className="api-primary-icon"
-            type="button"
-            aria-label="新增中转站"
-            disabled={mutationsBlocked}
-            onClick={openCreateDialog}
-          >
-            <Plus size={17} />
-            <span>新增中转站</span>
-          </button>
-        </div>
-      </header>
+  // Deduplicated external models per category
+  const externalImageModels = useMemo(() => {
+    const seen = new Set<string>();
+    return state.models.filter((m) => {
+      if (m.category !== 'image') return false;
+      const k = `${m.providerId}::${m.remoteModelId.trim().toLowerCase()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [state.models]);
 
+  const externalVlmModels = useMemo(() => {
+    const seen = new Set<string>();
+    return state.models.filter((m) => {
+      if (m.category !== 'reasoning_multimodal') return false;
+      const k = `${m.providerId}::${m.remoteModelId.trim().toLowerCase()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [state.models]);
+
+  const idrawReadyModels = useMemo(
+    () => (idrawStatus?.loggedIn ? (idrawStatus.models ?? []).filter((m) => m.ready) : []),
+    [idrawStatus],
+  );
+
+  // Unified image rows (iDraw built-in when logged in + external API enabled)
+  const imageRows = useMemo(() => {
+    const rows: Array<{
+      rowKey: string;
+      selectionKey: string;
+      providerId: string;
+      remoteModelId: string;
+      displayName: string;
+      sourceKind: 'idraw' | 'official' | 'relay' | 'custom';
+      sourceText: string;
+      builtin: boolean;
+      selectable: boolean;
+      warnNote?: string;
+      record?: ToolModelRecord;
+    }> = [];
+
+    for (const m of idrawReadyModels) {
+      rows.push({
+        rowKey: `idraw::${m.remoteModelId}`,
+        selectionKey: `${IDRAW_PROVIDER_ID}/${m.remoteModelId}`,
+        providerId: IDRAW_PROVIDER_ID,
+        remoteModelId: m.remoteModelId,
+        displayName: m.displayName,
+        sourceKind: 'idraw',
+        sourceText: idrawStatus?.account ? `公司小绘 · ${idrawStatus.account}` : '公司小绘',
+        builtin: true,
+        selectable: true,
+      });
+    }
+
+    for (const model of externalImageModels) {
+      const prov = state.providers.find((p) => p.id === model.providerId);
+      const displayState = visibleModelState(prov, model);
+      const idMeta = resolveSourceIdentity({
+        providerId: model.providerId,
+        providerName: prov?.name ?? providerName(state, model.providerId),
+        providerProfileId: prov?.profileId,
+        baseUrl: prov?.baseUrl,
+        fingerprints,
+      });
+      const isCustomImage =
+        reskinModelIssue(model.remoteModelId) !== null &&
+        isCustomReskinImageProfileId(model.operation?.profileId);
+      const issue = !isCustomImage ? reskinModelIssue(model.remoteModelId) : null;
+      const selectable = displayState.key === 'active' && !issue;
+      rows.push({
+        rowKey: model.id,
+        selectionKey: `${model.providerId}/${model.remoteModelId}`,
+        providerId: model.providerId,
+        remoteModelId: model.remoteModelId,
+        displayName: modelDisplayName(model),
+        sourceKind: idMeta.kind,
+        sourceText: `${idMeta.alias}${idMeta.credentialHint ? ` (${idMeta.credentialHint})` : ''}`,
+        builtin: false,
+        selectable,
+        warnNote: !selectable ? (issue || displayState.label) : undefined,
+        record: model,
+      });
+    }
+
+    return rows;
+  }, [idrawReadyModels, idrawStatus?.account, externalImageModels, state, fingerprints]);
+
+  const vlmRows = useMemo(() => {
+    return externalVlmModels.map((model) => {
+      const prov = state.providers.find((p) => p.id === model.providerId);
+      const displayState = visibleModelState(prov, model);
+      const idMeta = resolveSourceIdentity({
+        providerId: model.providerId,
+        providerName: prov?.name ?? providerName(state, model.providerId),
+        providerProfileId: prov?.profileId,
+        baseUrl: prov?.baseUrl,
+        fingerprints,
+      });
+      const selectable = displayState.key === 'active';
+      return {
+        rowKey: model.id,
+        selectionKey: `${model.providerId}:${model.id}`,
+        providerId: model.providerId,
+        localModelId: model.id,
+        remoteModelId: model.remoteModelId,
+        displayName: modelDisplayName(model),
+        sourceKind: idMeta.kind,
+        sourceText: `${idMeta.alias}${idMeta.credentialHint ? ` (${idMeta.credentialHint})` : ''}`,
+        selectable,
+        warnNote: !selectable ? displayState.label : undefined,
+        record: model,
+      };
+    });
+  }, [externalVlmModels, state, fingerprints]);
+
+  const effectivePrimaryImageKey = useMemo(() => {
+    const selectable = imageRows.filter((r) => r.selectable);
+    if (selectable.some((r) => r.selectionKey === activePrimaryImageKey)) {
+      return activePrimaryImageKey;
+    }
+    return selectable[0]?.selectionKey ?? '';
+  }, [imageRows, activePrimaryImageKey]);
+
+  const effectivePrimaryVlmKey = useMemo(() => {
+    const selectable = vlmRows.filter((r) => r.selectable);
+    const exact = selectable.find(
+      (r) => r.selectionKey === activePrimaryVlmKey || r.remoteModelId === activePrimaryVlmKey,
+    );
+    return exact?.selectionKey ?? selectable[0]?.selectionKey ?? '';
+  }, [vlmRows, activePrimaryVlmKey]);
+
+  return (
+    <div className="st-workbench-clean" aria-label="API 通道与模型管理">
       {toast ? <ApiToastRegion toast={toast} /> : null}
 
       {showLoadDiagnostic ? (
@@ -1294,7 +856,7 @@ export function ApiSettingsWorkbench({
           aria-label="API 配置加载诊断"
         >
           <strong>
-            {loadDiagnostic.status === 'failed' ? 'API 配置读取受阻' : 'API 配置需要处理'}
+            {loadDiagnostic.status === 'failed' ? 'API 配置读取受阻' : 'API 配置提示'}
           </strong>
           <span>{loadDiagnosticReason(loadDiagnostic)}</span>
           {loadDiagnostic.status === 'failed' ? (
@@ -1306,6 +868,7 @@ export function ApiSettingsWorkbench({
                   const retried = store.loadWithDiagnostic();
                   setState(retried.state);
                   setLoadDiagnostic(retried.diagnostic);
+                  refreshFingerprints(retried.state);
                 }}
               >
                 重试读取
@@ -1321,12 +884,13 @@ export function ApiSettingsWorkbench({
                   type="button"
                   onClick={() => {
                     const rebuilt = store.safeRebuild(
-                      window.confirm('安全重建会丢失不可恢复的非敏感配置，是否继续？'),
+                      window.confirm('安全重建会重置非敏感配置列表（本地保存的 Key 默认保留），是否继续？'),
                     );
                     if (rebuilt.ok) {
                       setState(rebuilt.state);
                       setLoadDiagnostic(rebuilt.diagnostic);
-                      notify('已安全重建空配置；本地 Key Vault 默认保留。', 'success');
+                      refreshFingerprints(rebuilt.state);
+                      notify('已安全重建配置。', 'success');
                     } else {
                       notify(sanitizeProbeMessage(rebuilt.message).trim(), 'error');
                     }
@@ -1347,7 +911,6 @@ export function ApiSettingsWorkbench({
                     setLoadDiagnostic(loaded.diagnostic);
                     return;
                   }
-                  setModelGroupConnectionTests({});
                   refresh(loaded.state);
                   setLoadDiagnostic(loaded.diagnostic);
                 }}
@@ -1357,12 +920,8 @@ export function ApiSettingsWorkbench({
             </span>
           ) : loadDiagnostic.code === 'vault_mismatch' ? (
             <span className="api-settings-diagnostic-actions">
-              <button
-                className="text-action danger-link"
-                type="button"
-                onClick={clearOrphanSecrets}
-              >
-                清理孤立 Key
+              <button className="text-action danger-link" type="button" onClick={clearOrphanSecrets}>
+                清理未关联的旧 Key
               </button>
             </span>
           ) : null}
@@ -1378,404 +937,372 @@ export function ApiSettingsWorkbench({
         />
       ) : null}
 
-      <section className="provider-strip-section" aria-label="中转站条目">
-        <div className="provider-strip">
+      {/* LAYER 2: API Channels (Clean Flat List) */}
+      <section className="st-flat-section" aria-label="API 通道">
+        <header className="st-sec-bar">
+          <div className="st-sec-title-group">
+            <h2>API 通道</h2>
+            <span className="st-sec-caption">支持生图与 VLM 视觉审稿</span>
+          </div>
+
+          <div className="st-sec-actions">
+            <button
+              className="st-quiet-btn"
+              type="button"
+              title="导入同事分享的脱敏通道模板"
+              onClick={() => importInputRef.current?.click()}
+            >
+              导入
+            </button>
+            <input
+              ref={importInputRef}
+              aria-label="导入脱敏配置文件"
+              className="sr-only"
+              type="file"
+              accept="application/json,.json"
+              onChange={(event) => void importConfig(event)}
+            />
+            {state.providers.length > 0 && (
+              <button
+                className="st-quiet-btn"
+                type="button"
+                title="导出脱敏通道模板（不含个人 Key）"
+                disabled={mutationsBlocked}
+                onClick={exportConfig}
+              >
+                导出
+              </button>
+            )}
+            <button
+              className="st-outline-btn"
+              type="button"
+              aria-label="添加 API 通道"
+              disabled={mutationsBlocked}
+              onClick={() => openCreateDialog('dmxapi')}
+            >
+              <Plus size={13} />
+              <span>添加通道</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="st-list-card" aria-label="已配置的 API 通道列表">
           {state.providers.length ? (
             state.providers.map((provider) => (
               <ProviderCard
                 key={provider.id}
+                provider={provider}
+                keyFingerprint={fingerprints[provider.id]}
                 isConfirmingDelete={confirmingDeleteProviderId === provider.id}
                 isPulling={Boolean(pullingProviderIds[provider.id])}
-                isTestingConnection={Boolean(testingProviderIds[provider.id])}
                 mutationsBlocked={mutationsBlocked}
-                connectionTest={providerConnectionTests[provider.id]}
-                isSelected={selectedProvider?.id === provider.id}
-                providerModels={state.models.filter(
-                  (model) =>
-                    model.providerId === provider.id && isSupportedModelCategory(model.category),
-                )}
                 onCancelDelete={() => setConfirmingDeleteProviderId('')}
                 onDelete={() => deleteProvider(provider)}
                 onEdit={() => openEditDialog(provider)}
-                onManageModels={() => setManagingProviderId(provider.id)}
-                onManageAvailableModels={() => {
-                  setSelectedProviderId(provider.id);
-                  setManagingAvailableProviderId(provider.id);
-                }}
-                onPull={() => void pullProviderModels(provider)}
-                onTestConnection={() => void testProviderConnection(provider)}
+                onPull={() => void pullProviderModels(provider, { autoOnboard: true })}
                 onRequestDelete={() => setConfirmingDeleteProviderId(provider.id)}
-                onSelect={() => setSelectedProviderId(provider.id)}
-                onSetDefault={() => {
-                  if (!mutationsBlocked) {
-                    runStateMutation(
-                      () => store.setDefaultProvider(state, provider.id),
-                      '默认 Provider 设置失败，原配置未改变。',
-                      undefined,
-                      provider.id,
-                    );
-                  }
-                }}
                 onToggle={() => {
                   if (!mutationsBlocked) {
                     runStateMutation(
                       () => store.setProviderEnabled(state, provider.id, !provider.enabled),
-                      'Provider 状态更新失败，原配置未改变。',
+                      '通道状态更新失败。',
                       undefined,
                       provider.id,
                     );
                   }
                 }}
-                provider={provider}
               />
             ))
           ) : (
-            <button
-              className="provider-empty-card"
-              type="button"
-              disabled={mutationsBlocked}
-              onClick={openCreateDialog}
-            >
-              <Plus size={18} />
-              <span>新增第一个中转站</span>
-            </button>
+            <div className="st-list-empty">
+              <span>暂未添加外部 API 通道（已登录上方小绘时可直接生图换皮）</span>
+              <button
+                type="button"
+                className="st-outline-btn"
+                disabled={mutationsBlocked}
+                onClick={() => openCreateDialog('dmxapi')}
+              >
+                <Plus size={13} />
+                <span>添加 API 通道</span>
+              </button>
+            </div>
           )}
         </div>
       </section>
 
-      <section className="capability-lane-stack" aria-label="模型能力卡">
-        {CATEGORY_ORDER.map((category) => {
-          const models = state.models.filter((model) => model.category === category);
-          const categoryLabel = MODEL_CATEGORY_LABELS[category];
-          const hasMoreModels = models.length > 4;
-          const showsAllModels = category === 'image' || (hasMoreModels && showAllModelsByCategory[category]);
-          const isCollapsed = collapsedCategories[category];
-          const visibleModels = showsAllModels ? models : models.slice(0, 4);
-          const effectiveModelCount = models.filter(
-            (model) => visibleModelState(
-              state.providers.find((provider) => provider.id === model.providerId),
-              model,
-            ).key === 'active',
-          ).length;
-          const groupConnectionTest = modelGroupConnectionTests[category];
-          const currentGroupConnectionTest =
-            groupConnectionTest?.connectionIdentity ===
-            modelGroupConnectionIdentity(state, category)
-              ? groupConnectionTest
-              : undefined;
-          const isTestingGroup = currentGroupConnectionTest?.status === 'testing';
+      {/* LAYER 3: Image Models & AI VLM Review (Dual-Column Radio Lists) */}
+      <section className="st-dual-panels" aria-label="生图与视觉审稿模型">
+        {/* Left Column: Image Models */}
+        <div className="st-flat-section" aria-label="生图模型">
+          <header className="st-sec-bar">
+            <div className="st-sec-title-group">
+              <h2>生图模型</h2>
+              <span className="st-count-pill">{imageRows.length}</span>
+            </div>
 
-          return (
-            <article
-              className={[
-                'capability-lane',
-                `lane-${CATEGORY_TONE[category]}`,
-                showsAllModels ? 'is-showing-all' : '',
-                isCollapsed ? 'is-collapsed' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              key={category}
+            <button
+              type="button"
+              className="st-outline-btn"
+              disabled={mutationsBlocked}
+              onClick={() => openAddModelModal('image')}
             >
-              <div className="capability-lane-face">
-                <button
-                  className="lane-summary-button"
-                  type="button"
-                  title={`打开${categoryLabel}`}
-                  aria-label={`打开${categoryLabel}`}
-                  onClick={() => openCategoryManager(category, models.length ? 'added' : 'add')}
-                >
-                  <span className="lane-icon" aria-hidden="true">
-                    {laneIcon(category)}
-                  </span>
-                  <span className="lane-summary-copy">
-                    <strong>{categoryLabel}</strong>
-                  </span>
-                </button>
-                <div className="lane-header-tools">
-                  {currentGroupConnectionTest ? (
-                    <span
-                      className={`lane-connection-summary ${
-                        currentGroupConnectionTest.failureCount ? 'is-failed' : 'is-connected'
-                      }`}
-                      role="status"
-                      title={currentGroupConnectionTest.message}
-                    >
-                      {isTestingGroup
-                        ? '测试中'
-                        : `${currentGroupConnectionTest.successCount} 成功 · ${currentGroupConnectionTest.failureCount} 失败`}
-                    </span>
-                  ) : null}
-                  <button
-                    className="icon-tool"
-                    type="button"
-                    title={
-                      models.length
-                        ? isTestingGroup
-                          ? `正在测试${categoryLabel}全部模型`
-                          : `测试${categoryLabel}全部模型（不发起生成）`
-                        : `还没有可测试的${categoryLabel}`
-                    }
-                    aria-label={`测试${categoryLabel}全部模型连通`}
-                    disabled={mutationsBlocked || !models.length || isTestingGroup}
-                    onClick={() => void testCategoryConnections(category)}
+              <Plus size={13} />
+              <span>添加模型</span>
+            </button>
+          </header>
+
+          <div className="st-list-card" role="radiogroup" aria-label="默认生图模型选择">
+            {imageRows.length > 0 ? (
+              imageRows.map((row) => {
+                const isSelected = row.selectable && effectivePrimaryImageKey === row.selectionKey;
+                const pick = () => {
+                  if (!row.selectable) return;
+                  onPickPrimaryImageModel?.(row.providerId, row.remoteModelId, row.displayName);
+                  notify(`默认生图模型已切换为 ${row.displayName}`, 'success');
+                };
+                return (
+                  <div
+                    key={row.rowKey}
+                    role={row.selectable ? 'radio' : undefined}
+                    aria-checked={row.selectable ? isSelected : undefined}
+                    tabIndex={row.selectable ? 0 : undefined}
+                    className={[
+                      'st-model-row',
+                      row.selectable ? 'is-selectable' : 'is-disabled',
+                      isSelected ? 'is-selected' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={pick}
+                    onKeyDown={(e) => {
+                      if (row.selectable && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        pick();
+                      }
+                    }}
                   >
-                    {isTestingGroup ? <RefreshCw className="spin" size={15} /> : <Wifi size={15} />}
-                    <span className="sr-only">测试{categoryLabel}全部模型连通</span>
-                  </button>
-                  {state.providers.length ? (
-                    <>
-                      <button
-                        className="icon-tool"
-                        type="button"
-                        title={`添加${categoryLabel}`}
-                        aria-label={`添加${categoryLabel}`}
-                        disabled={mutationsBlocked}
-                        onClick={() => openCategoryManager(category, 'add')}
-                      >
-                        <Plus size={15} />
-                        <span className="sr-only">添加{categoryLabel}</span>
-                      </button>
-                      <button
-                        className="icon-tool"
-                        type="button"
-                        title={`${categoryLabel}管理`}
-                        aria-label={`${categoryLabel}管理`}
-                        disabled={mutationsBlocked}
-                        onClick={() => openCategoryManager(category, 'added')}
-                      >
-                        <Settings2 size={15} />
-                        <span className="sr-only">{categoryLabel}管理</span>
-                      </button>
-                    </>
-                  ) : null}
-                  <span
-                    className="lane-count"
-                    title={`${categoryLabel}已添加 ${models.length}，生效 ${effectiveModelCount}`}
-                  >
-                    <small>已添加</small>
-                    <strong>{models.length}</strong>
-                    <small>/ 生效</small>
-                    <strong>{effectiveModelCount}</strong>
-                  </span>
-                  <button
-                    className="icon-tool lane-collapse-tool"
-                    type="button"
-                    title={isCollapsed ? `展开${categoryLabel}` : `收起${categoryLabel}`}
-                    aria-label={isCollapsed ? `展开${categoryLabel}` : `收起${categoryLabel}`}
-                    aria-controls={`capability-lane-models-${category}`}
-                    aria-expanded={!isCollapsed}
-                    onClick={() =>
-                      setCollapsedCategories((current) => ({
-                        ...current,
-                        [category]: !current[category],
-                      }))
-                    }
-                  >
-                    {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-                    <span className="sr-only">
-                      {isCollapsed ? `展开${categoryLabel}` : `收起${categoryLabel}`}
-                    </span>
-                  </button>
-                </div>
-              </div>
-              <div
-                className="lane-model-grid"
-                id={`capability-lane-models-${category}`}
-                aria-label={`${categoryLabel}已添加模型预览`}
-                hidden={isCollapsed}
-              >
-                {visibleModels.length ? (
-                  visibleModels.map((model) => {
-                    const displayState = visibleModelState(
-                      state.providers.find((provider) => provider.id === model.providerId),
-                      model,
-                    );
-                    return (
+                    <div className="st-model-row-main">
                       <span
-                        className={`lane-preview-chip ${displayState.key === 'active' ? 'is-active' : ''}`}
-                        title={model.remoteModelId}
-                        key={model.id}
-                      >
-                        <span className="lane-preview-title">
-                          <span className="lane-preview-heading">
-                            <b>{modelDisplayName(model)}</b>
-                            {displayState.key === 'active' && (
-                              <i className="model-active-badge" title="已激活供工具使用">
-                                <CheckCircle2 size={14} />
-                              </i>
-                            )}
-                            <i
-                              className="provider-mini-tag"
-                              title={providerName(state, model.providerId)}
-                            >
-                              {providerName(state, model.providerId)}
-                            </i>
-                          </span>
-                        </span>
-                        <span className="lane-preview-meta">
-                          <span className={`model-status-chip is-${displayState.key}`}>
-                            {displayState.label}
-                          </span>
+                        className="st-ui-radio"
+                        data-checked={isSelected}
+                        aria-hidden="true"
+                      />
+                      <div className="st-model-row-copy">
+                        <div className="st-model-row-title">
+                          <strong>{row.displayName}</strong>
+                          {isSelected && <span className="st-default-label">默认</span>}
+                        </div>
+                        <div className="st-model-row-sub">
                           <span
-                            className="lane-preview-tagline"
-                            aria-label={`${modelDisplayName(model)}模型能力`}
-                          >
-                            {uniqueFunctionTags(model.functionTags).map((tag) => (
-                              <i className="function-mini-tag model-function-tag" key={tag}>
-                                {FUNCTION_TAG_LABELS[tag]}
-                              </i>
-                            ))}
-                          </span>
-                        </span>
-                      </span>
-                    );
-                  })
-                ) : (
-                  <span className="lane-preview-empty">未添加模型</span>
-                )}
-                {hasMoreModels && category !== 'image' ? (
-                  <button
-                    className="lane-preview-more"
-                    type="button"
-                    title={
-                      showsAllModels
-                        ? `${categoryLabel}仅显示前 4 个`
-                        : `${categoryLabel}显示其余 ${models.length - 4} 个`
-                    }
-                    aria-label={
-                      showsAllModels
-                        ? `${categoryLabel}仅显示前 4 个`
-                        : `${categoryLabel}显示其余 ${models.length - 4} 个`
-                    }
-                    aria-expanded={showsAllModels}
-                    onClick={() =>
-                      setShowAllModelsByCategory((current) => ({
-                        ...current,
-                        [category]: !current[category],
-                      }))
-                    }
-                  >
-                    {showsAllModels ? <Minus size={14} /> : <ChevronDown size={14} />}
-                    <span>
-                      {showsAllModels ? `−${models.length - 4}` : `+${models.length - 4}`}
-                    </span>
-                  </button>
-                ) : null}
+                            className={`st-source-dot is-${row.sourceKind}`}
+                            aria-hidden="true"
+                          />
+                          <span className="st-truncate">{row.sourceText}</span>
+                          {row.warnNote && (
+                            <span className="is-warn-text">· {row.warnNote}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="st-model-row-tail" onClick={(e) => e.stopPropagation()}>
+                      {row.builtin ? (
+                        <span className="st-builtin-label">内置</span>
+                      ) : row.record ? (
+                        <button
+                          type="button"
+                          className="st-mini-icon-btn is-danger-hover"
+                          title="移出启用列表"
+                          aria-label={`移除${row.displayName}`}
+                          disabled={mutationsBlocked}
+                          onClick={() => deleteModelBinding(row.record!)}
+                        >
+                          <X size={13} />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="st-list-empty">
+                <span>尚未启用生图模型</span>
+                <button
+                  type="button"
+                  className="st-outline-btn"
+                  disabled={mutationsBlocked}
+                  onClick={() => openAddModelModal('image')}
+                >
+                  <Plus size={13} />
+                  <span>从通道添加模型</span>
+                </button>
               </div>
-            </article>
-          );
-        })}
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: AI Vision Review & Topology Analysis (VLM) */}
+        <div className="st-flat-section" aria-label="AI 视觉审稿与拓扑分析 (VLM)">
+          <header className="st-sec-bar">
+            <div className="st-sec-title-group">
+              <h2>AI 视觉审稿与拓扑分析 (VLM)</h2>
+              {onToggleVlmMaster && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={vlmMasterEnabled}
+                  aria-label="开启或关闭 AI 视觉审稿与拓扑分析"
+                  title={vlmMasterEnabled ? '关闭自动视觉审稿' : '开启自动视觉审稿'}
+                  className="st-ui-switch"
+                  data-on={vlmMasterEnabled}
+                  onClick={() => onToggleVlmMaster(!vlmMasterEnabled)}
+                >
+                  <span className="st-ui-switch-thumb" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {vlmMasterEnabled && (
+              <button
+                type="button"
+                className="st-outline-btn"
+                disabled={mutationsBlocked}
+                onClick={() => openAddModelModal('reasoning_multimodal')}
+              >
+                <Plus size={13} />
+                <span>添加模型</span>
+              </button>
+            )}
+          </header>
+
+          <div className="st-list-card" role="radiogroup" aria-label="默认 VLM 模型选择">
+            {!vlmMasterEnabled ? (
+              <div className="st-list-quiet-note">
+                自动视觉审稿已关闭，换皮将直接生成图像。
+              </div>
+            ) : vlmRows.length > 0 ? (
+              vlmRows.map((row) => {
+                const isSelected = row.selectable && effectivePrimaryVlmKey === row.selectionKey;
+                const pick = () => {
+                  if (!row.selectable) return;
+                  onPickPrimaryVlmModel?.(row.providerId, row.localModelId, row.displayName);
+                  notify(`默认 VLM 模型已切换为 ${row.displayName}`, 'success');
+                };
+                return (
+                  <div
+                    key={row.rowKey}
+                    role={row.selectable ? 'radio' : undefined}
+                    aria-checked={row.selectable ? isSelected : undefined}
+                    tabIndex={row.selectable ? 0 : undefined}
+                    className={[
+                      'st-model-row',
+                      row.selectable ? 'is-selectable' : 'is-disabled',
+                      isSelected ? 'is-selected' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={pick}
+                    onKeyDown={(e) => {
+                      if (row.selectable && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        pick();
+                      }
+                    }}
+                  >
+                    <div className="st-model-row-main">
+                      <span
+                        className="st-ui-radio"
+                        data-checked={isSelected}
+                        aria-hidden="true"
+                      />
+                      <div className="st-model-row-copy">
+                        <div className="st-model-row-title">
+                          <strong>{row.displayName}</strong>
+                          {isSelected && <span className="st-default-label">默认</span>}
+                        </div>
+                        <div className="st-model-row-sub">
+                          <span
+                            className={`st-source-dot is-${row.sourceKind}`}
+                            aria-hidden="true"
+                          />
+                          <span className="st-truncate">{row.sourceText}</span>
+                          {row.warnNote && (
+                            <span className="is-warn-text">· {row.warnNote}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="st-model-row-tail" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="st-mini-icon-btn is-danger-hover"
+                        title="移出启用列表"
+                        aria-label={`移除${row.displayName}`}
+                        disabled={mutationsBlocked}
+                        onClick={() => deleteModelBinding(row.record)}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="st-list-empty">
+                <span>暂未添加视觉审稿模型（可选）</span>
+                <button
+                  type="button"
+                  className="st-outline-btn"
+                  disabled={mutationsBlocked}
+                  onClick={() => openAddModelModal('reasoning_multimodal')}
+                >
+                  <Plus size={13} />
+                  <span>添加 VLM 模型</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       {providerDialogMode ? (
         <ProviderDialog
           error={providerDialogError}
           draft={providerDraft}
+          existingProviders={state.providers}
+          editingProviderId={editingProviderId}
           hasStoredSecret={Boolean(
             editingProviderId &&
-            state.providers.find((provider) => provider.id === editingProviderId)?.apiKeyStored,
+              state.providers.find((provider) => provider.id === editingProviderId)?.apiKeyStored,
           )}
           mutationsBlocked={mutationsBlocked}
           isEdit={providerDialogMode === 'edit'}
+          isSaving={savingProvider}
           onChange={setProviderDraft}
-          onClearSecret={clearEditingProviderSecret}
+          onClearSecret={() => void clearEditingProviderSecret()}
           onClose={closeProviderDialog}
-          onSave={saveProviderDialog}
+          onSave={() => void saveProviderDialog()}
         />
       ) : null}
-      {managingProvider ? (
-        <ProviderModelIndexDialog
-          indexedModels={managingProviderModels}
-          isPulling={Boolean(pullingProviderIds[managingProvider.id])}
-          mutationsBlocked={mutationsBlocked}
-          onClose={() => setManagingProviderId('')}
-          onDelete={(remoteModelId) => deleteIndexedModel(managingProvider.id, remoteModelId)}
-          onPull={() => void pullProviderModels(managingProvider)}
-          provider={managingProvider}
-        />
-      ) : null}
-      {managingAvailableProvider ? (
-        <ProviderAvailableModelsDialog
-          availableModelIds={managingAvailableModelIds}
-          indexedModels={managingAvailableProviderModels}
-          mutationsBlocked={mutationsBlocked}
-          provider={managingAvailableProvider}
-          onClose={() => setManagingAvailableProviderId('')}
-          onSave={(availableRemoteModelIds) =>
-            saveIndexedModelAvailabilitySelection(
-              managingAvailableProvider.id,
-              availableRemoteModelIds,
-            )
-          }
-        />
-      ) : null}
-      {managingCategory
-        ? (() => {
-            const context = addDraftContext(managingCategory);
-            return (
-              <CapabilityModelManagerDialog
-                key={`${managingCategory}:${managerInitialView}`}
-                category={managingCategory}
-                draft={context.draft}
-                effectiveProviderId={context.providerId}
-                initialView={managerInitialView}
-                mutationsBlocked={mutationsBlocked}
-                models={managingCategoryModels}
-                providerGroups={context.providerGroups}
-                providers={state.providers}
-                remoteOptionCount={context.remoteOptionCount}
-                selectedRemote={context.selectedRemote}
-                unfilteredRemoteCount={context.unfilteredRemoteCount}
-                onAdd={() => addModelBinding(managingCategory)}
-                onChangeDraft={(patch) => updateAddDraft(managingCategory, patch)}
-                onChangeFunctionTag={(functionTag) =>
-                  changeFunctionTag(managingCategory, functionTag)
-                }
-                onClose={() => {
-                  setManagingCategory('');
-                  setManagingProviderScopeId('');
-                }}
-                onDelete={deleteModelBinding}
-                onDetail={(model) => setDetailModelId(model.id)}
-                onSelectRemote={(remoteModelId) =>
-                  selectRemoteModel(managingCategory, remoteModelId)
-                }
-                connectionBlockReason={(model) =>
-                  modelConnectionBlockReason(
-                    state.providers.find((provider) => provider.id === model.providerId),
-                    state.providers.find((provider) => provider.id === model.providerId)
-                      ?.secretPresence === 'stored',
-                  )
-                }
-                connectionTests={currentModelConnectionTests}
-                onTestConnection={(model) => void testModelConnection(model)}
-                providerName={(providerId) => providerName(state, providerId)}
-              />
-            );
-          })()
-        : null}
-      {detailModel ? (
-        <ModelDetailDialog
-          model={detailModel}
-          onClose={() => setDetailModelId('')}
-          onSave={(input) => updateModelBindingSettings(detailModel, input)}
-          providerName={providerName(state, detailModel.providerId)}
-          providerProfileId={
-            state.providers.find((provider) => provider.id === detailModel.providerId)?.profileId
-          }
-          mutationsBlocked={mutationsBlocked}
-        />
-      ) : null}
-    </section>
-  );
-}
 
-function StatusPill({ label, value }: { label: string; value: number }) {
-  return (
-    <span className="status-pill">
-      <small>{label}</small>
-      <strong>{value}</strong>
-    </span>
+      {managingCategory ? (
+        <CapabilityModelManagerDialog
+          category={managingCategory}
+          initialProviderFilter={managingProviderFilter}
+          providers={state.providers}
+          modelIndexes={state.modelIndexes}
+          enabledModels={state.models.filter((m) => m.category === managingCategory)}
+          fingerprints={fingerprints}
+          pullingProviderIds={pullingProviderIds}
+          mutationsBlocked={mutationsBlocked}
+          onClose={() => setManagingCategory('')}
+          onRequestAddProvider={() => openCreateDialog('dmxapi')}
+          onPullProvider={(prov) => void pullProviderModels(prov, { autoOnboard: false })}
+          onToggleCatalogModel={(input) => toggleCatalogModel(managingCategory, input)}
+          onAddCustomMappedModel={(input) => addCustomMappedModel(managingCategory, input)}
+        />
+      ) : null}
+    </div>
   );
 }

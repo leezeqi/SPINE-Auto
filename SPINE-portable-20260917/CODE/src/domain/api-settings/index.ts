@@ -117,7 +117,12 @@ export {
   buildCallableEndpoint,
   remoteModelOptionSearchText,
 } from './apiSettingsStore';
-export { supportsDmxImageExecution } from './providerEndpoint';
+export {
+  GEMINI_OFFICIAL_BASE_URL,
+  supportsDmxImageExecution,
+  supportsGeminiImageExecution,
+  supportsProviderImageExecution,
+} from './providerEndpoint';
 export type {
   ApiSettingsAtomicMutationInput,
   ApiSettingsAtomicMutationResult,
@@ -132,6 +137,7 @@ export type {
 export {
   BrowserProviderSecretVault,
   SecretVaultSnapshot,
+  readLocalProviderFingerprints,
 } from './providerSecretVault';
 export type {
   ProviderSecretVault,
@@ -219,6 +225,7 @@ export type {
 } from './modelConnectionProbe';
 export {
   REASONING_OPERATION_PROFILE_IDS,
+  inferReasoningProtocolForProvider,
   reasoningModelProtocolForRemoteModel,
   reasoningProtocolSummaryForProfile,
 } from './reasoningModelProtocolRegistry';
@@ -252,16 +259,67 @@ export {
   resolveDmxApiImageModel,
 } from './dmxapiImageModelRegistry';
 export {
+  CUSTOM_RESKIN_IMAGE_PROFILES,
   DMX_IMAGE_BINDINGS,
   DMX_IMAGE_EXACT_MODELS,
   DMX_IMAGE_MANIFEST_REVISION,
   DMX_IMAGE_SOURCE_PAGES,
   DMX_IMAGE_TRANSPORT_AUDIT,
   evaluateDmxImageBindingEligibility,
+  isCustomReskinImageProfileId,
   reskinModelIssue,
   resolveDmxImageBinding,
   validateDmxImageContractManifest,
 } from './dmxImageBindingManifest';
+export type { CustomReskinImageProfileId } from './dmxImageBindingManifest';
+export {
+  CAPABILITY_SLOT_SPECS,
+  CUSTOM_IMAGE_FAMILY_OPTIONS,
+  PROVIDER_DRIVER_PRESETS,
+  channelKindLabel,
+  extractCleanHost,
+  groupModelChoicesBySource,
+  inferChannelVisualKind,
+  inferCustomImageFamilyProfile,
+  isLikelySameReasoningFamily,
+  looksLikeVisionReasoningCandidate,
+  maskCredentialFingerprint,
+  pickRecommendedRemoteModelsForSlot,
+  resolveSourceIdentity,
+  suggestDistinctProviderName,
+} from './sourceIdentity';
+export type {
+  CapabilitySlotSpec,
+  ChannelVisualKind,
+  CustomImageFamilyOption,
+  GroupedSourceChoices,
+  ProviderDriverPreset,
+  SourceIdentityMeta,
+} from './sourceIdentity';
+export {
+  IDRAW_DEFAULT_MODEL_ID,
+  IDRAW_IMAGE_MODELS,
+  IDRAW_MANIFEST_REVISION,
+  IDRAW_OU_OPTIONS,
+  IDRAW_PROVIDER_ID,
+  IDRAW_PROVIDER_NAME,
+  IDRAW_PROVIDER_PROFILE_ID,
+  IDRAW_REQUEST_CODEC_ID,
+  IDRAW_RESULT_CODEC_ID,
+  findIdrawImageModel,
+  idrawBindingIdFor,
+  idrawLocalModelIdFor,
+  idrawOperationProfileIdFor,
+  idrawReskinModelIssue,
+  isIdrawRemoteModelId,
+  readyIdrawImageModels,
+} from './idrawImageCatalog';
+export type {
+  IdrawImageModelSpec,
+  IdrawModelFamily,
+  IdrawOuValue,
+  IdrawProductOperation,
+} from './idrawImageCatalog';
 export type {
   DmxAuthStrategy,
   DmxImageBaselineVerdict,

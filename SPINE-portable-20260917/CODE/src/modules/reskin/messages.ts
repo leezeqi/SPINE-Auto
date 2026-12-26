@@ -61,6 +61,20 @@ export const ERROR_TEXT: Record<string, string> = {
   'provider-request-detail-unsupported': '这个模型没有选的这档画质，没有发送。换一档再试。',
   'provider-request-prompt-too-long': '提示词超过这个模型的长度上限，没有发送。把修改要求写短一点，或者换一个模型。',
   'provider-result-empty': '这个模型没有返回图片，可以再试一次，或者换一个模型。',
+  'provider-http-400-api-key-invalid': '接口返回 API Key 无效，到「接口设置」里检查填写的 Key。（400）',
+  'provider-http-400-failed-precondition': '接口拒绝了这次请求：可能是当前代理地区不受支持，或账号未开通付费计费（例如 Nano Banana 3 仅支持付费账户）。（400）',
+  'provider-http-400-invalid-argument': '接口判定请求参数不被该模型接受，请检查模型或画质设置，或者换一个模型试试。（400）',
+  'provider-http-403-permission-denied': 'API Key 权限不足或未开通该模型的使用权限，请在接口设置或服务商后台检查。（403）',
+  PROVIDER_IDRAW_NOT_LOGGED_IN: '小绘还没登录，请先在左下角或「接口设置」里登录你的小绘账号。',
+  PROVIDER_IDRAW_EXPIRED: '小绘登录已过期，请重新登录小绘账号。',
+  PROVIDER_IDRAW_LOGIN_REJECTED: '小绘账号或密码不对，请重新登录。',
+  PROVIDER_IDRAW_UNREACHABLE: '连不上小绘服务（idrawweb.dobest.com），请检查公司内网连接后再试。',
+  PROVIDER_IDRAW_UPLOAD_FAILED: '参考图上传到小绘失败，请稍后重试。',
+  PROVIDER_IDRAW_ADD_REJECTED: '小绘拒绝了这个生成任务，可能是额度不足或提示词/参数受限。',
+  PROVIDER_IDRAW_TASK_FAILED: '小绘生成任务失败，可以重试一次或换一个模型。',
+  PROVIDER_IDRAW_TIMEOUT: '小绘生成超时，可到小绘网页查看任务是否已完成。',
+  PROVIDER_IDRAW_DOWNLOAD_FAILED: '从小绘下载成图失败，请稍后重试。',
+  PROVIDER_IDRAW_MODEL_UNSUPPORTED: '小绘暂不支持这个型号，请在模型列表里换一个。',
 };
 
 export const UPLOAD_NOTE_TEXT: Record<UploadNote, string> = {

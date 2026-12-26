@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Cpu, Eye, LoaderCircle, Sparkles, X, XCircle } from 'lucide-react';
 import type { ReskinPromptPreviewItem } from '../../modules/reskin/promptPreview';
 import type { ReskinStage } from '../../modules/reskin/runner';
+import { extractProviderFromModelTitle } from './ModelSourceSelect';
 import { PromptPreviewBox } from './PromptPreviewBox';
 
 export type GenerationKind = 'prepare' | 'design' | 'pose' | 'generate' | 'repaint' | 'exploded';
@@ -31,7 +32,8 @@ export type ActiveGeneration = {
 /** Returns display text and tooltip for the model currently being called, or null for local-only / offline steps. */
 export function activeModelDisplay(active: ActiveGeneration): { text: string; title: string } | null {
   if (active.kind === 'prepare' || active.fake || !active.modelName) return null;
-  const text = active.modelDetail ? `${active.modelName} · ${active.modelDetail}` : active.modelName;
+  const provider = extractProviderFromModelTitle(active.modelTitle);
+  const text = [active.modelName, provider, active.modelDetail].filter(Boolean).join(' · ');
   return { text, title: active.modelTitle ?? `当前调用模型：${active.modelName}` };
 }
 

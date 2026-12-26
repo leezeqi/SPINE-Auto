@@ -258,6 +258,26 @@ const MODEL_CAPABILITY_REGISTRY: Record<string, ModelCapabilityProfile> = {
         image_edit: GPT_IMAGE_PARAMETER_PROFILE,
       },
   },
+  'gemini-nano-banana-3': {
+      category: 'image',
+      functionTags: ['text_to_image', 'image_edit', 'image_fusion'],
+      capabilities: ['text_to_image', 'image_edit', 'multi_image', 'image_to_image', 'transparent'],
+      displayName: 'Nano Banana 3',
+      imageParameters: parameterProfiles(
+        GEMINI_FLASH_IMAGE_PARAMETER_PROFILE,
+        ['text_to_image', 'image_edit', 'image_fusion'],
+      ),
+  },
+  'gemini-nano-banana-2.1': {
+      category: 'image',
+      functionTags: ['text_to_image', 'image_edit', 'image_fusion'],
+      capabilities: ['text_to_image', 'image_edit', 'multi_image', 'image_to_image'],
+      displayName: 'Nano Banana 2.1',
+      imageParameters: parameterProfiles(
+        GEMINI_FLASH_IMAGE_PARAMETER_PROFILE,
+        ['text_to_image', 'image_edit', 'image_fusion'],
+      ),
+  },
   'gemini-3.1-flash-image': {
       category: 'image',
       functionTags: ['text_to_image', 'image_edit', 'image_fusion'],

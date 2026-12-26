@@ -1,13 +1,27 @@
 import {
   buildCallableEndpoint,
   modelListPathCandidates,
-  supportsDmxImageExecution,
+  supportsProviderImageExecution,
 } from '../../src/domain/api-settings/providerEndpoint.ts';
 import {
   DMX_IMAGE_BINDINGS,
   DMX_IMAGE_MANIFEST_REVISION,
   resolveDmxImageBinding,
 } from '../../src/domain/api-settings/dmxImageBindingManifest.ts';
+import {
+  findIdrawImageModel,
+  IDRAW_IMAGE_MODELS,
+  IDRAW_MANIFEST_REVISION,
+  IDRAW_PROVIDER_ID,
+  IDRAW_PROVIDER_NAME,
+  IDRAW_PROVIDER_PROFILE_ID,
+  IDRAW_REQUEST_CODEC_ID,
+  IDRAW_RESULT_CODEC_ID,
+  idrawBindingIdFor,
+  idrawLocalModelIdFor,
+  idrawOperationProfileIdFor,
+  readyIdrawImageModels,
+} from '../../src/domain/api-settings/idrawImageCatalog.ts';
 import { imageDetailOptions } from '../../src/domain/api-settings/imageDetail.ts';
 import { dmxapiProfileForBinding } from '../../src/modules/provider/profiles.ts';
 import { hasDmxRequestCodec } from '../../src/modules/provider/requestCodec.ts';
@@ -125,6 +139,7 @@ export function createProviderConfigProjectionHost({
   guardedProviderFetch,
   allowLocalProviderFixture,
   normalizeProviderPng,
+  idrawClient = null,
 }) {
   async function runtimeProviderProfile(value, operation, sessionHash) {
     const selection = value;
@@ -137,15 +152,44 @@ export function createProviderConfigProjectionHost({
       }
     }
     if (!Number.isSafeInteger(selection.providerConfigRevision) || selection.providerConfigRevision < 0) throw safeError(400, 'PROVIDER_SELECTION_INVALID');
+    if (selection.providerProfileId.trim() === IDRAW_PROVIDER_PROFILE_ID) {
+      if (!idrawClient) throw safeError(409, 'PROVIDER_MODEL_UNAVAILABLE');
+      if (selection.providerId.trim() !== IDRAW_PROVIDER_ID || selection.providerConfigRevision !== 1) throw safeError(409, 'PROVIDER_CONFIG_STALE');
+      if (selection.manifestRevision.trim() !== IDRAW_MANIFEST_REVISION) throw safeError(409, 'PROVIDER_MANIFEST_STALE');
+      const idrawModel = findIdrawImageModel(selection.remoteModelId.trim());
+      if (!idrawModel || !idrawModel.ready || !idrawModel.operations.includes(operation)) throw safeError(400, 'PROVIDER_MODEL_BINDING_UNAVAILABLE');
+      if (
+        selection.localModelId.trim() !== idrawLocalModelIdFor(idrawModel.remoteModelId)
+        || selection.bindingId.trim() !== idrawBindingIdFor(idrawModel.remoteModelId, operation)
+        || selection.operationProfileId.trim() !== idrawOperationProfileIdFor(idrawModel.family)
+        || selection.requestCodecId.trim() !== IDRAW_REQUEST_CODEC_ID
+        || selection.resultCodecId.trim() !== IDRAW_RESULT_CODEC_ID
+      ) {
+        throw safeError(400, 'PROVIDER_SELECTION_OPERATION_MISMATCH');
+      }
+      const normalized = {
+        providerId: IDRAW_PROVIDER_ID,
+        providerProfileId: IDRAW_PROVIDER_PROFILE_ID,
+        localModelId: selection.localModelId.trim(),
+        remoteModelId: idrawModel.remoteModelId,
+        providerConfigRevision: 1,
+        manifestRevision: IDRAW_MANIFEST_REVISION,
+        operationProfileId: idrawOperationProfileIdFor(idrawModel.family),
+        bindingId: idrawBindingIdFor(idrawModel.remoteModelId, operation),
+        requestCodecId: IDRAW_REQUEST_CODEC_ID,
+        resultCodecId: IDRAW_RESULT_CODEC_ID,
+      };
+      return { kind: 'idraw', selection: normalized, idrawModel };
+    }
     if (selection.manifestRevision !== DMX_IMAGE_MANIFEST_REVISION) throw safeError(409, 'PROVIDER_MANIFEST_STALE');
-    const binding = resolveDmxImageBinding(selection.remoteModelId.trim(), operation);
+    const binding = resolveDmxImageBinding(selection.remoteModelId.trim(), operation, selection.operationProfileId);
     if (!binding || binding.bindingId !== selection.bindingId || binding.disposition !== 'product-target') throw safeError(400, 'PROVIDER_MODEL_BINDING_UNAVAILABLE');
     if (selection.operationProfileId !== binding.apiOperationProfileId || selection.requestCodecId !== binding.requestCodecId || selection.resultCodecId !== binding.resultCodecId) {
       throw safeError(400, 'PROVIDER_SELECTION_OPERATION_MISMATCH');
     }
     if (!hasDmxRequestCodec(binding.requestCodecId) || !hasDmxResultCodec(binding.resultCodecId)) throw safeError(400, 'PROVIDER_MODEL_CODEC_UNAVAILABLE');
     const provider = sessions.readProviderConfig(sessionHash, selection.providerId);
-    if (!provider || !provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl) || provider.profileId !== selection.providerProfileId || provider.configRevision !== selection.providerConfigRevision) {
+    if (!provider || !provider.enabled || !supportsProviderImageExecution(provider.profileId, provider.baseUrl, binding.requestCodecId) || provider.profileId !== selection.providerProfileId || provider.configRevision !== selection.providerConfigRevision) {
       throw safeError(409, 'PROVIDER_CONFIG_STALE');
     }
     const model = provider.models.find((entry) => entry.localModelId === selection.localModelId);
@@ -201,10 +245,10 @@ export function createProviderConfigProjectionHost({
 
   function projectConfiguredProviderStatus(sessionHash) {
     const profiles = sessions.providerConfigs(sessionHash).flatMap((provider) => {
-      if (!supportsDmxImageExecution(provider.profileId, provider.baseUrl)) return [];
+      if (!supportsProviderImageExecution(provider.profileId, provider.baseUrl)) return [];
       const credential = sessions.credentialStatus(sessionHash, provider.providerId);
       return provider.models.flatMap((model) => DMX_IMAGE_BINDINGS
-        .filter((binding) => binding.exactRemoteModelId === model.remoteModelId && binding.productOperation !== null)
+        .filter((binding) => binding.exactRemoteModelId === model.remoteModelId && binding.productOperation !== null && supportsProviderImageExecution(provider.profileId, provider.baseUrl, binding.requestCodecId))
         .map((binding) => ({
           providerId: provider.providerId,
           localModelId: model.localModelId,
@@ -231,13 +275,14 @@ export function createProviderConfigProjectionHost({
     const choices = configuredProviderCandidates(sessionHash, operation).map((candidate) => candidate.choice);
     const available = new Set(choices.map((choice) => `${choice.providerId}\0${choice.localModelId}`));
     const unavailable = sessions.providerConfigs(sessionHash).flatMap((provider) => provider.models.flatMap((model) => {
-      const binding = resolveDmxImageBinding(model.remoteModelId, operation);
+      const binding = resolveDmxImageBinding(model.remoteModelId, operation, model.operationProfileId);
       if (model.category !== 'image' && !(model.category === undefined && binding)) return [];
       if (available.has(`${provider.providerId}\0${model.localModelId}`)) return [];
       const reason = !provider.enabled ? '中转站已停用'
         : binding?.disposition === 'blocking-conflict' ? '调用协议存在适配冲突'
         : model.requiresProtocolReview ? '调用协议待确认'
-        : !supportsDmxImageExecution(provider.profileId, provider.baseUrl) ? '当前中转站尚未接入生图执行'
+        : !supportsProviderImageExecution(provider.profileId, provider.baseUrl, binding?.requestCodecId)
+          ? (provider.profileId === 'gemini' ? 'Gemini 官方接口仅支持 Gemini 生图模型' : '当前中转站尚未接入生图执行')
         : !binding || binding.disposition !== 'product-target' ? '尚未适配当前生成方式'
         : !model.indexed ? '模型索引未确认'
         : !model.enabled || !model.activeForTools ? '尚未生效，请在 API 与模型中检查' : '当前不可选';
@@ -250,26 +295,100 @@ export function createProviderConfigProjectionHost({
         reason,
       }];
     }));
+    const idrawUnavailable = idrawClient?.getStatus().loggedIn
+      ? IDRAW_IMAGE_MODELS.filter((model) => !model.ready).map((model) => ({
+          providerId: IDRAW_PROVIDER_ID,
+          providerName: IDRAW_PROVIDER_NAME,
+          localModelId: idrawLocalModelIdFor(model.remoteModelId),
+          remoteModelId: model.remoteModelId,
+          modelName: model.displayName,
+          reason: model.pendingNote ?? '小绘该型号尚未完成参数实测',
+        }))
+      : [];
     return {
       schemaVersion: 'provider-model-choices-1',
       operation,
       source: ['loaded', 'saved'].includes(providerConfigProjectionState.status) ? 'durable-sanitized-projection' : 'process-session',
       choices,
-      unavailable,
+      unavailable: [...unavailable, ...idrawUnavailable],
       realRequestIssued: false,
     };
+  }
+
+  function configuredIdrawCandidates(operation) {
+    if (!idrawClient) return [];
+    const loggedIn = Boolean(idrawClient.getStatus().loggedIn);
+    return readyIdrawImageModels(operation).map((model) => {
+      const localModelId = idrawLocalModelIdFor(model.remoteModelId);
+      const bindingId = idrawBindingIdFor(model.remoteModelId, operation);
+      const operationProfileId = idrawOperationProfileIdFor(model.family);
+      const projection = {
+        requestMode: 'live',
+        providerId: IDRAW_PROVIDER_ID,
+        providerProfileId: IDRAW_PROVIDER_PROFILE_ID,
+        providerConfigRevision: 1,
+        exactRemoteModelId: model.remoteModelId,
+        bindingId,
+        manifestRevision: IDRAW_MANIFEST_REVISION,
+        operation,
+        requestCodecId: IDRAW_REQUEST_CODEC_ID,
+        resultCodecId: IDRAW_RESULT_CODEC_ID,
+        adapterStatus: 'implemented',
+        capabilities: {
+          operations: [operation],
+          maxReferenceCount: model.maxReferenceCount,
+          supportsMask: false,
+          supportsAlpha: model.supportsAlpha,
+          supportedSizes: model.supportedSizes.filter((size) => ['1024x1024', '1536x1024', '1024x1536'].includes(size)).sort(),
+          supportedOutputFormats: ['png'],
+          maxBatchCount: 1,
+        },
+        pricing: { pricePerRequestMicros: null, currency: null, pricingRevision: null },
+      };
+      return {
+        projection,
+        choice: {
+          id: `${IDRAW_PROVIDER_ID}:1:${IDRAW_MANIFEST_REVISION}:${bindingId}:${localModelId}`,
+          label: `${model.displayName} · ${IDRAW_PROVIDER_NAME}`,
+          providerId: IDRAW_PROVIDER_ID,
+          providerProfileId: IDRAW_PROVIDER_PROFILE_ID,
+          providerName: IDRAW_PROVIDER_NAME,
+          modelName: model.displayName,
+          localModelId,
+          remoteModelId: model.remoteModelId,
+          providerConfigRevision: 1,
+          manifestRevision: IDRAW_MANIFEST_REVISION,
+          operationProfileId,
+          bindingId,
+          requestCodecId: IDRAW_REQUEST_CODEC_ID,
+          resultCodecId: IDRAW_RESULT_CODEC_ID,
+          credentialConfigured: loggedIn,
+          capabilities: {
+            maxReferenceCount: model.maxReferenceCount,
+            supportedSizes: model.supportedSizes.filter((size) => ['auto', '1024x1024', '1536x1024', '1024x1536'].includes(size)).sort(),
+            supportsAlpha: model.supportsAlpha,
+            maxBatchCount: 1,
+            resolutions: [...model.resolutions],
+            qualities: [...model.qualities],
+          },
+          verificationState: 'live_verified',
+        },
+        credentialConfigured: loggedIn,
+        defaultProvider: false,
+      };
+    });
   }
 
   function configuredProviderCandidates(sessionHash, operation) {
     if (!['text-to-image', 'image-edit'].includes(operation)) throw safeError(400, 'PROVIDER_OPERATION_UNSUPPORTED');
     const defaultProviderId = sessions.defaultProviderId(sessionHash);
-    return sessions.providerConfigs(sessionHash).flatMap((provider) => {
-      if (!provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl)) return [];
+    const configured = sessions.providerConfigs(sessionHash).flatMap((provider) => {
+      if (!provider.enabled || !supportsProviderImageExecution(provider.profileId, provider.baseUrl)) return [];
       return provider.models.flatMap((model) => {
         if (!model.enabled || !model.activeForTools || !model.indexed) return [];
         if (model.requiresProtocolReview || (model.category !== undefined && model.category !== 'image')) return [];
-        const binding = resolveDmxImageBinding(model.remoteModelId, operation);
-        if (!binding || binding.disposition !== 'product-target') return [];
+        const binding = resolveDmxImageBinding(model.remoteModelId, operation, model.operationProfileId);
+        if (!binding || binding.disposition !== 'product-target' || !supportsProviderImageExecution(provider.profileId, provider.baseUrl, binding.requestCodecId)) return [];
         const codecReady = hasDmxRequestCodec(binding.requestCodecId) && hasDmxResultCodec(binding.resultCodecId);
         const credentialConfigured = sessions.credentialStatus(sessionHash, provider.providerId).configured;
         const projection = {
@@ -316,7 +435,7 @@ export function createProviderConfigProjectionHost({
             capabilities: {
               maxReferenceCount: binding.maxReferenceCount,
               supportedSizes: binding.supportedSizes.filter((size) => ['auto', '1024x1024', '1536x1024', '1024x1536'].includes(size)).sort(),
-              supportsAlpha: binding.supportsAlpha,
+              supportsAlpha: provider.profileId === 'gemini' ? null : binding.supportsAlpha,
               maxBatchCount: 1,
               ...imageDetailOptions(binding.exactRemoteModelId),
             },
@@ -326,7 +445,8 @@ export function createProviderConfigProjectionHost({
           defaultProvider: provider.providerId === defaultProviderId,
         }];
       });
-    }).sort((left, right) => Number(right.defaultProvider) - Number(left.defaultProvider)
+    });
+    return [...configured, ...configuredIdrawCandidates(operation)].sort((left, right) => Number(right.defaultProvider) - Number(left.defaultProvider)
       || left.projection.providerId.localeCompare(right.projection.providerId, 'en')
       || left.projection.exactRemoteModelId.localeCompare(right.projection.exactRemoteModelId, 'en')
       || left.choice.localModelId.localeCompare(right.choice.localModelId, 'en'));
@@ -353,10 +473,24 @@ export function createProviderConfigProjectionHost({
     const snapshot = input.selection;
     let phase = 'selection';
     try {
+      if (snapshot.providerProfileId === IDRAW_PROVIDER_PROFILE_ID) {
+        phase = 'credential';
+        if (!idrawClient || !idrawClient.getStatus().loggedIn) {
+          throw Object.assign(new Error('PROVIDER_CREDENTIAL_REQUIRED'), { code: 'PROVIDER_CREDENTIAL_REQUIRED' });
+        }
+        phase = 'adapter';
+        return idrawClient.createHostImageAdapter({
+          remoteModelId: snapshot.exactRemoteModelId,
+          resolveArtifact: input.resolveArtifact,
+          normalizePng: normalizeProviderPng,
+          markProviderIssued: input.markProviderIssued,
+        });
+      }
       phase = 'provider-config';
       const provider = sessions.readProviderConfig(sessionHash, snapshot.providerId);
       const model = provider?.models.find((entry) => entry.remoteModelId === snapshot.exactRemoteModelId && entry.enabled && entry.activeForTools && entry.indexed);
-      if (!provider || !provider.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl) || provider.profileId !== snapshot.providerProfileId || provider.configRevision !== snapshot.providerConfigRevision || !model) {
+      const expectedBinding = resolveDmxImageBinding(snapshot.exactRemoteModelId, snapshot.operation, model?.operationProfileId);
+      if (!provider || !provider.enabled || !supportsProviderImageExecution(provider.profileId, provider.baseUrl, expectedBinding?.requestCodecId) || provider.profileId !== snapshot.providerProfileId || provider.configRevision !== snapshot.providerConfigRevision || !model) {
         throw Object.assign(new Error('PROVIDER_CONFIG_STALE'), { code: 'PROVIDER_CONFIG_STALE' });
       }
       const runtimeSelection = {
@@ -366,7 +500,7 @@ export function createProviderConfigProjectionHost({
         remoteModelId: snapshot.exactRemoteModelId,
         providerConfigRevision: snapshot.providerConfigRevision,
         manifestRevision: snapshot.manifestRevision,
-        operationProfileId: resolveDmxImageBinding(snapshot.exactRemoteModelId, snapshot.operation)?.apiOperationProfileId ?? '',
+        operationProfileId: expectedBinding?.apiOperationProfileId ?? '',
         bindingId: snapshot.bindingId,
         requestCodecId: snapshot.requestCodecId,
         resultCodecId: snapshot.resultCodecId,
@@ -382,6 +516,7 @@ export function createProviderConfigProjectionHost({
       return createDmxHostImageAdapter({
         binding: current.binding,
         profile: current.profile,
+        providerProfileId: snapshot.providerProfileId,
         credential,
         resolveArtifact: input.resolveArtifact,
         fetchImpl: createGuardedProviderFetch({ allowLocalFixture: allowLocalProviderFixture, onProviderIssued: input.markProviderIssued }),
@@ -446,34 +581,63 @@ export function createProviderConfigProjectionHost({
     let headers;
     try { headers = buildProviderModelListHeaders(input.modelListContract.headers, credential); }
     catch (error) { return hostModelListFailure(input, 'UNSAFE_TARGET', error instanceof Error ? error.message : '模型列表请求头无效。', requestedUrl); }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
-    try {
-      const upstream = await guardedProviderFetch(requestedUrl, {
-        method: input.modelListContract.method,
-        headers,
-        signal: controller.signal,
-        redirect: 'error',
-        cache: 'no-store',
-      });
-      if (!upstream.ok) {
-        const code = upstream.status === 401 ? 'AUTH_FAILED' : upstream.status === 403 ? 'FORBIDDEN' : upstream.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR';
-        return hostModelListFailure(input, code, `Provider 返回 HTTP ${upstream.status}。`, requestedUrl, upstream.status);
+    const isGeminiModelList = input.modelListContract.contractId === 'gemini-model-list-v1' || input.profileId === 'gemini';
+    const maxPages = isGeminiModelList ? 5 : 1;
+    const seenTokens = new Set();
+    const mergedModels = new Map();
+    const mergedWarnings = [];
+    let pageToken = '';
+    let pageCount = 0;
+
+    while (pageCount < maxPages) {
+      pageCount += 1;
+      let pageUrl = requestedUrl;
+      if (isGeminiModelList) {
+        const nextUrl = new URL(requestedUrl);
+        nextUrl.searchParams.set('pageSize', '1000');
+        if (pageToken) nextUrl.searchParams.set('pageToken', pageToken);
+        pageUrl = nextUrl.toString();
       }
-      const declared = Number(upstream.headers.get('content-length') ?? '');
-      if (Number.isFinite(declared) && declared > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
-      const bytes = new Uint8Array(await upstream.arrayBuffer());
-      if (bytes.byteLength > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
-      let payload;
-      try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
-      catch { return hostModelListFailure(input, 'INVALID_JSON', 'Provider 返回的内容不是合法 JSON。', requestedUrl); }
-      const parsed = parseProviderModelListPayload(payload, input.modelListContract.responseShape);
-      if (!parsed.ok) return hostModelListFailure(input, 'INVALID_RESPONSE_SHAPE', parsed.message, requestedUrl);
-      return { ok: true, value: { providerId: input.providerId, configRevision: input.configRevision, requestedUrl, models: parsed.models, warnings: parsed.warnings, receivedAt: new Date().toISOString(), latencyMs: Math.max(0, Date.now() - startedAt) } };
-    } catch (error) {
-      const unsafe = error?.safeCode?.startsWith('PROVIDER_SELECTION_ENDPOINT_') || error?.safeCode === 'PROVIDER_REDIRECT_POLICY_INVALID';
-      return hostModelListFailure(input, unsafe ? 'UNSAFE_TARGET' : error?.name === 'AbortError' ? 'TIMEOUT' : 'BROWSER_NETWORK_BLOCKED', error?.name === 'AbortError' ? '请求超过 15 秒限制。' : unsafe ? 'Provider 地址未通过安全校验。' : '宿主未收到 Provider 响应。', requestedUrl);
-    } finally { clearTimeout(timeout); }
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const upstream = await guardedProviderFetch(pageUrl, {
+          method: input.modelListContract.method,
+          headers,
+          signal: controller.signal,
+          redirect: 'error',
+          cache: 'no-store',
+        });
+        if (!upstream.ok) {
+          const code = upstream.status === 401 ? 'AUTH_FAILED' : upstream.status === 403 ? 'FORBIDDEN' : upstream.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR';
+          return hostModelListFailure(input, code, `Provider 返回 HTTP ${upstream.status}。`, requestedUrl, upstream.status);
+        }
+        const declared = Number(upstream.headers.get('content-length') ?? '');
+        if (Number.isFinite(declared) && declared > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
+        const bytes = new Uint8Array(await upstream.arrayBuffer());
+        if (bytes.byteLength > 2 * 1024 * 1024) return hostModelListFailure(input, 'RESPONSE_TOO_LARGE', '模型列表响应超过 2 MB。', requestedUrl);
+        let payload;
+        try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+        catch { return hostModelListFailure(input, 'INVALID_JSON', 'Provider 返回的内容不是合法 JSON。', requestedUrl); }
+        const parsed = parseProviderModelListPayload(payload, input.modelListContract.responseShape);
+        if (!parsed.ok) return hostModelListFailure(input, 'INVALID_RESPONSE_SHAPE', parsed.message, requestedUrl);
+        for (const item of parsed.models) {
+          if (!mergedModels.has(item.remoteModelId)) mergedModels.set(item.remoteModelId, item);
+        }
+        mergedWarnings.push(...parsed.warnings);
+        const nextToken = isGeminiModelList && payload && typeof payload === 'object' && typeof payload.nextPageToken === 'string'
+          ? payload.nextPageToken.trim()
+          : '';
+        if (!nextToken || seenTokens.has(nextToken)) break;
+        seenTokens.add(nextToken);
+        pageToken = nextToken;
+      } catch (error) {
+        const unsafe = error?.safeCode?.startsWith('PROVIDER_SELECTION_ENDPOINT_') || error?.safeCode === 'PROVIDER_REDIRECT_POLICY_INVALID';
+        return hostModelListFailure(input, unsafe ? 'UNSAFE_TARGET' : error?.name === 'AbortError' ? 'TIMEOUT' : 'BROWSER_NETWORK_BLOCKED', error?.name === 'AbortError' ? '请求超过 15 秒限制。' : unsafe ? 'Provider 地址未通过安全校验。' : '宿主未收到 Provider 响应。', requestedUrl);
+      } finally { clearTimeout(timeout); }
+    }
+    const models = Array.from(mergedModels.values()).sort((left, right) => left.remoteModelId.localeCompare(right.remoteModelId));
+    return { ok: true, value: { providerId: input.providerId, configRevision: input.configRevision, requestedUrl, models, warnings: mergedWarnings, receivedAt: new Date().toISOString(), latencyMs: Math.max(0, Date.now() - startedAt) } };
   }
 
   async function assertPublicProviderEndpoint(endpoint) {
@@ -547,14 +711,31 @@ function parseProviderModelListPayload(payload, shape) {
   const seen = new Set();
   const models = [];
   for (const record of records) {
-    const remoteModelId = typeof record === 'string' ? record.trim() : record && typeof record === 'object' && typeof record.id === 'string' ? record.id.trim() : '';
+    let remoteModelId = '';
+    let displayName = '';
+    if (typeof record === 'string') {
+      remoteModelId = record.trim();
+    } else if (record && typeof record === 'object') {
+      if (typeof record.id === 'string' && record.id.trim()) {
+        remoteModelId = record.id.trim();
+        displayName = typeof record.displayName === 'string' && record.displayName.trim()
+          ? record.displayName.trim()
+          : typeof record.name === 'string' && record.name.trim()
+            ? record.name.trim()
+            : '';
+      } else if (shape === 'array' && typeof record.name === 'string' && record.name.trim()) {
+        remoteModelId = record.name.trim().replace(/^models\//u, '');
+        displayName = typeof record.displayName === 'string' && record.displayName.trim()
+          ? record.displayName.trim()
+          : '';
+      }
+    }
     if (!remoteModelId || remoteModelId.length > 512 || /[\p{Cc}\p{Cs}\u2028\u2029]/u.test(remoteModelId)) {
       warnings.push('发现无效模型 ID，已忽略。');
       continue;
     }
     if (seen.has(remoteModelId)) continue;
     seen.add(remoteModelId);
-    const displayName = record && typeof record === 'object' && typeof record.name === 'string' ? record.name.trim() : '';
     models.push(displayName ? { remoteModelId, displayName } : { remoteModelId });
   }
   if (records.length > 0 && models.length === 0) return { ok: false, message: 'Provider 返回结构中没有有效模型 ID。' };

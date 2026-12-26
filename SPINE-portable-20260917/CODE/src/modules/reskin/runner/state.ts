@@ -43,6 +43,28 @@ export const isDeleted = (runId: string) => deletedRuns.has(runId);
 export const deletedError = () => new Error('RESKIN_RUN_DELETED');
 export const runIdOfKey = (key: string) => { const at = key.indexOf(':'); return at >= 0 ? key.slice(0, at) : key; };
 
+export function evictViewBlobCachesForRun(runId: string): void {
+  if (!runId) return;
+  const prefix = `${runId}:`;
+  for (const key of [...currentSheetBlobCache.keys()]) {
+    if (key.startsWith(prefix)) currentSheetBlobCache.delete(key);
+  }
+  for (const key of [...partThumbBlobCache.keys()]) {
+    if (key.startsWith(prefix)) partThumbBlobCache.delete(key);
+  }
+}
+
+export function evictDecodedCachesForBlobKey(key: string): void {
+  imageCache.delete(key);
+  const runId = runIdOfKey(key);
+  const resultPrefix = `${runId}:result:`;
+  if (key.startsWith(resultPrefix)) {
+    const reqIdx = key.slice(resultPrefix.length);
+    sharpCuts.delete(`${runId}:${reqIdx}`);
+    freeNeuralMatteCache.delete(`${runId}:neural-free:${reqIdx}`);
+  }
+}
+
 export async function persistRun(record: ReskinRunRecord): Promise<void> {
   if (isDeleted(record.runId)) throw deletedError();
   await saveRun(record);
@@ -51,12 +73,19 @@ export async function persistRun(record: ReskinRunRecord): Promise<void> {
 
 export async function persistRunWith(record: ReskinRunRecord, blobs: Array<[key: string, blob: Blob | null]>): Promise<void> {
   if (isDeleted(record.runId)) throw deletedError();
+  for (const [key] of blobs) {
+    evictDecodedCachesForBlobKey(key);
+  }
+  evictViewBlobCachesForRun(record.runId);
   await saveRunWith(record, blobs);
   broadcastRunsChanged(record.runId, 'updated');
 }
 
 export async function persistBlob(key: string, blob: Blob): Promise<void> {
-  if (isDeleted(runIdOfKey(key))) throw deletedError();
+  const runId = runIdOfKey(key);
+  if (isDeleted(runId)) throw deletedError();
+  evictDecodedCachesForBlobKey(key);
+  evictViewBlobCachesForRun(runId);
   await putBlob(key, blob);
 }
 
@@ -413,8 +442,23 @@ export const newRequest = (kind: ReskinRequest['kind'], group: number, plan: She
   kind, group, plan, note, operationId: null, finalPrompt: null, status: 'pending', errorCode: null, suspects: [], aspectMismatch: false,
 });
 
-export function isReskinModel(choice: { remoteModelId?: string } | null | undefined): boolean {
-  return reskinModelIssue(choice?.remoteModelId ?? '') === null;
+const CUSTOM_RESKIN_PROFILES = new Set([
+  'openai.images.edit.v1',
+  'gemini.generate-content-image.v1beta',
+  'dmx.seedream.responses-image.v1',
+  'dmx.wan.responses-image.v1',
+]);
+
+export function isReskinModel(
+  choice: { remoteModelId?: string; bindingId?: string; operationProfileId?: string } | null | undefined,
+): boolean {
+  if (reskinModelIssue(choice?.remoteModelId ?? '') === null) return true;
+  return Boolean(
+    choice?.remoteModelId?.trim() &&
+    choice?.bindingId?.startsWith('dmx-custom-') &&
+    choice?.operationProfileId &&
+    CUSTOM_RESKIN_PROFILES.has(choice.operationProfileId),
+  );
 }
 
 /** The template's pages are small enough for a sharp output. */

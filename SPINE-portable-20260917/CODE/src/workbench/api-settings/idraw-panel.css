@@ -1,0 +1,226 @@
+/* Sleek single-row Company iDraw account banner & login dialog. */
+.st-idraw-banner {
+  margin: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--spine-border);
+  border-radius: var(--spine-radius-lg);
+  background: var(--spine-surface-1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.st-idraw-main {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.st-idraw-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  color: var(--spine-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.st-idraw-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.st-idraw-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.st-idraw-title-row strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--spine-text);
+}
+
+.st-idraw-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  color: var(--spine-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.st-idraw-state-text {
+  font-size: 12px;
+  color: var(--spine-text-muted);
+}
+.st-idraw-state-text.is-warn {
+  color: var(--spine-warning);
+}
+
+.st-idraw-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--spine-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-idraw-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.idraw-card-error {
+  margin: 4px 0 0;
+  padding: 5px 9px;
+  border-radius: var(--spine-radius-sm);
+  background: var(--spine-danger-soft);
+  color: var(--spine-danger-text);
+  font-size: 12px;
+}
+
+/* Modal login dialog */
+.idraw-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--spine-dialog-backdrop);
+}
+.idraw-dialog {
+  width: min(400px, 94vw);
+  border: 1px solid var(--spine-border);
+  border-radius: var(--spine-radius-xl);
+  background: var(--spine-surface-1);
+  color: var(--spine-text);
+  box-shadow: var(--spine-shadow-lg);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.idraw-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.idraw-dialog-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.idraw-dialog-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--spine-text-secondary);
+  line-height: 1.5;
+}
+.idraw-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--spine-radius-sm);
+  background: transparent;
+  color: var(--spine-text-muted);
+  cursor: pointer;
+}
+.idraw-dialog-close:hover {
+  background: var(--spine-surface-hover);
+  color: var(--spine-text);
+}
+
+.idraw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.idraw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--spine-text-secondary);
+}
+.idraw-field input,
+.idraw-field select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid var(--spine-border);
+  border-radius: var(--spine-radius-md);
+  background: var(--spine-surface-2);
+  color: var(--spine-text);
+  font-size: 13px;
+}
+.idraw-field input:focus,
+.idraw-field select:focus {
+  outline: 2px solid var(--spine-focus);
+  outline-offset: 1px;
+}
+
+.idraw-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.idraw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: var(--spine-radius-md);
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  color: var(--spine-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.idraw-btn:hover:not(:disabled) {
+  background: var(--spine-surface-hover);
+  border-color: var(--spine-border-strong);
+}
+.idraw-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.idraw-btn.is-primary {
+  border-color: transparent;
+  background: var(--spine-primary);
+  color: var(--spine-primary-ink);
+  font-weight: 600;
+}
+.idraw-btn.is-primary:hover:not(:disabled) {
+  background: var(--spine-primary-hover);
+}

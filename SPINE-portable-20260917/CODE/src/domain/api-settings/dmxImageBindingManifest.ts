@@ -1,3 +1,8 @@
+import {
+  idrawReskinModelIssue,
+  isIdrawRemoteModelId,
+} from './idrawImageCatalog.ts';
+
 export type DmxImageOperation =
   | 'text_to_image'
   | 'image_edit'
@@ -323,12 +328,75 @@ export const DMX_IMAGE_TRANSPORT_AUDIT = Object.freeze(
   DMX_IMAGE_BINDINGS.flatMap((binding) => binding.transportVariants.map((transport) => ({ bindingId: binding.bindingId, transport }))),
 );
 
-export function resolveDmxImageBinding(remoteModelId: string, operation: DmxProductOperation): DmxImageBinding | null {
+export const CUSTOM_RESKIN_IMAGE_PROFILES = Object.freeze([
+  'openai.images.edit.v1',
+  'gemini.generate-content-image.v1beta',
+  'dmx.seedream.responses-image.v1',
+  'dmx.wan.responses-image.v1',
+] as const);
+
+export type CustomReskinImageProfileId = (typeof CUSTOM_RESKIN_IMAGE_PROFILES)[number];
+
+export function isCustomReskinImageProfileId(value: unknown): value is CustomReskinImageProfileId {
+  return typeof value === 'string' && (CUSTOM_RESKIN_IMAGE_PROFILES as readonly string[]).includes(value);
+}
+
+function createCustomFamilyImageBinding(
+  remoteModelId: string,
+  operation: DmxProductOperation,
+  customProfileId: CustomReskinImageProfileId,
+): DmxImageBinding {
+  const exact = remoteModelId.trim();
+  const family: ModelFamily =
+    customProfileId === 'gemini.generate-content-image.v1beta'
+      ? 'gemini'
+      : customProfileId === 'dmx.seedream.responses-image.v1'
+        ? 'seedream5-pro'
+        : customProfileId === 'dmx.wan.responses-image.v1'
+          ? 'wan'
+          : 'gpt2';
+  const dmxOp: DmxImageOperation = operation === 'text-to-image' ? 'text_to_image' : 'image_edit';
+  const proto = protocolFor(family, dmxOp);
+  const maxRef = family === 'gemini' ? 14 : family === 'seedream5-pro' ? 10 : family === 'wan' ? 9 : 4;
+  return {
+    bindingId: `dmx-custom-${safeId(customProfileId)}-${safeId(exact)}-${safeId(dmxOp)}`,
+    sourceId: 'DMX-IMG-CUSTOM',
+    sourceUrl: 'https://doc.dmxapi.cn',
+    canonicalModelId: exact,
+    exactRemoteModelId: exact,
+    baselineVerdict: 'correct',
+    operation: dmxOp,
+    productOperation: operation,
+    disposition: 'product-target',
+    method: 'POST',
+    ...proto,
+    transportVariants: [proto.transport],
+    maxReferenceCount: operation === 'text-to-image' ? 0 : maxRef,
+    supportedSizes: family === 'gpt2' ? GPT_IMAGE_SIZES : SPINE_SIZES,
+    supportsAlpha: family === 'gpt2' ? true : null,
+    maxPromptCharacters: family === 'gpt2' ? 32000 : null,
+  };
+}
+
+export function resolveDmxImageBinding(
+  remoteModelId: string,
+  operation: DmxProductOperation,
+  customOperationProfileId?: string,
+): DmxImageBinding | null {
   const candidates = DMX_IMAGE_BINDINGS.filter((entry) => entry.exactRemoteModelId === remoteModelId.trim() && entry.productOperation === operation);
   const order: readonly DmxImageOperation[] = operation === 'text-to-image'
     ? ['text_to_image']
     : ['image_edit', 'image_to_image', 'image_fusion'];
-  return [...candidates].sort((left, right) => order.indexOf(left.operation) - order.indexOf(right.operation))[0] ?? null;
+  const exactMatch = [...candidates].sort((left, right) => order.indexOf(left.operation) - order.indexOf(right.operation))[0] ?? null;
+  if (exactMatch) return exactMatch;
+  if (
+    remoteModelId.trim() &&
+    !MODEL_BY_ID.has(remoteModelId.trim()) &&
+    isCustomReskinImageProfileId(customOperationProfileId)
+  ) {
+    return createCustomFamilyImageBinding(remoteModelId, operation, customOperationProfileId);
+  }
+  return null;
 }
 
 export function evaluateDmxImageBindingEligibility(
@@ -450,6 +518,7 @@ const RESKIN_NEEDS = { references: 4, sizes: SPINE_SIZES, promptCharacters: 4000
 
 /** Why one-click reskin cannot use this model, in words for the settings page; null when it can. */
 export function reskinModelIssue(remoteModelId: string): string | null {
+  if (isIdrawRemoteModelId(remoteModelId)) return idrawReskinModelIssue(remoteModelId);
   const bindings = DMX_IMAGE_BINDINGS.filter((entry) => entry.exactRemoteModelId === remoteModelId.trim());
   if (!bindings.length) return '项目还没有适配这个模型';
   if (bindings.every((entry) => entry.operation === 'vector_generation')) return '只出矢量图';

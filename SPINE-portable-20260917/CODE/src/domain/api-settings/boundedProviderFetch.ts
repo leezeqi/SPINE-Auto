@@ -9,6 +9,8 @@ export interface BoundedProviderFetchInput {
   providerId: string;
   configRevision?: number;
   url: string;
+  /** Non-secret pagination query params (only `pageSize` and `pageToken` are accepted). */
+  queryParams?: Record<string, string>;
   method?: 'GET' | 'POST';
   headers?: Record<string, string>;
   body?: string | Uint8Array | ArrayBuffer;
@@ -54,7 +56,7 @@ export async function boundedProviderFetch(
     return { ok: false, error: createError('ABORTED', '请求已取消。', input) };
   }
 
-  const urlResult = validateTargetUrl(input.url);
+  const urlResult = validateTargetUrl(input.url, input.queryParams);
   if (!urlResult.ok) return { ok: false, error: createError(urlResult.code, urlResult.message, input) };
 
   const method = input.method ?? 'GET';
@@ -270,7 +272,9 @@ function bodyBytes(body: BoundedProviderFetchInput['body']) {
   return body.byteLength;
 }
 
-function validateTargetUrl(value: string) {
+const ALLOWED_PAGINATION_QUERY_KEYS = new Set(['pageSize', 'pageToken']);
+
+function validateTargetUrl(value: string, queryParams?: Record<string, string>) {
   try {
     const url = new URL(value);
     if (!['http:', 'https:'].includes(url.protocol)) {
@@ -283,7 +287,18 @@ function validateTargetUrl(value: string) {
         message: '地址不能包含用户信息、查询参数或片段。',
       };
     }
-    return { ok: true as const, url: url.toString().replace(/\/$/, '') };
+    const base = url.toString().replace(/\/$/, '');
+    if (!queryParams || !Object.keys(queryParams).length) {
+      return { ok: true as const, url: base };
+    }
+    const requestUrl = new URL(base);
+    for (const [key, paramValue] of Object.entries(queryParams)) {
+      if (!ALLOWED_PAGINATION_QUERY_KEYS.has(key) || typeof paramValue !== 'string' || !paramValue || paramValue.length > 2048 || /[\r\n]/u.test(paramValue)) {
+        return { ok: false as const, code: 'UNSAFE_TARGET' as const, message: '请求包含不允许的查询参数。' };
+      }
+      requestUrl.searchParams.set(key, paramValue);
+    }
+    return { ok: true as const, url: requestUrl.toString() };
   } catch {
     return { ok: false as const, code: 'INVALID_BASE_URL' as const, message: '地址格式无效。' };
   }

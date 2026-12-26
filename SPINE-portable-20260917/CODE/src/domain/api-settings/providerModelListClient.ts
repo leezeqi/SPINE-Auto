@@ -106,46 +106,94 @@ export async function fetchProviderModelList(
   let lastFailure: ProviderModelListFailure | undefined;
 
   for (const url of urls) {
-    const bounded = await boundedProviderFetch(
-      {
-        providerId,
-        configRevision,
-        url,
-        method: contract.method,
-        headers: headersResult.headers,
-        signal: input.signal,
-        timeoutMs: input.timeoutMs,
-      },
-      input.fetchImpl ?? fetch,
-    );
-    if (!bounded.ok) {
-      lastFailure = { ok: false, error: bounded.error };
-      if (bounded.error.status === 404 || bounded.error.status === 405) continue;
-      return lastFailure;
+    const isGeminiModelList = contract.contractId === 'gemini-model-list-v1';
+    const maxPages = isGeminiModelList ? 5 : 1;
+    const seenPageTokens = new Set<string>();
+    const mergedModels = new Map<string, ProviderModelListItem>();
+    const mergedWarnings: string[] = [];
+    let pageToken = '';
+    let pageCount = 0;
+    let receivedAt = '';
+    let candidateFailed = false;
+    let tryNextCandidate = false;
+
+    while (pageCount < maxPages) {
+      pageCount += 1;
+      const queryParams = isGeminiModelList
+        ? { pageSize: '1000', ...(pageToken ? { pageToken } : {}) }
+        : undefined;
+      const bounded = await boundedProviderFetch(
+        {
+          providerId,
+          configRevision,
+          url,
+          ...(queryParams ? { queryParams } : {}),
+          method: contract.method,
+          headers: headersResult.headers,
+          signal: input.signal,
+          timeoutMs: input.timeoutMs,
+        },
+        input.fetchImpl ?? fetch,
+      );
+      if (!bounded.ok) {
+        lastFailure = { ok: false, error: bounded.error };
+        if (pageCount === 1 && (bounded.error.status === 404 || bounded.error.status === 405)) {
+          tryNextCandidate = true;
+          candidateFailed = true;
+          break;
+        }
+        return lastFailure;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(bounded.responseText);
+      } catch {
+        // A relay answers an unknown path with its web page and HTTP 200; try the next path.
+        lastFailure = {
+          ok: false,
+          error: requestError('INVALID_JSON', 'Provider 返回的内容不是合法 JSON。', input, url),
+        };
+        tryNextCandidate = pageCount === 1;
+        candidateFailed = true;
+        break;
+      }
+      const parsed = parseModelList(payload, contract.responseShape);
+      if (!parsed.ok) return { ok: false, error: requestError('INVALID_RESPONSE_SHAPE', parsed.message, input, url) };
+      receivedAt = bounded.receivedAt;
+      for (const item of parsed.models) {
+        if (!mergedModels.has(item.remoteModelId)) mergedModels.set(item.remoteModelId, item);
+      }
+      mergedWarnings.push(...parsed.warnings);
+      const nextToken =
+        isGeminiModelList && isRecord(payload) && typeof payload.nextPageToken === 'string'
+          ? payload.nextPageToken.trim()
+          : '';
+      if (!nextToken || seenPageTokens.has(nextToken)) break;
+      seenPageTokens.add(nextToken);
+      pageToken = nextToken;
     }
 
-    let payload: unknown;
-    try {
-      payload = JSON.parse(bounded.responseText);
-    } catch {
-      // A relay answers an unknown path with its web page and HTTP 200; try the next path.
-      lastFailure = {
+    if (candidateFailed) {
+      if (tryNextCandidate) continue;
+      return lastFailure ?? {
         ok: false,
-        error: requestError('INVALID_JSON', 'Provider 返回的内容不是合法 JSON。', input, url),
+        error: requestError('HTTP_ERROR', '模型列表读取失败。', input, base.url),
       };
-      continue;
     }
-    const parsed = parseModelList(payload, contract.responseShape);
-    if (!parsed.ok) return { ok: false, error: requestError('INVALID_RESPONSE_SHAPE', parsed.message, input, url) };
+
+    const models = Array.from(mergedModels.values()).sort((left, right) =>
+      left.remoteModelId.localeCompare(right.remoteModelId),
+    );
     return {
       ok: true,
       value: {
         providerId,
         configRevision,
         requestedUrl: sanitizeUrl(url),
-        models: parsed.models,
-        warnings: parsed.warnings,
-        receivedAt: bounded.receivedAt,
+        models,
+        warnings: mergedWarnings,
+        receivedAt: receivedAt || new Date().toISOString(),
         latencyMs: Math.max(0, Date.now() - startedAt),
       },
     };
@@ -345,7 +393,28 @@ function parseModelList(payload: unknown, shape: ModelListContract['responseShap
   const seen = new Set<string>();
   const models: ProviderModelListItem[] = [];
   for (const record of records) {
-    const id = typeof record === 'string' ? record.trim() : isRecord(record) && typeof record.id === 'string' ? record.id.trim() : '';
+    let id = '';
+    let displayName: string | undefined;
+    if (typeof record === 'string') {
+      id = record.trim();
+    } else if (isRecord(record)) {
+      if (typeof record.id === 'string' && record.id.trim()) {
+        id = record.id.trim();
+        displayName =
+          typeof record.displayName === 'string' && record.displayName.trim()
+            ? record.displayName.trim()
+            : typeof record.name === 'string' && record.name.trim()
+              ? record.name.trim()
+              : undefined;
+      } else if (shape === 'array' && typeof record.name === 'string' && record.name.trim()) {
+        // Official Gemini `/v1beta/models` returns `{ name: "models/gemini-...", displayName: "..." }`.
+        id = record.name.trim().replace(/^models\//u, '');
+        displayName =
+          typeof record.displayName === 'string' && record.displayName.trim()
+            ? record.displayName.trim()
+            : undefined;
+      }
+    }
     if (!id) {
       warnings.push('发现缺少精确模型 ID 的记录，已忽略。');
       continue;
@@ -356,7 +425,6 @@ function parseModelList(payload: unknown, shape: ModelListContract['responseShap
     }
     if (seen.has(id)) continue;
     seen.add(id);
-    const displayName = isRecord(record) && typeof record.name === 'string' ? record.name.trim() : undefined;
     models.push(displayName ? { remoteModelId: id, displayName } : { remoteModelId: id });
   }
   models.sort((left, right) => left.remoteModelId.localeCompare(right.remoteModelId));

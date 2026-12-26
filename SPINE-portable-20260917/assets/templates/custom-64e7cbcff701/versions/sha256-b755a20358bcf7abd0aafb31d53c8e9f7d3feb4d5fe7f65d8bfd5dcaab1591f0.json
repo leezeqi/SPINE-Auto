@@ -615,6 +615,1053 @@
   "weapon": {
    "ok": false,
    "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-64e7cbcff701",
+   "templateKey": "212肥鸡",
+   "templateVersion": "sha256-b755a20358bcf7abd0aafb31d53c8e9f7d3feb4d5fe7f65d8bfd5dcaab1591f0",
+   "archetype": "quadruped_creature",
+   "primaryEntity": {
+    "entityKind": "pure_creature",
+    "posture": "pure_creature",
+    "facing": "front",
+    "rootBone": 1,
+    "rootBoneName": "all",
+    "regions": [
+     "chibang_l",
+     "chibang_r",
+     "shenti1",
+     "tou",
+     "weiba_1",
+     "weiba_2",
+     "weiba_3",
+     "weiba_4",
+     "zhua_l",
+     "zhua_r"
+    ],
+    "slotIndices": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "attack",
+      "die",
+      "hit",
+      "huanhu",
+      "idle",
+      "jinru_1",
+      "lay_1",
+      "run",
+      "skill1",
+      "skill2",
+      "stood_1",
+      "stun",
+      "tiaoxin_1",
+      "touzhi_1",
+      "win_1"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.3333333730697632,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.601,
+      "mountedRegionCount": 10
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "skill2",
+        "sourceTimeSeconds": 1.1428571769169398,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.1428571769169398,
+        "effectiveTimeMicros": 1142857,
+        "durationSeconds": 1.3333333730697632,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill2:continuous:1.1428571769169398"
+       },
+       "foregroundVisibility": 0.606,
+       "mountedRegionCount": 10
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [],
+   "sharedLrPairs": [],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 10,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [],
+    "visibleResidentRegions": [
+     "chibang_l",
+     "chibang_r",
+     "shenti1",
+     "tou",
+     "weiba_1",
+     "weiba_2",
+     "weiba_3",
+     "weiba_4",
+     "zhua_l",
+     "zhua_r"
+    ],
+    "byRegion": {
+     "chibang_l": {
+      "regionName": "chibang_l",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "chibang_r": {
+      "regionName": "chibang_r",
+      "tier": "visible_resident",
+      "idleVisibility": 0.747,
+      "maxVisibility": 0.897,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.533333,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "shenti1": {
+      "regionName": "shenti1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.553,
+      "maxVisibility": 0.776,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.766667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tou": {
+      "regionName": "tou",
+      "tier": "visible_resident",
+      "idleVisibility": 0.956,
+      "maxVisibility": 1,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.133333,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "weiba_1": {
+      "regionName": "weiba_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.274,
+      "maxVisibility": 0.871,
+      "bestAnimation": "huanhu",
+      "bestTimeSeconds": 1.514286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "weiba_2": {
+      "regionName": "weiba_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.657,
+      "maxVisibility": 0.871,
+      "bestAnimation": "stood_1",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "weiba_3": {
+      "regionName": "weiba_3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.722,
+      "maxVisibility": 0.83,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "weiba_4": {
+      "regionName": "weiba_4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.114,
+      "maxVisibility": 0.429,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zhua_l": {
+      "regionName": "zhua_l",
+      "tier": "visible_resident",
+      "idleVisibility": 0.291,
+      "maxVisibility": 0.931,
+      "bestAnimation": "jinru_1",
+      "bestTimeSeconds": 0.904762,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zhua_r": {
+      "regionName": "zhua_r",
+      "tier": "visible_resident",
+      "idleVisibility": 0.692,
+      "maxVisibility": 0.774,
+      "bestAnimation": "lay_1",
+      "bestTimeSeconds": 0.109524,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "ankle",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 2.778,
+     "baselineMaxAnchorGap": 35.191
+    },
+    {
+     "type": "ankle",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.549,
+     "baselineMaxAnchorGap": 24.38
+    },
+    {
+     "type": "ankle",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.933333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.983,
+     "baselineMaxAnchorGap": 33.983
+    },
+    {
+     "type": "ankle",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.933333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.453,
+     "baselineMaxAnchorGap": 24.596
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.5,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 31.058
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.5,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.452,
+     "baselineMaxAnchorGap": 24.244
+    },
+    {
+     "type": "ankle",
+     "animation": "huanhu",
+     "startTime": 0,
+     "endTime": 1.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.932,
+     "baselineMaxAnchorGap": 32.339
+    },
+    {
+     "type": "ankle",
+     "animation": "huanhu",
+     "startTime": 0,
+     "endTime": 1.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.59,
+     "baselineMaxAnchorGap": 25.309
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 29.561
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.524,
+     "baselineMaxAnchorGap": 25.18
+    },
+    {
+     "type": "ankle",
+     "animation": "jinru_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 29.147
+    },
+    {
+     "type": "ankle",
+     "animation": "jinru_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 3.023,
+     "baselineMaxAnchorGap": 41.11
+    },
+    {
+     "type": "ankle",
+     "animation": "lay_1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 2.233,
+     "baselineMaxAnchorGap": 41.949
+    },
+    {
+     "type": "ankle",
+     "animation": "lay_1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.296,
+     "baselineMaxAnchorGap": 24.885
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.533333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.531,
+     "baselineMaxAnchorGap": 29.147
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.533333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 2.145,
+     "baselineMaxAnchorGap": 24.615
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 29.147
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0.766667,
+     "endTime": 0.866667,
+     "expectedState": "detached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0.866667,
+     "endTime": 3.166667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.932,
+     "baselineMaxAnchorGap": 30.477
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.578,
+     "baselineMaxAnchorGap": 24.87
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0.766667,
+     "endTime": 0.866667,
+     "expectedState": "detached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0.866667,
+     "endTime": 3.166667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.726,
+     "baselineMaxAnchorGap": 29.221
+    },
+    {
+     "type": "ankle",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 2.089,
+     "baselineMaxAnchorGap": 31.916
+    },
+    {
+     "type": "ankle",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 2.411,
+     "baselineMaxAnchorGap": 25.172
+    },
+    {
+     "type": "ankle",
+     "animation": "stood_1",
+     "startTime": 0,
+     "endTime": 1.066667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 2.39,
+     "baselineMaxAnchorGap": 41.092
+    },
+    {
+     "type": "ankle",
+     "animation": "stood_1",
+     "startTime": 0,
+     "endTime": 1.066667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.517,
+     "baselineMaxAnchorGap": 24.87
+    },
+    {
+     "type": "ankle",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 2.087,
+     "baselineMaxAnchorGap": 30.5
+    },
+    {
+     "type": "ankle",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 2.156,
+     "baselineMaxAnchorGap": 25.853
+    },
+    {
+     "type": "ankle",
+     "animation": "tiaoxin_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.932,
+     "baselineMaxAnchorGap": 31.746
+    },
+    {
+     "type": "ankle",
+     "animation": "tiaoxin_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.584,
+     "baselineMaxAnchorGap": 25.115
+    },
+    {
+     "type": "ankle",
+     "animation": "touzhi_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.932,
+     "baselineMaxAnchorGap": 31.746
+    },
+    {
+     "type": "ankle",
+     "animation": "touzhi_1",
+     "startTime": 0,
+     "endTime": 1.266667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.584,
+     "baselineMaxAnchorGap": 25.115
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 29.147
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0.766667,
+     "endTime": 0.866667,
+     "expectedState": "detached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0.866667,
+     "endTime": 1.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_r",
+     "label": "足爪/蹄腕接缝（zhua_r）",
+     "primaryBone": 2,
+     "secondaryBone": 22,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_r"
+     ],
+     "slots": [
+      5
+     ],
+     "baselineMaxOpaqueGap": 1.547,
+     "baselineMaxAnchorGap": 28.055
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 1.578,
+     "baselineMaxAnchorGap": 24.87
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0.766667,
+     "endTime": 0.866667,
+     "expectedState": "detached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "ankle",
+     "animation": "win_1",
+     "startTime": 0.866667,
+     "endTime": 1.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:creature:zhua_l",
+     "label": "足爪/蹄腕接缝（zhua_l）",
+     "primaryBone": 2,
+     "secondaryBone": 20,
+     "primaryRegions": [
+      "shenti1"
+     ],
+     "secondaryRegions": [
+      "zhua_l"
+     ],
+     "slots": [
+      6
+     ],
+     "baselineMaxOpaqueGap": 2.849,
+     "baselineMaxAnchorGap": 42.01
+    }
+   ]
   }
  }
 }

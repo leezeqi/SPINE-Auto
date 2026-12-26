@@ -6,6 +6,7 @@ import type { PaperDollPlanBundle } from './paperDollSheet.ts';
 import type { PoseBones, PoseFrame } from './poseGeometry.ts';
 import type { SlotAlignmentPlan } from './slotAlignment.ts';
 import type { ReskinStylePresetId } from './stylePresets.ts';
+import type { TemplateDnaV23 } from './templateDna.ts';
 
 export type PoseVisualDefectKind =
   | 'template_bleed'
@@ -71,6 +72,71 @@ export type ReskinPartMode = 'template' | 'free';
 /** How long flowing ribbons/sashes/capes are handled: automatic Route A/B selection, template built-in cloth chains, procedural 3-bone spring-damper ribbon rig, or off. */
 export type ReskinRibbonMode = 'auto' | 'cloth-chain' | 'ribbon-rig' | 'off';
 
+export type ReskinWeaponPolicy = 'custom_ref' | 'auto_theme' | 'keep_original' | 'hide';
+export type ReskinCompanionPolicy = 'redesign' | 'harmonize' | 'hide';
+export type ReskinSharedLrPolicy = 'auto_dna' | 'force_symmetric_reuse';
+
+export interface UserReskinConfig {
+  partMode: 'free' | 'template';
+  withDesign: boolean;
+  hasWeaponReference: boolean;
+  /** 武器处理策略：按参考图换武 | 按新角色主题自动配武 | 保留原武器 | 隐藏武器 */
+  weaponPolicy: ReskinWeaponPolicy;
+  /** 副主体按 assetId 配置的策略：全新造型重绘（默认） | 仅同调换色 | 隐藏副主体 */
+  companionPolicies: Record<string, ReskinCompanionPolicy>;
+  /** 左右共用贴图策略：按 DNA 默认拆槽 | 强制全部对称复用省槽位 */
+  sharedLRPolicy: ReskinSharedLrPolicy;
+  /** 特效序列帧是否开启本地 OKLab 主色相自动跟随 */
+  harmonizeEffects: boolean;
+  /** 全局模型生图请求硬上限（null 表示不设上限） */
+  autoBudgetCap: number | null;
+}
+
+export type BudgetReservationStatus = 'reserved' | 'submitted' | 'consumed' | 'released' | 'unknown';
+
+export interface BudgetReservation {
+  reservationId: string;
+  runId: string;
+  batchId?: string;
+  requestIndex: number;
+  operationId: string | null;
+  status: BudgetReservationStatus;
+  updatedAt: string;
+}
+
+export interface ReskinExecutionPlanSummary {
+  algorithmRevision: number;
+  stage: 'pre' | 'frozen';
+  baseRequests: number;
+  optionalCompletionRange: [number, number];
+  actualCompletionSheets?: number;
+  minTotal: number;
+  maxTotal: number;
+  frozenTotal?: number;
+  virtualLrSplitCount: number;
+  activeCompanionIds: string[];
+  rigidWeaponGroupIds: string[];
+  meshPreservingWeaponRegions: string[];
+  completionRegions?: string[];
+  status?: 'ok' | 'paused_budget_cap' | 'fallback_harmonize';
+}
+
+export interface ReskinDifferentialQaSummary {
+  ok: boolean;
+  critical: boolean;
+  checkedAnimations: number;
+  checkedFrames: number;
+  totalConstraints: number;
+  detachedIntervals: number;
+  contactViolationCount: number;
+  meshPreservingCount: number;
+  maxDocStructuralDiff: number;
+  maxEvaluatorWorldDiff: number;
+  pixiCrossChecked: boolean;
+  maxPixiWorldDiff: number | null;
+  warnings: string[];
+}
+
 /** Row-major RGBA8 pixels. Straight alpha unless the variable name says Pma. */
 export type RgbaImage = { width: number; height: number; rgba: Uint8Array };
 
@@ -105,7 +171,14 @@ export type RecoveredPart = { regionName: string; image: RgbaImage; overlap: num
 /** One attachment showing the weapon image: in which skin and slot, under which name, and its kind. */
 export type WeaponUse = { skin: number; slot: number; attachment: string; kind: 'region' | 'mesh' };
 export type WeaponTarget = { regionName: string; uses: WeaponUse[] };
-export type WeaponTargetResult = { ok: true; target: WeaponTarget } | { ok: false; reason: 'no-weapon' | 'multi-part' | 'not-rigid-grip' | 'linked-mesh' | 'roundtrip-mismatch' };
+export type WeaponRejectReason =
+  | 'no-weapon'
+  | 'multi-part'
+  | 'not-rigid-grip'
+  | 'deforming-mesh'
+  | 'linked-mesh'
+  | 'roundtrip-mismatch';
+export type WeaponTargetResult = { ok: true; target: WeaponTarget } | { ok: false; reason: WeaponRejectReason };
 /** Where the new weapon image sits in the original weapon image's pixels (top-left origin; may be negative). */
 export type WeaponPlacement = { width: number; height: number; offsetX: number; offsetY: number };
 /** The placed weapon turned about a spot of the template weapon's picture (its grip): `degrees` clockwise, as the first slot showing it looks on screen. */
@@ -115,7 +188,13 @@ export type PartPlacement = WeaponPlacement;
 /** A part's original picture made wider after the pose image, and where the original sits in it. */
 export type WidenedPart = { image: RgbaImage; placement: PartPlacement; /** The same picture at the pose image's own detail, for the parts sheet. */ picture?: RgbaImage };
 
-export type ReskinPreset = { templateVersion: string; profileLanes: Record<string, ReskinLane>; selfCheck: SelfCheckResult; weapon: WeaponTargetResult };
+export type ReskinPreset = {
+  templateVersion: string;
+  profileLanes: Record<string, ReskinLane>;
+  selfCheck: SelfCheckResult;
+  weapon: WeaponTargetResult;
+  templateDna?: TemplateDnaV23;
+};
 
 /** Where a run waits for the user, or returns to once the work in flight ends. */
 export type ReskinCheckpoint = 'design' | 'pose' | 'sheets' | 'generated' | 'preview';
@@ -193,6 +272,18 @@ export type ReskinRequest = {
   dualDomainSheetIndex?: number;
   /** Final Spine atlas region names compiled from this request when differing from raw sheet zone IDs (Step 3A/3B Dual-Domain). */
   producedRegions?: string[];
+  /** Optional multi-entity / phantom / multi-weapon track metadata (v2.3). */
+  trackEntityId?: string;
+  trackRole?:
+    | 'protagonist'
+    | 'protagonist-pose'
+    | 'companion-pose'
+    | 'phantom-completion'
+    | 'companion-sheet'
+    | 'multi-weapon';
+  weaponGroupId?: string;
+  /** Virtual L/R split slot mapping (`virtualSlotName -> { baseRegion, side }`) when `sharedLRPolicy === 'auto_dna'`. */
+  virtualLrMap?: Record<string, { baseRegion: string; side: 'L' | 'R' }>;
 };
 /** `changed`: the picture to use is the stored one with its head put right, not the result as it came. `blocked`: manual flip was refused to avoid tearing the face. */
 export type PoseHead = { changed: boolean; turned: boolean; enlarged: boolean; turn: boolean; blocked?: true };
@@ -226,6 +317,14 @@ export type ReskinPartWiden = {
   limit: number;
   /** True = fill the newly expanded outer ring with smoothed edge colours; false/omitted = leave it transparent. */
   fill?: boolean;
+};
+
+/** Step 3 single-slot symmetric box expansion persisted across layout waves (`extraPadX`/`extraPadY` in 1x placement pixels). */
+export type SheetSlotBoxExpansion = {
+  extraPadX: number;
+  extraPadY: number;
+  width: number;
+  height: number;
 };
 
 /** Serializable metadata for one side-split ribbon strand (cropped PNG stored in IndexedDB under `${runId}:back-accessory:${regionName}`). */
@@ -307,6 +406,8 @@ export type ReskinRunRecord = {
   design?: number | null;
   /** The pose request the user approved: the parts sheets are painted after it. */
   pose?: number | null;
+  /** Per-companion approved pose request index (`companionAsset.assetId -> request index`). */
+  companionPoses?: Record<string, number>;
   /** Set with `pose`: which parts are made wider after it. */
   widen?: ReskinWiden | null;
   /** Per-part mesh expansion set after generation (② ③); overrides `widen` for that region. `limit: 0` resets to the template outline. */
@@ -339,6 +440,10 @@ export type ReskinRunRecord = {
   slotAlignment?: SlotAlignmentPlan | null;
   /** Step 3 single-part manual crop/erase overrides (`regionName -> revision timestamp`) stored in blob storage. */
   customSheetPartOverrides?: Record<string, number>;
+  /** Step 3 single-part manual box expansion overrides (`regionName -> cumulative expansion & target slot box`). */
+  customSheetPartBoxes?: Record<string, SheetSlotBoxExpansion>;
+  /** Per-run user overrides for uppercase anatomical slot labels (`regionName -> sanitized ASCII label`), applied to both sheet bitmap labels and prompts. */
+  customSlotLabels?: Record<string, string>;
   /** A weapon picture was given (and kept: the template's weapon can take a new shape). */
   hasWeaponReference?: boolean;
   /** True when the user provided BOTH a primary character reference portrait AND a distinct uploaded design sheet (`sha256(design) !== sha256(reference)`). */
@@ -357,6 +462,14 @@ export type ReskinRunRecord = {
   outputScale?: 1 | 2;
   /** Which rules the output was built by (OUTPUT_RULES of the runner); an older output is built again when the run is opened. */
   outputRules?: number;
+  /** v2.3 multi-entity, weapon policy, shared L/R split, OKLab effect harmonization, execution plan summary, and differential QA report. */
+  userConfig?: Partial<UserReskinConfig>;
+  weaponPolicy?: ReskinWeaponPolicy;
+  companionPolicies?: Record<string, ReskinCompanionPolicy>;
+  sharedLRPolicy?: ReskinSharedLrPolicy;
+  harmonizeEffects?: boolean;
+  executionPlan?: ReskinExecutionPlanSummary | null;
+  differentialQa?: ReskinDifferentialQaSummary | null;
   /** Legacy records only (before requests existed): one operation and prompt per sheet. */
   operationIds?: string[];
   finalPrompts?: string[];

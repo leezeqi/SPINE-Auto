@@ -15,7 +15,13 @@ import path from 'node:path';
 import { laneOfKind } from '../../src/modules/reskin/core/classify.ts';
 import { PART_KINDS } from '../../src/modules/reskin/core/partKinds.ts';
 import { sanitizeSlotLabel } from '../../src/modules/reskin/core/slotLabels.ts';
+import {
+  applyTemplateDnaOverrides,
+  buildTemplateDna,
+  TEMPLATE_DNA_ALGORITHM_REVISION,
+} from '../../src/modules/reskin/core/templateDna.ts';
 import { analyzeWeaponTarget } from '../../src/modules/reskin/core/weaponSkeleton.ts';
+import { readSkel } from '../../src/modules/reskin/skel/codec.ts';
 
 export const TEMPLATE_LIBRARY_API = '/api/template-library/';
 export const TEMPLATE_LIBRARY_MAX_BODY_BYTES = 48 * 1024 * 1024;
@@ -48,6 +54,266 @@ const assetUrl = (templateId, version, relativePath) => `/template-assets/${enco
 /** "205张让" → code 205, name 张让, as the page shows shipped templates. */
 const splitKey = (key) => { const match = /^(\d+)(.+)$/u.exec(key); return match ? { code: match[1], name: match[2] } : { code: '', name: key }; };
 const sameLabel = (a, b) => a.name.toLowerCase() === b.name.toLowerCase() && a.code.toLowerCase() === b.code.toLowerCase();
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const COMPANION_POLICIES = new Set(['redesign', 'harmonize', 'hide']);
+const COMPANION_KINDS = new Set(['phantom_avatar', 'mount', 'pet_bird', 'floating_construct', 'pure_creature']);
+const PRIMARY_POSTURES = new Set(['grounded_normal', 'floating_airborne', 'mounted_straddle', 'pure_creature']);
+const WEAPON_RELATIONS = new Set(['single', 'independent', 'composite', 'state_swap', 'mirrored', 'articulated', 'chain']);
+const WEAPON_STRATEGIES = new Set(['rigid_free_reshape', 'mesh_preserving_repaint', 'repeating_chain_tile', 'keep_original']);
+const ANIMATION_SAMPLING_MODES = new Set(['setup_pose', 'before_key', 'at_key', 'after_key', 'continuous', 'animation_end']);
+const DNA_OWNER_KINDS = new Set(['primary', 'companion', 'weapon', 'effect']);
+const ALLOWED_COMPANION_OVERRIDE_KEYS = new Set(['kind', 'defaultPolicy', 'referenceSample', 'label']);
+const ALLOWED_OWNER_OVERRIDE_KEYS = new Set(['owner', 'companionKind', 'companionAssetId', 'label']);
+
+function sanitizeReferenceSample(sample, allowedAnimations = null) {
+  if (!sample || typeof sample !== 'object' || Array.isArray(sample)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  const anim = typeof sample.animation === 'string' ? sample.animation.trim() : '';
+  if (!anim || anim.length > 120) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  if (allowedAnimations && !allowedAnimations.has(anim)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  const hasSource = sample.sourceTimeSeconds !== undefined;
+  const hasTime = sample.timeSeconds !== undefined;
+  if (!hasSource && !hasTime) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  if (hasSource && (typeof sample.sourceTimeSeconds !== 'number' || !Number.isFinite(sample.sourceTimeSeconds) || sample.sourceTimeSeconds < 0 || sample.sourceTimeSeconds > 120)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  if (hasTime && (typeof sample.timeSeconds !== 'number' || !Number.isFinite(sample.timeSeconds) || sample.timeSeconds < 0 || sample.timeSeconds > 120)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  if (sample.samplingMode !== undefined && !ANIMATION_SAMPLING_MODES.has(sample.samplingMode)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  const rawSec = hasSource ? sample.sourceTimeSeconds : sample.timeSeconds;
+  const cleanSec = Math.round(rawSec * 1_000_000) / 1_000_000;
+  return {
+    animation: anim,
+    sourceTimeSeconds: cleanSec,
+    timeSeconds: cleanSec,
+    samplingMode: sample.samplingMode ?? 'continuous',
+  };
+}
+
+function sanitizeOwnerOverrideMap(rawMap, allowedKeys = null) {
+  if (typeof rawMap !== 'object' || Array.isArray(rawMap) || rawMap === null) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  const out = {};
+  for (const [rawKey, rawEntry] of Object.entries(rawMap)) {
+    const key = rawKey.trim();
+    if (!key || key.length > 160) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    if (allowedKeys && !allowedKeys.has(rawKey) && !allowedKeys.has(key)) {
+      fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    if (typeof rawEntry === 'string') {
+      if (!DNA_OWNER_KINDS.has(rawEntry)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      out[allowedKeys?.has(rawKey) ? rawKey : key] = rawEntry === 'companion'
+        ? { owner: 'companion', companionKind: 'mount' }
+        : { owner: rawEntry };
+      continue;
+    }
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    for (const k of Object.keys(rawEntry)) {
+      if (!ALLOWED_OWNER_OVERRIDE_KEYS.has(k)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    if (!DNA_OWNER_KINDS.has(rawEntry.owner)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    const clean = { owner: rawEntry.owner };
+    if (rawEntry.companionKind !== undefined) {
+      if (!COMPANION_KINDS.has(rawEntry.companionKind)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (rawEntry.owner === 'companion') clean.companionKind = rawEntry.companionKind;
+    }
+    if (rawEntry.companionAssetId !== undefined) {
+      if (typeof rawEntry.companionAssetId !== 'string' || rawEntry.companionAssetId.length > 120) {
+        fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      const trimmedId = rawEntry.companionAssetId.trim();
+      if (trimmedId && rawEntry.owner === 'companion') clean.companionAssetId = trimmedId;
+    }
+    if (rawEntry.label !== undefined) {
+      if (typeof rawEntry.label !== 'string' || rawEntry.label.length > 80) {
+        fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      const trimmedLabel = rawEntry.label.trim();
+      if (trimmedLabel) clean.label = trimmedLabel;
+    }
+    out[allowedKeys?.has(rawKey) ? rawKey : key] = clean;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function normalizePlainJsonValue(value, depth = 0) {
+  if (depth > 8) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return value;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    return value;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > 512) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    return value.map((item) => {
+      if (item === undefined) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      return normalizePlainJsonValue(item, depth + 1);
+    });
+  }
+  if (typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    const keys = Object.keys(value).sort();
+    if (keys.length > 512) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    const out = {};
+    for (const key of keys) {
+      if (FORBIDDEN_KEYS.has(key)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      const child = value[key];
+      if (child === undefined) continue;
+      out[key] = normalizePlainJsonValue(child, depth + 1);
+    }
+    return out;
+  }
+  fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+}
+
+function sanitizeTemplateDnaOverrides(raw, runtime = null) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  const normalized = normalizePlainJsonValue(raw, 0);
+  const allowedAnimations = runtime && Array.isArray(runtime.animations)
+    ? new Set(runtime.animations.map((a) => a.name))
+    : null;
+  const allowedRegions = runtime && Array.isArray(runtime.parts)
+    ? new Set(runtime.parts.map((p) => p.regionName))
+    : null;
+
+  if (normalized.primaryPosture !== undefined && !PRIMARY_POSTURES.has(normalized.primaryPosture)) {
+    fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  }
+  if (normalized.primaryReferenceSample !== undefined) {
+    normalized.primaryReferenceSample = sanitizeReferenceSample(normalized.primaryReferenceSample, allowedAnimations);
+  }
+  if (normalized.companionOverrides !== undefined) {
+    if (typeof normalized.companionOverrides !== 'object' || Array.isArray(normalized.companionOverrides) || normalized.companionOverrides === null) {
+      fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    for (const [k, entry] of Object.entries(normalized.companionOverrides)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      for (const ek of Object.keys(entry)) {
+        if (!ALLOWED_COMPANION_OVERRIDE_KEYS.has(ek)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      if (entry.kind !== undefined && !COMPANION_KINDS.has(entry.kind)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (entry.defaultPolicy !== undefined && !COMPANION_POLICIES.has(entry.defaultPolicy)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (entry.label !== undefined) {
+        if (typeof entry.label !== 'string' || entry.label.length > 80) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+        const cleanLabel = entry.label.trim();
+        if (cleanLabel) entry.label = cleanLabel;
+        else delete entry.label;
+      }
+      if (entry.referenceSample !== undefined) {
+        entry.referenceSample = sanitizeReferenceSample(entry.referenceSample, allowedAnimations);
+      }
+      if (Object.keys(entry).length === 0) delete normalized.companionOverrides[k];
+    }
+    if (Object.keys(normalized.companionOverrides).length === 0) delete normalized.companionOverrides;
+  }
+  if (normalized.boneSubtreeOverrides !== undefined) {
+    const cleanBoneMap = sanitizeOwnerOverrideMap(normalized.boneSubtreeOverrides, null);
+    if (cleanBoneMap) normalized.boneSubtreeOverrides = cleanBoneMap;
+    else delete normalized.boneSubtreeOverrides;
+  }
+  if (normalized.regionOwnerOverrides !== undefined) {
+    const cleanRegionMap = sanitizeOwnerOverrideMap(normalized.regionOwnerOverrides, allowedRegions);
+    if (cleanRegionMap) normalized.regionOwnerOverrides = cleanRegionMap;
+    else delete normalized.regionOwnerOverrides;
+  }
+  if (normalized.forcedSkipRegions !== undefined) {
+    if (!Array.isArray(normalized.forcedSkipRegions)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    const uniqueSkip = [];
+    const seenSkip = new Set();
+    for (const item of normalized.forcedSkipRegions) {
+      if (typeof item !== 'string' || !item.trim() || item.length > 160) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (allowedRegions && !allowedRegions.has(item)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (!seenSkip.has(item)) {
+        seenSkip.add(item);
+        uniqueSkip.push(item);
+      }
+    }
+    if (uniqueSkip.length > 0) normalized.forcedSkipRegions = uniqueSkip.sort();
+    else delete normalized.forcedSkipRegions;
+  }
+  if (normalized.weaponGroupOverrides !== undefined) {
+    if (typeof normalized.weaponGroupOverrides !== 'object' || Array.isArray(normalized.weaponGroupOverrides) || normalized.weaponGroupOverrides === null) {
+      fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    for (const [k, entry] of Object.entries(normalized.weaponGroupOverrides)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (entry.relation !== undefined && !WEAPON_RELATIONS.has(entry.relation)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (entry.enforceSharedGeometry !== undefined && typeof entry.enforceSharedGeometry !== 'boolean') fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      if (entry.unitStrategies !== undefined) {
+        if (!entry.unitStrategies || typeof entry.unitStrategies !== 'object' || Array.isArray(entry.unitStrategies)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+        for (const st of Object.values(entry.unitStrategies)) {
+          if (!WEAPON_STRATEGIES.has(st)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+        }
+        if (Object.keys(entry.unitStrategies).length === 0) delete entry.unitStrategies;
+      }
+      if (Object.keys(entry).length === 0) delete normalized.weaponGroupOverrides[k];
+    }
+    if (Object.keys(normalized.weaponGroupOverrides).length === 0) delete normalized.weaponGroupOverrides;
+  }
+  if (normalized.companionPolicies !== undefined) {
+    if (typeof normalized.companionPolicies !== 'object' || Array.isArray(normalized.companionPolicies) || normalized.companionPolicies === null) {
+      fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    for (const val of Object.values(normalized.companionPolicies)) {
+      if (!COMPANION_POLICIES.has(val)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+    }
+    if (Object.keys(normalized.companionPolicies).length === 0) delete normalized.companionPolicies;
+  }
+  for (const field of ['weaponUnitStrategies', 'weaponGroupStrategies']) {
+    if (normalized[field] !== undefined) {
+      if (typeof normalized[field] !== 'object' || Array.isArray(normalized[field]) || normalized[field] === null) {
+        fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      for (const val of Object.values(normalized[field])) {
+        if (!WEAPON_STRATEGIES.has(val)) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      if (Object.keys(normalized[field]).length === 0) delete normalized[field];
+    }
+  }
+  for (const boolMapField of ['sharedLrSplits', 'sharedLrSplitEnabled']) {
+    if (normalized[boolMapField] !== undefined) {
+      if (typeof normalized[boolMapField] !== 'object' || Array.isArray(normalized[boolMapField]) || normalized[boolMapField] === null) {
+        fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      for (const val of Object.values(normalized[boolMapField])) {
+        if (typeof val !== 'boolean') fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+      }
+      if (Object.keys(normalized[boolMapField]).length === 0) delete normalized[boolMapField];
+    }
+  }
+  if (JSON.stringify(normalized).length > 65536) fail(400, 'TEMPLATE_DNA_OVERRIDES_INVALID');
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
+function isCompleteTemplateDna(dna) {
+  return Boolean(
+    dna
+    && typeof dna === 'object'
+    && dna.schemaVersion === '2.3'
+    && dna.algorithmRevision === TEMPLATE_DNA_ALGORITHM_REVISION
+    && dna.primaryEntity
+    && typeof dna.primaryEntity === 'object'
+    && Array.isArray(dna.companions)
+    && Array.isArray(dna.weaponGroups)
+    && Array.isArray(dna.sharedLrPairs)
+    && Array.isArray(dna.effectRegions)
+    && Array.isArray(dna.contactConstraints)
+    && typeof dna.primaryEntity?.activation?.referenceFrame?.sampleTime?.cacheKeyToken === 'string'
+    && dna.visibility
+    && typeof dna.visibility === 'object',
+  );
+}
 
 /** At most `limit` of the tasks handed to it run at a time, in the order they came. */
 function inTurn(limit) {
@@ -86,10 +352,85 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     if (entry.schemaVersion !== 1 || !ID.test(entry.templateId) || entry.templateId !== path.basename(place) || !VERSION.test(entry.version) || typeof entry.name !== 'string' || typeof entry.code !== 'string') throw new Error('TEMPLATE_ENTRY_INVALID');
     return entry;
   }
-  /** One version as the page reads it, under the template's present name. */
+  const weaponCache = new Map();
+  const dnaCache = new Map();
+  /** One version as the page reads it, under the template's present name, with synchronized 4-gate `custom.weapon` and `custom.templateDna`. */
   function readVersion(place, entry, version) {
     const template = readJson(path.join(place, 'versions', `${version}.json`));
-    return { ...template, templateKey: `${entry.code}${entry.name}`, custom: { ...template.custom, name: entry.name, code: entry.code, createdAt: entry.createdAt, updatedAt: entry.updatedAt } };
+    const cleanOverrides = template.custom?.templateDnaOverrides !== undefined
+      ? sanitizeTemplateDnaOverrides(template.custom.templateDnaOverrides)
+      : undefined;
+    const templateKey = `${entry.code}${entry.name}`;
+    const skelRel = template.runtimeSets?.[0]?.skeletonPath?.split('/');
+    const skelFile = skelRel ? path.join(place, 'files', ...skelRel) : null;
+    let skelBytes = null;
+    const loadSkelBytes = () => {
+      if (!skelBytes && skelFile && fs.existsSync(skelFile)) {
+        skelBytes = new Uint8Array(fs.readFileSync(skelFile));
+      }
+      return skelBytes;
+    };
+
+    const cacheKey = `${entry.templateId}:${version}`;
+    let weapon = weaponCache.get(cacheKey);
+    if (!weapon) {
+      const bytes = loadSkelBytes();
+      weapon = bytes
+        ? analyzeWeaponTarget(template, bytes)
+        : template.custom?.weapon;
+      if (weapon) weaponCache.set(cacheKey, weapon);
+    }
+
+    const dnaCacheKey = `${entry.templateId}:${version}:${JSON.stringify(template.custom?.templateDnaOverrides ?? null)}`;
+    let baseDna = dnaCache.get(dnaCacheKey);
+    if (!baseDna) {
+      if (isCompleteTemplateDna(template.custom?.templateDna)) {
+        baseDna = cleanOverrides && !template.custom.templateDna.overrides
+          ? applyTemplateDnaOverrides(template.custom.templateDna, cleanOverrides)
+          : template.custom.templateDna;
+      } else {
+        const bytes = loadSkelBytes();
+        if (bytes) {
+          baseDna = buildTemplateDna(
+            {
+              ...template,
+              templateId: entry.templateId,
+              templateKey,
+              version,
+              custom: { ...template.custom, name: entry.name, code: entry.code },
+            },
+            readSkel(bytes),
+            {
+              rigProfile: template.custom?.rigProfile,
+              idleAnimation: template.custom?.idleAnimation,
+              idleReferenceTime: template.custom?.idleReferenceTime,
+              overrides: cleanOverrides ?? null,
+            },
+          );
+        }
+      }
+      if (baseDna) dnaCache.set(dnaCacheKey, baseDna);
+    }
+    const templateDna = baseDna
+      ? (baseDna.templateKey === templateKey && baseDna.templateId === entry.templateId && baseDna.templateVersion === version
+        ? baseDna
+        : { ...baseDna, templateId: entry.templateId, templateKey, templateVersion: version })
+      : undefined;
+
+    return {
+      ...template,
+      templateKey,
+      custom: {
+        ...template.custom,
+        ...(weapon ? { weapon } : {}),
+        ...(templateDna ? { templateDna } : {}),
+        ...(cleanOverrides ? { templateDnaOverrides: cleanOverrides } : {}),
+        name: entry.name,
+        code: entry.code,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+      },
+    };
   }
   /** Every readable entry of a folder; a broken one is left out and reported, never the reason the others are gone. */
   function entriesIn(folder) {
@@ -121,7 +462,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
   }
   /** What the uploader says about the parts, checked against the parts there are. */
   function checkRules(body, runtime) {
-    const { kinds, idleAnimation, idleReferenceTime, faces, labels, rigProfile } = body, regions = runtime.parts.map((part) => part.regionName);
+    const { kinds, idleAnimation, idleReferenceTime, faces, labels, rigProfile, templateDnaOverrides } = body, regions = runtime.parts.map((part) => part.regionName);
     const listed = kinds && typeof kinds === 'object' && !Array.isArray(kinds) ? Object.keys(kinds) : [];
     if (listed.length !== regions.length || regions.some((name) => !Object.hasOwn(kinds, name) || !PART_KINDS.includes(kinds[name]))) fail(400, 'TEMPLATE_KINDS_INVALID');
     if (!regions.some((name) => laneOfKind(kinds[name]) === 'character')) fail(400, 'TEMPLATE_KINDS_NOTHING_TO_DRAW');
@@ -172,6 +513,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
         facing: faces === 'other' ? 'front' : faces,
       };
     }
+    const cleanDnaOverrides = sanitizeTemplateDnaOverrides(templateDnaOverrides, runtime);
     return {
       kinds: Object.fromEntries(regions.map((name) => [name, kinds[name]])),
       idleAnimation,
@@ -179,6 +521,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
       faces,
       ...(cleanLabels ? { labels: cleanLabels } : {}),
       ...(cleanRigProfile ? { rigProfile: cleanRigProfile } : {}),
+      ...(cleanDnaOverrides ? { templateDnaOverrides: cleanDnaOverrides } : {}),
     };
   }
 
@@ -196,6 +539,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
       faces: rules.faces,
       ...(sortedLabels ? { labels: sortedLabels } : {}),
       ...(rules.rigProfile ? { rigProfile: rules.rigProfile } : {}),
+      ...(rules.templateDnaOverrides ? { templateDnaOverrides: rules.templateDnaOverrides } : {}),
     };
     const version = `sha256-${crypto.createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex')}`, filename = path.join(place, 'versions', `${version}.json`), thumb = path.join(place, 'thumbs', `${version}.png`);
     if (fs.existsSync(filename) && fs.existsSync(thumb)) return version;
@@ -203,7 +547,14 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
       ...source, templateId, version, files: source.files.map((file) => ({ ...file, url: assetUrl(templateId, version, file.relativePath) })),
       custom: { name: '', code: '', createdAt: '', updatedAt: '', ...rules, selfCheck, weapon: { ok: false, reason: 'no-weapon' } },
     };
-    template.custom.weapon = analyzeWeaponTarget(template, new Uint8Array(fs.readFileSync(path.join(place, 'files', ...template.runtimeSets[0].skeletonPath.split('/')))));
+    const skelBytes = new Uint8Array(fs.readFileSync(path.join(place, 'files', ...template.runtimeSets[0].skeletonPath.split('/'))));
+    template.custom.weapon = analyzeWeaponTarget(template, skelBytes);
+    template.custom.templateDna = buildTemplateDna(template, readSkel(skelBytes), {
+      rigProfile: template.custom.rigProfile,
+      idleAnimation: template.custom.idleAnimation,
+      idleReferenceTime: template.custom.idleReferenceTime,
+      overrides: template.custom.templateDnaOverrides ?? null,
+    });
     writeJson(filename, template);
     fs.mkdirSync(path.dirname(thumb), { recursive: true });
     const temporary = `${thumb}.${crypto.randomUUID()}.tmp`;

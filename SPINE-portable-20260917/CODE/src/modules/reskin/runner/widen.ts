@@ -1,21 +1,21 @@
 import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
 import type { PoseHead, ReskinRunRecord, ReskinWiden } from '../core/contracts.ts';
 import { clampGrowth, EVEN_GROWTH, findGrowth, growEvenly, GROWTH_LIMIT, straightenHead } from '../core/growth.ts';
-import type { PoseBones } from '../core/poseGeometry.ts';
+import { buildRigPoseFrame } from '../core/mannequinGuide.ts';
+import type { PoseBones, PoseFrame } from '../core/poseGeometry.ts';
 import { placementOf } from '../core/pipeline.ts';
 import { resizeRgba } from '../core/resample.ts';
 import { buildShapedOutput } from '../core/shapedOutput.ts';
-import { weaponSlots } from '../core/weaponSkeleton.ts';
 import { heavyComputeMutex } from '../scheduler';
 import { readSkel } from '../skel/codec.ts';
 import { blobKey, deleteBlob, getBlob, getRun } from '../storage';
-import { cachedPoseFrame, capturePoseFrame } from './capture.ts';
-import { prepareRun } from './rigPrep.ts';
+import { cachedPoseFrame } from './capture.ts';
+import { prepareRun, protagonistPoseFramingOf, templateDnaOfDoc } from './rigPrep.ts';
 import {
   decodeResult, errorCode, isDeleted, lookingAtPoses, persistBlob, persistRunWith, pngBlob, poseBlob, requireRun,
   spineFilesOf,
 } from './state.ts';
-import { POSE_RULES } from './types.ts';
+import { GUIDE_SIZE, POSE_RULES } from './types.ts';
 
 /**
  * What the approved pose image changes about the parts: which ones it makes wider (by at most `share` of their size), and
@@ -31,10 +31,17 @@ export async function widenAfterPoseInner(record: ReskinRunRecord, template: Sta
   let idle: PoseBones | null = null;
   try {
     const files = await spineFilesOf(template), doc = readSkel(files.skeletonBytes);
-    const frame = await cachedPoseFrame(template, doc);
+    const plain = await prepareRun(template, reference, null);
+    const framingOpts = protagonistPoseFramingOf(template, doc);
+    let frame: PoseFrame;
+    try {
+      frame = await cachedPoseFrame(template, doc, framingOpts);
+    } catch (err) {
+      if (typeof document !== 'undefined') throw err;
+      frame = buildRigPoseFrame(template, doc, plain.templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
+    }
     idle = { animation: frame.animation, bones: frame.bones, active: frame.active };
     const pose = await decodeResult((await poseBlob(record, record.pose!))!);
-    const plain = await prepareRun(template, reference, null);
     const found = findGrowth(
       { template, doc, frame, pose, originals: plain.templateOriginals },
       limit,
@@ -102,10 +109,27 @@ export async function widenAgain(record: ReskinRunRecord, template: StaticTempla
  * heuristic face detection can never slice or mirror a good picture (e.g., scars, bangs, beards, non-warm skin, or varied poses).
  */
 export async function headOfPose(record: ReskinRunRecord, template: StaticTemplate, reference: Blob, index: number, turn: boolean): Promise<{ head: PoseHead; image: Blob | null }> {
+  const req = record.requests[index];
+  if (req?.trackRole === 'companion-pose') {
+    return { head: { changed: false, turned: false, enlarged: false, turn: false, ...(turn ? { blocked: true as const } : {}) }, image: null };
+  }
   if (!turn) return { head: { changed: false, turned: false, enlarged: false, turn: false }, image: null };
   try {
-    const doc = readSkel((await spineFilesOf(template)).skeletonBytes), frame = await capturePoseFrame(template, weaponSlots(template, doc));
-    const pose = await decodeResult((await getBlob(blobKey.result(record.runId, index)))!), originals = (await prepareRun(template, reference, null)).templateOriginals;
+    const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
+    const dna = templateDnaOfDoc(template, doc);
+    if (dna.primaryEntity.entityKind === 'pure_creature') {
+      return { head: { changed: false, turned: false, enlarged: false, turn: false, blocked: true }, image: null };
+    }
+    const originals = (await prepareRun(template, reference, null)).templateOriginals;
+    const framingOpts = protagonistPoseFramingOf(template, doc);
+    let frame: PoseFrame;
+    try {
+      frame = await cachedPoseFrame(template, doc, framingOpts);
+    } catch (err) {
+      if (typeof document !== 'undefined') throw err;
+      frame = buildRigPoseFrame(template, doc, originals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
+    }
+    const pose = await decodeResult((await getBlob(blobKey.result(record.runId, index)))!);
     const found = straightenHead({ template, doc, frame, pose, originals }, { turn: true, mode: 'manual' });
     return found?.image
       ? { head: { changed: true, turned: true, enlarged: false, turn: true }, image: pngBlob(found.image) }

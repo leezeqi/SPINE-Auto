@@ -1,4 +1,5 @@
 import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
+import { extractOriginalPart } from '../core/atlasPage.ts';
 import { ATLAS_MAX_SIDE } from '../core/atlasWrite.ts';
 import { extractBackAccessory, type BackAccessoryAttachment, type RibbonStrand } from '../core/backAccessory.ts';
 import { clothChainRegions } from '../core/clothChains.ts';
@@ -6,10 +7,12 @@ import type {
   PartPlacement, ReskinBackAccessoryMeta, ReskinRequest, ReskinRibbonStrandMeta, ReskinRunRecord, RgbaImage,
   SheetPlan, WeaponPlacement, WeaponTarget, WeaponTurn,
 } from '../core/contracts.ts';
+import { distanceFrom } from '../core/distance.ts';
 import { EVEN_GROWTH, GROWTH_LIMIT, placePartVersion } from '../core/growth.ts';
 import { adjustHead, fitHead, headGauge, headShiftInImage, headTurnInImage, placeHead, type HeadFit, type HeadGauge } from '../core/headFit.ts';
 import { layInto, polishCutoutEdges } from '../core/headPicture.ts';
-import { cloneImage, createImage, readRect } from '../core/image.ts';
+import { cloneImage, createImage, readRect, writeRect } from '../core/image.ts';
+import { buildRigPoseFrame } from '../core/mannequinGuide.ts';
 import { isNeutralStudioBackground } from '../core/neuralMatting.ts';
 import { cutRequest, drawnHeadOf, laidOutOriginal, type PreparedReskin } from '../core/pipeline.ts';
 import { blendVisiblePosePixels, buildPoseReferenceContext, clampPartToPoseSilhouette, type PoseReferenceContext } from '../core/poseConsistency.ts';
@@ -29,6 +32,7 @@ import { decodePng } from '../templateFiles';
 import { cachedPoseFrame } from './capture.ts';
 import {
   buildAlignedMannequinData, clothChainsOf, headExtraRegionsForRecord, orientHeadToPoseIfApplicable,
+  parseVirtualLrRegionName, protagonistPoseFramingOf,
 } from './rigPrep.ts';
 import {
   activeCompletedGroup, backAccessoryBlobKey, backAccessoryOutsideMaskCache, backAccessoryStrandBlobKey,
@@ -36,13 +40,13 @@ import {
   imageCache, isDeleted, isMannequinPoseRequest, persistBlob, pngBlob, poseBlob, poseCacheKey, poseRefCtxCache,
   resolveRibbonMode, sharpCuts, slotRegionsOf, spineFilesOf, staleBackAccessoryBlobs, templateOf, versionPlacementOf,
 } from './state.ts';
-import { type ActiveRibbonStrategy, type ReskinPartExpansion } from './types.ts';
+import { GUIDE_SIZE, type ActiveRibbonStrategy, type ReskinPartExpansion } from './types.ts';
 
 /** Builds and caches the aligned pose-reference context for silhouette clamping, visible-pixel blending, and idle auditing. */
 export async function poseReferenceContextOf(record: ReskinRunRecord, template: StaticTemplate, prepared: PreparedReskin): Promise<PoseReferenceContext | null> {
   if (record.pose == null) return null;
   const poseReq = record.requests[record.pose];
-  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}`;
+  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:v23`;
   let cached = poseRefCtxCache.get(key);
   if (!cached) {
     cached = (async () => {
@@ -51,7 +55,14 @@ export async function poseReferenceContextOf(record: ReskinRunRecord, template: 
         if (!poseFile) return null;
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
-        const frame = await cachedPoseFrame(template, doc);
+        const framingOpts = protagonistPoseFramingOf(template, doc);
+        let frame: PoseFrame;
+        try {
+          frame = await cachedPoseFrame(template, doc, framingOpts);
+        } catch (err) {
+          if (typeof document !== 'undefined') throw err;
+          frame = buildRigPoseFrame(template, doc, prepared.templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
+        }
         let mannequinBoneTargets: Array<[number, number]> | undefined;
         if (isMannequinPoseRequest(record, record.pose)) {
           mannequinBoneTargets = buildAlignedMannequinData(
@@ -183,7 +194,14 @@ export async function extractAndCacheBackAccessory(
     if (!poseFile) return null;
     const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
     const doc = readSkel(files.skeletonBytes);
-    const frame = await cachedPoseFrame(template, doc);
+    const framingOpts = protagonistPoseFramingOf(template, doc);
+    let frame: PoseFrame;
+    try {
+      frame = await cachedPoseFrame(template, doc, framingOpts);
+    } catch (err) {
+      if (typeof document !== 'undefined') throw err;
+      frame = buildRigPoseFrame(template, doc, templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
+    }
     const extracted = extractBackAccessory({ template, doc, frame, pose, originals: templateOriginals });
     backAccessoryOutsideMaskCache.set(poseCacheKey(record), extracted ? extracted.outsideMask : null);
     if (!extracted || !extracted.strands.length) {
@@ -344,7 +362,11 @@ export async function currentImages(record: ReskinRunRecord, prepared: PreparedR
   const sheetGroup = activeCompletedGroup(record);
   const roomy = record.requests.find((request) => request.kind === 'sheet' && request.group === sheetGroup)?.heads === true;
   for (const [regionName, original] of prepared.originals) {
-    const pick = record.picks[regionName] ?? ORIGINAL_VERSION, head = prepared.heads.get(regionName);
+    const pick = record.picks[regionName] ?? ORIGINAL_VERSION;
+    const baseHead = prepared.heads.get(regionName);
+    const head = baseHead
+      ? ((pick !== ORIGINAL_VERSION ? record.requests[pick]?.placements?.[regionName] : undefined) ?? baseHead)
+      : undefined;
     if (head) {
       const tplOrig = prepared.templateOriginals.get(regionName)!, version = pick === ORIGINAL_VERSION ? tplOrig : await versionAt(pick, regionName), by = pick === ORIGINAL_VERSION ? 1 : scale;
       const box: PartPlacement = { width: head.width * by, height: head.height * by, offsetX: head.offsetX * by, offsetY: head.offsetY * by };
@@ -542,6 +564,62 @@ export function neuralMattedFreeSheetOf(
   return cached;
 }
 
+/** Ensures `prepared` includes `templateOriginals` / `originals` for any virtual L/R, companion, or phantom slot on `request`. */
+export async function ensurePreparedTrackOriginals(
+  record: ReskinRunRecord,
+  request: ReskinRequest,
+  prepared: PreparedReskin,
+): Promise<PreparedReskin> {
+  const missingSlots = request.plan.slots.filter((s) => !prepared.templateOriginals.has(s.regionName));
+  const expandedHeads = request.heads
+    ? request.plan.slots.filter((s) => prepared.heads.has(s.regionName) && Boolean(request.placements?.[s.regionName]))
+    : [];
+  if (!missingSlots.length && !expandedHeads.length) return prepared;
+
+  const template = await templateOf(record);
+  const partMap = new Map((template.runtimeSets[0]?.parts ?? []).map((p) => [p.regionName, p]));
+  const nextTplOriginals = new Map(prepared.templateOriginals);
+  const nextOriginals = new Map(prepared.originals);
+  const nextFreeParts = new Map(prepared.freeParts);
+  const nextHeads = expandedHeads.length ? new Map(prepared.heads) : prepared.heads;
+
+  for (const slot of missingSlots) {
+    const baseName = request.virtualLrMap?.[slot.regionName]?.baseRegion
+      ?? parseVirtualLrRegionName(slot.regionName)?.baseRegionName
+      ?? slot.regionName;
+    let baseOrig = nextTplOriginals.get(baseName);
+    if (!baseOrig) {
+      const meta = partMap.get(baseName);
+      baseOrig = meta ? extractOriginalPart(prepared.pagePma, meta.region) : createImage(slot.width, slot.height);
+    }
+    nextTplOriginals.set(slot.regionName, baseOrig);
+    const freeBox = request.freeParts?.[slot.regionName];
+    if (freeBox) {
+      nextFreeParts.set(slot.regionName, freeBox);
+      nextOriginals.set(slot.regionName, layInto(baseOrig, freeBox));
+    } else {
+      nextOriginals.set(slot.regionName, baseOrig);
+    }
+  }
+
+  for (const slot of expandedHeads) {
+    const headPlace = request.placements?.[slot.regionName];
+    const baseOrig = nextTplOriginals.get(slot.regionName);
+    if (headPlace && baseOrig) {
+      nextHeads.set(slot.regionName, headPlace);
+      nextOriginals.set(slot.regionName, layInto(baseOrig, headPlace));
+    }
+  }
+
+  return {
+    ...prepared,
+    templateOriginals: nextTplOriginals,
+    originals: nextOriginals,
+    freeParts: nextFreeParts,
+    heads: nextHeads,
+  };
+}
+
 /** One version of a part in SHARP_SCALE times the pixels, cut from the request's result again; its stored version enlarged when that is not there any more. */
 export async function sharpVersion(record: ReskinRunRecord, prepared: PreparedReskin, index: number, regionName: string): Promise<RgbaImage> {
   const key = `${record.runId}:${index}`, request = record.requests[index], stored = await versionImage(record.runId, index, regionName);
@@ -559,14 +637,15 @@ export async function sharpVersion(record: ReskinRunRecord, prepared: PreparedRe
       const result = await getBlob(blobKey.result(record.runId, index));
       if (!result) return new Map<string, RgbaImage>();
       const decoded = await decodeResult(result);
-      const neuralMap = await neuralMattedFreeSheetOf(record, index, request, prepared, decoded);
-      const overrides = await requestCutOverrides(record, prepared, request);
-      const baseCuts = new Map(cutResult(request, decoded, prepared, SHARP_SCALE, overrides).parts.map((part) => [part.regionName, part.image]));
+      const cutPrep = await ensurePreparedTrackOriginals(record, request, prepared);
+      const neuralMap = await neuralMattedFreeSheetOf(record, index, request, cutPrep, decoded);
+      const overrides = await requestCutOverrides(record, cutPrep, request);
+      const baseCuts = new Map(cutResult(request, decoded, cutPrep, SHARP_SCALE, overrides).parts.map((part) => [part.regionName, part.image]));
       if (neuralMap) {
         for (const [name, { detail }] of neuralMap) {
           const targetBox = request.freeParts?.[name]
-            ?? (request.heads && prepared.heads.has(name) ? prepared.heads.get(name) : undefined)
-            ?? prepared.templateOriginals.get(name);
+            ?? (request.heads && cutPrep.heads.has(name) ? (request.placements?.[name] ?? cutPrep.heads.get(name)) : undefined)
+            ?? cutPrep.templateOriginals.get(name);
           if (targetBox) {
             baseCuts.set(name, resizeRgba(detail, targetBox.width * SHARP_SCALE, targetBox.height * SHARP_SCALE));
           }
@@ -575,9 +654,9 @@ export async function sharpVersion(record: ReskinRunRecord, prepared: PreparedRe
       if (request.heads && record.pose != null) {
         let tpl: StaticTemplate | null = null;
         for (const [name, cutImg] of baseCuts) {
-          if (!prepared.heads.has(name)) continue;
+          if (!cutPrep.heads.has(name)) continue;
           tpl ??= await templateOf(record);
-          baseCuts.set(name, await orientHeadToPoseIfApplicable(record, tpl, prepared, index, name, cutImg));
+          baseCuts.set(name, await orientHeadToPoseIfApplicable(record, tpl, cutPrep, index, name, cutImg));
         }
       }
       return baseCuts;
@@ -618,9 +697,10 @@ export async function gaugeOf(prepared: PreparedReskin, template: StaticTemplate
 export async function baseHeadFit(record: ReskinRunRecord, prepared: PreparedReskin, gauge: HeadGauge | null, index: number, regionName: string): Promise<HeadFit | null> {
   const request = record.requests[index];
   if (request.uploaded) return request.headFit ?? null;
+  const placement = request.placements?.[regionName] ?? prepared.heads.get(regionName)!;
   return gauge && fitHead(
     await versionImage(record.runId, index, regionName),
-    prepared.heads.get(regionName)!,
+    placement,
     gauge,
     record.pose != null ? { poseAligned: true } : undefined,
   );
@@ -635,7 +715,8 @@ export async function placedHeadAtScale(
   regionName: string,
   detailScale: 1 | 2 = 1,
 ): Promise<ShapedPart> {
-  const original = prepared.templateOriginals.get(regionName)!, placement = prepared.heads.get(regionName)!;
+  const original = prepared.templateOriginals.get(regionName)!;
+  const placement = record.requests[index]?.placements?.[regionName] ?? prepared.heads.get(regionName)!;
   const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
   const gauge = headGauge(template, doc, regionName, original);
   const turn = headTurnInImage(doc, regionName, original, record.headTurn ?? 0);
@@ -663,17 +744,267 @@ export async function placedHead(record: ReskinRunRecord, prepared: PreparedResk
   return placedHeadAtScale(record, prepared, template, index, regionName, 1);
 }
 
-export function partExpansionOf(record: ReskinRunRecord, prepared: PreparedReskin, doc: ReturnType<typeof readSkel>, regionName: string, current: number): ReskinPartExpansion {
-  if (prepared.heads.has(regionName)) return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'head' };
-  if (current !== ORIGINAL_VERSION && record.requests[current]?.kind === 'weapon') return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'weapon' };
-  if (current !== ORIGINAL_VERSION && record.requests[current]?.freeParts?.[regionName]) return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'free' };
-  if (!partUses(doc, regionName).length) return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'linked' };
+export function partExpansionOf(
+  record: ReskinRunRecord,
+  prepared: PreparedReskin,
+  doc: ReturnType<typeof readSkel>,
+  regionName: string,
+  current: number,
+  isCompanionRegion = false,
+): ReskinPartExpansion {
+  const curReq = current !== ORIGINAL_VERSION ? record.requests[current] : undefined;
+  const isCompTrack = isCompanionRegion || curReq?.trackRole === 'phantom-completion' || curReq?.trackRole === 'companion-sheet';
+  if (!isCompTrack && prepared.heads.has(regionName)) return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'head' };
+  if (curReq?.kind === 'weapon') return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'weapon' };
+  const baseRegionName = parseVirtualLrRegionName(regionName)?.baseRegionName ?? regionName;
+  if (prepared.parts.some((p) => p.regionName === baseRegionName && p.lane === 'weapon') && curReq?.freeParts?.[regionName]) {
+    return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'weapon' };
+  }
+  if (!partUses(doc, baseRegionName).length) return { canExpand: false, source: 'none', limit: 0, fill: false, reason: 'linked' };
   const override = record.partWiden?.[regionName];
   if (override) return override.limit <= 0 ? { canExpand: true, source: 'none', limit: 0, fill: false } : { canExpand: true, source: 'part', limit: override.limit, fill: Boolean(override.fill) };
-  if (record.widen?.enabled && regionName in record.widen.parts) {
+  const hasFreeBox = Boolean(curReq?.freeParts?.[regionName]);
+  if (!hasFreeBox && record.widen?.enabled && regionName in record.widen.parts) {
     return record.widen.mode === 'even'
       ? { canExpand: true, source: 'even', limit: record.widen.limit ?? EVEN_GROWTH, fill: false }
       : { canExpand: true, source: 'pose', limit: record.widen.limit ?? GROWTH_LIMIT, fill: false };
   }
   return { canExpand: true, source: 'none', limit: 0, fill: false };
+}
+
+/** Uniform all-round pixel padding (`>= 2px`) for a part of size `origW × origH` expanded by `limit` (`0.01..1.0`). */
+export function computeUniformWidenPad(origW: number, origH: number, limit: number): number {
+  return Math.max(2, Math.round(Math.sqrt(origW * origH) * limit));
+}
+
+/** Uniform all-round `PartPlacement` box around `(0, 0, origW, origH)` for `limit` (`0.01..1.0`). */
+export function computeUniformWidenBox(origW: number, origH: number, limit: number): PartPlacement {
+  const pad = computeUniformWidenPad(origW, origH, limit);
+  return {
+    offsetX: -pad,
+    offsetY: -pad,
+    width: origW + pad * 2,
+    height: origH + pad * 2,
+  };
+}
+
+/** Bounding union of two `PartPlacement` boxes in 1x template-original coordinates. */
+export function unionPartPlacements(a: PartPlacement, b: PartPlacement): PartPlacement {
+  const left = Math.min(a.offsetX, b.offsetX);
+  const top = Math.min(a.offsetY, b.offsetY);
+  const right = Math.max(a.offsetX + a.width, b.offsetX + b.width);
+  const bottom = Math.max(a.offsetY + a.height, b.offsetY + b.height);
+  return {
+    offsetX: left,
+    offsetY: top,
+    width: right - left,
+    height: bottom - top,
+  };
+}
+
+/**
+ * Builds a 1x target shape mask (`targetBox.width × targetBox.height`) by placing `origImg` at
+ * `(-targetBox.offsetX, -targetBox.offsetY)` and dilating its opaque silhouette outward by `pad` pixels
+ * (plus unioning any opaque pixels of `placedTex`), so `widenInPlace` (`grownPixels` -> `ringOf`)
+ * pushes the `SkelMesh` outer ring outward by `pad` pixels even when `fill === false`.
+ */
+export function buildDilatedShapeMask(
+  origImg: RgbaImage,
+  pad: number,
+  targetBox: PartPlacement,
+  placedTex?: RgbaImage | null,
+): RgbaImage {
+  const w = targetBox.width;
+  const h = targetBox.height;
+  const seedBits = new Uint8Array(w * h);
+  let hasSeed = false;
+  for (let y = 0; y < origImg.height; y += 1) {
+    const ty = y - targetBox.offsetY;
+    if (ty < 0 || ty >= h) continue;
+    for (let x = 0; x < origImg.width; x += 1) {
+      const tx = x - targetBox.offsetX;
+      if (tx < 0 || tx >= w) continue;
+      if (origImg.rgba[(y * origImg.width + x) * 4 + 3] >= 16) {
+        seedBits[ty * w + tx] = 1;
+        hasSeed = true;
+      }
+    }
+  }
+  if (!hasSeed) {
+    for (let y = 0; y < origImg.height; y += 1) {
+      const ty = y - targetBox.offsetY;
+      if (ty < 0 || ty >= h) continue;
+      for (let x = 0; x < origImg.width; x += 1) {
+        const tx = x - targetBox.offsetX;
+        if (tx < 0 || tx >= w) continue;
+        seedBits[ty * w + tx] = 1;
+      }
+    }
+  }
+  const dist = distanceFrom({ width: w, height: h, bits: seedBits });
+  const maskImg = createImage(w, h);
+  for (let p = 0; p < w * h; p += 1) {
+    const fromPlaced = Boolean(placedTex && placedTex.width === w && placedTex.height === h && placedTex.rgba[p * 4 + 3] >= 16);
+    if (dist[p] <= pad || fromPlaced) {
+      const idx = p * 4;
+      maskImg.rgba[idx] = 255;
+      maskImg.rgba[idx + 1] = 255;
+      maskImg.rgba[idx + 2] = 255;
+      maskImg.rgba[idx + 3] = 255;
+    }
+  }
+  return maskImg;
+}
+
+/**
+ * Places (and optionally edge-fills when `fill === true`) a part's texture (`sourceImg` at `sourceBox`)
+ * into `union(sourceBox, widenBox)` alongside its dilated 1x `shapeMaskImg` for `widenInPlace`.
+ */
+export function buildExplicitlyWidenedPartImages(input: {
+  origImg: RgbaImage;
+  sourceImg: RgbaImage;
+  sourceBox: PartPlacement;
+  limit: number;
+  fill: boolean;
+  scale?: 1 | 2;
+  precomputedShapeMask1x?: RgbaImage;
+}): {
+  pad: number;
+  widenBox: PartPlacement;
+  targetBox: PartPlacement;
+  shapeMaskImg: RgbaImage;
+  finalTex: RgbaImage;
+} {
+  const { origImg, sourceImg, sourceBox, limit, fill, scale = 1, precomputedShapeMask1x } = input;
+  const pad = computeUniformWidenPad(origImg.width, origImg.height, limit);
+  const widenBox = computeUniformWidenBox(origImg.width, origImg.height, limit);
+  const targetBox = unionPartPlacements(sourceBox, widenBox);
+  const expW = Math.max(1, Math.round(sourceBox.width * scale));
+  const expH = Math.max(1, Math.round(sourceBox.height * scale));
+  const sizedSource = (sourceImg.width === expW && sourceImg.height === expH)
+    ? sourceImg
+    : resizeRgba(sourceImg, expW, expH);
+
+  let shapeMaskImg = precomputedShapeMask1x;
+  if (!shapeMaskImg) {
+    const source1x = scale === 1
+      ? sizedSource
+      : resizeRgba(sizedSource, sourceBox.width, sourceBox.height);
+    const placed1x = createImage(targetBox.width, targetBox.height);
+    writeRect(placed1x, source1x, sourceBox.offsetX - targetBox.offsetX, sourceBox.offsetY - targetBox.offsetY);
+    shapeMaskImg = buildDilatedShapeMask(origImg, pad, targetBox, placed1x);
+  }
+
+  const finalTex = placePartVersion({
+    image: sizedSource,
+    from: sourceBox,
+    to: targetBox,
+    targetShape: shapeMaskImg,
+    scale,
+    fill,
+  });
+
+  return { pad, widenBox, targetBox, shapeMaskImg, finalTex };
+}
+
+/**
+ * Scheme A Case 2: detects whether a picked phantom request with `freeBox` (from Step 3 `涂鸦扩展 / 四周扩框`,
+ * Step 4 `'free'`-mode local repaint, or an enlarged single-part upload) contains genuine opaque pixels
+ * extending outside `origImg` so its `SkelMesh` outer ring should automatically widen via `widenInPlace`.
+ */
+export function resolvePhantomAutoOuterWiden(input: {
+  record: ReskinRunRecord;
+  request: ReskinRequest;
+  regionName: string;
+  origImg: RgbaImage;
+  raw: RgbaImage;
+  freeBox?: PartPlacement;
+}): { placement: PartPlacement; sizedRaw: RgbaImage } | null {
+  const { record, request, regionName, origImg, raw, freeBox } = input;
+  if (!freeBox) return null;
+  if (record.partWiden?.[regionName]?.limit === 0) return null;
+  const origW = origImg.width;
+  const origH = origImg.height;
+  const isAutoUvBatch = request.kind === 'repaint'
+    && request.uploaded === true
+    && request.trackRole === 'phantom-completion'
+    && request.plan.sheetIndex === -1;
+  if (isAutoUvBatch) return null;
+
+  const hasExplicitIntent = Boolean(
+    record.customSheetPartOverrides?.[regionName]
+    || record.customSheetPartBoxes?.[regionName]
+    || request.kind === 'repaint'
+    || request.uploaded === true,
+  );
+  if (!hasExplicitIntent) return null;
+
+  const isUnshiftedSingleUpload = request.uploaded === true
+    && freeBox.offsetX === 0
+    && freeBox.offsetY === 0
+    && (freeBox.width !== origW || freeBox.height !== origH);
+  if (isUnshiftedSingleUpload && raw.width <= origW && raw.height <= origH) {
+    return null;
+  }
+  const effBox: PartPlacement = isUnshiftedSingleUpload
+    ? {
+        offsetX: -Math.floor((freeBox.width - origW) / 2),
+        offsetY: -Math.floor((freeBox.height - origH) / 2),
+        width: freeBox.width,
+        height: freeBox.height,
+      }
+    : freeBox;
+
+  const sizedRaw = (raw.width === effBox.width && raw.height === effBox.height)
+    ? raw
+    : resizeRgba(raw, effBox.width, effBox.height);
+
+  let outsideRectPixels = 0;
+  for (let y = 0; y < sizedRaw.height; y += 1) {
+    const oy = y + effBox.offsetY;
+    for (let x = 0; x < sizedRaw.width; x += 1) {
+      if (sizedRaw.rgba[(y * sizedRaw.width + x) * 4 + 3] < 16) continue;
+      const ox = x + effBox.offsetX;
+      if (ox < 0 || oy < 0 || ox >= origW || oy >= origH) {
+        outsideRectPixels += 1;
+      }
+    }
+  }
+  if (outsideRectPixels >= 12) {
+    return { placement: effBox, sizedRaw };
+  }
+
+  // Also cover Step 3 doodle extensions painted into transparent interior headroom of `origImg` (>= 4px outside `origImg` silhouette).
+  if (record.customSheetPartOverrides?.[regionName] || record.customSheetPartBoxes?.[regionName]) {
+    const w = effBox.width;
+    const h = effBox.height;
+    const seedBits = new Uint8Array(w * h);
+    let hasOrigOpaque = false;
+    for (let y = 0; y < origH; y += 1) {
+      const ty = y - effBox.offsetY;
+      if (ty < 0 || ty >= h) continue;
+      for (let x = 0; x < origW; x += 1) {
+        const tx = x - effBox.offsetX;
+        if (tx < 0 || tx >= w) continue;
+        if (origImg.rgba[(y * origW + x) * 4 + 3] >= 16) {
+          seedBits[ty * w + tx] = 1;
+          hasOrigOpaque = true;
+        }
+      }
+    }
+    if (hasOrigOpaque) {
+      const dist = distanceFrom({ width: w, height: h, bits: seedBits });
+      let farOutsideHullPixels = 0;
+      for (let p = 0; p < w * h; p += 1) {
+        if (sizedRaw.rgba[p * 4 + 3] >= 16 && dist[p] >= 4) {
+          farOutsideHullPixels += 1;
+        }
+      }
+      if (farOutsideHullPixels >= 24) {
+        return { placement: effBox, sizedRaw };
+      }
+    }
+  }
+
+  return null;
 }

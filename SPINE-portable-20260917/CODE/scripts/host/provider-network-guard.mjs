@@ -1,12 +1,18 @@
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { Readable } from 'node:stream';
+import tls from 'node:tls';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 const MAX_PROVIDER_REQUEST_BYTES = 512 * 1024 * 1024;
+const TUN_FAKE_IP_BLOCK = [ipBytes('198.18.0.0'), 15];
+const ALLOWED_TUN_FAKE_IP_HOSTS = new Set(['generativelanguage.googleapis.com']);
+const WINDOWS_PROXY_CACHE_TTL_MS = 10_000;
+let cachedWindowsProxy = { expiresAt: 0, value: null };
 const IPV4_BLOCKS = [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
   ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
@@ -35,24 +41,39 @@ export async function resolvePinnedProviderTarget(resource, options = {}) {
   if (endpoint.username || endpoint.password || endpoint.hash || (endpoint.protocol !== 'https:' && !(localFixture && endpoint.protocol === 'http:'))) {
     throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_UNSUPPORTED');
   }
-  if (!localFixture && (hostname === 'localhost' || hostname.endsWith('.localhost'))) {
+  if (!localFixture && (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local') || hostname.endsWith('.internal'))) {
     throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_PRIVATE');
+  }
+  const ipKind = net.isIP(hostname);
+  if (ipKind) {
+    if (!localFixture && isPrivateProviderAddress(hostname)) {
+      throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_PRIVATE');
+    }
+    return Object.freeze({ endpoint, address: hostname, family: ipKind, localFixture, proxyUrl: null });
+  }
+  // When an explicit HTTP/HTTPS proxy (env var or Windows System Proxy) is active for a public
+  // HTTPS domain, tunnel TLS end-to-end via HTTP CONNECT (the proxy performs remote DNS so
+  // users behind corporate or regional proxies can reach official endpoints like Google Gemini).
+  if (!localFixture && endpoint.protocol === 'https:' && options.disableProxy !== true && !options.lookup) {
+    const proxyUrl = await resolveHttpsProxyForHost(hostname);
+    if (proxyUrl) {
+      return Object.freeze({ endpoint, address: null, family: null, localFixture: false, proxyUrl });
+    }
   }
   let addresses;
   try {
-    addresses = net.isIP(hostname)
-      ? [{ address: hostname, family: net.isIP(hostname) }]
-      : await (options.lookup ?? dns.lookup)(hostname, { all: true, verbatim: true });
+    addresses = await (options.lookup ?? dns.lookup)(hostname, { all: true, verbatim: true });
   } catch {
     throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_UNRESOLVED');
   }
-  if (!Array.isArray(addresses) || addresses.length === 0 || (!localFixture && addresses.some(({ address }) => isPrivateProviderAddress(address)))) {
+  const allowTunFakeIp = !localFixture && endpoint.protocol === 'https:' && ALLOWED_TUN_FAKE_IP_HOSTS.has(hostname);
+  if (!Array.isArray(addresses) || addresses.length === 0 || (!localFixture && addresses.some(({ address }) => isPrivateProviderAddress(address) && !(allowTunFakeIp && isTunFakeIpAddress(address))))) {
     throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_PRIVATE');
   }
   const normalized = addresses.map(({ address, family }) => ({ address: String(address), family: Number(family) || net.isIP(String(address)) }));
   const pinned = normalized.find((entry) => entry.family === 4) ?? normalized[0];
   if (!pinned || ![4, 6].includes(pinned.family)) throw new ProviderNetworkGuardError('PROVIDER_SELECTION_ENDPOINT_UNRESOLVED');
-  return Object.freeze({ endpoint, address: pinned.address, family: pinned.family, localFixture });
+  return Object.freeze({ endpoint, address: pinned.address, family: pinned.family, localFixture, proxyUrl: null });
 }
 
 export function createPinnedLookup(pinned) {
@@ -80,8 +101,226 @@ export function createGuardedProviderFetch(options = {}) {
     for (const name of ['connection', 'content-length', 'host', 'transfer-encoding', 'upgrade']) headers.delete(name);
     const body = await serializeRequestBody(init.body, headers);
     onProviderIssued?.();
+    if (pinned.proxyUrl && requestImpl === executePinnedRequest) {
+      try {
+        return await executeProxiedHttpsRequest({ endpoint, proxyUrl: pinned.proxyUrl, init, headers, body });
+      } catch (proxyError) {
+        if (!proxyError?.proxyConnectFailed) throw proxyError;
+        // If a stale system proxy port is unreachable, fall back to a pinned direct request.
+        const directPinned = await resolvePinnedProviderTarget(endpoint, { ...guardOptions, disableProxy: true });
+        return requestImpl({ endpoint, pinned: directPinned, init, headers, body });
+      }
+    }
     return requestImpl({ endpoint, pinned, init, headers, body });
   };
+}
+
+function isTunFakeIpAddress(address) {
+  const bytes = ipBytes(String(address).toLowerCase().split('%')[0]);
+  return Boolean(bytes && bytes.length === 4 && subnetContains(bytes, TUN_FAKE_IP_BLOCK[0], TUN_FAKE_IP_BLOCK[1]));
+}
+
+async function resolveHttpsProxyForHost(hostname) {
+  const envProxy = (process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy || '').trim();
+  if (envProxy) {
+    if (matchesBypassRules(hostname, process.env.NO_PROXY || process.env.no_proxy || '')) return null;
+    return parseProxyUrl(envProxy);
+  }
+  if (process.platform === 'win32') {
+    const winProxy = await readWindowsSystemProxy();
+    if (!winProxy || !winProxy.proxyUrl) return null;
+    if (matchesBypassRules(hostname, winProxy.override)) return null;
+    return winProxy.proxyUrl;
+  }
+  return null;
+}
+
+function parseProxyUrl(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return null;
+  const normalized = /^https?:\/\//iu.test(trimmed) ? trimmed : `http://${trimmed}`;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== 'http:' || !parsed.hostname) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function matchesBypassRules(hostname, rawRules) {
+  const host = hostname.toLowerCase();
+  const entries = String(rawRules ?? '')
+    .split(/[;,]+/u)
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  for (const rule of entries) {
+    if (rule === '*') return true;
+    if (rule === '<local>') {
+      if (!host.includes('.')) return true;
+      continue;
+    }
+    const clean = rule.replace(/:\d+$/u, '');
+    if (!clean) continue;
+    if (clean.startsWith('*.')) {
+      const suffix = clean.slice(1);
+      if (host.endsWith(suffix) || host === suffix.slice(1)) return true;
+    } else if (clean.startsWith('.')) {
+      if (host.endsWith(clean) || host === clean.slice(1)) return true;
+    } else if (host === clean || host.endsWith(`.${clean}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function readWindowsSystemProxy() {
+  const now = Date.now();
+  if (now < cachedWindowsProxy.expiresAt) return cachedWindowsProxy.value;
+  const value = await new Promise((resolve) => {
+    const regExe = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\reg.exe`;
+    execFile(
+      regExe,
+      ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'],
+      { timeout: 1500, windowsHide: true },
+      (error, stdout) => {
+        if (error || typeof stdout !== 'string') return resolve(null);
+        const enableMatch = stdout.match(/^\s*ProxyEnable\s+REG_DWORD\s+0x([0-9a-f]+)/imu);
+        if (!enableMatch || Number.parseInt(enableMatch[1], 16) !== 1) return resolve(null);
+        const serverMatch = stdout.match(/^\s*ProxyServer\s+REG_SZ\s+(.+)$/imu);
+        if (!serverMatch) return resolve(null);
+        const rawServer = serverMatch[1].trim();
+        let selected = rawServer;
+        if (rawServer.includes('=')) {
+          const pairs = Object.fromEntries(
+            rawServer.split(';').map((part) => {
+              const idx = part.indexOf('=');
+              return idx > 0 ? [part.slice(0, idx).trim().toLowerCase(), part.slice(idx + 1).trim()] : ['', ''];
+            }),
+          );
+          selected = pairs.https || pairs.http || '';
+        }
+        const proxyUrl = parseProxyUrl(selected);
+        if (!proxyUrl) return resolve(null);
+        const overrideMatch = stdout.match(/^\s*ProxyOverride\s+REG_SZ\s+(.+)$/imu);
+        resolve({ proxyUrl, override: overrideMatch ? overrideMatch[1].trim() : '' });
+      },
+    );
+  });
+  cachedWindowsProxy = { expiresAt: now + WINDOWS_PROXY_CACHE_TTL_MS, value };
+  return value;
+}
+
+async function executeProxiedHttpsRequest({ endpoint, proxyUrl, init, headers, body }) {
+  if (init.redirect !== undefined && init.redirect !== 'error' && init.redirect !== 'manual') {
+    throw new ProviderNetworkGuardError('PROVIDER_REDIRECT_POLICY_INVALID');
+  }
+  const targetHost = endpoint.hostname.replace(/^\[|\]$/gu, '');
+  const targetPort = endpoint.port ? Number(endpoint.port) : 443;
+  const authority = `${targetHost}:${targetPort}`;
+  const connectHeaders = { Host: authority };
+  if (proxyUrl.username || proxyUrl.password) {
+    const auth = Buffer.from(`${decodeURIComponent(proxyUrl.username)}:${decodeURIComponent(proxyUrl.password)}`, 'utf8').toString('base64');
+    connectHeaders['Proxy-Authorization'] = `Basic ${auth}`;
+  }
+  const tlsSocket = await new Promise((resolve, reject) => {
+    if (init.signal?.aborted) return reject(abortError());
+    const connectReq = http.request({
+      host: proxyUrl.hostname.replace(/^\[|\]$/gu, ''),
+      port: proxyUrl.port ? Number(proxyUrl.port) : 80,
+      method: 'CONNECT',
+      path: authority,
+      headers: connectHeaders,
+      agent: false,
+    });
+    const onAbort = () => {
+      connectReq.destroy(abortError());
+    };
+    init.signal?.addEventListener('abort', onAbort, { once: true });
+    const cleanupAbort = () => init.signal?.removeEventListener('abort', onAbort);
+    connectReq.once('error', (err) => {
+      cleanupAbort();
+      reject(Object.assign(err, { proxyConnectFailed: ['ECONNREFUSED', 'ENOENT', 'EHOSTUNREACH'].includes(err?.code) }));
+    });
+    connectReq.once('connect', (res, socket) => {
+      if (res.statusCode !== 200) {
+        cleanupAbort();
+        socket.destroy();
+        reject(new Error(`PROXY_CONNECT_${res.statusCode ?? 502}`));
+        return;
+      }
+      const upgraded = tls.connect({
+        socket,
+        servername: targetHost,
+        rejectUnauthorized: true,
+      });
+      const onTlsAbort = () => upgraded.destroy(abortError());
+      cleanupAbort();
+      init.signal?.addEventListener('abort', onTlsAbort, { once: true });
+      const cleanupTlsAbort = () => init.signal?.removeEventListener('abort', onTlsAbort);
+      upgraded.once('error', (err) => {
+        cleanupTlsAbort();
+        reject(err);
+      });
+      upgraded.once('secureConnect', () => {
+        cleanupTlsAbort();
+        resolve(upgraded);
+      });
+    });
+    connectReq.end();
+  });
+
+  const method = String(init.method ?? 'GET').toUpperCase();
+  if (!headers.has('accept-encoding')) headers.set('accept-encoding', 'gzip, deflate, br');
+  const requestHeaders = Object.fromEntries(headers.entries());
+  requestHeaders.host = endpoint.host;
+  return new Promise((resolve, reject) => {
+    if (init.signal?.aborted) {
+      tlsSocket.destroy();
+      return reject(abortError());
+    }
+    const request = https.request(
+      {
+        protocol: 'https:',
+        hostname: targetHost,
+        port: targetPort,
+        path: `${endpoint.pathname}${endpoint.search}`,
+        method,
+        headers: requestHeaders,
+        agent: false,
+        createConnection: () => tlsSocket,
+        ...(init.signal ? { signal: init.signal } : {}),
+      },
+      (incoming) => {
+        const responseHeaders = new Headers();
+        for (const [name, value] of Object.entries(incoming.headers)) {
+          if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item);
+          else if (value !== undefined) responseHeaders.set(name, String(value));
+        }
+        let responseBody = incoming;
+        const contentEncoding = String(incoming.headers['content-encoding'] ?? '').trim().toLowerCase();
+        if (contentEncoding === 'gzip') responseBody = incoming.pipe(createGunzip());
+        else if (contentEncoding === 'deflate') responseBody = incoming.pipe(createInflate());
+        else if (contentEncoding === 'br') responseBody = incoming.pipe(createBrotliDecompress());
+        else if (contentEncoding && contentEncoding !== 'identity') {
+          incoming.destroy();
+          reject(new ProviderNetworkGuardError('PROVIDER_RESPONSE_ENCODING_UNSUPPORTED'));
+          return;
+        }
+        if (contentEncoding && contentEncoding !== 'identity') {
+          responseHeaders.delete('content-encoding');
+          responseHeaders.delete('content-length');
+        }
+        resolve(new Response(Readable.toWeb(responseBody), { status: incoming.statusCode ?? 502, statusText: incoming.statusMessage ?? '', headers: responseHeaders }));
+      },
+    );
+    request.once('error', (err) => {
+      tlsSocket.destroy();
+      reject(err);
+    });
+    if (body) request.end(body);
+    else request.end();
+  });
 }
 
 export function isPrivateProviderAddress(address) {

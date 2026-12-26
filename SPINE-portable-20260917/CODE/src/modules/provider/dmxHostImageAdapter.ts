@@ -12,6 +12,7 @@ import type { ReceivedImageOutput } from '../image-generation/outputReceipts.ts'
 export function createDmxHostImageAdapter(input: {
   binding: DmxImageBinding;
   profile: ProviderOperationProfile;
+  providerProfileId?: string;
   credential: string;
   resolveArtifact: ProviderArtifactResolver;
   /** 画质 as the user chose it; left out, the model is asked for what it always was. */
@@ -26,7 +27,7 @@ export function createDmxHostImageAdapter(input: {
       if (request.source !== 'provider' || request.operation !== input.binding.productOperation || input.profile.profileId !== input.binding.bindingId) throw hostAdapterError('IMAGE_PROVIDER_BINDING_STALE');
       if (request.schemaVersion === 'image-execution-request-2' && request.promptSnapshot.negativePromptDelivery === 'separate') throw hostAdapterError('IMAGE_PROVIDER_SEPARATE_NEGATIVE_UNSUPPORTED');
       const evidence = requestEvidence(request, input.binding, input.detail);
-      const result = await adapter.execute({ profile: input.profile, evidence, credential: input.credential, resolveArtifact: input.resolveArtifact, signal, onOutputReceived: (entry) => onOutputReceived?.(providerOutput(entry)) });
+      const result = await adapter.execute({ profile: input.profile, evidence, credential: input.credential, resolveArtifact: input.resolveArtifact, providerProfileId: input.providerProfileId, signal, onOutputReceived: (entry) => onOutputReceived?.(providerOutput(entry)) });
       input.onDecodedResult?.(result);
       return {
         bytes: result.outputBytes,

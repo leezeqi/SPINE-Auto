@@ -3,9 +3,10 @@ import {
   API_SETTINGS_STORAGE_KEY,
   BrowserProviderSecretVault,
   DMX_IMAGE_MANIFEST_REVISION,
+  IDRAW_PROVIDER_PROFILE_ID,
   LEGACY_API_SETTINGS_STORAGE_KEY,
   resolveDmxImageBinding,
-  supportsDmxImageExecution,
+  supportsProviderImageExecution,
   type ApiSettingsState,
   type DmxProductOperation,
   type ProviderProfileId,
@@ -13,9 +14,11 @@ import {
 import { IMAGE_QUALITIES, IMAGE_RESOLUTIONS, type ImageQuality, type ImageResolution } from '../../domain/api-settings/imageDetail';
 import { inspectWorkspaceNodeSession } from '../../workbench/sessionBootstrap';
 
+export type GenerationProviderProfileId = ProviderProfileId | typeof IDRAW_PROVIDER_PROFILE_ID;
+
 export type GenerationProviderSelection = {
   providerId: string;
-  providerProfileId: ProviderProfileId;
+  providerProfileId: GenerationProviderProfileId;
   localModelId: string;
   remoteModelId: string;
   providerConfigRevision: number;
@@ -58,10 +61,10 @@ export function listGenerationModelChoices(scope: 'master' | 'component'): Gener
   const providers = new Map(state.providers.map((provider) => [provider.id, provider]));
   const configured = state.models.flatMap((model) => {
     const provider = providers.get(model.providerId);
-    if (!provider?.enabled || !supportsDmxImageExecution(provider.profileId, provider.baseUrl) || model.category !== 'image' || !model.enabled || !model.activeForTools) return [];
+    if (!provider?.enabled || !supportsProviderImageExecution(provider.profileId, provider.baseUrl) || model.category !== 'image' || !model.enabled || !model.activeForTools) return [];
     if (!['fixture_verified', 'live_safe_verified', 'live_verified'].includes(store.getModelVerificationState(model.id, state))) return [];
-    const binding = resolveDmxImageBinding(model.remoteModelId, productOperation);
-    if (!binding || binding.disposition !== 'product-target') return [];
+    const binding = resolveDmxImageBinding(model.remoteModelId, productOperation, model.operation?.profileId);
+    if (!binding || binding.disposition !== 'product-target' || !supportsProviderImageExecution(provider.profileId, provider.baseUrl, binding.requestCodecId)) return [];
     const providerConfigRevision = provider.configRevision ?? 0;
     if (!Number.isSafeInteger(providerConfigRevision) || providerConfigRevision < 0) return [];
     if (!state.modelIndexes.some((index) => index.providerId === model.providerId && index.models.some((candidate) => candidate.remoteModelId === model.remoteModelId))) return [];
@@ -160,7 +163,11 @@ async function executeApiSettingsSync(state?: ApiSettingsState) {
               operationProfileId: model.operation.profileId,
               authStrategy: model.operation.authStrategy,
             }
-          : {}),
+          : model.category === 'image' && model.operation?.profileId
+            ? {
+                operationProfileId: model.operation.profileId,
+              }
+            : {}),
       })),
   }));
   const response = await fetch('/api/session/provider-configs', {
@@ -235,7 +242,7 @@ function parseHostGenerationModelChoice(value: unknown): HostGenerationModelChoi
     id: String(source.id),
     label: String(source.label),
     providerId: String(source.providerId),
-    providerProfileId: String(source.providerProfileId) as ProviderProfileId,
+    providerProfileId: String(source.providerProfileId) as GenerationProviderProfileId,
     providerName: String(source.providerName),
     modelName: String(source.modelName),
     localModelId: String(source.localModelId),

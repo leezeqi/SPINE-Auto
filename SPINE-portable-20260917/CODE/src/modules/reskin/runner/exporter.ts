@@ -1,8 +1,13 @@
 import { encodeBrowserRgbaPng } from '../../image-processing/browserPngCodec';
 import { workflowBlobHash } from '../../workflow-generation';
+import { extractOriginalPart, parseAtlasRegionRotate } from '../core/atlasPage.ts';
 import { parseAtlasText } from '../core/atlasWrite.ts';
 import { presetOf } from '../core/classify.ts';
 import type { ReskinRunRecord, RgbaImage } from '../core/contracts.ts';
+import {
+  runDifferentialReskinQa,
+  type PixiSpine38MinimalRuntime,
+} from '../core/differentialQa.ts';
 import { extractExplodedSheet } from '../core/freePart.ts';
 import { GROWTH_LIMIT } from '../core/growth.ts';
 import { isNeutralStudioBackground } from '../core/neuralMatting.ts';
@@ -16,7 +21,8 @@ import {
   type PoseReferenceOverlayInput,
 } from '../spineBundle';
 import { blobKey, getBlob, getRun, listBlobKeys } from '../storage';
-import { decodePng, loadTemplateSpineFiles } from '../templateFiles';
+import { readSkel } from '../skel/codec.ts';
+import { decodePng, loadTemplateForReskin, loadTemplateSpineFiles } from '../templateFiles';
 import { findRunTemplate } from '../templateLibrary';
 import { outputOf } from './outputBuilder.ts';
 import {
@@ -25,10 +31,99 @@ import {
 } from './partAssembly.ts';
 import { headExtraRegionsForRecord, preparedForRecord } from './rigPrep.ts';
 import {
-  bytesOf, decodeResult, isDualDomainWaveActive, pngBlob, poseBlob, regionsOf,
+  bytesOf, decodeResult, isDualDomainWaveActive, persistRun, pngBlob, poseBlob, regionsOf,
 } from './state.ts';
 import { loadPoseMasterMatted } from './transport.ts';
 import { GUIDE_SIZE } from './types.ts';
+
+type LoadedPixiSpineQaRuntime = {
+  runtime: PixiSpine38MinimalRuntime | null;
+  settings: { yDown?: boolean } | null;
+};
+
+let cachedPixiSpineQaPromise: Promise<LoadedPixiSpineQaRuntime> | null = null;
+
+function isPixiSpine38MinimalRuntime(mod: unknown): mod is PixiSpine38MinimalRuntime {
+  return Boolean(
+    mod
+    && typeof mod === 'object'
+    && typeof (mod as PixiSpine38MinimalRuntime).SkeletonBinary === 'function'
+    && typeof (mod as PixiSpine38MinimalRuntime).Skeleton === 'function',
+  );
+}
+
+/**
+ * Resolves `@pixi-spine/runtime-3.8` (`@pixi-spine/all-3.8` in Vite/browser, or `.toolchain` ESM in headless Node 24)
+ * without static bare specifiers that would break Node smoke hooks, and exposes `@pixi-spine/base` `settings` so
+ * `settings.yDown` can be temporarily set to `false` (Spine Y-up) while `runDifferentialReskinQa` evaluates.
+ */
+async function loadPixiSpineRuntimeForQa(): Promise<LoadedPixiSpineQaRuntime> {
+  const injected = (globalThis as { __RESKIN_PIXI_SPINE_38__?: PixiSpine38MinimalRuntime | null }).__RESKIN_PIXI_SPINE_38__;
+  if (injected && isPixiSpine38MinimalRuntime(injected)) {
+    return {
+      runtime: injected,
+      settings: (injected as unknown as { settings?: { yDown?: boolean } }).settings ?? null,
+    };
+  }
+  if (!cachedPixiSpineQaPromise) {
+    cachedPixiSpineQaPromise = (async (): Promise<LoadedPixiSpineQaRuntime> => {
+      (globalThis as Record<string, unknown>).self ??= globalThis;
+      try {
+        const allMod = await import('@pixi-spine/all-3.8');
+        if (isPixiSpine38MinimalRuntime(allMod)) {
+          return {
+            runtime: allMod as unknown as PixiSpine38MinimalRuntime,
+            settings: (allMod as unknown as { settings?: { yDown?: boolean } }).settings ?? null,
+          };
+        }
+      } catch {
+        // Headless Node 24 fallback without Vite module aliases
+      }
+      try {
+        const rtUrl = new URL(
+          '../../../../.toolchain/npm-workspace/node_modules/@pixi-spine/runtime-3.8/lib/index.mjs',
+          import.meta.url,
+        ).href;
+        const baseUrl = new URL(
+          '../../../../.toolchain/npm-workspace/node_modules/@pixi-spine/base/lib/index.mjs',
+          import.meta.url,
+        ).href;
+        const [rtMod, baseMod] = await Promise.all([
+          import(/* @vite-ignore */ rtUrl),
+          import(/* @vite-ignore */ baseUrl),
+        ]);
+        if (isPixiSpine38MinimalRuntime(rtMod)) {
+          return {
+            runtime: rtMod,
+            settings: (baseMod as { settings?: { yDown?: boolean } }).settings ?? null,
+          };
+        }
+      } catch {
+        // Pixi cross-check remains optional only if neither bundle nor toolchain is reachable
+      }
+      return { runtime: null, settings: null };
+    })();
+  }
+  return cachedPixiSpineQaPromise;
+}
+
+function executeDifferentialQaWithPixi(
+  pixiQa: LoadedPixiSpineQaRuntime,
+  input: Parameters<typeof runDifferentialReskinQa>[0],
+) {
+  const prevYDown = pixiQa.settings ? pixiQa.settings.yDown : undefined;
+  if (pixiQa.settings) pixiQa.settings.yDown = false;
+  try {
+    return runDifferentialReskinQa({
+      ...input,
+      ...(pixiQa.runtime ? { pixiSpineRuntime: pixiQa.runtime } : {}),
+    });
+  } finally {
+    if (pixiQa.settings && prevYDown !== undefined) {
+      pixiQa.settings.yDown = prevYDown;
+    }
+  }
+}
 
 export function uint8ToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -50,6 +145,62 @@ export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
   return true;
+}
+
+function unpackStraightRegionsFromAtlasPages(
+  atlasText: string,
+  pages: ReadonlyArray<{ name: string; png: Uint8Array }>,
+): Map<string, RgbaImage> {
+  const out = new Map<string, RgbaImage>();
+  let atlasDoc;
+  try {
+    atlasDoc = parseAtlasText(atlasText);
+  } catch {
+    return out;
+  }
+  const pageByName = new Map<string, RgbaImage>();
+  for (const p of pages) {
+    try {
+      pageByName.set(p.name, decodePng(p.png));
+    } catch {
+      // Corrupt PNG pages are handled by downstream QA checks.
+    }
+  }
+  const fallbackPage = pageByName.size === 1 ? [...pageByName.values()][0] : undefined;
+  for (const page of atlasDoc.pages) {
+    const pageImg = pageByName.get(page.name) ?? fallbackPage;
+    if (!pageImg) continue;
+    for (const region of page.regions) {
+      const nums = (key: string) => (
+        region.lines.find((l) => l.trimStart().startsWith(`${key}:`))?.split(':')[1]?.split(',').map((v) => Number(v.trim())) ?? []
+      );
+      const [width, height] = nums('size');
+      const [origW, origH] = nums('orig');
+      const [offX, offY] = nums('offset');
+      const w = Number.isFinite(width) && width > 0 ? width : region.packedWidth;
+      const h = Number.isFinite(height) && height > 0 ? height : region.packedHeight;
+      try {
+        out.set(region.name, extractOriginalPart(pageImg, {
+          name: region.name,
+          pageName: page.name,
+          x: region.x,
+          y: region.y,
+          packedWidth: region.packedWidth,
+          packedHeight: region.packedHeight,
+          width: w,
+          height: h,
+          originalWidth: Number.isFinite(origW) && origW > 0 ? origW : w,
+          originalHeight: Number.isFinite(origH) && origH > 0 ? origH : h,
+          offsetX: Number.isFinite(offX) ? offX : 0,
+          offsetY: Number.isFinite(offY) ? offY : 0,
+          textureRotate: parseAtlasRegionRotate(region.lines),
+        }));
+      } catch {
+        // Out-of-bounds atlas slice left unset for QA detection.
+      }
+    }
+  }
+  return out;
 }
 
 /** Asks the local workbench host to generate `<baseName>.spine` via Spine CLI if installed (passing unpacked `images/*.png`). Returns null gracefully otherwise. */
@@ -148,6 +299,33 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
     const keys = await listBlobKeys(runId);
     const partPrefix = `${runId}:part:`;
     const pages = [{ name: files.pageName, png: await read(blobKey.page(runId)) }];
+    const loadedBase = await loadTemplateForReskin(template).catch(() => null);
+    const baseImages = new Map<string, RgbaImage>();
+    if (loadedBase) {
+      for (const part of template.runtimeSets[0].parts) {
+        const orig = loadedBase.originals.get(part.regionName);
+        baseImages.set(part.regionName, orig ?? extractOriginalPart(loadedBase.pagePma, part.region));
+      }
+    }
+    const outputImages = unpackStraightRegionsFromAtlasPages(files.atlasText, pages);
+    const pixiQa = await loadPixiSpineRuntimeForQa();
+    const diffQa = executeDifferentialQaWithPixi(pixiQa, {
+      template,
+      baseSkelBytes: files.skeletonBytes,
+      outputSkelBytes: files.skeletonBytes,
+      baseImages,
+      outputImages,
+      baseAtlasText: files.atlasText,
+      outputAtlasText: files.atlasText,
+    });
+    if (diffQa.critical) throw new Error('RESKIN_EXPORT_QA_CRITICAL');
+    if (diffQa.warnings.length) {
+      record.warnings = [...new Set([...record.warnings, ...diffQa.warnings])];
+    }
+    record.differentialQa = diffQa.summary;
+    await persistRun(record).catch(() => undefined);
+    const legacyManifest = JSON.parse(await (await getBlob(blobKey.manifest(runId)))!.text()) as Record<string, unknown>;
+    legacyManifest.differentialQa = diffQa.summary;
     const extras = await buildSpineEditorExtras({
       skeletonName: files.skeletonName, skeletonBytes: files.skeletonBytes,
       atlasText: files.atlasText, pages, outputScale: 1,
@@ -161,7 +339,7 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
         ...extras,
         sheets: await Promise.all(Array.from({ length: record.sheetCount }, (_, index) => read(blobKey.sheet(runId, index)))),
         results: await Promise.all(Array.from({ length: record.sheetCount }, (_, index) => read(blobKey.result(runId, index)))),
-        manifest: JSON.parse(await (await getBlob(blobKey.manifest(runId)))!.text()),
+        manifest: legacyManifest,
       }),
     };
   }
@@ -207,6 +385,16 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
   const finalAtlasText = output?.atlasText ?? files.atlasText;
   const finalPages = output ? await Promise.all(output.pages.map(async (entry) => ({ name: entry.name, png: await bytesOf(entry.blob) }))) : [{ name: files.pageName, png: await read(blobKey.page(runId)) }];
 
+  // Guard binary `.skel` & `.atlas` readability UPFRONT so corrupted output bytes ALWAYS throw `RESKIN_EXPORT_QA_CRITICAL`
+  // instead of crashing inside `parseAtlasText` or `buildSpineEditorExtras` with a raw `RangeError`!
+  let finalAtlasRegions: ReturnType<typeof parseAtlasText>['pages'][number]['regions'];
+  try {
+    readSkel(finalSkeletonBytes);
+    finalAtlasRegions = parseAtlasText(finalAtlasText).pages.flatMap((p) => p.regions);
+  } catch {
+    throw new Error('RESKIN_EXPORT_QA_CRITICAL');
+  }
+
   const exportHeadExtras = await headExtraRegionsForRecord(record, template);
   // Collect full-resolution straight-alpha part images & hidden regions so `images/` preserves 2x sharpness without PMA loss!
   const directStraightParts = new Map<string, RgbaImage>();
@@ -215,7 +403,6 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
     ...(record.dualDomain?.paperDollBundle.supersededTemplateRegions ?? []),
   ]);
   const builtParts: Array<{ regionName: string; png: Uint8Array }> = [];
-  const finalAtlasRegions = parseAtlasText(finalAtlasText).pages.flatMap((p) => p.regions);
   for (const [regionName, index] of picked) {
     if (record.requests[index]?.hidden === true || (preparedForParts && isAutoSuppressedHeadExtra(record, preparedForParts.prepared, index, regionName, exportHeadExtras))) {
       hiddenRegions.add(regionName);
@@ -340,6 +527,45 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
     }
   }
 
+  // Mandatory Stage 6 Export Differential QA Gate (`runDifferentialReskinQa`) BEFORE `buildSpineEditorExtras`!
+  const baseImages = new Map<string, RgbaImage>();
+  const loadedBaseForQa = preparedForParts ? null : await loadTemplateForReskin(template).catch(() => null);
+  for (const part of template.runtimeSets[0].parts) {
+    const fromPrep = preparedForParts?.prepared.templateOriginals.get(part.regionName)
+      ?? preparedForParts?.prepared.originals.get(part.regionName);
+    if (fromPrep) {
+      baseImages.set(part.regionName, fromPrep);
+    } else if (preparedForParts?.prepared.pagePma) {
+      baseImages.set(part.regionName, extractOriginalPart(preparedForParts.prepared.pagePma, part.region));
+    } else if (loadedBaseForQa) {
+      const orig = loadedBaseForQa.originals.get(part.regionName);
+      baseImages.set(part.regionName, orig ?? extractOriginalPart(loadedBaseForQa.pagePma, part.region));
+    }
+  }
+  const outputImages = unpackStraightRegionsFromAtlasPages(finalAtlasText, finalPages);
+  for (const [regionName, img] of directStraightParts) {
+    if (!outputImages.has(regionName)) outputImages.set(regionName, img);
+  }
+  const pixiQa = await loadPixiSpineRuntimeForQa();
+  const diffQa = executeDifferentialQaWithPixi(pixiQa, {
+    template,
+    baseSkelBytes: files.skeletonBytes,
+    outputSkelBytes: finalSkeletonBytes,
+    baseImages,
+    outputImages,
+    baseAtlasText: files.atlasText,
+    outputAtlasText: finalAtlasText,
+    hiddenRegions,
+    hiddenWeaponSlots: record.hiddenWeaponSlots,
+  });
+  if (diffQa.critical) throw new Error('RESKIN_EXPORT_QA_CRITICAL');
+  const exportWarnings = diffQa.warnings.length
+    ? [...new Set([...record.warnings, ...diffQa.warnings])]
+    : record.warnings;
+  record.warnings = exportWarnings;
+  record.differentialQa = diffQa.summary;
+  await persistRun(record).catch(() => undefined);
+
   const extras = await buildSpineEditorExtras({
     skeletonName: files.skeletonName,
     skeletonBytes: finalSkeletonBytes,
@@ -350,6 +576,13 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
     hiddenRegions,
     poseReference,
   });
+
+  const manifestWithQa = {
+    ...manifest,
+    warnings: exportWarnings,
+    differentialQa: diffQa.summary,
+  };
+
   const explodedEntries: Array<{ raw: Uint8Array; transparent: Uint8Array | null }> = [];
   for (const [index, request] of record.requests.entries()) {
     if (request.kind !== 'exploded' || request.status !== 'received') continue;
@@ -370,7 +603,7 @@ export async function collectReskinRunFiles(runId: string): Promise<{ record: Re
       sheets: await Promise.all(withResults.map((index) => read(blobKey.sheet(runId, index)))),
       results: await Promise.all(withResults.map((index) => read(blobKey.result(runId, index)))),
       ...(explodedEntries.length ? { exploded: explodedEntries } : {}),
-      manifest,
+      manifest: manifestWithQa,
     }),
   };
 }
@@ -385,13 +618,23 @@ export async function exportReskinBatchZip(runIds: string[]): Promise<{ blob: Bl
   const entries: Array<{ folderName: string; files: Record<string, Uint8Array> }> = [];
   let skippedCount = 0;
   for (const runId of runIds) {
+    const rec = await getRun(runId);
+    if (!rec || !isRunExportable(rec)) {
+      skippedCount += 1;
+      continue;
+    }
     try {
       const { record, files } = await collectReskinRunFiles(runId);
       const base = sanitizeFileSegment(record.templateName ?? record.templateId, 'spine');
       const folderName = record.skinName ? `${base}-${sanitizeFileSegment(record.skinName)}` : base;
       entries.push({ folderName, files });
-    } catch {
-      skippedCount += 1;
+    } catch (error) {
+      const code = error instanceof Error ? error.message : String(error);
+      if (code === 'RESKIN_RUN_NOT_DONE') {
+        skippedCount += 1;
+        continue;
+      }
+      throw error;
     }
   }
   if (!entries.length) throw new Error('RESKIN_RUN_NOT_DONE');

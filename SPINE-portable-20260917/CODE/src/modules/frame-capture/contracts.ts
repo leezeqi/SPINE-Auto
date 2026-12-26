@@ -1,7 +1,21 @@
+import type { AnimationSampleBoundaryState, AnimationSamplingMode } from '../reskin/skel/sampleTime.ts';
+
 export type FrameTimeInput =
   | { kind: 'microseconds'; value: number }
   | { kind: 'milliseconds'; value: number }
-  | { kind: 'frame'; frameIndex: number; fps: number };
+  | { kind: 'frame'; frameIndex: number; fps: number }
+  | { kind: 'setup-pose' }
+  | { kind: 'seconds'; value: number; samplingMode?: AnimationSamplingMode; clampToDuration?: boolean };
+
+export type FrameCaptureFraming = 'full-skeleton' | 'visible-slots' | 'fixed-viewport';
+
+export type FrameLocalBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+};
 
 export type FrameCaptureSpec = {
   schemaVersion: 'frame-capture-spec-1';
@@ -13,7 +27,8 @@ export type FrameCaptureSpec = {
   hiddenSlotIndices: number[];
   canvas: { width: number; height: number; padding: number };
   includeSlotIdMap: boolean;
-  framing?: 'full-skeleton';
+  framing?: FrameCaptureFraming;
+  fixedLocalBounds?: FrameLocalBounds;
 };
 
 export type NormalizedFrameCaptureSpec = Omit<FrameCaptureSpec, 'time' | 'hiddenSlotIndices'> & {
@@ -21,6 +36,9 @@ export type NormalizedFrameCaptureSpec = Omit<FrameCaptureSpec, 'time' | 'hidden
   effectiveTimeMicros: number;
   animationDurationMicros: number;
   hiddenSlotIndices: number[];
+  effectiveTimeSeconds?: number;
+  samplingMode?: AnimationSamplingMode;
+  boundaryState?: AnimationSampleBoundaryState;
 };
 
 export type CaptureArtifact = {

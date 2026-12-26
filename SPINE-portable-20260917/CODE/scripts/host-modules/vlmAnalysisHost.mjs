@@ -38,7 +38,7 @@ function reasoningOperationForProfile(profileId, context = {}) {
 export const VLM_API_CHOICES = '/api/provider/vlm-choices';
 export const VLM_API_ANALYZE = '/api/provider/vlm-analyze';
 export const VLM_MAX_BODY_BYTES = 24 * 1024 * 1024;
-const VLM_TIMEOUT_MS = 60_000;
+const VLM_TIMEOUT_MS = 90_000;
 const MAX_IMAGES = 6;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -481,6 +481,13 @@ function buildMultimodalPayload(profileId, remoteModelId, prompt, images, option
     };
   }
   if (profileId === 'gemini.generate-content.v1beta') {
+    const omitTemperature = /^(?:gemini-3|gemini-4|gemini-helium)/iu.test(String(remoteModelId ?? '').trim());
+    const generationConfig = options?.compatFallback
+      ? undefined
+      : {
+          ...(omitTemperature ? {} : { temperature: 0.1 }),
+          responseMimeType: 'application/json',
+        };
     return {
       contents: [
         {
@@ -493,10 +500,7 @@ function buildMultimodalPayload(profileId, remoteModelId, prompt, images, option
           ],
         },
       ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json',
-      },
+      ...(generationConfig ? { generationConfig } : {}),
     };
   }
   if (profileId === 'anthropic.messages.v1') {
@@ -564,6 +568,10 @@ function readTextFromVlmResponse(profileId, payload) {
   if (Array.isArray(payload.candidates)) {
     const parts = payload.candidates[0]?.content?.parts;
     if (Array.isArray(parts)) {
+      const outputTexts = parts
+        .filter((p) => p?.thought !== true && typeof p?.text === 'string')
+        .map((p) => p.text);
+      if (outputTexts.length) return outputTexts.join('\n');
       return parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n');
     }
   }
@@ -720,7 +728,7 @@ export function createVlmAnalysisHost({ sessions, assertPublicProviderEndpoint, 
             res = chatRes;
             chosen = { ...chosen, operationProfileId: 'openai.chat-completions.v1' };
           }
-        } else if (!res.ok && res.status === 400 && chosen.operationProfileId === 'openai.chat-completions.v1') {
+        } else if (!res.ok && res.status === 400 && (chosen.operationProfileId === 'openai.chat-completions.v1' || chosen.operationProfileId === 'gemini.generate-content.v1beta')) {
           const fallbackPayload = buildMultimodalPayload(chosen.operationProfileId, chosen.remoteModelId, prompt, images, { compatFallback: true });
           res = await fetchImpl(target.url.toString(), {
             method: 'POST',

@@ -1,10 +1,14 @@
 // Short uppercase ASCII anatomical labels for free-shape parts sheets, rendered with a tiny pure-TS 5×7
 // bitmap font so Node smoke tests and browsers produce identical sheets with zero font/DOM dependencies.
 import type { StaticTemplate, TemplatePartKind } from '../../template-index/staticTemplateContracts.ts';
+import { refString, type SkelDoc } from '../skel/codec.ts';
+import { resolveLinkedMeshParent } from '../skel/evaluator.ts';
+import { evaluateAnimationPose, meshWorldPoints, setupWorldTransforms } from '../skel/pose.ts';
 import { isHead, templateFacing, templateIdOf, type TemplateRules } from './bodyParts.ts';
 import type { ClothChainInfo } from './clothChains.ts';
 import type { RgbaImage, SheetSlot } from './contracts.ts';
 import { parseHexColor } from './image.ts';
+import { attachmentPath } from './weaponSkeleton.ts';
 
 /** Vertical strip reserved strictly ABOVE each slot for its text label (at plan 1× scale). */
 export const LABEL_BAND_PX = 26;
@@ -258,15 +262,16 @@ export type AnatomicalHint = {
   nx: number;
 };
 
-/** Common preset labels offered during upload review (users may also type any custom ASCII label). */
+/** Common preset labels offered during upload review and per-run slot label correction (users may also type custom labels). */
 export const SLOT_LABEL_PRESETS = [
-  'HEAD', 'HAIR', 'FACE', 'EARRING', 'BEARD',
-  'TORSO', 'COLLAR', 'LAPEL', 'ARMOR', 'CHEST ARMOR', 'SHLDR', 'CAPE', 'WING', 'TAIL', 'BELT',
-  'FRONT HEM', 'BK SKIRT', 'INNER HEM', 'SKIRT', 'PANTS', 'RIBBON', 'LEG ARMOR',
+  'HEAD', 'BACK HAIR', 'HAIR', 'HELMET', 'FACE', 'EARRING', 'L EARRING', 'R EARRING', 'BEARD',
+  'TORSO', 'COLLAR', 'LAPEL', 'ARMOR', 'CHEST ARMOR', 'SHLDR', 'L SHLDR', 'R SHLDR', 'CAPE', 'WING', 'TAIL', 'BELT',
+  'WAIST', 'FRONT HEM', 'BK SKIRT', 'INNER HEM', 'SKIRT', 'L SKIRT', 'R SKIRT', 'PANTS',
+  'RIBBON', 'L RIBBON', 'R RIBBON', 'LEG ARMOR',
   'L UP-ARM', 'R UP-ARM', 'L FOREARM', 'R FOREARM', 'L BRACER', 'R BRACER', 'BRACER',
-  'L HAND', 'R HAND', 'L SLEEVE', 'R SLEEVE',
+  'L HAND', 'R HAND', 'L FINGERS', 'R FINGERS', 'L SLEEVE', 'R SLEEVE',
   'L THIGH', 'R THIGH', 'L SHIN', 'R SHIN', 'L LEG', 'R LEG', 'L FOOT', 'R FOOT',
-  'HIP GUARD', 'WEAPON',
+  'HIP GUARD', 'ORNAMENT', 'WEAPON',
 ] as const;
 
 export type PartAuditIssue = {
@@ -342,7 +347,7 @@ function guessByName(lower: string): string | null {
   if (/(?<!sanjiao)jiao|zoujiao|hqti|hxti|qqianti|foot/u.test(stripped)) return withSwitch(`${side}FOOT`);
   if (/yaojia|xiajia|houjia|youpijia|zuopijia|pijia|dangjia/u.test(stripped)) return withSwitch(`${side}HIP GUARD`);
   if (/^(?:dang|dangbu|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|xiabai_zhong)\d*$/u.test(stripped)) return withSwitch('FRONT HEM');
-  if (/xiabai|xiaba|yibai|daba|qunbai|qunzi|qunhou|qunzhi|qun|tunbu|^tun\d*$|^kua\d*$|houyi|youyi|zuoyi|dianbu|youbu|zuobu|skirt|hem/u.test(stripped)) return withSwitch(`${side}SKIRT`);
+  if (/xiabai|xiaba|yibai|daba|qunbai|qunzi|qunhou|qunzhi|qun|tunbu|^tun\d*$|^kua\d*$|houyi|(?:youyi|zuoyi)(?!xiu)|dianbu|youbu|zuobu|skirt|hem/u.test(stripped)) return withSwitch(`${side}SKIRT`);
   if (/yaodai|yaidai|yaofeng|yaobu|pidai|^yao\d*$|belt/u.test(stripped)) return withSwitch('BELT');
   if (/chibang|wing/u.test(stripped)) return withSwitch(`${side}WING`);
   if (/pifeng|doupeng|cape|cloak|pibai/u.test(stripped)) return withSwitch('CAPE');
@@ -735,18 +740,36 @@ export function buildSlotLabels(
   hints?: ReadonlyMap<string, AnatomicalHint>,
   clothChains?: ReadonlyMap<string, ClothChainInfo>,
   handTopology?: ReadonlyMap<string, { role: string }>,
+  labelOverrides?: Readonly<Record<string, string>> | null,
 ): Map<string, string> {
   const labels = new Map<string, string>();
   const characterRegions: string[] = [];
-  const reviewedLabels = template.custom?.labels;
-  const templateId = templateIdOf(template);
+  const mergedOverrides = (() => {
+    if (!labelOverrides || !Object.keys(labelOverrides).length) return template.custom?.labels;
+    const out: Record<string, string> = { ...(template.custom?.labels ?? {}) };
+    for (const [k, v] of Object.entries(labelOverrides)) {
+      const clean = sanitizeLabel(v);
+      if (clean) out[k] = clean;
+    }
+    return out;
+  })();
+  const effectiveTemplate: StaticTemplate = mergedOverrides && mergedOverrides !== template.custom?.labels
+    ? {
+        ...template,
+        custom: template.custom
+          ? { ...template.custom, labels: mergedOverrides }
+          : ({ labels: mergedOverrides } as StaticTemplate['custom']),
+      }
+    : template;
+  const reviewedLabels = mergedOverrides;
+  const templateId = templateIdOf(effectiveTemplate);
   // Fall back to pre-calibrated `rigProfile.partRoles[*].idleHint` when runtime `hints` were not passed (e.g. Composer prompt preview).
   let effectiveHints = hints;
-  if ((!effectiveHints || effectiveHints.size === 0) && template.custom?.rigProfile?.partRoles) {
+  if ((!effectiveHints || effectiveHints.size === 0) && effectiveTemplate.custom?.rigProfile?.partRoles) {
     const derived = new Map<string, AnatomicalHint>();
     for (const part of parts) {
       if (part.lane !== 'character' && part.lane !== 'weapon') continue;
-      const h = template.custom.rigProfile.partRoles[part.regionName]?.idleHint;
+      const h = effectiveTemplate.custom.rigProfile.partRoles[part.regionName]?.idleHint;
       if (h?.active) derived.set(part.regionName, { nx: h.nx, ny: h.ny });
     }
     if (derived.size > 0) effectiveHints = derived;
@@ -755,13 +778,13 @@ export function buildSlotLabels(
   const effectiveHintOf = (regionName: string) => hints?.get(regionName) ?? effectiveHints?.get(regionName);
   for (const part of parts) {
     if (part.lane !== 'character' && part.lane !== 'weapon') continue;
-    let label = slotLabelOf(template, part.regionName, part.lane === 'weapon' ? 'weapon' : 'character', effectiveHintOf(part.regionName));
+    let label = slotLabelOf(effectiveTemplate, part.regionName, part.lane === 'weapon' ? 'weapon' : 'character', effectiveHintOf(part.regionName));
     if (part.lane === 'character' && clothChains?.has(part.regionName) && !reviewedLabels?.[part.regionName]) {
       const base = part.regionName.split('/').at(-1) ?? part.regionName;
       const isGenericArmor = GENERIC_ARMOR_LABEL.test(label);
       const isOpaqueCloth = !EXPLICIT_CLOTH_LABEL.test(label)
         && !guessByName(base.toLowerCase())
-        && !guessFromPartSlotNames(template, part.regionName)
+        && !guessFromPartSlotNames(effectiveTemplate, part.regionName)
         && !TEMPLATE_LABEL_OVERRIDES[templateId]?.[part.regionName];
       if (isGenericArmor || isOpaqueCloth) {
         const chain = clothChains.get(part.regionName)!;
@@ -781,16 +804,560 @@ export function buildSlotLabels(
   }
 
   if (characterRegions.length > 1) {
-    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels, templateFacing(template));
+    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels, templateFacing(effectiveTemplate));
   }
   return labels;
 }
 
-/** Translates an uppercase anatomical slot label (e.g. `L SASH/HEM`, `FRONT HEM`, `HEAD`) into concise Chinese for UI comparison and tooltips. */
+/** Returns true when `label` is a raw slice-ID or unmapped placeholder (`PH 35`, `PH FA4`, `KL12`, `YIDAI3`, `PART`, `COMPANION`, `EFFECT`) rather than an anatomical slot label. */
+export function isGenericFallbackSlotLabel(label: string | null | undefined, regionName?: string): boolean {
+  const clean = cleanLabelRaw(label ?? '');
+  if (!clean) return true;
+  if (clean === 'PART' || clean === 'COMPANION' || clean === 'EFFECT' || clean === 'MOUNT') return true;
+  if (/^(?:PH|KL)\s*(?:FA)?\s*\d+$/u.test(clean)) return true;
+  if (/^YIDAI\s*\d*$/u.test(clean)) return true;
+  if (/^\d+[A-Z]+\d*$/u.test(clean)) return true;
+  if (regionName) {
+    const rawRegion = sanitizeLabel(regionName);
+    if (rawRegion && clean === rawRegion) return true;
+  }
+  return false;
+}
+
+export interface BuildPhantomSubtreeSlotLabelsInput {
+  doc: SkelDoc;
+  template?: StaticTemplate | null;
+  phantomRegions: readonly string[];
+  phantomRootBone?: number | string;
+  referenceAnimation?: string | null;
+  referenceTimeSeconds?: number;
+  labelOverrides?: ReadonlyMap<string, string> | Readonly<Record<string, string>> | null;
+}
+
+function readLabelOverrideEntry(
+  overrides: BuildPhantomSubtreeSlotLabelsInput['labelOverrides'],
+  regionName: string,
+): string | undefined {
+  if (!overrides) return undefined;
+  if ('get' in overrides && typeof overrides.get === 'function') {
+    return overrides.get(regionName);
+  }
+  return (overrides as Readonly<Record<string, string>>)[regionName];
+}
+
+function isBoneDescendantOrSelf(doc: SkelDoc, boneIdx: number, ancestorIdx: number): boolean {
+  for (let cur = boneIdx, guard = 0; cur >= 0 && cur < doc.bones.length && guard <= doc.bones.length; cur = doc.bones[cur].parent, guard += 1) {
+    if (cur === ancestorIdx) return true;
+  }
+  return false;
+}
+
+function boneDepthBelow(doc: SkelDoc, boneIdx: number, ancestorIdx: number): number {
+  let depth = 0;
+  for (let cur = boneIdx; cur >= 0 && cur < doc.bones.length && depth <= doc.bones.length; cur = doc.bones[cur].parent) {
+    if (cur === ancestorIdx) return depth;
+    depth += 1;
+  }
+  return depth;
+}
+
+const PHANTOM_LEXICAL_STRIP_RE = /(?:^|[_/\d-])(?:fa\d*|houfa|hair|piaodai|yidai|dai\d*|ribbon|sash|yixiu|xiu\d*|cape|pifeng)(?:$|[_/\d-])/iu;
+
+/**
+ * Infers crisp `<= 12`-char uppercase ASCII anatomical labels (`PH HEAD`, `PH TORSO`, `PH L HAND`, `PH R EAR`,
+ * `PH HAIR 1`, `PH BK-HR 1`, `PH RIBBON 1`, `PH ALT HAND`, etc.) for every region of a `phantom_avatar` subtree
+ * by combining lexical stem matching with Spine skeleton bone-chain kinematics & draw-order layering.
+ */
+export function buildPhantomSubtreeSlotLabels(input: BuildPhantomSubtreeSlotLabelsInput): Map<string, string> {
+  const { doc, template, phantomRegions } = input;
+  const out = new Map<string, string>();
+  if (!phantomRegions.length) return out;
+
+  const targetSet = new Set(phantomRegions);
+  const refAnim = input.referenceAnimation
+    ?? (doc.animations.some((a) => a.name === 'idle') ? 'idle' : doc.animations[0]?.name ?? '');
+  const refTime = input.referenceTimeSeconds ?? 0;
+  const hasAnim = Boolean(refAnim && doc.animations.some((a) => a.name === refAnim));
+  const evalPose = hasAnim ? evaluateAnimationPose(doc, refAnim, refTime) : null;
+  const worldBones = evalPose ? evalPose.bones : setupWorldTransforms(doc);
+
+  const activeBySlot = new Map<number, string>();
+  if (evalPose) {
+    for (const s of evalPose.activeSlots) activeBySlot.set(s.slot, s.attachment);
+  } else {
+    doc.slots.forEach((sl, sIdx) => {
+      const attName = refString(doc, sl.attachment);
+      if (attName) activeBySlot.set(sIdx, attName);
+    });
+  }
+
+  const partSizeByName = new Map<string, { w: number; h: number }>();
+  for (const p of template?.runtimeSets?.[0]?.parts ?? []) {
+    partSizeByName.set(p.regionName, { w: p.region.originalWidth, h: p.region.originalHeight });
+  }
+
+  type PhantomRegionTopo = {
+    regionName: string;
+    slots: number[];
+    primarySlot: number;
+    primaryBone: number;
+    isRefActive: boolean;
+    origW: number;
+    origH: number;
+    area: number;
+    wx: number;
+    wy: number;
+    hasWorldPos: boolean;
+  };
+
+  const topoByRegion = new Map<string, PhantomRegionTopo>();
+  for (const rName of phantomRegions) {
+    const sz = partSizeByName.get(rName);
+    const slots: number[] = [];
+    let activeSlot = -1;
+    let fallbackW = sz?.w ?? 0;
+    let fallbackH = sz?.h ?? 0;
+    let sx = 0;
+    let sy = 0;
+    let sc = 0;
+
+    for (let skinIdx = 0; skinIdx < doc.skins.length; skinIdx += 1) {
+      const skin = doc.skins[skinIdx];
+      for (const gr of skin.slots) {
+        const wanted = activeBySlot.get(gr.slot);
+        for (const en of gr.entries) {
+          if (en.attachment.type !== 'region' && en.attachment.type !== 'mesh' && en.attachment.type !== 'linkedmesh') continue;
+          const reg = attachmentPath(doc, en.key, en.attachment);
+          if (reg !== rName) continue;
+          if (!slots.includes(gr.slot)) slots.push(gr.slot);
+          const keyName = refString(doc, en.attachment.name) ?? refString(doc, en.key);
+          const isSlotActive = Boolean(wanted && (keyName === wanted || reg === wanted));
+          if (isSlotActive && activeSlot < 0) activeSlot = gr.slot;
+
+          const sl = doc.slots[gr.slot];
+          let att = en.attachment;
+          if (att.type === 'linkedmesh') {
+            const parentMesh = resolveLinkedMeshParent(doc, gr.slot, skinIdx, att);
+            if (parentMesh) att = parentMesh.mesh;
+          }
+          if (att.type === 'mesh') {
+            const pts = meshWorldPoints(att, sl?.bone ?? 0, worldBones, null);
+            for (const [px, py] of pts) {
+              sx += px;
+              sy += py;
+              sc += 1;
+            }
+          } else if (att.type === 'region') {
+            if (!fallbackW && att.width > 0) fallbackW = att.width;
+            if (!fallbackH && att.height > 0) fallbackH = att.height;
+            const wb = worldBones[sl?.bone ?? 0];
+            if (wb) {
+              sx += wb.a * att.x + wb.b * att.y + wb.worldX;
+              sy += wb.c * att.x + wb.d * att.y + wb.worldY;
+              sc += 1;
+            }
+          }
+        }
+      }
+    }
+
+    slots.sort((a, b) => a - b);
+    const primarySlot = activeSlot >= 0 ? activeSlot : (slots[0] ?? 0);
+    const primaryBone = doc.slots[primarySlot]?.bone ?? 0;
+    const wbFallback = worldBones[primaryBone];
+    const origW = fallbackW || 96;
+    const origH = fallbackH || 96;
+    topoByRegion.set(rName, {
+      regionName: rName,
+      slots,
+      primarySlot,
+      primaryBone,
+      isRefActive: activeSlot >= 0,
+      origW,
+      origH,
+      area: origW * origH,
+      wx: sc > 0 ? sx / sc : (wbFallback?.worldX ?? 0),
+      wy: sc > 0 ? sy / sc : (wbFallback?.worldY ?? 0),
+      hasWorldPos: sc > 0 || Boolean(wbFallback),
+    });
+  }
+
+  // Resolve phantom subtree root bone
+  let rootBoneIdx = 0;
+  if (typeof input.phantomRootBone === 'number' && input.phantomRootBone >= 0 && input.phantomRootBone < doc.bones.length) {
+    rootBoneIdx = input.phantomRootBone;
+  } else if (typeof input.phantomRootBone === 'string' && input.phantomRootBone) {
+    const found = doc.bones.findIndex((b) => b.name === input.phantomRootBone);
+    if (found >= 0) rootBoneIdx = found;
+  }
+  if (rootBoneIdx <= 0) {
+    const bonesUsed = [...topoByRegion.values()].map((t) => t.primaryBone).filter((b) => b > 0);
+    if (bonesUsed.length > 0) {
+      let lca = bonesUsed[0];
+      for (const b of bonesUsed.slice(1)) {
+        while (lca > 0 && !isBoneDescendantOrSelf(doc, b, lca)) {
+          lca = doc.bones[lca]?.parent ?? 0;
+        }
+      }
+      if (lca > 0) rootBoneIdx = lca;
+    }
+  }
+
+  // 1. Identify Torso core attachment (largest non-strip attachment near the root of the phantom subtree)
+  let torsoTopo: PhantomRegionTopo | null = null;
+  for (const t of topoByRegion.values()) {
+    if (!t.isRefActive || PHANTOM_LEXICAL_STRIP_RE.test(t.regionName)) continue;
+    const depth = boneDepthBelow(doc, t.primaryBone, rootBoneIdx);
+    if (depth <= 2 && (!torsoTopo || t.area > torsoTopo.area)) {
+      torsoTopo = t;
+    }
+  }
+  const torsoBone = torsoTopo?.primaryBone ?? rootBoneIdx;
+  const torsoX = torsoTopo?.wx ?? (worldBones[torsoBone]?.worldX ?? 0);
+  const torsoY = torsoTopo?.wy ?? (worldBones[torsoBone]?.worldY ?? 0);
+
+  // 2. Identify Head hub bone & primary Head attachment
+  const directActiveByBone = new Map<number, PhantomRegionTopo[]>();
+  for (const t of topoByRegion.values()) {
+    if (!t.isRefActive) continue;
+    const list = directActiveByBone.get(t.primaryBone);
+    if (list) list.push(t);
+    else directActiveByBone.set(t.primaryBone, [t]);
+  }
+  let headBone = -1;
+  let headTopo: PhantomRegionTopo | null = null;
+  let bestHeadScore = -1;
+  for (const [bIdx, directList] of directActiveByBone) {
+    if (bIdx === torsoBone) continue;
+    const nonStripDirect = directList.filter((t) => !PHANTOM_LEXICAL_STRIP_RE.test(t.regionName));
+    if (!nonStripDirect.length) continue;
+    const mainAtt = nonStripDirect.slice().sort((a, b) => b.area - a.area)[0];
+    const bName = doc.bones[bIdx]?.name ?? '';
+    const explicitHeadName = /(?:^|_)(?:kl_3|kl_tou|tou|head|lian|face)(?:$|_)/iu.test(mainAtt.regionName)
+      || /(?:tou|head|lian|face)/iu.test(bName);
+    if (!explicitHeadName && mainAtt.wy <= torsoY + 20) continue;
+    if (!explicitHeadName && Math.abs(mainAtt.wx - torsoX) > 110) continue;
+    let descendantCount = 0;
+    for (const other of topoByRegion.values()) {
+      if (other.regionName !== mainAtt.regionName && isBoneDescendantOrSelf(doc, other.primaryBone, bIdx)) {
+        descendantCount += 1;
+      }
+    }
+    const score = (explicitHeadName ? 1000 : 0) + descendantCount * 25 + Math.max(0, mainAtt.wy - torsoY) * 0.5;
+    if (score > bestHeadScore) {
+      bestHeadScore = score;
+      headBone = bIdx;
+      headTopo = mainAtt;
+    }
+  }
+
+  // 3. Identify lateral multi-bone arm chains (`UP-ARM -> F-ARM -> HAND`) branching off torso/chest
+  const facing = template ? templateFacing(template) : 'right';
+  const sideFromDx = (dx: number): 'L' | 'R' => {
+    if (facing === 'left') return dx < 0 ? 'L' : 'R';
+    return dx >= 0 ? 'L' : 'R';
+  };
+
+  const baseRoleByRegion = new Map<string, string>();
+  if (torsoTopo) baseRoleByRegion.set(torsoTopo.regionName, 'PH TORSO');
+  if (headTopo) baseRoleByRegion.set(headTopo.regionName, 'PH HEAD');
+
+  const handSlotSides = new Map<number, 'L' | 'R'>();
+  const childBonesOf = new Map<number, number[]>();
+  doc.bones.forEach((b, idx) => {
+    if (idx <= 0 || b.parent < 0) return;
+    const list = childBonesOf.get(b.parent);
+    if (list) list.push(idx);
+    else childBonesOf.set(b.parent, [idx]);
+  });
+
+  const isHeadLineageBone = (bIdx: number) =>
+    headBone >= 0 && (isBoneDescendantOrSelf(doc, bIdx, headBone) || isBoneDescendantOrSelf(doc, headBone, bIdx));
+
+  // Candidate shoulder roots: direct children of `torsoBone` or of a chest child of `torsoBone` (not on head lineage)
+  const chestCandidates = [torsoBone, ...(childBonesOf.get(torsoBone) ?? []).filter((b) => isBoneDescendantOrSelf(doc, headBone >= 0 ? headBone : -1, b))];
+  const visitedArmBones = new Set<number>();
+  for (const hub of chestCandidates) {
+    for (const startBone of childBonesOf.get(hub) ?? []) {
+      if (visitedArmBones.has(startBone) || isHeadLineageBone(startBone)) continue;
+      // Walk linear/primary attachment-bearing chain of length 2..3
+      const chain: Array<{ bone: number; topo: PhantomRegionTopo }> = [];
+      let curBone: number | undefined = startBone;
+      while (curBone !== undefined && chain.length < 4 && !isHeadLineageBone(curBone)) {
+        const direct = (directActiveByBone.get(curBone) ?? [])
+          .filter((t) => !baseRoleByRegion.has(t.regionName) && !PHANTOM_LEXICAL_STRIP_RE.test(t.regionName))
+          .sort((a, b) => b.area - a.area)[0];
+        if (direct) chain.push({ bone: curBone, topo: direct });
+        const nextChildren: number[] = (childBonesOf.get(curBone) ?? []).filter((c: number) => !isHeadLineageBone(c));
+        if (nextChildren.length !== 1) break;
+        curBone = nextChildren[0];
+      }
+      if (chain.length < 2) continue;
+      const firstDx = Math.abs(chain[0].topo.wx - torsoX);
+      const lastTopo = chain[chain.length - 1].topo;
+      const lastDx = Math.abs(lastTopo.wx - torsoX);
+      if (lastDx < 45 || lastDx <= firstDx) continue;
+      for (const item of chain) visitedArmBones.add(item.bone);
+      const side = sideFromDx(lastTopo.wx - torsoX);
+      if (chain.length >= 3) {
+        baseRoleByRegion.set(chain[0].topo.regionName, `PH ${side} UP-ARM`);
+        for (let i = 1; i < chain.length - 1; i += 1) {
+          baseRoleByRegion.set(chain[i].topo.regionName, `PH ${side} F-ARM`);
+        }
+        baseRoleByRegion.set(lastTopo.regionName, `PH ${side} HAND`);
+      } else {
+        baseRoleByRegion.set(chain[0].topo.regionName, `PH ${side} UP-ARM`);
+        baseRoleByRegion.set(lastTopo.regionName, `PH ${side} HAND`);
+      }
+      for (const sl of lastTopo.slots) handSlotSides.set(sl, side);
+    }
+  }
+
+  // Switch-frame attachments mounted on hand slots (e.g. `kl_81` mounted on both L & R hand slots!)
+  for (const t of topoByRegion.values()) {
+    if (baseRoleByRegion.has(t.regionName) || t.isRefActive) continue;
+    const sides = new Set<'L' | 'R'>();
+    for (const sl of t.slots) {
+      const s = handSlotSides.get(sl);
+      if (s) sides.add(s);
+    }
+    if (sides.size >= 2) {
+      baseRoleByRegion.set(t.regionName, 'PH ALT HAND');
+    } else if (sides.size === 1) {
+      const side = [...sides][0];
+      baseRoleByRegion.set(t.regionName, `PH ${side} HAND A1`);
+    }
+  }
+
+  const headSlotDrawIdx = headTopo?.primarySlot ?? -1;
+  const headWx = headTopo?.wx ?? torsoX;
+  const headWy = headTopo?.wy ?? (torsoY + 100);
+
+  // 4. Lexical & head-subtree classification for all remaining phantom regions
+  for (const rName of phantomRegions) {
+    if (!targetSet.has(rName)) continue;
+    const explicit = readLabelOverrideEntry(input.labelOverrides, rName) ?? template?.custom?.labels?.[rName];
+    if (explicit) {
+      const cleanExp = sanitizeLabel(explicit);
+      if (cleanExp) {
+        out.set(rName, cleanExp);
+        continue;
+      }
+    }
+    if (baseRoleByRegion.has(rName)) continue;
+
+    const t = topoByRegion.get(rName)!;
+    const lowerBase = (rName.split('/').at(-1) ?? rName).toLowerCase();
+    const strippedPhantomPrefix = lowerBase.replace(/^(?:kl|ph)_+/u, '');
+    const lexGuessed = (!/^\d+$/u.test(strippedPhantomPrefix) ? guessByName(strippedPhantomPrefix) : null)
+      ?? guessByName(lowerBase);
+
+    if (lexGuessed) {
+      // Strip raw slice trailing digits (`HAIR 10` -> `HAIR`, `R SLEEVE 22` -> `R SLEEVE`) so sequential numbering stays clean & <= 12 chars
+      let core = lexGuessed.replace(/\s+\d+$/u, '').trim();
+      if (core === 'BACK HAIR' || (core === 'HAIR' && headSlotDrawIdx >= 0 && t.primarySlot < headSlotDrawIdx)) {
+        core = 'BK-HR';
+      }
+      baseRoleByRegion.set(rName, labelWithPrefix(core, 'PH'));
+      continue;
+    }
+
+    if (headBone >= 0 && isBoneDescendantOrSelf(doc, t.primaryBone, headBone)) {
+      const maxDim = Math.max(t.origW, t.origH);
+      if (maxDim <= 56 && t.wy < headWy - 8 && Math.abs(t.wx - headWx) >= 6) {
+        const earSide = sideFromDx(t.wx - headWx);
+        baseRoleByRegion.set(rName, `PH ${earSide} EAR`);
+      } else if (headSlotDrawIdx >= 0 && t.primarySlot > headSlotDrawIdx) {
+        baseRoleByRegion.set(rName, 'PH HAIR');
+      } else {
+        baseRoleByRegion.set(rName, 'PH BK-HR');
+      }
+      continue;
+    }
+
+    if (!t.isRefActive) {
+      baseRoleByRegion.set(rName, 'PH ALT PART');
+    } else if (t.wy >= torsoY + 35) {
+      const side = Math.abs(t.wx - torsoX) >= 24 ? `${sideFromDx(t.wx - torsoX)} ` : '';
+      baseRoleByRegion.set(rName, labelWithPrefix(`${side}SHLDR`, 'PH'));
+    } else if (t.wy <= torsoY - 60) {
+      baseRoleByRegion.set(rName, 'PH SKIRT');
+    } else {
+      baseRoleByRegion.set(rName, 'PH ARMOR');
+    }
+  }
+
+  // 5. Disambiguate colliding base roles deterministically within <= 12 ASCII chars
+  const used = new Set<string>(out.values());
+  const groups = new Map<string, string[]>();
+  for (const rName of phantomRegions) {
+    if (out.has(rName)) continue;
+    const base = sanitizeLabel(baseRoleByRegion.get(rName) ?? 'PH PART') || 'PH PART';
+    const list = groups.get(base);
+    if (list) list.push(rName);
+    else groups.set(base, [rName]);
+  }
+
+  const naturalCompare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+  for (const [base, members] of groups) {
+    const sorted = members.slice().sort(naturalCompare);
+    if (sorted.length === 1 && !used.has(base)) {
+      used.add(base);
+      out.set(sorted[0], base);
+      continue;
+    }
+    sorted.forEach((rName, idx) => {
+      out.set(rName, uniqueCandidate(base, labelWithSuffix(base, String(idx + 1)), used));
+    });
+  }
+
+  return out;
+}
+
+export interface CompanionSlotLabelTarget {
+  assetId: string;
+  kind: 'phantom_avatar' | 'mount' | 'pet_bird' | 'floating_construct' | 'pure_creature';
+  activeRegions: readonly string[];
+  subtreeRootBone?: number;
+  activation?: {
+    referenceFrame?: {
+      sampleTime?: {
+        animation: string;
+        effectiveTimeSeconds?: number;
+        sourceTimeSeconds?: number;
+      };
+    };
+  };
+}
+
+function guessNonPhantomCompanionCore(doc: SkelDoc, regionName: string, kind: CompanionSlotLabelTarget['kind']): string {
+  const lower = (regionName.split('/').at(-1) ?? regionName).toLowerCase();
+  let slotHint = '';
+  for (const skin of doc.skins) {
+    for (const gr of skin.slots) {
+      for (const en of gr.entries) {
+        const att = en.attachment;
+        if (att.type !== 'region' && att.type !== 'mesh' && att.type !== 'linkedmesh') continue;
+        if (attachmentPath(doc, en.key, att) === regionName) {
+          slotHint = (doc.slots[gr.slot]?.name ?? '').toLowerCase();
+          break;
+        }
+      }
+      if (slotHint) break;
+    }
+    if (slotHint) break;
+  }
+  const combined = `${lower}_${slotHint}`;
+  const prefix = kind === 'mount' ? 'MNT ' : kind === 'pet_bird' ? 'PET ' : '';
+  if (/toujia|mianjia|mask|armor/u.test(combined)) return labelWithPrefix('ARMOR', prefix.trim());
+  if (/tou|head|jizui|erduo|toushi/u.test(combined)) return kind === 'mount' ? 'H-HEAD' : labelWithPrefix('HEAD', prefix.trim());
+  if (/chibang|chi[yz1-9_-]|wing/u.test(combined)) return labelWithPrefix('WING', prefix.trim());
+  if (/weilin|weiba|anwei|wei|tail/u.test(combined)) return labelWithPrefix('TAIL', prefix.trim());
+  if (/anbu|maan|_an\d*$/u.test(combined)) return 'SADDLE';
+  if (/jiangsheng|sheng\d*_m/u.test(combined)) return 'REINS';
+  if (/mao/u.test(combined)) return 'MANE';
+  if (/daizi|piaodai|sui_m|mashi/u.test(combined)) return labelWithPrefix('ORNMNT', prefix.trim());
+  if (/xiongjia/u.test(combined)) return labelWithPrefix('CH-ARM', prefix.trim());
+  if (/ti\d*$|zhua/u.test(combined) && !/shenti/u.test(combined)) return kind === 'pet_bird' ? 'PET FOOT' : 'HOOF';
+  if (/datui|xiaotui|dt[yz]|xt[yz]|tui|jiao|shou_m|dabi_m/u.test(combined)) return labelWithPrefix('LEG', prefix.trim());
+  if (/shenti|xiong|bozi|_st\d*|bu_m/u.test(combined)) return labelWithPrefix('BODY', prefix.trim());
+  return labelWithPrefix('PART', prefix.trim());
+}
+
+/** Builds human- and AI-readable `<= 12`-char uppercase ASCII labels across all active companion / phantom entities on `(template, doc)`. */
+export function buildCompanionSlotLabels(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  companions: readonly CompanionSlotLabelTarget[],
+  labelOverrides?: Readonly<Record<string, string>> | null,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const naturalCompare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+  for (const comp of companions) {
+    if (!comp.activeRegions.length) continue;
+    const refSample = comp.activation?.referenceFrame?.sampleTime;
+    const refAnim = refSample?.animation;
+    const refTime = refSample?.effectiveTimeSeconds ?? refSample?.sourceTimeSeconds ?? 0;
+
+    if (comp.kind === 'phantom_avatar') {
+      const phLabels = buildPhantomSubtreeSlotLabels({
+        doc,
+        template,
+        phantomRegions: comp.activeRegions,
+        phantomRootBone: comp.subtreeRootBone,
+        referenceAnimation: refAnim,
+        referenceTimeSeconds: refTime,
+        labelOverrides,
+      });
+      for (const [k, v] of phLabels) out.set(k, v);
+      continue;
+    }
+
+    const used = new Set<string>(out.values());
+    const groups = new Map<string, string[]>();
+    for (const rName of comp.activeRegions) {
+      const explicit = labelOverrides?.[rName] ?? template.custom?.labels?.[rName];
+      if (explicit) {
+        const cleanExp = sanitizeLabel(explicit);
+        if (cleanExp) {
+          out.set(rName, cleanExp);
+          used.add(cleanExp);
+          continue;
+        }
+      }
+      const core = sanitizeLabel(guessNonPhantomCompanionCore(doc, rName, comp.kind)) || 'PART';
+      const list = groups.get(core);
+      if (list) list.push(rName);
+      else groups.set(core, [rName]);
+    }
+    for (const [base, members] of groups) {
+      const sorted = members.slice().sort(naturalCompare);
+      if (sorted.length === 1 && !used.has(base)) {
+        used.add(base);
+        out.set(sorted[0], base);
+        continue;
+      }
+      sorted.forEach((rName, idx) => {
+        out.set(rName, uniqueCandidate(base, labelWithSuffix(base, String(idx + 1)), used));
+      });
+    }
+  }
+
+  return out;
+}
+
+/** Translates an uppercase anatomical slot label (e.g. `L SASH/HEM`, `PH L HAND`, `HEAD`) into concise Chinese for UI comparison and tooltips. */
 export function chineseSlotLabelOf(label: string): string {
   const clean = cleanLabelRaw(label);
   if (!clean) return '部件';
   let rest = clean;
+  let entityPrefix = '';
+  if (/^PH(?:\s+|$)/u.test(rest)) {
+    entityPrefix = '法相';
+    rest = rest.slice(2).trim();
+  } else if (/^MNT(?:\s+|$)/u.test(rest)) {
+    entityPrefix = '坐骑';
+    rest = rest.slice(3).trim();
+  } else if (/^PET(?:\s+|$)/u.test(rest)) {
+    entityPrefix = '灵禽';
+    rest = rest.slice(3).trim();
+  }
+
+  // Gracefully translate historical / raw slice-ID fallbacks (`PH 35`, `PH FA4`, `KL12`, `KL FA6`, `YIDAI3`)
+  if (entityPrefix === '法相') {
+    if (!rest) return '法相部件';
+    if (/^\d+$/u.test(rest)) return `法相部件 ${rest}`;
+    const faMatch = /^FA\s*(\d+)$/u.exec(rest);
+    if (faMatch) return `法相头发 ${faMatch[1]}`;
+  }
+  const rawKlFa = /^KL\s*FA\s*(\d+)$/u.exec(rest);
+  if (rawKlFa) return `法相头发 ${rawKlFa[1]}`;
+  const rawKl = /^KL\s*(\d+)$/u.exec(rest);
+  if (rawKl) return `法相部件 ${rawKl[1]}`;
+  const rawYidai = /^YIDAI\s*(\d*)$/u.exec(rest);
+  if (rawYidai) return `${entityPrefix}飘带${rawYidai[1] ? ` ${rawYidai[1]}` : ''}`;
+
   let prefix = '';
   if (rest.startsWith('BK ')) {
     prefix += '背面';
@@ -911,11 +1478,138 @@ export function chineseSlotLabelOf(label: string): string {
     'HORSE HEAD': '马头',
     'H-HEAD': '马头',
     BODY: '躯身',
+    CLOAK: '斗篷',
+    CROWN: '头冠',
+    MASK: '面具',
+    SCARF: '围巾',
+    HEM: '下摆',
+    GLOVE: '手套',
+    SHIELD: '盾牌',
+    BOW: '弓',
+    SPEAR: '长枪',
+    SWORD: '刀剑',
+    STAFF: '法杖',
+    FAN: '扇子',
+    EFFECT: '特效',
+    MOUNT: '坐骑',
+    COMPANION: '副主体部件',
+    SHADOW: '阴影',
+    UNUSED: '未启用',
     WEAPON: '武器',
     PART: '部件',
   };
   const core = coreMap[rest] ?? rest;
-  return `${prefix}${core}${suffix}`;
+  return `${entityPrefix}${prefix}${core}${suffix}`;
+}
+
+/** Resolves a user-entered Chinese or English part label (e.g. `披风`, `法相左手`, `右衣领`, `CAPE`, `PH L HAND`) into a valid <=12-char uppercase ASCII slot label. */
+export function resolveSlotLabelInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const directAscii = sanitizeSlotLabel(trimmed);
+  if (directAscii && !/[\u4e00-\u9fff]/u.test(trimmed)) return directAscii;
+
+  let rest = trimmed.replace(/[（）()·\s]+/gu, '');
+  let entityPrefix = '';
+  if (/^(?:魔神法相|守护法相|法相|魔神|魂体)/u.test(rest)) {
+    entityPrefix = 'PH';
+    rest = rest.replace(/^(?:魔神法相|守护法相|法相|魔神|魂体)/u, '');
+    if (!rest) return 'PH PART';
+  } else if (/^坐骑(?=.)/u.test(rest)) {
+    entityPrefix = 'MNT';
+    rest = rest.slice(2);
+  } else if (/^(?:灵禽|灵兽)(?=.)/u.test(rest)) {
+    entityPrefix = 'PET';
+    rest = rest.slice(2);
+  }
+
+  let prefix = '';
+  if (/^(?:背面|后侧|背部)/u.test(rest) && !/^后(?:发|裙摆)/u.test(rest)) {
+    prefix += 'BK ';
+    rest = rest.replace(/^(?:背面|后侧|背部)/u, '');
+  } else if (/^(?:备用|替换|切换)/u.test(rest)) {
+    prefix += 'ALT ';
+    rest = rest.replace(/^(?:备用|替换|切换)/u, '');
+  }
+  if (/^左/u.test(rest)) {
+    prefix += 'L ';
+    rest = rest.slice(1);
+  } else if (/^右/u.test(rest)) {
+    prefix += 'R ';
+    rest = rest.slice(1);
+  } else if (/^中/u.test(rest) && rest.length > 1) {
+    prefix += 'C ';
+    rest = rest.slice(1);
+  }
+  let suffix = '';
+  const numMatch = /(\d+)$/u.exec(rest);
+  if (numMatch) {
+    suffix = ` ${numMatch[1]}`;
+    rest = rest.slice(0, numMatch.index);
+  } else if (/上$/u.test(rest) && rest.length > 1) {
+    suffix = ' UP';
+    rest = rest.slice(0, -1);
+  } else if (/下$/u.test(rest) && rest.length > 1 && !/下摆$/u.test(rest)) {
+    suffix = ' LOW';
+    rest = rest.slice(0, -1);
+  }
+
+  const zhToAscii: Array<[RegExp, string]> = [
+    [/^(?:头部|头|脑袋|脸头)$/u, 'HEAD'],
+    [/^(?:马头)$/u, 'H-HEAD'],
+    [/^(?:后发|长后发|马尾|发辫)$/u, 'BACK HAIR'],
+    [/^(?:发纱|头纱)$/u, 'HAIR VEIL'],
+    [/^(?:头发|前发|刘海|发束|发型)$/u, 'HAIR'],
+    [/^(?:头盔|头冠|发冠|帽子|冠冕|冠)$/u, 'HELMET'],
+    [/^(?:面部|脸部|脸|表情|五官)$/u, 'FACE'],
+    [/^(?:耳饰|耳环|耳坠)$/u, 'EARRING'],
+    [/^(?:胡须|胡子)$/u, 'BEARD'],
+    [/^(?:领口|衣领|毛领|围巾)$/u, 'COLLAR'],
+    [/^(?:衣襟|前襟)$/u, 'LAPEL'],
+    [/^(?:胸甲|护胸)$/u, 'CHEST ARMOR'],
+    [/^(?:腿甲|护腿)$/u, 'LEG ARMOR'],
+    [/^(?:腰甲|胯甲|胯饰|腰甲胯饰)$/u, 'HIP GUARD'],
+    [/^(?:护甲|铠甲|甲片|甲)$/u, 'ARMOR'],
+    [/^(?:肩部|肩甲|护肩|肩膀)$/u, 'SHLDR'],
+    [/^(?:披风|斗篷|披肩)$/u, 'CAPE'],
+    [/^(?:羽翼|翅膀|翼)$/u, 'WING'],
+    [/^(?:尾部|尾巴)$/u, 'TAIL'],
+    [/^(?:腰带|腰封|皮带)$/u, 'BELT'],
+    [/^(?:腰胯|腰部)$/u, 'WAIST'],
+    [/^(?:前下摆|前摆|裆布|前挡)$/u, 'FRONT HEM'],
+    [/^(?:内下摆|内摆)$/u, 'INNER HEM'],
+    [/^(?:后裙摆|后摆)$/u, 'BK SKIRT'],
+    [/^(?:裙摆|衣摆|下摆|裙子|裙)$/u, 'SKIRT'],
+    [/^(?:裤装|裤子|裤腿)$/u, 'PANTS'],
+    [/^(?:飘带|绶带|衣带|丝带|发带)$/u, 'RIBBON'],
+    [/^(?:躯干|上身|身体|躯身|衣服|主衣身|胸腹)$/u, 'TORSO'],
+    [/^(?:大臂|上臂)$/u, 'UP-ARM'],
+    [/^(?:小臂|前臂)$/u, 'FOREARM'],
+    [/^(?:护腕|腕甲)$/u, 'BRACER'],
+    [/^(?:衣袖|袖子|广袖|垂袖)$/u, 'SLEEVE'],
+    [/^(?:手指)$/u, 'FINGERS'],
+    [/^(?:手部|手掌|手|手套)$/u, 'HAND'],
+    [/^(?:大腿)$/u, 'THIGH'],
+    [/^(?:小腿)$/u, 'SHIN'],
+    [/^(?:腿部|腿)$/u, 'LEG'],
+    [/^(?:马鞍|鞍具)$/u, 'SADDLE'],
+    [/^(?:鬃毛|马鬃)$/u, 'MANE'],
+    [/^(?:缰绳)$/u, 'REINS'],
+    [/^(?:蹄|马蹄)$/u, 'HOOF'],
+    [/^(?:靴子|靴)$/u, 'BOOT'],
+    [/^(?:脚鞋|脚|鞋子|鞋|爪)$/u, 'FOOT'],
+    [/^(?:配饰|挂饰|饰品|挂件)$/u, 'ORNAMENT'],
+    [/^(?:武器|兵器|法器)$/u, 'WEAPON'],
+    [/^(?:部件)$/u, 'PART'],
+  ];
+  for (const [re, code] of zhToAscii) {
+    if (re.test(rest)) {
+      const withSide = prefix ? labelWithPrefix(code, prefix.trim()) : code;
+      const withEntity = entityPrefix ? labelWithPrefix(withSide, entityPrefix) : withSide;
+      return sanitizeSlotLabel(suffix ? labelWithSuffix(withEntity, suffix.trim()) : withEntity);
+    }
+  }
+  return directAscii;
 }
 
 /** Draws `label` centered strictly inside `[slot.x, slot.y - labelBand, slot.width, labelBand - LABEL_GAP_PX]`. */

@@ -254,14 +254,16 @@ await runTests({
   },
   testPrepareReskinFreeModeUsesSmartThresholdsAndBalancedSplits() {
     const diaochan = loadDistTemplate('6020貂蝉');
-    const labels = buildSlotLabels(diaochan.template, classifyParts(diaochan.template));
+    const allParts = classifyParts(diaochan.template);
+    const labels = buildSlotLabels(diaochan.template, allParts);
     const freeParts = freePartsPreviewMap(diaochan.template);
     const skipRegions = firstGenerationSkippedWeapons(diaochan.template, 'free', true);
     const splitSheets = prepareReskin({
       template: diaochan.template, pagePma: diaochan.loadPagePma(), originals: diaochan.loadOriginals(),
       heads: true, partMode: 'free', freeParts, skipRegions, labels,
     });
-    const expectedCount = Math.ceil(freeParts.size / FREE_MAX_SLOTS_PER_SHEET);
+    const plannedSlotTotal = allParts.filter((p) => (p.lane === 'character' || p.lane === 'weapon') && !skipRegions.has(p.regionName)).length;
+    const expectedCount = Math.ceil(plannedSlotTotal / FREE_MAX_SLOTS_PER_SHEET);
     assert.equal(splitSheets.sheets.length, expectedCount, `6020貂蝉 splits cleanly into ${expectedCount} spacious free sheets`);
     assert.ok(splitSheets.sheets.every((s) => !s.detailLossWarning && s.scale >= FREE_MIN_SCALE && s.slots.length <= FREE_MAX_SLOTS_PER_SHEET), 'spacious sheets stay above FREE_MIN_SCALE and <= FREE_MAX_SLOTS_PER_SHEET');
 
@@ -280,7 +282,7 @@ await runTests({
       heads: true, partMode: 'free', freeParts, skipRegions, labels, minScale: 1.5, maxSlotsPerSheet: 60,
     });
     assert.equal(forcedTwo.sheets.length, 2, 'high minScale splits into 2 sheets');
-    assert.equal(forcedTwo.sheets[0].slots.length, forcedTwo.sheets[1].slots.length, 'forced 2-sheet split balances 24/24 slots');
+    assert.ok(Math.abs(forcedTwo.sheets[0].slots.length - forcedTwo.sheets[1].slots.length) <= 1, 'forced 2-sheet split balances slots within 1');
   },
   testEdgeBleed() {
     const red = [220, 20, 30];

@@ -3,7 +3,8 @@ import type { LoadedSpine38 } from '../spine-runtime/index.ts';
 import { canonicalJson } from '../contracts/canonical.ts';
 import { encodeBrowserRgbaPng } from '../image-processing/browserPngCodec.ts';
 import { measureRenderedLayerContributions, spineContributionLayers, type RenderedLayerEvidence } from './visibilityContribution.ts';
-import { FrameCaptureError, type CaptureArtifact, type CapturedSlot, type FrameCaptureResult, type FrameCaptureSpec, type NormalizedFrameCaptureSpec, type FramePoseSnapshot, type FrameCaptureWithSnapshot } from './contracts.ts';
+import { ANIMATION_SAMPLING_MODES, resolveAnimationSampleTime, type AnimationSamplingMode } from '../reskin/skel/sampleTime.ts';
+import { FrameCaptureError, type CaptureArtifact, type CapturedSlot, type FrameCaptureFraming, type FrameCaptureResult, type FrameCaptureSpec, type FrameLocalBounds, type NormalizedFrameCaptureSpec, type FramePoseSnapshot, type FrameCaptureWithSnapshot } from './contracts.ts';
 
 let activeCaptureResources = 0;
 
@@ -29,7 +30,7 @@ async function captureFrame(loaded: LoadedSpine38, renderer: PIXI.Renderer, inpu
   checkCancelled(signal);
   const animation = loaded.data.findAnimation(input.animationName);
   if (!animation) throw new FrameCaptureError('FRAME_CAPTURE_ANIMATION_NOT_FOUND', input.animationName);
-  const spec = normalizeSpec(input, Math.round(animation.duration * 1_000_000), loaded);
+  const spec = normalizeSpec(input, animation, loaded);
   let spine: ReturnType<LoadedSpine38['createSpine']> | null = null;
   let colorTexture: PIXI.RenderTexture | null = null;
   let isolateTexture: PIXI.RenderTexture | null = null;
@@ -48,16 +49,29 @@ async function captureFrame(loaded: LoadedSpine38, renderer: PIXI.Renderer, inpu
     }
     spine.state.clearTracks();
     spine.skeleton.setToSetupPose();
-    spine.state.setAnimation(0, spec.animationName, false);
-    spine.state.update(spec.effectiveTimeMicros / 1_000_000);
-    spine.state.apply(spine.skeleton);
+    if (spec.samplingMode !== 'setup_pose') {
+      const evalSeconds = spec.effectiveTimeSeconds ?? (spec.effectiveTimeMicros / 1_000_000);
+      spine.state.setAnimation(0, spec.animationName, false);
+      spine.state.update(evalSeconds);
+      spine.state.apply(spine.skeleton);
+    }
     spine.skeleton.updateWorldTransform();
     spine.update(0);
     // Keep the Runtime's attachment/skin visibility; hidden setup sprites can still exist.
-    const fixedBounds = spec.framing === 'full-skeleton' ? fitSpine(spine as unknown as FittableSpine, spec.canvas) : null;
     const hidden = new Set(spec.hiddenSlotIndices);
-    for (const [index, container] of spine.slotContainers.entries()) container.visible = container.visible && !hidden.has(index);
-    const localBounds = fixedBounds ?? fitSpine(spine as unknown as FittableSpine, spec.canvas);
+    let localBounds: FrameLocalBounds;
+    if (spec.framing === 'full-skeleton') {
+      const fixedBounds = fitSpine(spine as unknown as FittableSpine, spec.canvas);
+      for (const [index, container] of spine.slotContainers.entries()) container.visible = container.visible && !hidden.has(index);
+      localBounds = fixedBounds;
+    } else if (spec.framing === 'fixed-viewport') {
+      for (const [index, container] of spine.slotContainers.entries()) container.visible = container.visible && !hidden.has(index);
+      localBounds = applyFixedSpineViewport(spine as unknown as FittableSpine, spec.canvas, spec.fixedLocalBounds!);
+    } else {
+      // 'visible-slots' (and undefined default): hide hiddenSlotIndices BEFORE fitSpine so isolated subject fills the canvas cleanly.
+      for (const [index, container] of spine.slotContainers.entries()) container.visible = container.visible && !hidden.has(index);
+      localBounds = fitSpine(spine as unknown as FittableSpine, spec.canvas);
+    }
     drainGlErrors(renderer);
     renderer.render(spine as unknown as PIXI.DisplayObject, { renderTexture: colorTexture, clear: true });
     renderer.gl.finish();
@@ -150,7 +164,24 @@ function poseSnapshot(loaded: LoadedSpine38, spine: ReturnType<LoadedSpine38['cr
       renderTextureResolution: 1, renderTextureMultisample: target.multisample, clear: true, coordinateSystem: 'pixi-y-down' } };
 }
 
-function normalizeSpec(input: FrameCaptureSpec, durationMicros: number, loaded: LoadedSpine38): NormalizedFrameCaptureSpec {
+function extractRuntimeSwitchTimes(animation: { timelines?: ArrayLike<unknown> }): number[] {
+  const unique = new Set<number>();
+  const timelines = animation.timelines;
+  if (!timelines) return [];
+  for (let i = 0; i < timelines.length; i += 1) {
+    const tl = timelines[i] as { attachmentNames?: unknown; drawOrders?: unknown; frames?: ArrayLike<number> } | null;
+    if (!tl || (!('attachmentNames' in tl) && !('drawOrders' in tl)) || !tl.frames) continue;
+    for (let j = 0; j < tl.frames.length; j += 1) {
+      const t = tl.frames[j];
+      if (typeof t === 'number' && Number.isFinite(t) && t >= 0) unique.add(t);
+    }
+  }
+  return [...unique].sort((a, b) => a - b);
+}
+
+function normalizeSpec(input: FrameCaptureSpec, animation: { duration: number; timelines?: ArrayLike<unknown> }, loaded: LoadedSpine38): NormalizedFrameCaptureSpec {
+  const durationSeconds = Number.isFinite(animation.duration) && animation.duration > 0 ? animation.duration : 0;
+  const durationMicros = Math.round(durationSeconds * 1_000_000);
   if (!input || input.schemaVersion !== 'frame-capture-spec-1' || input.templateId !== loaded.index.templateId || typeof input.animationName !== 'string') {
     throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'identity');
   }
@@ -164,7 +195,107 @@ function normalizeSpec(input: FrameCaptureSpec, durationMicros: number, loaded: 
   if (typeof input.loop !== 'boolean' || typeof input.includeSlotIdMap !== 'boolean' || (input.skinName !== null && (typeof input.skinName !== 'string' || !input.skinName.trim()))) {
     throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'options');
   }
-  if (input.framing !== undefined && input.framing !== 'full-skeleton') throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'framing');
+  if (
+    input.framing !== undefined
+    && input.framing !== 'full-skeleton'
+    && input.framing !== 'visible-slots'
+    && input.framing !== 'fixed-viewport'
+  ) {
+    throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'framing');
+  }
+  let normalizedFixedBounds: FrameLocalBounds | undefined;
+  if (input.framing === 'fixed-viewport') {
+    const fb = input.fixedLocalBounds;
+    if (
+      !fb
+      || typeof fb !== 'object'
+      || ![fb.x, fb.y, fb.width, fb.height, fb.scale].every(Number.isFinite)
+      || fb.width <= 0
+      || fb.height <= 0
+      || fb.scale <= 0
+    ) {
+      throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'fixedLocalBounds');
+    }
+    normalizedFixedBounds = {
+      x: quantize(fb.x),
+      y: quantize(fb.y),
+      width: quantize(fb.width),
+      height: quantize(fb.height),
+      scale: quantize(fb.scale),
+    };
+  } else if (input.fixedLocalBounds !== undefined) {
+    throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'fixedLocalBounds');
+  }
+  const framingFields: { framing?: FrameCaptureFraming; fixedLocalBounds?: FrameLocalBounds } = {
+    ...(input.framing ? { framing: input.framing } : {}),
+    ...(normalizedFixedBounds ? { fixedLocalBounds: normalizedFixedBounds } : {}),
+  };
+  const sortedHidden = [...input.hiddenSlotIndices].sort((a, b) => a - b);
+
+  if (input.time && typeof input.time === 'object' && input.time.kind === 'setup-pose') {
+    return {
+      schemaVersion: input.schemaVersion,
+      templateId: input.templateId,
+      animationName: input.animationName,
+      requestedTimeMicros: 0,
+      effectiveTimeMicros: 0,
+      animationDurationMicros: durationMicros,
+      effectiveTimeSeconds: 0,
+      samplingMode: 'setup_pose',
+      boundaryState: 'setup_pose_unanimated',
+      loop: input.loop,
+      skinName: input.skinName,
+      hiddenSlotIndices: sortedHidden,
+      canvas: { width, height, padding },
+      includeSlotIdMap: input.includeSlotIdMap,
+      ...framingFields,
+    };
+  }
+
+  if (input.time && typeof input.time === 'object' && input.time.kind === 'seconds') {
+    if (!Number.isFinite(input.time.value)) throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'time');
+    if (input.time.samplingMode !== undefined && !(ANIMATION_SAMPLING_MODES as readonly string[]).includes(input.time.samplingMode)) {
+      throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'samplingMode');
+    }
+    if (input.time.clampToDuration !== undefined && typeof input.time.clampToDuration !== 'boolean') {
+      throw new FrameCaptureError('FRAME_CAPTURE_SPEC_INVALID', 'clampToDuration');
+    }
+    const mode: AnimationSamplingMode = input.time.samplingMode ?? 'at_key';
+    if (!input.time.clampToDuration) {
+      if (input.time.value < 0 || (!input.loop && mode !== 'animation_end' && mode !== 'setup_pose' && input.time.value > durationSeconds + 1e-6)) {
+        throw new FrameCaptureError('FRAME_CAPTURE_TIME_OUT_OF_RANGE', String(input.time.value));
+      }
+    }
+    let sourceSeconds = input.time.value;
+    if (input.loop && durationSeconds > 0 && mode !== 'setup_pose' && mode !== 'animation_end') {
+      sourceSeconds = ((sourceSeconds % durationSeconds) + durationSeconds) % durationSeconds;
+    } else if (input.time.clampToDuration || (sourceSeconds > durationSeconds && sourceSeconds <= durationSeconds + 1e-6)) {
+      sourceSeconds = Math.min(Math.max(0, sourceSeconds), durationSeconds);
+    }
+    const resolved = resolveAnimationSampleTime(
+      { animation: input.animationName, sourceTimeSeconds: sourceSeconds, samplingMode: mode },
+      { durationSeconds, switchTimes: extractRuntimeSwitchTimes(animation) },
+    );
+    const requestedTimeMicros = safeMicros(Math.max(0, Math.round(Math.max(0, input.time.value) * 1_000_000)));
+    return {
+      schemaVersion: input.schemaVersion,
+      templateId: input.templateId,
+      animationName: input.animationName,
+      requestedTimeMicros,
+      effectiveTimeMicros: resolved.effectiveTimeMicros,
+      animationDurationMicros: durationMicros,
+      effectiveTimeSeconds: resolved.effectiveTimeSeconds,
+      samplingMode: resolved.effectiveMode,
+      boundaryState: resolved.boundaryState,
+      loop: input.loop,
+      skinName: input.skinName,
+      hiddenSlotIndices: sortedHidden,
+      canvas: { width, height, padding },
+      includeSlotIdMap: input.includeSlotIdMap,
+      ...framingFields,
+    };
+  }
+
   const requestedTimeMicros = timeToMicros(input.time);
   if (requestedTimeMicros < 0 || (!input.loop && requestedTimeMicros > durationMicros)) {
     throw new FrameCaptureError('FRAME_CAPTURE_TIME_OUT_OF_RANGE', String(requestedTimeMicros));
@@ -179,10 +310,10 @@ function normalizeSpec(input: FrameCaptureSpec, durationMicros: number, loaded: 
     animationDurationMicros: durationMicros,
     loop: input.loop,
     skinName: input.skinName,
-    hiddenSlotIndices: [...input.hiddenSlotIndices].sort((a, b) => a - b),
+    hiddenSlotIndices: sortedHidden,
     canvas: { width, height, padding },
     includeSlotIdMap: input.includeSlotIdMap,
-    ...(input.framing ? { framing: input.framing } : {}),
+    ...framingFields,
   };
 }
 
@@ -203,7 +334,7 @@ function safeMicros(value: number): number {
 
 type FittableSpine = { scale: { set(value: number): void }; position: { set(x: number, y?: number): void }; getLocalBounds(): { x: number; y: number; width: number; height: number } };
 
-function fitSpine(spine: FittableSpine, canvas: { width: number; height: number; padding: number }) {
+function fitSpine(spine: FittableSpine, canvas: { width: number; height: number; padding: number }): FrameLocalBounds {
   spine.scale.set(1);
   spine.position.set(0);
   const bounds = spine.getLocalBounds();
@@ -214,6 +345,34 @@ function fitSpine(spine: FittableSpine, canvas: { width: number; height: number;
   spine.scale.set(scale);
   spine.position.set(canvas.width / 2 - (bounds.x + bounds.width / 2) * scale, canvas.height / 2 - (bounds.y + bounds.height / 2) * scale);
   return { x: quantize(bounds.x), y: quantize(bounds.y), width: quantize(bounds.width), height: quantize(bounds.height), scale: quantize(scale) };
+}
+
+function applyFixedSpineViewport(
+  spine: FittableSpine,
+  canvas: { width: number; height: number; padding: number },
+  fixedBounds: FrameLocalBounds,
+): FrameLocalBounds {
+  if (
+    ![fixedBounds.x, fixedBounds.y, fixedBounds.width, fixedBounds.height, fixedBounds.scale].every(Number.isFinite)
+    || fixedBounds.width <= 0
+    || fixedBounds.height <= 0
+    || fixedBounds.scale <= 0
+  ) {
+    throw new FrameCaptureError('FRAME_CAPTURE_BOUNDS_INVALID', JSON.stringify(fixedBounds));
+  }
+  const scale = fixedBounds.scale;
+  spine.scale.set(scale);
+  spine.position.set(
+    canvas.width / 2 - (fixedBounds.x + fixedBounds.width / 2) * scale,
+    canvas.height / 2 - (fixedBounds.y + fixedBounds.height / 2) * scale,
+  );
+  return {
+    x: quantize(fixedBounds.x),
+    y: quantize(fixedBounds.y),
+    width: quantize(fixedBounds.width),
+    height: quantize(fixedBounds.height),
+    scale: quantize(scale),
+  };
 }
 
 function buildDrawOrder(spine: ReturnType<LoadedSpine38['createSpine']>, hidden: Set<number>): CapturedSlot[] {

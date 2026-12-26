@@ -9,7 +9,14 @@ import { codeRoot, readDistCatalog, runTests, templateAssetRoot } from './reskin
 import { buildShapedOutput } from '../src/modules/reskin/core/shapedOutput.ts';
 import { deformTargets, readSkel, refString, writeSkel } from '../src/modules/reskin/skel/codec.ts';
 import * as weaponSkeletonModule from '../src/modules/reskin/core/weaponSkeleton.ts';
-import { analyzeWeaponTarget, replaceWeapon, weaponGrip, weaponImageAffine } from '../src/modules/reskin/core/weaponSkeleton.ts';
+import {
+  analyzeWeaponTarget,
+  auditWeaponRigidity,
+  replaceWeapon,
+  weaponGrip,
+  weaponImageAffine,
+} from '../src/modules/reskin/core/weaponSkeleton.ts';
+import { meshSetupPointsInBone } from '../src/modules/reskin/skel/pose.ts';
 import { RESKIN_PRESETS } from '../src/modules/reskin/core/presets.generated.ts';
 import { ATLAS_MAX_SIDE, parseAtlasText, repackAtlas, writeAtlasText } from '../src/modules/reskin/core/atlasWrite.ts';
 import { channelDistance, createImage, readRect } from '../src/modules/reskin/core/image.ts';
@@ -135,15 +142,100 @@ await runTests({
   targetsMatchSurvey() {
     const results = Object.fromEntries(templates.map((template) => [template.templateId, analyzeWeaponTarget(template, skelBytes(template))]));
     for (const [id, result] of Object.entries(results)) console.log(`  ${id}: ${result.ok ? `ok ${result.target.regionName} ${result.target.uses.map((use) => use.kind).join(',')}` : result.reason}`);
-    const zhangrang = results['205张让'];
-    assert.ok(zhangrang.ok, '205 ok');
-    assert.equal(zhangrang.target.uses.length, 1);
-    assert.equal(zhangrang.target.uses[0].kind, 'mesh');
-    assert.equal(readSkel(skelBytes(byId('205张让'))).slots[zhangrang.target.uses[0].slot].name, 'fuchen1');
+    for (const id of ['217双刀兵', '222短刀兵', '506魔神张角', '6014蔡文姬', '6018董卓', '6019甄姬', '6025关羽', '6028吕布']) {
+      assert.ok(results[id].ok, `${id} should pass 4-gate rigid weapon audit`);
+    }
     assert.ok(results['217双刀兵'].ok && results['217双刀兵'].target.uses.length === 4 && results['217双刀兵'].target.uses.every((use) => use.kind === 'region'), '217: 4 region uses');
     for (const id of ['222短刀兵', '6028吕布']) assert.ok(results[id].ok && results[id].target.uses.length === 3 && results[id].target.uses.every((use) => use.kind === 'region'), `${id}: 3 region uses`);
     for (const id of ['216火攻兵1', '500魔神张飞', '6013孙尚香']) assert.equal(results[id].ok ? 'ok' : results[id].reason, 'multi-part', id);
-    for (const [id, result] of Object.entries(results)) assert.ok(result.ok || ['multi-part', 'not-rigid-grip'].includes(result.reason), `${id}: ${result.reason}`);
+    for (const id of ['205张让', '501魔神诸葛亮', '505魔神马超']) assert.equal(results[id].ok ? 'ok' : results[id].reason, 'not-rigid-grip', id);
+    for (const id of ['6020貂蝉', '主角1', '主角2']) assert.equal(results[id].ok ? 'ok' : results[id].reason, 'deforming-mesh', id);
+    for (const [id, result] of Object.entries(results)) {
+      assert.ok(result.ok || ['multi-part', 'not-rigid-grip', 'deforming-mesh'].includes(result.reason), `${id}: ${result.reason}`);
+    }
+  },
+  fourGateAuditProtectsDeformingAndMultiBoneWeaponsAcrossAllLibraries() {
+    // 1. Shipped dist mesh weapons that bend or deform must remain protected under mesh_preserving_repaint:
+    //    repacking the weapon texture without calling `replaceWeapon` preserves 100% of mesh vertices & deform keyframes.
+    for (const id of ['205张让', '6020貂蝉', '主角1']) {
+      const tpl = byId(id);
+      const rawBytes = skelBytes(tpl);
+      const audit = auditWeaponRigidity(tpl, rawBytes, { fullMetrics: true });
+      assert.equal(audit.result.ok, false, `${id} protected by 4-gate audit`);
+      assert.ok(audit.maxWorldResidual > 1.5 || audit.minFullControlBoneShare < 1, `${id} exhibits non-rigid motion`);
+      const loaded = loadDistTemplate(id);
+      const wpnName = audit.regionName;
+      const origImg = loaded.loadOriginals().get(wpnName);
+      const repainted = solidImage(origImg.width, origImg.height, [180, 90, 240, 255]);
+      const output = buildShapedOutput({
+        skelBytes: rawBytes,
+        atlasText: atlasTextOf(tpl),
+        pagesPma: [loaded.loadPagePma()],
+        widened: [],
+        weapon: null,
+        parts: new Map([[wpnName, repainted]]),
+      });
+      assert.ok(Buffer.from(output.skeleton).equals(Buffer.from(rawBytes)), `${id}: mesh_preserving_repaint keeps 100% original skeleton bytes & deform timelines`);
+      const skelA = pixiSkeleton(rawBytes);
+      const skelB = pixiSkeleton(output.skeleton);
+      forEachSample(skelA, skelB, () => {
+        for (let s = 0; s < skelA.slots.length; s += 1) {
+          const attA = skelA.slots[s].getAttachment();
+          const attB = skelB.slots[s].getAttachment();
+          if (attA instanceof spine.MeshAttachment && attB instanceof spine.MeshAttachment) {
+            const va = new Float32Array(attA.worldVerticesLength);
+            const vb = new Float32Array(attB.worldVerticesLength);
+            attA.computeWorldVertices(skelA.slots[s], 0, va.length, va, 0, 2);
+            attB.computeWorldVertices(skelB.slots[s], 0, vb.length, vb, 0, 2);
+            for (let k = 0; k < va.length; k += 1) {
+              assert.equal(va[k], vb[k], `${id} mesh vertex ${k} zero drift`);
+            }
+          }
+        }
+      }, 5);
+    }
+
+    // 2. When custom templates (`assets/templates/custom-*`) are present locally, assert all 9 known deforming/multi-bone
+    //    custom templates are strictly protected and their persisted `custom.weapon` cache matches `analyzeWeaponTarget`.
+    const customRoot = path.resolve(codeRoot, '..', 'assets', 'templates');
+    if (fs.existsSync(customRoot)) {
+      const protectedKeys = new Map([
+        ['502魔神司马懿', 'deforming-mesh'],
+        ['502魔神司马懿-tx', 'deforming-mesh'],
+        ['主角召唤（蓝色）', 'deforming-mesh'],
+        ['6029周瑜', 'deforming-mesh'],
+        ['6009沙摩柯', 'not-rigid-grip'],
+        ['6001廖化', 'deforming-mesh'],
+        ['208曹洪', 'deforming-mesh'],
+        ['232李儒', 'deforming-mesh'],
+        ['231乐进', 'deforming-mesh'],
+      ]);
+      let seenProtected = 0;
+      for (const entry of fs.readdirSync(customRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory() || !entry.name.startsWith('custom-')) continue;
+        const folder = path.join(customRoot, entry.name);
+        const metaFile = path.join(folder, 'template.json');
+        if (!fs.existsSync(metaFile)) continue;
+        const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+        const verFile = path.join(folder, 'versions', `${meta.version}.json`);
+        if (!fs.existsSync(verFile)) continue;
+        const tpl = JSON.parse(fs.readFileSync(verFile, 'utf8'));
+        const skelRel = tpl.runtimeSets?.[0]?.skeletonPath?.split('/');
+        if (!skelRel) continue;
+        const bytes = new Uint8Array(fs.readFileSync(path.join(folder, 'files', ...skelRel)));
+        const actual = analyzeWeaponTarget(tpl, bytes);
+        assert.deepEqual(tpl.custom.weapon, actual, `${meta.code}${meta.name} persisted custom.weapon must match 4-gate audit`);
+        const key = `${meta.code}${meta.name}`;
+        if (protectedKeys.has(key)) {
+          seenProtected += 1;
+          assert.equal(actual.ok, false, `${key} must be protected`);
+          assert.equal(actual.reason, protectedKeys.get(key), `${key} expected reason ${protectedKeys.get(key)}`);
+        }
+      }
+      if (seenProtected > 0) {
+        assert.equal(seenProtected, protectedKeys.size, `verified all ${protectedKeys.size} high-risk custom weapon templates`);
+      }
+    }
   },
   presetsRecordWeaponTarget() {
     for (const template of templates) assert.deepEqual(RESKIN_PRESETS[template.templateId].weapon, analyzeWeaponTarget(template, skelBytes(template)), template.templateId);
@@ -172,11 +264,43 @@ await runTests({
     }
   },
   meshWeaponBecomesRigidImage() {
-    const template = byId('205张让'), bytes = skelBytes(template);
-    const result = analyzeWeaponTarget(template, bytes); assert.ok(result.ok);
+    const template = byId('205张让');
+    const rawBytes = skelBytes(template);
+    // Gate 1 rejects multi-bone weighted fuchen1 on unmodified 205张让:
+    assert.deepEqual(analyzeWeaponTarget(template, rawBytes), { ok: false, reason: 'not-rigid-grip' });
+
+    // Construct an unweighted single-bone version of fuchen1 while keeping its non-zero deform keyframes -> Gate 2 rejects as `deforming-mesh`:
+    const singleBoneDoc = readSkel(rawBytes);
+    for (const skin of singleBoneDoc.skins) {
+      for (const group of skin.slots) {
+        for (const entry of group.entries) {
+          if (refString(singleBoneDoc, entry.key) !== 'fuchen1' || entry.attachment.type !== 'mesh') continue;
+          const slotBone = singleBoneDoc.slots[group.slot].bone;
+          const localPts = meshSetupPointsInBone(singleBoneDoc, entry.attachment, slotBone, slotBone);
+          entry.attachment.vertices = { weighted: false, xy: localPts.flatMap(([x, y]) => [x, y]) };
+        }
+      }
+    }
+    assert.deepEqual(analyzeWeaponTarget(template, writeSkel(singleBoneDoc)), { ok: false, reason: 'deforming-mesh' });
+
+    // Once deform timelines on fuchen1 are also absent (a genuinely rigid single-bone zero-deform mesh), all 4 gates pass
+    // and `replaceWeapon` converts the mesh into an exact `SkelRegion` while keeping all other deform timelines intact:
+    const rigidMeshDoc = structuredClone(singleBoneDoc);
+    for (const anim of rigidMeshDoc.animations) {
+      for (const df of anim.deform) {
+        for (const sl of df.slots) {
+          sl.attachments = sl.attachments.filter((att) => refString(rigidMeshDoc, att.key) !== 'fuchen1');
+        }
+        df.slots = df.slots.filter((sl) => sl.attachments.length > 0);
+      }
+      anim.deform = anim.deform.filter((df) => df.slots.length > 0);
+    }
+    const rigidBytes = writeSkel(rigidMeshDoc);
+    const result = analyzeWeaponTarget(template, rigidBytes);
+    assert.ok(result.ok, 'genuinely rigid single-bone zero-deform mesh passes 4-gate audit');
     const region = regionOf(template, result.target.regionName);
     const w = region.originalWidth, h = region.originalHeight;
-    const before = readSkel(bytes), use = result.target.uses[0];
+    const before = readSkel(rigidBytes), use = result.target.uses[0];
     const affine = weaponImageAffine(before, use, { width: w, height: h });
     const after = replaceWeapon(before, result.target, { width: w, height: h }, { width: w, height: h, offsetX: 0, offsetY: 0 });
     const att = attachmentOf(after, use);
@@ -185,8 +309,7 @@ await runTests({
     const unitsPerPixel = Math.sqrt(Math.abs(affine[0] * affine[4] - affine[1] * affine[3]));
     for (const corner of [[0, 0], [w, 0], [w, h], [0, h]]) close(regionPoint(att, w, h, ...corner), map(corner), unitsPerPixel, `corner ${corner}`);
     const names = (doc) => doc.animations.flatMap(deformTargets).map((target) => refString(doc, target.key));
-    assert.equal(names(after).filter((name) => name === 'fuchen1').length, 0, 'fuchen1 deform timelines removed');
-    assert.deepEqual(names(after), names(before).filter((name) => name !== 'fuchen1'), 'other deform timelines kept');
+    assert.deepEqual(names(after), names(before), 'other deform timelines kept intact');
     assert.ok(readSkel(writeSkel(after)), 'rewritten skeleton reads back');
   },
   atlasTextRoundTrips() {
@@ -307,9 +430,8 @@ await runTests({
     }
   },
   guideFollowsTheHandle() {
-    // 205 holds a whisk: its bone runs up the handle (about -58° in image space); the hair mass alone would suggest about +30°.
-    // 6020 holds a fan: its bone points from the pivot into the fan (about -114°), not along the fan's edge.
-    for (const [id, expected] of [['205张让', -58], ['6020貂蝉', -114]]) {
+    // 506魔神张角 holds a staff angled ~ -56° in image space; 6014蔡文姬 holds a flute along ~ -164°; 222短刀兵 holds a blade ~ -89°.
+    for (const [id, expected] of [['506魔神张角', -56], ['6014蔡文姬', -164], ['222短刀兵', -89]]) {
       const target = RESKIN_PRESETS[id].weapon.target;
       const original = loadDistTemplate(id).loadOriginals().get(target.regionName);
       const plan = planWeaponCanvas(target.regionName, original, '#21d921', weaponGrip(readSkel(skelBytes(byId(id))), target, original));
@@ -355,8 +477,6 @@ await runTests({
     assert.equal(weaponSpan(createImage(5, 5), box(createImage(5, 5))), 0, 'nothing there');
   },
   wideWeaponsAreMatchedByTheirWholeSize() {
-    // The fan of 6020 is 56 px along the line it is held by but 115 px wide: matched along that line, a hand mirror came
-    // out half as big as it should. Every other template's weapon is as long along that line as it is altogether.
     const { weaponFitter, weaponSpan } = weaponImageModule;
     assert.equal(typeof weaponFitter, 'function', 'weaponFitter exported');
     for (const { templateId: id } of templates) {
@@ -364,7 +484,6 @@ await runTests({
       if (!preset.ok) continue;
       const original = loadDistTemplate(id).loadOriginals().get(preset.target.regionName), grip = weaponGrip(readSkel(skelBytes(byId(id))), preset.target, original);
       const template = weaponSpan(original, { width: original.width, height: original.height, offsetX: 0, offsetY: 0 });
-      // A stick along the grip line as the model would draw it, half as long as the template's weapon.
       const side = Math.ceil(template * 0.6), half = side / 2, stick = createImage(side, side), ux = grip.dirX, uy = grip.dirY;
       for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) { const dx = x + 0.5 - half, dy = y + 0.5 - half; if (Math.abs(dx * ux + dy * uy) <= template / 4 && Math.abs(dy * ux - dx * uy) <= 2) stick.rgba.set([90, 50, 30, 255], (y * side + x) * 4); }
       const drawn = { original, image: stick, placement: { width: side, height: side, offsetX: grip.x - half, offsetY: grip.y - half }, grip };
@@ -372,11 +491,22 @@ await runTests({
       const size = weaponSpan(stick, whole);
       assert.ok(Math.abs(size / template - 1) < 0.02, `${id}: ${size.toFixed(0)} px for the template's ${template.toFixed(0)}`);
       const ratio = whole.width / along.width;
-      if (id === '6020貂蝉') assert.ok(ratio > 1.9, `${id}: ${ratio.toFixed(2)}× what it was`); else assert.ok(Math.abs(ratio - 1) < 0.07, `${id}: ${ratio.toFixed(2)}× what it was`);
+      assert.ok(Math.abs(ratio - 1) < 0.07, `${id}: ${ratio.toFixed(2)}× what it was`);
       const doubled = weaponFitter({ ...drawn, bySpan: true })(200, 30);
       assert.ok(Math.abs(doubled.placement.width / whole.width - 2) < 1e-9, 'the size in % comes on top');
       assert.deepEqual(doubled.turn, { degrees: 30, x: grip.x, y: grip.y }, 'turned about the grip');
     }
+    // Also verify wide-fan whole-span vs grip-axis sizing explicitly on a wide fan shape (56px along grip, 115px wide):
+    const wideFan = createImage(120, 60);
+    for (let y = 2; y < 58; y += 1) for (let x = 2; x < 118; x += 1) wideFan.rgba.set([90, 50, 30, 255], (y * 120 + x) * 4);
+    const fanGrip = { x: 60, y: 55, dirX: 0, dirY: -1 };
+    const fanStick = createImage(80, 80);
+    for (let y = 10; y < 70; y += 1) for (let x = 38; x <= 42; x += 1) fanStick.rgba.set([90, 50, 30, 255], (y * 80 + x) * 4);
+    const fanDrawn = { original: wideFan, image: fanStick, placement: { width: 80, height: 80, offsetX: 20, offsetY: 15 }, grip: fanGrip };
+    const fanWhole = weaponFitter({ ...fanDrawn, bySpan: true })(100, 0).placement;
+    const fanAlong = weaponFitter({ ...fanDrawn, bySpan: false })(100, 0).placement;
+    assert.ok(fanWhole.width / fanAlong.width > 1.9, `wide fan whole-span ratio ${(fanWhole.width / fanAlong.width).toFixed(2)}×`);
+
     const image = solidImage(40, 10, [9, 9, 9, 255]), placement = { width: 40, height: 10, offsetX: 5, offsetY: 5 };
     const loose = weaponFitter({ original: image, image, placement, grip: null, bySpan: true })(150, 20);
     assert.deepEqual(loose.placement, { width: 60, height: 15, offsetX: -5, offsetY: 2.5 }, 'no grip known: about its own middle');
@@ -403,10 +533,10 @@ await runTests({
         uses += 1;
       }
     }
-    assert.ok(uses > 20, `${uses} uses`);
+    assert.ok(uses >= 20, `${uses} uses`);
   },
   weaponTurnsClockwiseOnScreen() {
-    for (const [id, mirrored] of [['205张让', false], ['6020貂蝉', false], ['6028吕布', false], ['6028吕布', true]]) {
+    for (const [id, mirrored] of [['6014蔡文姬', false], ['506魔神张角', false], ['6028吕布', false], ['6028吕布', true]]) {
       const { target } = RESKIN_PRESETS[id].weapon, [use] = target.uses, original = loadDistTemplate(id).loadOriginals().get(target.regionName), doc = readSkel(skelBytes(byId(id)));
       // A template whose hand is mirrored.
       if (mirrored) doc.bones[doc.slots[use.slot].bone].scaleY *= -1;
@@ -501,7 +631,7 @@ await runTests({
     assert.ok(template, 'template');
   },
   fakeWeaponRunPlaysAllAnimations() {
-    for (const id of ['205张让', '6028吕布']) {
+    for (const id of ['6014蔡文姬', '6028吕布']) {
       const { output, target } = fakeWeaponOutput(id);
       const before = pixiSkeleton(skelBytes(byId(id))), after = pixiSkeleton(output.skeleton);
       let shown = 0;
@@ -517,7 +647,7 @@ await runTests({
     }
   },
   weaponStaysInHand() {
-    for (const id of ['205张让', '6028吕布']) {
+    for (const id of ['6014蔡文姬', '6028吕布']) {
       const { output, target } = fakeWeaponOutput(id);
       const after = pixiSkeleton(output.skeleton);
       forEachSample(after, after, (time, animation) => {
@@ -546,19 +676,19 @@ await runTests({
     assert.ok(checked > 0, 'weapon slots shown at some samples');
   },
   twoPagesWhenWeaponIsHuge() {
-    const template = byId('205张让');
-    const target = RESKIN_PRESETS['205张让'].weapon.target;
+    const template = byId('6014蔡文姬');
+    const target = RESKIN_PRESETS['6014蔡文姬'].weapon.target;
     const region = regionOf(template, target.regionName);
     const output = buildShapedOutput({
-      skelBytes: skelBytes(template), atlasText: atlasTextOf(template), pagesPma: [loadDistTemplate('205张让').loadPagePma()],
+      skelBytes: skelBytes(template), atlasText: atlasTextOf(template), pagesPma: [loadDistTemplate('6014蔡文姬').loadPagePma()],
       weapon: { target, original: { width: region.originalWidth, height: region.originalHeight }, image: solidImage(1900, 1900, [10, 200, 10, 255]), placement: { width: 1900, height: 1900, offsetX: -800, offsetY: -800 } },
     });
     assert.equal(output.pagesPma.length, 2);
-    assert.deepEqual(output.pagesPma.map((page) => page.name), ['enemy_0205.png', 'enemy_0205_2.png']);
+    assert.deepEqual(output.pagesPma.map((page) => page.name), ['attendant_6014.png', 'attendant_6014_2.png']);
     assert.equal(parseAtlasText(output.atlasText).pages.length, 2);
     const loaded = pixiAtlasNames(output.atlasText);
-    assert.deepEqual(loaded.pages, ['enemy_0205.png', 'enemy_0205_2.png'], 'pixi-spine reads both pages');
-    assert.ok(loaded.regions.includes('fuchen1'), 'pixi-spine finds the weapon region');
+    assert.deepEqual(loaded.pages, ['attendant_6014.png', 'attendant_6014_2.png'], 'pixi-spine reads both pages');
+    assert.ok(loaded.regions.includes('dizi'), 'pixi-spine finds the weapon region');
     assert.ok(pixiSkeleton(output.skeleton), 'skeleton loads');
   },
 });

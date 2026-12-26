@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Plus, RotateCcw, Scissors, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Plus, RotateCcw, Scissors, Sparkles, Trash2 } from 'lucide-react';
 import {
   canTrimAlignmentSlot,
   SLOT_TRIM_MAX_RATIO,
@@ -17,6 +17,7 @@ import {
   writePreferredVlmModelId,
   type VlmModelChoice,
 } from '../../modules/reskin/vlmClient';
+import { VlmModelSourceSelect } from './ModelSourceSelect';
 
 type DirectionPresetKey = 'all' | 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right';
 type TrimPresetKey = 'bottom' | 'top' | 'left' | 'right' | 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
@@ -108,6 +109,7 @@ export function SlotAlignmentCard({
 }) {
   const [vlmChoices, setVlmChoices] = useState<VlmModelChoice[]>([]);
   const [selectedVlmId, setSelectedVlmId] = useState<string>(readPreferredVlmModelId);
+  const [expanded, setExpanded] = useState(false);
   const [addingOpen, setAddingOpen] = useState(false);
   const [newFeature, setNewFeature] = useState('');
   const [newHost, setNewHost] = useState('');
@@ -340,45 +342,64 @@ export function SlotAlignmentCard({
   }
 
   const busy = disabled || vlmBusy;
+  const activeRuleSummary = [
+    omittedSet.size > 0 ? `留空 ${omittedSet.size}` : '',
+    absorptions.length > 0 ? `合并 ${absorptions.length}` : '',
+    trims.length > 0 ? `缩减 ${trims.length}` : '',
+  ].filter(Boolean).join(' · ');
 
   return (
-    <section className="rs-align-card" data-reskin-slot-alignment aria-label="部件拓扑对齐与人工纠错">
+    <section className="rs-align-card" data-reskin-slot-alignment data-open={expanded || undefined} aria-label="部件拓扑对齐与人工纠错">
       <div className="rs-align-head">
-        <div className="rs-align-title">
-          <strong>部件对齐与增减纠错</strong>
-          <span className="rs-align-badge" data-verdict={verdict}>{VERDICT_BADGE[verdict]}</span>
-          <small className="rs-align-source">{sourceText}</small>
-        </div>
+        <button
+          type="button"
+          className="rs-align-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <div className="rs-align-title">
+            <strong>部件拓扑对齐</strong>
+            <span className="rs-align-badge" data-verdict={verdict}>{VERDICT_BADGE[verdict]}</span>
+            {activeRuleSummary && <span className="rs-align-stats-pill">{activeRuleSummary}</span>}
+            <small className="rs-align-source">{sourceText}</small>
+          </div>
+          <span className="rs-align-expand-label">
+            <span>{expanded ? '收起' : '手动调整'}</span>
+            <ChevronDown size={14} className="rs-align-chevron" aria-hidden="true" />
+          </span>
+        </button>
         <div className="rs-align-actions">
-          {vlmChoices.length > 1 && (
-            <select
+          {vlmChoices.length > 1 && expanded && (
+            <VlmModelSourceSelect
+              choices={vlmChoices}
+              selectedId={selectedVlmId}
+              ariaLabel="选择拓扑判定视觉模型"
               className="rs-align-vlm-select"
-              aria-label="选择拓扑判定视觉模型"
-              value={selectedVlmId}
               disabled={busy}
-              onChange={(e) => {
-                setSelectedVlmId(e.target.value);
-                writePreferredVlmModelId(e.target.value);
+              showSingleTag={false}
+              onSelect={(val) => {
+                setSelectedVlmId(val);
+                writePreferredVlmModelId(val);
               }}
-            >
-              {vlmChoices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
+            />
           )}
           <button
             type="button"
             className="rs-quiet rs-align-vlm-btn"
             data-reskin-run-slot-vlm
             disabled={busy}
-            title="调用视觉模型（VLM）对比新皮肤与原模板，自动判断刚好一致、多了并入谁、少了留空谁"
+            title="调用视觉模型对比新皮肤与原模板，自动判断多余留空、合并扩框与轮廓缩减"
             onClick={() => onRunVlm({ modelId: selectedVlmId || undefined, resetUserOverrides: true })}
           >
-            <Sparkles size={13} aria-hidden="true" />
-            {vlmBusy ? 'AI 判定中…' : 'AI 视觉判定'}
+            <Sparkles size={12} aria-hidden="true" />
+            {vlmBusy ? '判定中…' : 'AI 判定'}
           </button>
         </div>
       </div>
 
-      <p className="rs-align-summary">{plan?.summary ?? '按 1:1 槽位重绘；可在下方手动将多余装饰槽位设为留空，或将新皮肤多出配件合并扩展到相邻部件。'}</p>
+      {expanded && (
+        <div className="rs-align-body">
+          <p className="rs-align-summary">{plan?.summary ?? '按 1:1 槽位重绘；可手动将多余装饰设为留空，或将多出配件合并到相邻部件。'}</p>
 
       {omittableGroups.length > 0 && (
         <div className="rs-align-block">
@@ -774,6 +795,8 @@ export function SlotAlignmentCard({
           </div>
         )}
       </div>
+        </div>
+      )}
     </section>
   );
 }

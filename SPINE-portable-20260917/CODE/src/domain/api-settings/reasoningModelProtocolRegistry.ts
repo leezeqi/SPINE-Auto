@@ -27,7 +27,7 @@ const RESPONSES_EVIDENCE =
 const CLAUDE_EVIDENCE =
   'DMXAPI 官方 Claude 思考页登记了这个精确型号，并使用 Claude Messages 协议。';
 const GEMINI_EVIDENCE =
-  'DMXAPI 官方 Gemini 页面登记了这个精确型号，并使用 GenerateContent 协议。';
+  'Gemini 官方 / 中转站已登记这个精确型号，使用原生 GenerateContent 协议。';
 const CHAT_EVIDENCE =
   'DMXAPI 官方模型思考页登记了这个精确型号，并使用 Chat Completions 协议。';
 
@@ -57,11 +57,24 @@ const ENTRIES: ReasoningModelProtocolEntry[] = [
   ),
   ...entriesForProfile(
     [
-      'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-3-flash-preview',
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-helium',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3.1-pro',
       'gemini-3.1-pro-preview',
+      'gemini-3-flash',
+      'gemini-3-flash-preview',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-pro',
       'gemini-2.0-flash',
+      'gemma-4-31b-it',
+      'gemma-4-26b-a4b-it',
     ],
     'gemini.generate-content.v1beta',
     GEMINI_EVIDENCE,
@@ -119,6 +132,34 @@ export function reasoningModelProtocolForRemoteModel(
 
 export function reasoningProtocolSummaryForProfile(profileId: ReasoningOperationProfileId) {
   return PROFILE_SUMMARIES[profileId];
+}
+
+/**
+ * Automatically selects the best-fit reasoning protocol for any model ID (including brand-new
+ * unregistered models) based on its provider profile and model family prefix, eliminating
+ * manual "协议待确认" friction for beginners while keeping explicit overrides available.
+ */
+export function inferReasoningProtocolForProvider(
+  remoteModelId: string,
+  providerProfileId?: 'dmxapi' | 'openai-compatible' | 'gemini' | 'custom',
+): ReasoningOperationProfileId {
+  const exact = reasoningModelProtocolForRemoteModel(remoteModelId);
+  if (exact.status === 'registered' && exact.recommendedProfileId) {
+    // When calling via Official Gemini API, always use native Gemini GenerateContent.
+    if (providerProfileId === 'gemini') return 'gemini.generate-content.v1beta';
+    return exact.recommendedProfileId;
+  }
+  const lower = normalizeRemoteModelId(remoteModelId).replace(/^models\//u, '');
+  if (providerProfileId === 'gemini' || lower.startsWith('gemini-') || lower.startsWith('gemma-')) {
+    return 'gemini.generate-content.v1beta';
+  }
+  if (lower.startsWith('claude-')) {
+    return 'anthropic.messages.v1';
+  }
+  if (providerProfileId === 'dmxapi' && /^(?:gpt-[56]|o[134](?:-|$))/iu.test(lower)) {
+    return 'openai.responses.v1';
+  }
+  return 'openai.chat-completions.v1';
 }
 
 function entriesForProfile(

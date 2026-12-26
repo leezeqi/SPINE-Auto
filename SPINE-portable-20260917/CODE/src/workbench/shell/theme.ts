@@ -1,11 +1,15 @@
 import { useCallback, useState } from 'react';
 
-export type ThemeName = 'light' | 'dark';
-const STORAGE_KEY = 'spine-theme';
+export type ThemeName = 'dark' | 'light';
+const STORAGE_KEY = 'spine-studio-theme';
 
-/** Light is the default; the choice is remembered per browser. */
+/** Professional dark studio is the default; user preference is remembered per browser. */
 export function readTheme(): ThemeName {
-  try { return window.localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
 }
 
 export function applyTheme(theme: ThemeName) {
@@ -17,8 +21,12 @@ export function useTheme(): [ThemeName, () => void] {
   const [theme, setTheme] = useState<ThemeName>(readTheme);
   const toggle = useCallback(() => {
     setTheme((current) => {
-      const next: ThemeName = current === 'light' ? 'dark' : 'light';
-      try { window.localStorage.setItem(STORAGE_KEY, next); } catch { /* the choice just won't be remembered */ }
+      const next: ThemeName = current === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* ignore storage restrictions */
+      }
       applyTheme(next);
       return next;
     });

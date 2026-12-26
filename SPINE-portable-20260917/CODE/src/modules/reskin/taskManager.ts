@@ -4,7 +4,14 @@
 // - Orchestrates optional auto-advance pipelines (design -> pose -> sheets -> preview) with safe manual handoff.
 
 import type { StaticTemplate } from '../template-index/staticTemplateContracts';
-import type { ReskinPartMode, ReskinRunRecord } from './core/contracts.ts';
+import type {
+  ReskinCompanionPolicy,
+  ReskinPartMode,
+  ReskinRunRecord,
+  ReskinSharedLrPolicy,
+  ReskinWeaponPolicy,
+  UserReskinConfig,
+} from './core/contracts.ts';
 import type { ReskinStylePresetId } from './core/stylePresets.ts';
 import { executeAutoAdvancePipeline, type AutoAdvanceDeps } from './core/autoAdvance.ts';
 export { executeAutoAdvancePipeline, type AutoAdvanceDeps };
@@ -17,7 +24,10 @@ import {
   generateReskinRun, prepareReskinRun, redrawDesign, repaintReskinParts, savePoseVisualAudit, setReskinCheckpoint,
   setReskinMeta, type ReskinModelChoice, type ReskinStage,
 } from './runner';
-import { guideNoWeaponOf } from './runner/capture.ts';
+import { switchRunCompanionsToHarmonize } from './runner/generation.ts';
+export { switchRunCompanionsToHarmonize };
+import { companionTemplateGuideOf, guideNoWeaponOf, protagonistTemplateGuideOf } from './runner/capture.ts';
+import { templateDnaOf } from './runner/rigPrep.ts';
 import { poseBlob } from './runner/state.ts';
 import { blobKey, getBlob, getRun } from './storage';
 import { findRunTemplate, splitKey, templateLabel } from './templateLibrary';
@@ -100,17 +110,25 @@ export type SubmitReskinInput = {
   stylePrompt?: string | null;
   skinName?: string;
   autoAdvance?: boolean;
+  autoBudgetCap?: number | null;
   batchId?: string;
   choice: ReskinModelChoice | null;
   fake: boolean;
   customPrompts?: Readonly<Record<string, string>>;
+  userConfig?: Partial<UserReskinConfig>;
+  weaponPolicy?: ReskinWeaponPolicy;
+  companionPolicies?: Record<string, ReskinCompanionPolicy>;
+  sharedLRPolicy?: ReskinSharedLrPolicy;
+  harmonizeEffects?: boolean;
 };
 
 const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
   getRun,
   generateDesign: (runId, choice, onProgress, customPrompt) => generateDesign(runId, choice, onProgress, undefined, null, customPrompt),
   acceptDesign,
-  drawPose: (runId, note, choice, onProgress, customPrompt) => drawPose(runId, note, choice, onProgress, undefined, null, customPrompt),
+  drawPose: (runId, note, choice, onProgress, customPrompt, targetTrackEntityId, customPrompts) => (
+    drawPose(runId, note, choice, onProgress, undefined, null, customPrompt, null, targetTrackEntityId, customPrompts)
+  ),
   auditPose: async (runId, poseIndex) => {
     try {
       const record = await getRun(runId);
@@ -125,19 +143,34 @@ const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
         ?? choices[0];
       const template = await findRunTemplate(record.templateId, record.templateVersion);
       if (!template) return null;
+      const dna = await templateDnaOf(template).catch(() => null);
+      const comp = req.trackRole === 'companion-pose' && req.trackEntityId
+        ? dna?.companions.find((c) => c.assetId === req.trackEntityId) ?? null
+        : null;
+      const guidePromise = comp
+        ? companionTemplateGuideOf(runId, template, comp).catch(() => null)
+        : dna && dna.companions.length > 0 && dna.primaryEntity.entityKind === 'humanoid_protagonist'
+          ? protagonistTemplateGuideOf(runId, template).catch(() => null)
+          : guideNoWeaponOf(runId, template).catch(() => null);
       const [templateGuideBlob, targetBlob, generatedPoseBlob] = await Promise.all([
-        guideNoWeaponOf(runId, template).catch(() => null),
+        guidePromise,
         record.design != null ? getBlob(blobKey.result(runId, record.design)) : getBlob(blobKey.reference(runId)),
         poseBlob(record, poseIndex),
       ]);
       if (!templateGuideBlob || !targetBlob || !generatedPoseBlob) return null;
+      const auditUserPrompt = comp
+        ? [
+            record.userPrompt,
+            `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/守护法相，不含前方人类主角，配色与主题元素跟随目标角色设定】`,
+          ].filter(Boolean).join('\n')
+        : record.userPrompt;
       const res = await requestVlmPoseResultAudit({
         modelId: chosen.id,
         templateGuideBlob,
         targetCharacterBlob: targetBlob,
         generatedPoseBlob,
-        userPrompt: record.userPrompt,
-        hasWeaponReference: Boolean(record.hasWeaponReference),
+        userPrompt: auditUserPrompt,
+        hasWeaponReference: Boolean(record.hasWeaponReference && !comp),
       });
       if (!res.ok) return null;
       await savePoseVisualAudit(runId, poseIndex, res.audit);
@@ -395,7 +428,13 @@ export class ReskinTaskManager {
       stylePrompt: input.stylePrompt,
       skinName: input.skinName,
       autoAdvance,
+      autoBudgetCap: input.autoBudgetCap,
       batchId: input.batchId,
+      userConfig: input.userConfig,
+      weaponPolicy: input.weaponPolicy,
+      companionPolicies: input.companionPolicies,
+      sharedLRPolicy: input.sharedLRPolicy,
+      harmonizeEffects: input.harmonizeEffects,
     });
 
     const initialOverrides: Record<string, string> = {};
@@ -418,7 +457,7 @@ export class ReskinTaskManager {
     } else if (startAtDesign) {
       void this.#runEarlyTask(record.runId, 'design', '', input.choice, input.fake, displayLabel, false, null, true, false, initialOverrides['design']);
     } else if (startAtPose) {
-      void this.#runEarlyTask(record.runId, 'pose', '', input.choice, input.fake, displayLabel, false, null, false, true, initialOverrides['pose']);
+      void this.#runEarlyTask(record.runId, 'pose', '', input.choice, input.fake, displayLabel, false, null, false, true, initialOverrides['pose'], null, null, initialOverrides);
     }
 
     return record;
@@ -536,6 +575,13 @@ export class ReskinTaskManager {
         const qaText = outcome.poseQaSummary ? `（${outcome.poseQaSummary}）` : '';
         this.setNotice(runId, `同姿势图未通过视觉 AI 验收${qaText}，已暂停等你核对或彻底重抽。`);
         this.#pushBackgroundAlert(runId, label, 'warn', '同姿势图质检未通过', outcome.poseQaSummary || '点击核对或彻底重抽');
+      } else if (outcome.status === 'paused-budget') {
+        const detail = outcome.budgetDetail;
+        const budgetMsg = detail
+          ? `预计总请求 ${detail.projectedTotal} 次已超出你设定的上限 ${detail.cap} 次（已消耗 ${detail.paidSoFar} 次，下一步需 ${detail.pendingWave} 次），已自动暂停。可提高上限或将副主体切换为仅同调换色（0 额外请求）后继续。`
+          : '预计请求数超出你设定的自动直出预算上限，已自动暂停。';
+        this.setNotice(runId, budgetMsg);
+        this.#pushBackgroundAlert(runId, label, 'warn', '触达请求上限已暂停', budgetMsg);
       } else if (outcome.status === 'paused-manual') {
         this.setNotice(runId, '已转为分步把关，请核对当前步骤后继续。');
         this.#pushBackgroundAlert(runId, label, 'warn', '已转为分步把关', '点击核对当前结果');
@@ -576,14 +622,28 @@ export class ReskinTaskManager {
     hadPicture: boolean;
     extraRef?: Blob | null;
     customPrompt?: string | null;
+    customPrompts?: Readonly<Record<string, string>>;
     basePoseIndex?: number | null;
+    targetTrackEntityId?: string | null;
   }): Promise<{ ok: boolean; record: ReskinRunRecord | null }> {
+    const draftMap = this.#draftPrompts[input.runId];
+    const mergedPromptMap: Record<string, string> | undefined = (draftMap || input.customPrompts)
+      ? { ...(draftMap ?? {}), ...(input.customPrompts ?? {}) }
+      : undefined;
+    const draftSlotKey = input.step === 'pose' && input.targetTrackEntityId && input.targetTrackEntityId !== 'protagonist'
+      ? (mergedPromptMap?.[`pose:companion:${input.targetTrackEntityId}`] !== undefined
+        ? `pose:companion:${input.targetTrackEntityId}`
+        : mergedPromptMap?.[`companion-pose:${input.targetTrackEntityId}`] !== undefined
+          ? `companion-pose:${input.targetTrackEntityId}`
+          : undefined)
+      : input.step;
     const custom = input.customPrompt !== undefined
       ? input.customPrompt
-      : this.#draftPrompts[input.runId]?.[input.step];
+      : (draftSlotKey ? mergedPromptMap?.[draftSlotKey] : undefined);
     return this.#runEarlyTask(
       input.runId, input.step, input.note, input.choice, input.fake, input.displayLabel,
       input.hadPicture, input.extraRef ?? null, false, false, custom, input.basePoseIndex ?? null,
+      input.targetTrackEntityId ?? null, mergedPromptMap,
     );
   }
 
@@ -600,6 +660,8 @@ export class ReskinTaskManager {
     fromOwnDesign = false,
     customPrompt?: string | null,
     basePoseIndex: number | null = null,
+    targetTrackEntityId: string | null = null,
+    customPrompts?: Readonly<Record<string, string>>,
   ): Promise<{ ok: boolean; record: ReskinRunRecord | null }> {
     if (this.#tasks[runId]) return { ok: false, record: null };
     const startedAt = Date.now();
@@ -621,8 +683,13 @@ export class ReskinTaskManager {
     });
 
     try {
+      const beforeRecord = await getRun(runId);
+      const beforeReqCount = beforeRecord?.requests.length ?? 0;
       const onProgress = (stage: ReskinStage, detail?: { sheet: number; of: number }) => {
-        this.#patchTask(runId, { progress: { stage, detail } });
+        this.#patchTask(runId, {
+          ...(detail?.of ? { expectedRequests: detail.of } : {}),
+          progress: { stage, detail },
+        });
       };
       let record: ReskinRunRecord;
       if (step === 'design') {
@@ -632,20 +699,50 @@ export class ReskinTaskManager {
           record = await redrawDesign(runId, note, choice, onProgress, undefined, extraRef, customPrompt);
         }
       } else {
-        record = await drawPose(runId, note, choice, onProgress, undefined, extraRef, customPrompt, basePoseIndex);
+        record = await drawPose(
+          runId, note, choice, onProgress, undefined, extraRef, customPrompt, basePoseIndex, targetTrackEntityId, customPrompts,
+        );
       }
 
       if (this.#deleted.has(runId)) return { ok: false, record: null };
       const elapsed = formatDurationCompact(Date.now() - startedAt);
       const failedMsg = earlyFailure(record, step);
-      const lastReq = record.requests.filter((request) => request.kind === step && (step === 'design' || request.design === record.design)).at(-1);
+      const batchReqs = record.requests
+        .slice(beforeReqCount)
+        .filter((request) => request.kind === step && (step === 'design' || (request.design ?? null) === (record.design ?? null)));
+      const lastReq = batchReqs.at(-1)
+        ?? record.requests.filter((request) => request.kind === step && (step === 'design' || (request.design ?? null) === (record.design ?? null))).at(-1);
+      const allBatchSucceeded = batchReqs.length > 0
+        ? batchReqs.every((r) => r.status === 'received')
+        : lastReq?.status === 'received';
 
       if (record.errorCode === 'RESKIN_RECEIVE_PAUSED') {
         this.setNotice(runId, ERROR_TEXT.RESKIN_RECEIVE_PAUSED);
         return { ok: false, record };
       }
-      if (atOf(record) && !failedMsg && lastReq?.status === 'received') {
-        this.clearDraftPrompts(runId, [step]);
+      if (atOf(record) && !failedMsg && allBatchSucceeded) {
+        if (step === 'design') {
+          this.clearDraftPrompts(runId, ['design']);
+        } else {
+          const keysToClear = new Set<string>();
+          for (const r of batchReqs) {
+            if (r.trackRole === 'companion-pose' && r.trackEntityId) {
+              keysToClear.add(`pose:companion:${r.trackEntityId}`);
+              keysToClear.add(`companion-pose:${r.trackEntityId}`);
+            } else {
+              keysToClear.add('pose');
+            }
+          }
+          if (keysToClear.size === 0) {
+            if (targetTrackEntityId && targetTrackEntityId !== 'protagonist') {
+              keysToClear.add(`pose:companion:${targetTrackEntityId}`);
+              keysToClear.add(`companion-pose:${targetTrackEntityId}`);
+            } else {
+              keysToClear.add('pose');
+            }
+          }
+          this.clearDraftPrompts(runId, [...keysToClear]);
+        }
         const detail = step === 'design'
           ? `用时 ${elapsed} · 请核对三视图造型，满意后点「满意，下一步」`
           : fromOwnDesign
@@ -722,7 +819,9 @@ export class ReskinTaskManager {
         const weaponNote = weaponNoticeOf(record);
         if (weaponNote) this.setNotice(runId, weaponNote);
         if (atOf(record) === 'generated') {
-          const sheetKeys = Object.keys(this.#draftPrompts[runId] ?? {}).filter((k) => k.startsWith('sheet:') || k.startsWith('weapon:'));
+          const sheetKeys = Object.keys(this.#draftPrompts[runId] ?? {}).filter(
+            (k) => k.startsWith('sheet:') || k.startsWith('weapon:') || k.startsWith('companion-sheet:') || k.startsWith('phantom-completion:'),
+          );
           if (sheetKeys.length) this.clearDraftPrompts(runId, sheetKeys);
           this.setOutcome(runId, {
             tone: 'done',
@@ -947,6 +1046,22 @@ export class ReskinTaskManager {
       this.#bumpRuns(runId);
       this.#emit();
     }
+  }
+
+  /** 1-click Step 3 budget-cap fallback: switches all `'redesign'` companions on `runId` to `'harmonize'` and re-lays out Stage B sheets locally. */
+  async switchCompanionsToHarmonize(runId: string, displayLabel = '切换副主体策略'): Promise<ReskinRunRecord | null> {
+    const res = await this.runLocalEdit({
+      runId,
+      where: 'sheets',
+      displayLabel,
+      fake: true,
+      action: () => switchRunCompanionsToHarmonize(runId),
+    });
+    if (res.ok) {
+      this.setNotice(runId, '已将副主体切换为仅同调换色（0 额外请求），可直接点击开始生成部件图。');
+      return res.value;
+    }
+    return null;
   }
 
   async cancelRun(runId: string): Promise<void> {

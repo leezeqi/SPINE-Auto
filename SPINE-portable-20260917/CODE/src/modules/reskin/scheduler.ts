@@ -1,5 +1,5 @@
 // Concurrency control for parallel reskin execution:
-// 1. RequestConcurrencyPool bounds in-flight AI image requests (default 3, configurable 1..6) with 429 cooldown.
+// 1. RequestConcurrencyPool bounds in-flight AI image requests (default 10, configurable 1..20) with 429 cooldown.
 // 2. LocalComputeMutex serializes CPU/WebGL-heavy local stages so network waits run in parallel while local frames stay smooth.
 // 3. BatchStatusPoller coalesces concurrent Host status polls into one /requests/batch-status round-trip per tick.
 
@@ -7,9 +7,9 @@ import type { WorkflowGenerationReceipt } from '../workflow-generation/contracts
 import type { WorkflowBatchStatusEntry } from '../workflow-generation/service';
 
 export const MIN_CONCURRENCY = 1;
-export const MAX_CONCURRENCY = 6;
-export const DEFAULT_CONCURRENCY = 3;
-const CONCURRENCY_STORAGE_KEY = 'spine-reskin-max-concurrency';
+export const MAX_CONCURRENCY = 20;
+export const DEFAULT_CONCURRENCY = 10;
+const CONCURRENCY_STORAGE_KEY = 'spine-reskin-max-concurrency-v2';
 
 export class QueueCancelledError extends Error {
   constructor() {

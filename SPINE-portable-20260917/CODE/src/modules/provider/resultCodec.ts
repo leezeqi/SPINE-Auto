@@ -191,7 +191,9 @@ function extractGeminiParts(value: unknown) {
   if (!Array.isArray(source.candidates)) throw new ProviderResultCodecError('Gemini candidates are invalid', 'provider-result-schema-invalid');
   const payloads: DmxResultPayload[] = [];
   for (const candidate of source.candidates) {
-    const content = object(object(candidate, 'provider-result-item-invalid').content, 'provider-result-item-invalid');
+    const candidateRecord = object(candidate, 'provider-result-item-invalid');
+    if (candidateRecord.content === undefined || candidateRecord.content === null) continue;
+    const content = object(candidateRecord.content, 'provider-result-item-invalid');
     if (!Array.isArray(content.parts)) continue;
     for (const rawPart of content.parts) {
       const part = object(rawPart, 'provider-result-item-invalid');

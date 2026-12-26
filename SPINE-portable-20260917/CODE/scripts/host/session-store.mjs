@@ -21,13 +21,18 @@ export class ProcessSessionStore {
     this.#initialProviderConfig = initialProviderConfig ? structuredClone(initialProviderConfig) : null;
   }
 
-  redeemBootstrapToken(candidate) {
-    if (this.#bootstrapConsumed) return { ok: false, code: 'BOOTSTRAP_TOKEN_CONSUMED' };
-    if (typeof candidate !== 'string') return { ok: false, code: 'BOOTSTRAP_TOKEN_INVALID' };
-    const candidateHash = sha256(candidate);
-    if (!timingSafeEqual(this.#bootstrapHash, candidateHash)) return { ok: false, code: 'BOOTSTRAP_TOKEN_INVALID' };
-    this.#bootstrapConsumed = true;
-    this.#bootstrapHash.fill(0);
+  #createSession() {
+    if (this.#sessions.size >= 128) {
+      const oldest = this.#sessions.keys().next().value;
+      if (oldest) {
+        this.#sessions.delete(oldest);
+        this.#credentials.delete(oldest);
+        this.#credentialOrigins.delete(oldest);
+        this.#providerConfigs.delete(oldest);
+        this.#defaultProviderIds.delete(oldest);
+        this.#providerSelectionPins.delete(oldest);
+      }
+    }
     const cookieValue = randomBytes(32).toString('base64url');
     const sessionHash = sha256(cookieValue).toString('hex');
     this.#sessions.set(sessionHash, { createdAt: Date.now() });
@@ -37,6 +42,20 @@ export class ProcessSessionStore {
       if (this.#initialProviderConfig.defaultProviderId !== null) this.#defaultProviderIds.set(sessionHash, validProviderId(this.#initialProviderConfig.defaultProviderId));
     }
     return { ok: true, cookieValue };
+  }
+
+  redeemBootstrapToken(candidate) {
+    if (this.#bootstrapConsumed) return { ok: false, code: 'BOOTSTRAP_TOKEN_CONSUMED' };
+    if (typeof candidate !== 'string') return { ok: false, code: 'BOOTSTRAP_TOKEN_INVALID' };
+    const candidateHash = sha256(candidate);
+    if (!timingSafeEqual(this.#bootstrapHash, candidateHash)) return { ok: false, code: 'BOOTSTRAP_TOKEN_INVALID' };
+    this.#bootstrapConsumed = true;
+    this.#bootstrapHash.fill(0);
+    return this.#createSession();
+  }
+
+  issueLoopbackSession() {
+    return this.#createSession();
   }
 
   resolveSession(cookieValue) {

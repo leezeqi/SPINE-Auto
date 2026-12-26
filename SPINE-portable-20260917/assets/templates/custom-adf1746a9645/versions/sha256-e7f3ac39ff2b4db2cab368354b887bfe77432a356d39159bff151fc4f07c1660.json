@@ -1611,6 +1611,532 @@
   "weapon": {
    "ok": false,
    "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-adf1746a9645",
+   "templateKey": "230蔡瑁",
+   "templateVersion": "sha256-e7f3ac39ff2b4db2cab368354b887bfe77432a356d39159bff151fc4f07c1660",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "bone2",
+    "regions": [
+     "dai1",
+     "dai2",
+     "dai3",
+     "fa1",
+     "nan14_1",
+     "nan14_11",
+     "nan17_2",
+     "nan19_2",
+     "nan19_21",
+     "nan1_2",
+     "nan21_2",
+     "nan21_21",
+     "nan22_2",
+     "nan23_2",
+     "nan23_21",
+     "nan24_2",
+     "nan25_2",
+     "nan26_1",
+     "nan26_2",
+     "nan27_2",
+     "nan28_2",
+     "nan31_2",
+     "nan32_2",
+     "nan34_2",
+     "nan3_2",
+     "nan4_2",
+     "nan4_21",
+     "nan6_1",
+     "nan7_2",
+     "nan7_21",
+     "sho",
+     "tuofa"
+    ],
+    "slotIndices": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "attack",
+      "die",
+      "hit",
+      "idle",
+      "run",
+      "skill1",
+      "stun",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.3333333730697632,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.456,
+      "mountedRegionCount": 26
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 1.5333333015441895,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.533334,
+        "effectiveTimeMicros": 1533334,
+        "durationSeconds": 2,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:1.533334"
+       },
+       "foregroundVisibility": 0.404,
+       "mountedRegionCount": 26
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 1.4285714285714286,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.4285714285714286,
+        "effectiveTimeMicros": 1428571,
+        "durationSeconds": 2,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:continuous:1.4285714285714286"
+       },
+       "foregroundVisibility": 0.432,
+       "mountedRegionCount": 25
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 0.4000000059604645,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.400001,
+        "effectiveTimeMicros": 400001,
+        "durationSeconds": 2,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:0.400001"
+       },
+       "foregroundVisibility": 0.462,
+       "mountedRegionCount": 25
+      },
+      {
+       "sampleTime": {
+        "animation": "run",
+        "sourceTimeSeconds": 0.3428571564810617,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.3428571564810617,
+        "effectiveTimeMicros": 342857,
+        "durationSeconds": 0.6000000238418579,
+        "boundaryState": "ok",
+        "cacheKeyToken": "run:continuous:0.3428571564810617"
+       },
+       "foregroundVisibility": 0.44,
+       "mountedRegionCount": 25
+      },
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 0.6666666865348816,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.666667,
+        "effectiveTimeMicros": 666667,
+        "durationSeconds": 2,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:0.666667"
+       },
+       "foregroundVisibility": 0.458,
+       "mountedRegionCount": 26
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [],
+   "sharedLrPairs": [],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 32,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [
+     "dai1",
+     "dai2",
+     "nan14_11",
+     "nan19_21",
+     "nan21_21",
+     "nan23_21",
+     "nan4_21",
+     "nan7_21"
+    ],
+    "visibleResidentRegions": [
+     "dai3",
+     "fa1",
+     "nan14_1",
+     "nan17_2",
+     "nan19_2",
+     "nan1_2",
+     "nan21_2",
+     "nan22_2",
+     "nan23_2",
+     "nan24_2",
+     "nan25_2",
+     "nan26_1",
+     "nan26_2",
+     "nan27_2",
+     "nan28_2",
+     "nan31_2",
+     "nan32_2",
+     "nan34_2",
+     "nan3_2",
+     "nan4_2",
+     "nan6_1",
+     "nan7_2",
+     "sho",
+     "tuofa"
+    ],
+    "byRegion": {
+     "dai1": {
+      "regionName": "dai1",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.001,
+      "maxVisibility": 0.107,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.085714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "dai2": {
+      "regionName": "dai2",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.004,
+      "maxVisibility": 0.085,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "dai3": {
+      "regionName": "dai3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.062,
+      "maxVisibility": 0.625,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.533334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "fa1": {
+      "regionName": "fa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.22,
+      "maxVisibility": 0.317,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan14_1": {
+      "regionName": "nan14_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.267,
+      "maxVisibility": 0.773,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan14_11": {
+      "regionName": "nan14_11",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.803,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan17_2": {
+      "regionName": "nan17_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.645,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan19_2": {
+      "regionName": "nan19_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.4,
+      "maxVisibility": 0.415,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan19_21": {
+      "regionName": "nan19_21",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.31,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.400001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan1_2": {
+      "regionName": "nan1_2",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan21_2": {
+      "regionName": "nan21_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.522,
+      "maxVisibility": 0.693,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.857143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan21_21": {
+      "regionName": "nan21_21",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.746,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan22_2": {
+      "regionName": "nan22_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.617,
+      "maxVisibility": 0.942,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan23_2": {
+      "regionName": "nan23_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.744,
+      "maxVisibility": 0.846,
+      "bestAnimation": "die",
+      "bestTimeSeconds": 0.47619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan23_21": {
+      "regionName": "nan23_21",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.816,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan24_2": {
+      "regionName": "nan24_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.099,
+      "maxVisibility": 0.232,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan25_2": {
+      "regionName": "nan25_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.78,
+      "maxVisibility": 0.901,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.385714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan26_1": {
+      "regionName": "nan26_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.119,
+      "maxVisibility": 0.245,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan26_2": {
+      "regionName": "nan26_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.161,
+      "maxVisibility": 0.223,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.285714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan27_2": {
+      "regionName": "nan27_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.532,
+      "maxVisibility": 0.733,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.285714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan28_2": {
+      "regionName": "nan28_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.74,
+      "maxVisibility": 0.805,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan31_2": {
+      "regionName": "nan31_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.103,
+      "maxVisibility": 0.817,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan32_2": {
+      "regionName": "nan32_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.02,
+      "maxVisibility": 0.046,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan34_2": {
+      "regionName": "nan34_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.351,
+      "maxVisibility": 0.941,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.200001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan3_2": {
+      "regionName": "nan3_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.82,
+      "maxVisibility": 0.879,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan4_2": {
+      "regionName": "nan4_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.74,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan4_21": {
+      "regionName": "nan4_21",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan6_1": {
+      "regionName": "nan6_1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.688,
+      "maxVisibility": 0.8,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan7_2": {
+      "regionName": "nan7_2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.979,
+      "maxVisibility": 1,
+      "bestAnimation": "attack",
+      "bestTimeSeconds": 0.642857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "nan7_21": {
+      "regionName": "nan7_21",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "sho": {
+      "regionName": "sho",
+      "tier": "visible_resident",
+      "idleVisibility": 0.541,
+      "maxVisibility": 1,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.071429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tuofa": {
+      "regionName": "tuofa",
+      "tier": "visible_resident",
+      "idleVisibility": 0.692,
+      "maxVisibility": 0.866,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": []
   }
  }
 }

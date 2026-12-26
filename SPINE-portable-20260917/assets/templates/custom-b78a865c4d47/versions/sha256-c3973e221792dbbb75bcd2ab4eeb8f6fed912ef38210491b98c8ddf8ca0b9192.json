@@ -3031,6 +3031,1459 @@
   "weapon": {
    "ok": false,
    "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-b78a865c4d47",
+   "templateKey": "225于禁",
+   "templateVersion": "sha256-c3973e221792dbbb75bcd2ab4eeb8f6fed912ef38210491b98c8ddf8ca0b9192",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "bone2",
+    "regions": [
+     "a_toufa1",
+     "a_youerhuan",
+     "a_zuoerhuan",
+     "diaosheng2",
+     "fa1",
+     "fawei1",
+     "mao1",
+     "sanjiaoku1",
+     "sanjiaoku11",
+     "shangshen1",
+     "tou1",
+     "youdatui1",
+     "youerfa1",
+     "youjia",
+     "youjiao",
+     "youshangbi1",
+     "youshouzhang1",
+     "youxiaobi1",
+     "youxiaotui1",
+     "zuodatui1",
+     "zuoerfa1",
+     "zuojia",
+     "zuojiao",
+     "zuoshangbi1",
+     "zuoshoubijia1",
+     "zuoshouzhang1",
+     "zuoxia0tui1"
+    ],
+    "slotIndices": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "dizzy",
+      "hit",
+      "hitlie",
+      "idle",
+      "run",
+      "skill1",
+      "skill2",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.600000023841858,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.501,
+      "mountedRegionCount": 27
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 0.3333333432674408,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.333334,
+        "effectiveTimeMicros": 333334,
+        "durationSeconds": 1,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:0.333334"
+       },
+       "foregroundVisibility": 0.453,
+       "mountedRegionCount": 27
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [],
+   "sharedLrPairs": [
+    {
+     "regionName": "youshouzhang1",
+     "anatomyRole": "l_hand",
+     "label": "L HAND",
+     "leftSlots": [
+      26
+     ],
+     "rightSlots": [
+      3
+     ],
+     "leftSlotNames": [
+      "zuoshouzhang2"
+     ],
+     "rightSlotNames": [
+      "youshouzhang2"
+     ],
+     "leftBones": [
+      24
+     ],
+     "rightBones": [
+      27
+     ],
+     "liveBothSides": true,
+     "splitByDefault": true
+    },
+    {
+     "regionName": "zuojiao",
+     "anatomyRole": "l_foot",
+     "label": "L FOOT",
+     "leftSlots": [
+      7
+     ],
+     "rightSlots": [
+      11
+     ],
+     "leftSlotNames": [
+      "zuojiao"
+     ],
+     "rightSlotNames": [
+      "youjiao"
+     ],
+     "leftBones": [
+      34
+     ],
+     "rightBones": [
+      30
+     ],
+     "liveBothSides": true,
+     "splitByDefault": true
+    },
+    {
+     "regionName": "zuoshouzhang1",
+     "anatomyRole": "l_hand",
+     "label": "L HAND",
+     "leftSlots": [
+      26
+     ],
+     "rightSlots": [
+      3
+     ],
+     "leftSlotNames": [
+      "zuoshouzhang2"
+     ],
+     "rightSlotNames": [
+      "youshouzhang2"
+     ],
+     "leftBones": [
+      24
+     ],
+     "rightBones": [
+      27
+     ],
+     "liveBothSides": false,
+     "splitByDefault": false
+    }
+   ],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 83,
+    "staticUnreferencedRegions": [
+     "texiao1/guangyun",
+     "texiao1/potonggongji0001",
+     "texiao1/potonggongji0002",
+     "texiao1/potonggongji0003",
+     "texiao1/potonggongji0004",
+     "texiao1/potonggongji0005",
+     "texiao1/pugong0001",
+     "texiao1/pugong0002",
+     "texiao1/pugong0003",
+     "texiao1/pugong0004",
+     "xuli/buff0001",
+     "xuli/buff0002",
+     "xuli/buff0003",
+     "xuli/buff0004",
+     "xuli/buff0005",
+     "xuli/buff0006",
+     "xuli/buff0007",
+     "xuli/buff0008",
+     "xuli/buff0009",
+     "xuli/buff0010",
+     "xuli/buff0011",
+     "xuli/buff0012",
+     "xuli/buff0013",
+     "xuli/buff0014",
+     "xuli/buff0015",
+     "xuli/buff0016",
+     "xuli/hit0001",
+     "xuli/hit0002",
+     "xuli/hit0003",
+     "xuli/hit0004",
+     "xuli/hit0005",
+     "xuli/hit0006",
+     "xuli/hit0007",
+     "xuli/hit0008",
+     "xuli/hit0009",
+     "xuli/hit0010",
+     "xuli/hit0011",
+     "xuli/hit0012",
+     "xuli/juqi0001",
+     "xuli/juqi0002",
+     "xuli/juqi0003",
+     "xuli/juqi0004",
+     "xuli/juqi0005",
+     "xuli/juqi0006",
+     "xuli/juqi0007",
+     "xuli/juqi0008",
+     "xuli/juqi0009",
+     "xuli/juqi0010",
+     "xuli/juqi0011",
+     "xuli/juqi0012",
+     "xuli/juqi0013",
+     "xuli/juqi0014",
+     "xuli/juqi0015",
+     "xuli/juqi0016",
+     "xuli/juqi0017",
+     "xuli/juqi0018"
+    ],
+    "staticUnmountedRegions": [],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [],
+    "visibleResidentRegions": [
+     "a_toufa1",
+     "a_youerhuan",
+     "a_zuoerhuan",
+     "diaosheng2",
+     "fa1",
+     "fawei1",
+     "mao1",
+     "sanjiaoku1",
+     "sanjiaoku11",
+     "shangshen1",
+     "tou1",
+     "youdatui1",
+     "youerfa1",
+     "youjia",
+     "youjiao",
+     "youshangbi1",
+     "youshouzhang1",
+     "youxiaobi1",
+     "youxiaotui1",
+     "zuodatui1",
+     "zuoerfa1",
+     "zuojia",
+     "zuojiao",
+     "zuoshangbi1",
+     "zuoshoubijia1",
+     "zuoshouzhang1",
+     "zuoxia0tui1"
+    ],
+    "byRegion": {
+     "a_toufa1": {
+      "regionName": "a_toufa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.343,
+      "maxVisibility": 0.525,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.095238,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "a_youerhuan": {
+      "regionName": "a_youerhuan",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "a_zuoerhuan": {
+      "regionName": "a_zuoerhuan",
+      "tier": "visible_resident",
+      "idleVisibility": 0.027,
+      "maxVisibility": 0.065,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "diaosheng2": {
+      "regionName": "diaosheng2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.359,
+      "maxVisibility": 1,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "fa1": {
+      "regionName": "fa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.545,
+      "maxVisibility": 0.641,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "fawei1": {
+      "regionName": "fawei1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.544,
+      "maxVisibility": 0.661,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "mao1": {
+      "regionName": "mao1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.719,
+      "maxVisibility": 0.745,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "sanjiaoku1": {
+      "regionName": "sanjiaoku1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.369,
+      "maxVisibility": 0.568,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.857143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "sanjiaoku11": {
+      "regionName": "sanjiaoku11",
+      "tier": "visible_resident",
+      "idleVisibility": 0.056,
+      "maxVisibility": 0.072,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "shangshen1": {
+      "regionName": "shangshen1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.414,
+      "maxVisibility": 0.417,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/guangyun": {
+      "regionName": "texiao1/guangyun",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/potonggongji0001": {
+      "regionName": "texiao1/potonggongji0001",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/potonggongji0002": {
+      "regionName": "texiao1/potonggongji0002",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/potonggongji0003": {
+      "regionName": "texiao1/potonggongji0003",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/potonggongji0004": {
+      "regionName": "texiao1/potonggongji0004",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/potonggongji0005": {
+      "regionName": "texiao1/potonggongji0005",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/pugong0001": {
+      "regionName": "texiao1/pugong0001",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/pugong0002": {
+      "regionName": "texiao1/pugong0002",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/pugong0003": {
+      "regionName": "texiao1/pugong0003",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "texiao1/pugong0004": {
+      "regionName": "texiao1/pugong0004",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tou1": {
+      "regionName": "tou1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.947,
+      "maxVisibility": 0.98,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.571429,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0001": {
+      "regionName": "xuli/buff0001",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0002": {
+      "regionName": "xuli/buff0002",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0003": {
+      "regionName": "xuli/buff0003",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0004": {
+      "regionName": "xuli/buff0004",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0005": {
+      "regionName": "xuli/buff0005",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0006": {
+      "regionName": "xuli/buff0006",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0007": {
+      "regionName": "xuli/buff0007",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0008": {
+      "regionName": "xuli/buff0008",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0009": {
+      "regionName": "xuli/buff0009",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0010": {
+      "regionName": "xuli/buff0010",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0011": {
+      "regionName": "xuli/buff0011",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0012": {
+      "regionName": "xuli/buff0012",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0013": {
+      "regionName": "xuli/buff0013",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0014": {
+      "regionName": "xuli/buff0014",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0015": {
+      "regionName": "xuli/buff0015",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/buff0016": {
+      "regionName": "xuli/buff0016",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0001": {
+      "regionName": "xuli/hit0001",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0002": {
+      "regionName": "xuli/hit0002",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0003": {
+      "regionName": "xuli/hit0003",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0004": {
+      "regionName": "xuli/hit0004",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0005": {
+      "regionName": "xuli/hit0005",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0006": {
+      "regionName": "xuli/hit0006",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0007": {
+      "regionName": "xuli/hit0007",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0008": {
+      "regionName": "xuli/hit0008",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0009": {
+      "regionName": "xuli/hit0009",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0010": {
+      "regionName": "xuli/hit0010",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0011": {
+      "regionName": "xuli/hit0011",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/hit0012": {
+      "regionName": "xuli/hit0012",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0001": {
+      "regionName": "xuli/juqi0001",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0002": {
+      "regionName": "xuli/juqi0002",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0003": {
+      "regionName": "xuli/juqi0003",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0004": {
+      "regionName": "xuli/juqi0004",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0005": {
+      "regionName": "xuli/juqi0005",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0006": {
+      "regionName": "xuli/juqi0006",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0007": {
+      "regionName": "xuli/juqi0007",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0008": {
+      "regionName": "xuli/juqi0008",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0009": {
+      "regionName": "xuli/juqi0009",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0010": {
+      "regionName": "xuli/juqi0010",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0011": {
+      "regionName": "xuli/juqi0011",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0012": {
+      "regionName": "xuli/juqi0012",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0013": {
+      "regionName": "xuli/juqi0013",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0014": {
+      "regionName": "xuli/juqi0014",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0015": {
+      "regionName": "xuli/juqi0015",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0016": {
+      "regionName": "xuli/juqi0016",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0017": {
+      "regionName": "xuli/juqi0017",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "xuli/juqi0018": {
+      "regionName": "xuli/juqi0018",
+      "tier": "static_unreferenced",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youdatui1": {
+      "regionName": "youdatui1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.088,
+      "maxVisibility": 0.125,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.190476,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youerfa1": {
+      "regionName": "youerfa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.407,
+      "maxVisibility": 0.48,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youjia": {
+      "regionName": "youjia",
+      "tier": "visible_resident",
+      "idleVisibility": 0.174,
+      "maxVisibility": 0.926,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youjiao": {
+      "regionName": "youjiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.766,
+      "maxVisibility": 0.811,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.685714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshangbi1": {
+      "regionName": "youshangbi1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.105,
+      "maxVisibility": 0.262,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshouzhang1": {
+      "regionName": "youshouzhang1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.976,
+      "maxVisibility": 1,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youxiaobi1": {
+      "regionName": "youxiaobi1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.441,
+      "maxVisibility": 0.786,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.5,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youxiaotui1": {
+      "regionName": "youxiaotui1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.711,
+      "maxVisibility": 0.821,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuodatui1": {
+      "regionName": "zuodatui1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.023,
+      "maxVisibility": 0.194,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoerfa1": {
+      "regionName": "zuoerfa1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.075,
+      "maxVisibility": 0.137,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.761905,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuojia": {
+      "regionName": "zuojia",
+      "tier": "visible_resident",
+      "idleVisibility": 0.696,
+      "maxVisibility": 0.786,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.428571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuojiao": {
+      "regionName": "zuojiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.707,
+      "maxVisibility": 0.836,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.190476,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshangbi1": {
+      "regionName": "zuoshangbi1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.841,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.714286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshoubijia1": {
+      "regionName": "zuoshoubijia1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.856,
+      "maxVisibility": 0.871,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.685714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshouzhang1": {
+      "regionName": "zuoshouzhang1",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoxia0tui1": {
+      "regionName": "zuoxia0tui1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.326,
+      "maxVisibility": 0.827,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.380952,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "ankle",
+     "animation": "dizzy",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.442,
+     "baselineMaxAnchorGap": 32.987
+    },
+    {
+     "type": "ankle",
+     "animation": "dizzy",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 30.324,
+     "baselineMaxAnchorGap": 50.323
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.927,
+     "baselineMaxAnchorGap": 40.96
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 29.883,
+     "baselineMaxAnchorGap": 47.954
+    },
+    {
+     "type": "ankle",
+     "animation": "hitlie",
+     "startTime": 0,
+     "endTime": 0.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.927,
+     "baselineMaxAnchorGap": 38.306
+    },
+    {
+     "type": "ankle",
+     "animation": "hitlie",
+     "startTime": 0,
+     "endTime": 0.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 29.883,
+     "baselineMaxAnchorGap": 47.954
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.927,
+     "baselineMaxAnchorGap": 38.306
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 29.883,
+     "baselineMaxAnchorGap": 48.229
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.533333,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.104,
+     "baselineMaxAnchorGap": 57.775
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.533333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 35.961,
+     "baselineMaxAnchorGap": 60.603
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.119,
+     "baselineMaxAnchorGap": 46.229
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 37.074,
+     "baselineMaxAnchorGap": 62.589
+    },
+    {
+     "type": "ankle",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.006,
+     "baselineMaxAnchorGap": 38.725
+    },
+    {
+     "type": "ankle",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 1,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 31.135,
+     "baselineMaxAnchorGap": 50.403
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（zuojiao/youjiao）",
+     "primaryBone": 29,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "fawei1",
+      "zuodatui1",
+      "zuoxia0tui1",
+      "youjia"
+     ],
+     "secondaryRegions": [
+      "zuojiao",
+      "youjiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.042,
+     "baselineMaxAnchorGap": 41.928
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 31.011,
+     "baselineMaxAnchorGap": 49.473
+    }
+   ]
   }
  }
 }

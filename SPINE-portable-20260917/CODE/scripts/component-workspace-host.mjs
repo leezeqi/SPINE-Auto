@@ -22,6 +22,7 @@ import { GenerationEvidenceStore } from '../src/modules/provider/evidence.ts';
 import { extractPngRegion } from '../src/modules/provider/contextBoard.ts';
 import { DMXAPI_OPERATION_PROFILES } from '../src/modules/provider/profiles.ts';
 import { DMX_IMAGE_MANIFEST_REVISION } from '../src/domain/api-settings/dmxImageBindingManifest.ts';
+import { IDRAW_PROVIDER_PROFILE_ID } from '../src/domain/api-settings/idrawImageCatalog.ts';
 import { ProviderCanaryStore } from '../src/modules/provider/status.ts';
 import { DmxApiImagesAdapter } from '../src/modules/provider/adapter.ts';
 import { createDmxHostImageAdapter, resolveDmxWorkflowBackground } from '../src/modules/provider/dmxHostImageAdapter.ts';
@@ -50,6 +51,8 @@ import { createLocalWorkflowGenerationHost } from './host-modules/localWorkflowG
 import { createTemplateLibraryHost, TEMPLATE_LIBRARY_API, TEMPLATE_LIBRARY_MAX_BODY_BYTES } from './host-modules/templateLibraryHost.mjs';
 import { createSpineProjectHost, SPINE_PROJECT_API, SPINE_PROJECT_MAX_BODY_BYTES } from './host-modules/spineProjectHost.mjs';
 import { createVlmAnalysisHost, VLM_API_ANALYZE, VLM_API_CHOICES, VLM_MAX_BODY_BYTES } from './host-modules/vlmAnalysisHost.mjs';
+import { createIdrawClient } from './host/idraw-client.mjs';
+import { createIdrawHost, IDRAW_API_PREFIX, IDRAW_MAX_BODY_BYTES } from './host-modules/idrawHost.mjs';
 import { createLocalInferenceHost, LOCAL_INFERENCE_MAX_BODY_BYTES } from './local-inference-host.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,6 +108,8 @@ let providerConfigProjectionState = providerConfigProjectionStore.load(parseSani
 const sessions = new ProcessSessionStore(bootstrapToken, providerConfigProjectionState.projection);
 const providerCanaries = new ProviderCanaryStore(path.join(jobRoot, 'provider-canary'));
 for (const profile of DMXAPI_OPERATION_PROFILES) providerCanaries.ensurePending(profile.profileId);
+const idrawClient = createIdrawClient({ projectRoot, log: (fields) => logSafe('info', fields) });
+const idrawHost = createIdrawHost({ idrawClient, log: (fields) => logSafe('error', fields) });
 const {
   runtimeProviderProfile,
   sameRuntimeSelection,
@@ -124,6 +129,7 @@ const {
   guardedProviderFetch,
   allowLocalProviderFixture,
   normalizeProviderPng,
+  idrawClient,
 });
 const localWorkflowGeneration = createLocalWorkflowGenerationHost({
   root: path.join(jobRoot, 'local-workflow-generation'), templateRoot: roleProductionPreviewRoot, normalizeOutput: normalizeProviderPng,
@@ -138,10 +144,38 @@ const localWorkflowGeneration = createLocalWorkflowGenerationHost({
   executeProvider: async (sessionHash, input) => {
     const frozen = input.request; const operation = frozen.references.length ? 'image-edit' : 'text-to-image';
     const current = await runtimeProviderProfile(frozen.model, operation, sessionHash);
+    if (frozen.model.providerProfileId === IDRAW_PROVIDER_PROFILE_ID) {
+      if (!idrawClient.getStatus().loggedIn) throw safeError(409, 'PROVIDER_IDRAW_NOT_LOGGED_IN');
+      const adapter = idrawClient.createHostImageAdapter({
+        remoteModelId: current.idrawModel.remoteModelId,
+        resolveArtifact: input.resolveArtifact,
+        normalizePng: normalizeProviderPng,
+        detail: { ...(frozen.parameters.resolution ? { resolution: frozen.parameters.resolution } : {}), quality: frozen.parameters.quality },
+        markProviderIssued: input.markProviderIssued,
+      });
+      const background = current.idrawModel.supportsAlpha === true
+        ? (frozen.parameters.background === 'transparent' ? 'transparent' : 'opaque')
+        : undefined;
+      return adapter.execute({
+        request: {
+          schemaVersion: 'image-execution-request-1',
+          requestId: frozen.operationId,
+          draftId: frozen.projectId,
+          source: 'provider',
+          operation,
+          prompt: frozen.finalPrompt,
+          promptHash: `sha256-${crypto.createHash('sha256').update(frozen.finalPrompt).digest('hex')}`,
+          size: frozen.parameters.size,
+          ...(background ? { background } : {}),
+          referenceArtifactRefs: frozen.references.map(ref => ref.artifactRef),
+        },
+        onOutputReceived: input.onOutputReceived,
+      });
+    }
     const credential = sessions.readCredential(sessionHash, frozen.model.providerId);
     if (!credential) throw safeError(409, 'PROVIDER_CREDENTIAL_REQUIRED');
     await assertPublicProviderEndpoint(new URL(current.profile.endpoint));
-    const adapter = createDmxHostImageAdapter({ binding: current.binding, profile: current.profile, credential, resolveArtifact: input.resolveArtifact, fetchImpl: createGuardedProviderFetch({ allowLocalFixture: allowLocalProviderFixture, onProviderIssued: input.markProviderIssued }), normalizePng: normalizeProviderPng, detail: { ...(frozen.parameters.resolution ? { resolution: frozen.parameters.resolution } : {}), quality: frozen.parameters.quality } });
+    const adapter = createDmxHostImageAdapter({ binding: current.binding, profile: current.profile, providerProfileId: frozen.model.providerProfileId, credential, resolveArtifact: input.resolveArtifact, fetchImpl: createGuardedProviderFetch({ allowLocalFixture: allowLocalProviderFixture, onProviderIssued: input.markProviderIssued }), normalizePng: normalizeProviderPng, detail: { ...(frozen.parameters.resolution ? { resolution: frozen.parameters.resolution } : {}), quality: frozen.parameters.quality } });
     const background = resolveDmxWorkflowBackground(current.binding, frozen.parameters.background);
     return adapter.execute({ request: { schemaVersion: 'image-execution-request-1', requestId: frozen.operationId, draftId: frozen.projectId, source: 'provider', operation, prompt: frozen.finalPrompt, promptHash: `sha256-${crypto.createHash('sha256').update(frozen.finalPrompt).digest('hex')}`, size: frozen.parameters.size, ...(background ? { background } : {}), referenceArtifactRefs: frozen.references.map(ref => ref.artifactRef) }, onOutputReceived: input.onOutputReceived });
   },
@@ -297,8 +331,20 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (method === 'POST' && url.pathname === '/api/session/bootstrap') {
+      if (!['127.0.0.1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) return json(response, 403, { error: { code: 'LOOPBACK_ONLY', requestId } });
       if (validateOriginAndJson(request, response, requestId)) return;
       const body = await readJsonBody(request, 4096);
+      if (body && typeof body === 'object' && !Array.isArray(body) && body.mode === 'loopback' && Object.keys(body).length === 1) {
+        const fetchSite = String(request.headers['sec-fetch-site'] ?? '').trim().toLowerCase();
+        if (fetchSite && fetchSite !== 'same-origin') return json(response, 403, { error: { code: 'ORIGIN_REJECTED', requestId } });
+        const existingCookie = parseCookie(request.headers.cookie, 'component_workspace_session');
+        if (sessions.resolveSession(existingCookie)) {
+          return json(response, 200, { schemaVersion: 'workspace-session-bootstrap-1', ok: true, reused: true });
+        }
+        const issued = sessions.issueLoopbackSession();
+        response.setHeader('Set-Cookie', `component_workspace_session=${issued.cookieValue}; HttpOnly; SameSite=Strict; Path=/`);
+        return json(response, 200, { schemaVersion: 'workspace-session-bootstrap-1', ok: true, reused: false });
+      }
       const redeemed = sessions.redeemBootstrapToken(body.token);
       if (!redeemed.ok) return json(response, redeemed.code === 'BOOTSTRAP_TOKEN_CONSUMED' ? 409 : 401, { error: { code: redeemed.code, requestId } });
       response.setHeader('Set-Cookie', `component_workspace_session=${redeemed.cookieValue}; HttpOnly; SameSite=Strict; Path=/`);
@@ -335,6 +381,12 @@ const server = http.createServer(async (request, response) => {
         const body = method === 'POST' ? await readJsonBody(request, LOCAL_INFERENCE_MAX_BODY_BYTES) : null;
         const result = await localInference.dispatch({ method, pathname: url.pathname, body });
         return json(response, result.status, result.body);
+      }
+
+      if (url.pathname.startsWith(IDRAW_API_PREFIX)) {
+        const body = method === 'POST' ? await readJsonBody(request, IDRAW_MAX_BODY_BYTES) : null;
+        const result = await idrawHost.dispatch({ method, pathname: url.pathname, body, searchParams: url.searchParams });
+        if (result.handled) return json(response, result.status, result.body);
       }
 
       if (url.pathname.startsWith('/api/local-workflow-generation')) {
@@ -747,7 +799,7 @@ function allowApiRequest(remoteAddress, isRead) {
   if (!['127.0.0.1', '::ffff:127.0.0.1'].includes(remoteAddress)) return false;
   const bucket = Math.floor(Date.now() / 60_000);
   const tier = isRead ? 'read' : 'write';
-  const limit = isRead ? 600 : 240;
+  const limit = isRead ? 1200 : 600;
   const key = `${remoteAddress}:${tier}:${bucket}`;
   const count = (requestCounters.get(key) ?? 0) + 1;
   for (const existing of requestCounters.keys()) if (!existing.endsWith(`:${bucket}`)) requestCounters.delete(existing);
