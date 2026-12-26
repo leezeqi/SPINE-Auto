@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Download, Eye, EyeOff, ImagePlus, LoaderCircle, Pencil, RotateCcw, Upload, Wand2, X } from 'lucide-react';
+import { Check, ChevronDown, Download, Eye, EyeOff, ImagePlus, LoaderCircle, Pencil, RotateCcw, Sparkles, Upload, Wand2, X } from 'lucide-react';
 import type { ReskinPartMode } from '../../modules/reskin/core/contracts.ts';
 import type { PoseAuditReport } from '../../modules/reskin/core/poseConsistency.ts';
 import { chineseSlotLabelOf, resolveSlotLabelInput, SLOT_LABEL_PRESETS } from '../../modules/reskin/core/slotLabels.ts';
 import type { ReskinPromptPreviewItem, ReskinReferenceRole } from '../../modules/reskin/promptPreview';
 import type { ReskinPartView } from '../../modules/reskin/runner';
 import { GeneratingInlineStatus, VlmReviewingInlineStatus, type ActiveGeneration, type GenerationProgress, type VlmReviewLiveProgress } from './GeneratingFeedback';
-import { blobObjectId, PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { blobObjectId, PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 
 type Props = {
   parts: ReskinPartView[];
@@ -143,6 +143,7 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
   const [note, setNote] = useState('');
   const [promptOverrides, setPromptOverrides] = useState<Record<string, string>>({});
   const [vlmReviewProgress, setVlmReviewProgress] = useState<VlmReviewLiveProgress | null>(null);
+  const [promptGate, setPromptGate] = useState<VlmPromptActionGate | null>(null);
   const [partGrowthDraft, setPartGrowthDraft] = useState<{ key: string; text: string } | null>(null);
   const [partSliderDraft, setPartSliderDraft] = useState<{ key: string; value: number } | null>(null);
   const [sliderHeld, setSliderHeld] = useState(false);
@@ -284,8 +285,9 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosenKey, partMode, note, hasRef, previewPromptsFor]);
-  const repaintReviewImages = useMemo<PromptReviewImageMap>(() => (
-    reviewImagesFor
+  const hasRepaintNoteOrRef = Boolean(note.trim() || reference);
+  const repaintReviewImages = useMemo<PromptReviewImageMap>(() => {
+    const base: PromptReviewImageMap = reviewImagesFor
       ? reviewImagesFor(upcomingPrompts, reference)
       : {
           byRole: {
@@ -293,8 +295,14 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
             'reskin-part-reference': reference,
           },
           onOpenSettings,
-        }
-  ), [reviewImagesFor, upcomingPrompts, reviewBaseBlobs, reference, onOpenSettings]);
+        };
+    return {
+      ...base,
+      autoTriggerMode: 'on-note-or-manual',
+      hasRedrawIntent: hasRepaintNoteOrRef,
+    };
+  }, [reviewImagesFor, upcomingPrompts, reviewBaseBlobs, reference, onOpenSettings, hasRepaintNoteOrRef]);
+  const needsPromptGen = Boolean(promptGate && chosen.length > 0 && !isRepainting && !vlmReviewProgress);
   const weaponSelected = parts.some((part) => part.reshapable && selected.has(part.regionName));
   const reshaping = weaponSelected && (hasWeaponReference || Boolean(reference));
   const expansion = only?.expansion ?? null;
@@ -855,6 +863,7 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
         onChangeOverride={handlePromptOverride}
         reviewImages={repaintReviewImages}
         onReviewProgressChange={setVlmReviewProgress}
+        onPromptGateChange={setPromptGate}
         disabled={busy}
         heading="局部重画提示词"
       />
@@ -866,12 +875,27 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
         : vlmReviewProgress
           ? <VlmReviewingInlineStatus progress={vlmReviewProgress} />
           : <p className="rs-cost">{chosen.length ? `已选 ${chosen.length} 件 · ${cost} 次请求${fake ? '（模拟）' : ''}` : '点选上方部件以局部重画'}</p>}
-      <button type="button" className="rs-send rs-repaint-send" data-generating={isRepainting || undefined} disabled={busy || !chosen.length || Boolean(vlmReviewProgress)} onClick={() => void repaint()}>
+      <button
+        type="button"
+        className={needsPromptGen ? 'rs-send rs-repaint-send is-prompt-gen' : 'rs-send rs-repaint-send'}
+        data-generating={isRepainting || undefined}
+        data-reskin-prompt-gate={needsPromptGen ? 'repaint' : undefined}
+        disabled={busy || !chosen.length || Boolean(vlmReviewProgress)}
+        onClick={() => {
+          if (needsPromptGen) {
+            promptGate?.generatePrompt();
+          } else {
+            void repaint();
+          }
+        }}
+      >
         {isRepainting
           ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />重画中…</>
           : vlmReviewProgress
-            ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />AI 审稿…</>
-            : <><Wand2 size={14} />重画选中</>}
+            ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+            : needsPromptGen
+              ? <><Sparkles size={14} aria-hidden="true" />生成提示词</>
+              : <><Wand2 size={14} />重画选中</>}
       </button>
     </div>
     </>}

@@ -11,7 +11,8 @@ import {
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { detectClothChains } from '../src/modules/reskin/core/clothChains.ts';
 import { cutFreePart, FREE_GUIDE_DISTANCE, renderGripPoseGuidePart } from '../src/modules/reskin/core/freePart.ts';
-import { analyzeHandTopology } from '../src/modules/reskin/core/handTopology.ts';
+import { analyzeHandTopology, buildLiveAttachmentIndex } from '../src/modules/reskin/core/handTopology.ts';
+import { buildTemplateDna } from '../src/modules/reskin/core/templateDna.ts';
 import { channelDistance, createImage, parseHexColor } from '../src/modules/reskin/core/image.ts';
 import { KEY_NEAR } from '../src/modules/reskin/core/keying.ts';
 import { calibrateTemplateDraft } from '../src/modules/reskin/core/partKinds.ts';
@@ -469,6 +470,208 @@ await runTests({
         const cal = calibrateTemplateDraft(template, doc);
         assert.equal(cal.rigProfile.facing, 'right', `${template.templateKey} calibrated facing must default to right`);
       }
+    }
+  },
+
+  enforcesGlobal60TemplateTopologyAndLabelInvariants() {
+    const isDesc = (doc, bone, anc) => {
+      if (anc === undefined || anc < 0 || bone < 0) return false;
+      for (let at = bone, g = 0; at >= 0 && g <= doc.bones.length; at = doc.bones[at].parent, g += 1) {
+        if (at === anc) return true;
+      }
+      return false;
+    };
+    const isLimbConnected = (doc, parent, child) => {
+      if (parent === undefined || child === undefined || parent <= 0 || child <= 0 || parent === child) return false;
+      if (isDesc(doc, child, parent)) return true;
+      return (doc.ik ?? []).some((ik) => (
+        ik.bones.includes(parent)
+        && ik.target > 0
+        && (child === ik.target || isDesc(doc, child, ik.target))
+      ));
+    };
+
+    const allEntries = [
+      ...readDistCatalog().templates.map((tpl) => {
+        const loaded = loadDistTemplate(tpl.templateId);
+        return {
+          key: tpl.templateId,
+          template: { ...tpl, custom: undefined },
+          doc: readSkel(loaded.readBytes(loaded.runtime.skeletonPath)),
+          savedProfile: null,
+        };
+      }),
+      ...loadUploadedTemplates().map(({ template, doc }) => ({
+        key: template.templateKey,
+        template: { ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } },
+        doc,
+        savedProfile: template.custom?.rigProfile ?? null,
+      })),
+    ];
+
+    const verifyRigInvariants = (key, template, doc, prof) => {
+      const live = buildLiveAttachmentIndex(doc, prof.idleAnimation, prof.idleReferenceTime);
+      const withProf = {
+        ...template,
+        custom: {
+          ...(template.custom ?? {}),
+          rigProfile: prof,
+          kinds: Object.fromEntries(Object.entries(prof.partRoles).map(([k, v]) => [k, v.kind])),
+        },
+      };
+      const parts = classifyParts(withProf);
+      const handTopo = analyzeHandTopology({ template: withProf, doc, rigProfile: prof, liveIndex: live });
+      const chains = detectClothChains(withProf, doc);
+      const chainMap = new Map(chains.map((c) => [c.regionName, c]));
+      const labels = buildSlotLabels(withProf, parts, undefined, chainMap, handTopo);
+      const dna = buildTemplateDna(withProf, doc, { rigProfile: prof });
+      const compRegions = new Set(dna.companions.flatMap((c) => c.regions));
+      const cb = prof.coreBones;
+
+      // Active idle head must exist on every template.
+      const activeHeads = Object.entries(prof.partRoles).filter(([, r]) => r.kind === 'head' && !r.isUnused && r.idleHint?.active);
+      assert.ok(activeHeads.length >= 1, `${key}: must have >= 1 active idle head`);
+
+      if (prof.archetype !== 'quadruped_creature') {
+        const checkChain = (name, u, m, t) => {
+          if (u !== undefined && m !== undefined) assert.ok(isLimbConnected(doc, u, m), `${key}: ${name} U(${u})->M(${m}) broken`);
+          if (m !== undefined && t !== undefined) assert.ok(isLimbConnected(doc, m, t), `${key}: ${name} M(${m})->T(${t}) broken`);
+          if (u !== undefined && m === undefined && t !== undefined) assert.ok(isLimbConnected(doc, u, t), `${key}: ${name} U(${u})->T(${t}) broken`);
+        };
+        checkChain('L_ARM', cb.lUpperArm, cb.lForearm, cb.lHand);
+        checkChain('R_ARM', cb.rUpperArm, cb.rForearm, cb.rHand);
+        checkChain('L_LEG', cb.lThigh, cb.lShin, cb.lFoot);
+        checkChain('R_LEG', cb.rThigh, cb.rShin, cb.rFoot);
+
+        const coreKeys = ['head', 'lUpperArm', 'lForearm', 'lHand', 'rUpperArm', 'rForearm', 'rHand', 'lThigh', 'lShin', 'lFoot', 'rThigh', 'rShin', 'rFoot'];
+        const seenCoreBone = new Map();
+        for (const ck of coreKeys) {
+          const b = cb[ck];
+          if (b === undefined) continue;
+          assert.equal(seenCoreBone.has(b), false, `${key}: duplicate core bone ${b} shared by ${seenCoreBone.get(b)} and ${ck}`);
+          seenCoreBone.set(b, ck);
+        }
+
+        for (const [rn] of activeHeads) {
+          const u = live.primaryUseOf(rn);
+          if (u && cb.head !== undefined) {
+            assert.ok(u.boneIndex === cb.head || isDesc(doc, u.boneIndex, cb.head), `${key}: coreBones.head=${cb.head} must own active head ${rn} on bone ${u.boneIndex}`);
+          }
+        }
+
+        const activeProtagTorsos = Object.entries(prof.partRoles).filter(([rn, r]) => (
+          !r.isUnused && !compRegions.has(rn) && r.anatomyRole === 'torso' && r.label === 'TORSO' && r.idleHint?.active
+        ));
+        assert.ok(activeProtagTorsos.length >= 1, `${key}: must have >= 1 active protagonist TORSO`);
+      }
+
+      const hasArms = cb.lUpperArm !== undefined || cb.rUpperArm !== undefined || cb.lForearm !== undefined || cb.rForearm !== undefined;
+      for (const p of parts) {
+        if (p.lane !== 'character') continue;
+        const rn = p.regionName;
+        const lbl = labels.get(rn) ?? '';
+        const role = prof.partRoles[rn];
+        if (!role || role.isUnused || compRegions.has(rn)) continue;
+        const u = live.primaryUseOf(rn);
+        const b = u?.boneIndex ?? -1;
+        const ny = role.idleHint?.ny;
+
+        if (prof.archetype !== 'quadruped_creature' && hasArms && ['l_sleeve', 'r_sleeve', 'l_forearm', 'r_forearm'].includes(role.anatomyRole)) {
+          const onArm = isDesc(doc, b, cb.lUpperArm) || isDesc(doc, b, cb.lForearm) || isDesc(doc, b, cb.lHand)
+            || isDesc(doc, b, cb.rUpperArm) || isDesc(doc, b, cb.rForearm) || isDesc(doc, b, cb.rHand);
+          let armW = 0;
+          let totW = 0;
+          if (!onArm && u && doc.skins[0]) {
+            const grp = doc.skins[0].slots.find((g) => g.slot === u.slotIndex);
+            const ent = grp?.entries.find((e) => e.attachment.type === 'mesh' && e.attachment.vertices.weighted);
+            if (ent && ent.attachment.type === 'mesh' && ent.attachment.vertices.weighted) {
+              for (const pv of ent.attachment.vertices.perVertex) {
+                for (const [bi, , , w] of pv) {
+                  totW += w;
+                  if (isDesc(doc, bi, cb.lUpperArm) || isDesc(doc, bi, cb.lForearm) || isDesc(doc, bi, cb.rUpperArm) || isDesc(doc, bi, cb.rForearm)) armW += w;
+                }
+              }
+            }
+          }
+          assert.ok(onArm || (totW > 0 && armW / totW >= 0.2), `${key}: off-arm ${role.anatomyRole} ${rn} on bone ${b} (${lbl})`);
+        }
+        if (role.anatomyRole === 'collar' && ny !== undefined) {
+          assert.ok(ny < 0.62, `${key}: collar ${rn} too low at ny=${ny.toFixed(2)}`);
+        }
+        if (/EARRING/u.test(lbl) && cb.head !== undefined && !isDesc(doc, b, cb.head) && ny !== undefined) {
+          assert.ok(ny <= 0.48, `${key}: earring ${rn} off-head at ny=${ny.toFixed(2)}`);
+        }
+        if (/^l_(?:sleeve|forearm|upper_arm|hand|thigh|shin|foot)$/u.test(role.anatomyRole)) {
+          assert.ok(!/^R\s/u.test(lbl), `${key}: ${rn} role=${role.anatomyRole} flipped to ${lbl}`);
+        }
+        if (/^r_(?:sleeve|forearm|upper_arm|hand|thigh|shin|foot)$/u.test(role.anatomyRole)) {
+          assert.ok(!/^L\s/u.test(lbl), `${key}: ${rn} role=${role.anatomyRole} flipped to ${lbl}`);
+        }
+      }
+      return { prof, labels, chains };
+    };
+
+    const results = new Map();
+    for (const entry of allEntries) {
+      const freshProf = buildTemplateRigProfile({ template: entry.template, doc: entry.doc });
+      results.set(entry.key, verifyRigInvariants(entry.key, entry.template, entry.doc, freshProf));
+      if (entry.savedProfile) {
+        verifyRigInvariants(`${entry.key}[saved]`, entry.template, entry.doc, entry.savedProfile);
+      }
+    }
+
+    // Targeted regression checks for previously broken templates:
+    const zhenji = results.get('6019甄姬');
+    assert.ok(zhenji);
+    assert.equal(zhenji.prof.coreBones.head, 6, '6019甄姬 head bone is bone4(6), not tou4(21)');
+    assert.equal(zhenji.prof.coreBones.lForearm, 11, '6019甄姬 lForearm is bone9(11), not pelvis zuoxiaobi6(70)');
+    assert.equal(zhenji.labels.get('00z_23'), 'FRONT HEM');
+    assert.equal(zhenji.labels.get('00z_25'), 'R SLEEVE');
+    assert.equal(zhenji.labels.get('00z_28'), 'BK SKIRT');
+    assert.equal(zhenji.labels.get('00z_29'), 'R SKIRT');
+    assert.equal(zhenji.labels.get('00z_30'), 'BELT');
+    assert.equal(zhenji.labels.get('00z_31'), 'TORSO');
+    assert.equal(zhenji.labels.get('00z_45'), 'L SLEEVE');
+    assert.equal(zhenji.labels.get('00z_48'), 'INNER HEM');
+    assert.equal(zhenji.labels.get('00z_49'), 'L SKIRT');
+    const zjChains = new Set(zhenji.chains.map((c) => c.regionName));
+    for (const r of ['00z_23', '00z_25', '00z_28', '00z_29', '00z_45', '00z_48', '00z_49']) {
+      assert.ok(zjChains.has(r), `6019甄姬 calibrated cloth chains must include ${r}`);
+    }
+
+    assert.equal(results.get('6028吕布')?.prof.coreBones.head, 44, '6028吕布 head bone is tou(44), not tou2(140)');
+    assert.equal(results.get('6018董卓')?.prof.coreBones.rUpperArm, 20, '6018董卓 rUpperArm is bone33(20), not leaf dz_youdabi_3(51)');
+    assert.equal(results.get('6018董卓')?.labels.get('a_xiuzidi'), 'BK SKIRT');
+    assert.equal(results.get('6018董卓')?.labels.get('dz_huzi'), 'HEAD');
+    assert.equal(results.get('6020貂蝉')?.labels.get('youxiu3'), 'R RIBBON');
+    assert.equal(results.get('6013孙尚香')?.labels.get('bu1'), 'R UP-ARM');
+    assert.equal(results.get('6013孙尚香')?.labels.get('xiabizhedang'), 'L FINGERS');
+    assert.equal(results.get('501魔神诸葛亮')?.labels.get('z_jiao1'), 'R LEG');
+    assert.equal(results.get('501魔神诸葛亮')?.labels.get('z_jiao2'), 'L LEG');
+    assert.equal(results.get('217双刀兵')?.prof.coreBones.lHand, 13);
+    assert.equal(results.get('217双刀兵')?.labels.get('jianjia1'), 'R SHLDR 1');
+    assert.equal(results.get('主角2')?.labels.get('aa1'), 'ORNAMENT 1');
+    assert.equal(results.get('主角2')?.labels.get('aa2'), 'ORNAMENT 2');
+
+    if (results.has('233华佗')) {
+      const cb = results.get('233华佗').prof.coreBones;
+      assert.deepEqual([cb.lUpperArm, cb.lForearm, cb.lHand], [35, 37, 39], '233华佗 IK left arm chain');
+    }
+    if (results.has('230蔡瑁')) {
+      const r = results.get('230蔡瑁');
+      assert.deepEqual([r.prof.coreBones.rUpperArm, r.prof.coreBones.rForearm, r.prof.coreBones.rHand], [14, 15, 28]);
+      assert.equal(r.labels.get('nan32_2'), 'L HAND');
+      assert.equal(r.labels.get('nan6_1'), 'R HAND');
+    }
+    if (results.has('6011郭嘉')) {
+      assert.equal(results.get('6011郭嘉').labels.get('00z_44'), 'TORSO');
+    }
+    if (results.has('6003吕玲绮')) {
+      assert.equal(results.get('6003吕玲绮').labels.get('shangyi'), 'TORSO');
+    }
+    if (results.has('6016贾诩')) {
+      assert.equal(results.get('6016贾诩').labels.get('zuojiao'), 'L FOOT');
+      assert.equal(results.get('6016贾诩').labels.get('youjiao'), 'R FOOT');
     }
   },
 });

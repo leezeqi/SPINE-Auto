@@ -94,6 +94,34 @@ import {
 } from './state.ts';
 import { FACIAL_FEATURE_REGION_RE, GUIDE_SIZE, HEAD_DIRECTION_NOTE_RE } from './types.ts';
 
+const rigProfileCache = new Map<string, TemplateRigProfile>();
+
+/** Resolves (and caches per template version) the calibrated `TemplateRigProfile` for BOTH shipped presets and custom templates. */
+export function rigProfileOfDoc(template: StaticTemplate, doc: SkelDoc): TemplateRigProfile {
+  if (template.custom?.rigProfile) return template.custom.rigProfile;
+  const key = `${template.templateId}:${template.version}`;
+  let profile = rigProfileCache.get(key);
+  if (!profile) {
+    if (rigProfileCache.size >= 32) rigProfileCache.delete(rigProfileCache.keys().next().value!);
+    profile = buildTemplateRigProfile({ template, doc });
+    rigProfileCache.set(key, profile);
+  }
+  return profile;
+}
+
+/** Returns a lightweight template view carrying `rigProfile` so `detectClothChains` and `buildSlotLabels` share one single source of truth on shipped & custom templates alike. */
+export function templateWithRigProfile(template: StaticTemplate, doc: SkelDoc): StaticTemplate {
+  if (template.custom?.rigProfile) return template;
+  const rigProfile = rigProfileOfDoc(template, doc);
+  return {
+    ...template,
+    custom: {
+      ...(template.custom ?? {}),
+      rigProfile,
+    } as StaticTemplate['custom'],
+  };
+}
+
 /** Builds bone-aligned mannequin guide, viewport, and screen bone targets using `frame.worldToImage`. */
 export function buildAlignedMannequinData(
   template: StaticTemplate,
@@ -107,7 +135,7 @@ export function buildAlignedMannequinData(
   mannequinGuide: RgbaImage;
   mannequinBoneTargets: Array<[number, number]>;
 } {
-  const rigProfile = template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+  const rigProfile = rigProfileOfDoc(template, doc);
   const pixiW2I: [number, number, number, number, number, number] | undefined = frame.worldToImage
     ? [frame.worldToImage[0], 0, 0, Math.abs(frame.worldToImage[3] || frame.worldToImage[0]), frame.worldToImage[4], frame.worldToImage[5]]
     : undefined;
@@ -132,7 +160,7 @@ export function handTopologyOfDoc(template: StaticTemplate, doc: ReturnType<type
   const key = `${template.templateId}:${template.version}`;
   const cached = handTopologyCache.get(key);
   if (cached) return cached;
-  const topo = analyzeHandTopology({ template, doc });
+  const topo = analyzeHandTopology({ template, doc, rigProfile: rigProfileOfDoc(template, doc) });
   if (handTopologyCache.size >= 32) handTopologyCache.delete(handTopologyCache.keys().next().value!);
   handTopologyCache.set(key, topo);
   return topo;
@@ -196,7 +224,7 @@ export function cachedClothChains(
   let chains = clothChainsCache.get(key);
   if (!chains) {
     if (clothChainsCache.size >= 16) clothChainsCache.delete(clothChainsCache.keys().next().value!);
-    chains = detectClothChains(template, doc, frame);
+    chains = detectClothChains(templateWithRigProfile(template, doc), doc, frame);
     clothChainsCache.set(key, chains);
   }
   return chains;
@@ -328,7 +356,7 @@ export async function poseHeadsOfRecord(
         if (!poseFile) return new Map<string, RgbaImage>();
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
-        const rigProfile = template.custom?.rigProfile ?? buildTemplateRigProfile({ template, doc });
+        const rigProfile = rigProfileOfDoc(template, doc);
         const framingOpts = protagonistPoseFramingOf(template, doc);
         let frame: PoseFrame;
         try {
@@ -519,11 +547,13 @@ export async function prepareFreeModeBase(
         }
       }
     }
-    if (!hints && frame) hints = anatomicalHintsFromFrame(template, doc, frame, templateOriginals);
-    resolvedLabels = buildSlotLabels(template, parts, hints, activeChainMap, handTopology, record.customSlotLabels);
+    const calibratedTemplate = templateWithRigProfile(template, doc);
+    if (!hints && frame) hints = anatomicalHintsFromFrame(calibratedTemplate, doc, frame, templateOriginals);
+    resolvedLabels = buildSlotLabels(calibratedTemplate, parts, hints, activeChainMap, handTopology, record.customSlotLabels);
     const slotDescriptors = describeTemplateAlignmentSlots({
-      template,
+      template: calibratedTemplate,
       doc,
+      rigProfile: calibratedTemplate.custom?.rigProfile,
       labels: resolvedLabels,
       hasWeaponReference: Boolean(record.hasWeaponReference),
     });
@@ -707,7 +737,7 @@ export function finalizeFreeModeContext(
     occludedMasks: base.occludedMasks,
     absentMasks: base.absentMasks,
     absentRegions,
-    labels: base.resolvedLabels ?? buildSlotLabels(template, parts, base.hints, base.activeChainMap, base.handTopology, record.customSlotLabels),
+    labels: base.resolvedLabels ?? buildSlotLabels(base.doc ? templateWithRigProfile(template, base.doc) : template, parts, base.hints, base.activeChainMap, base.handTopology, record.customSlotLabels),
     clothChainRegions: base.activeClothRegions,
     slotAlignment: resolvedAlignment,
     handTopology: base.handTopology,
@@ -894,11 +924,15 @@ export async function outlinesOf(record: ReskinRunRecord): Promise<Outlines> {
   return { widened: parts, pictures };
 }
 
-/** Pictures besides the character picture whose colours the new parts may take: the weapon picture and the approved design sheet and pose image. */
+/** Pictures besides the character picture whose colours the new parts may take: the weapon picture, any companion reference pictures, and the approved design sheet and pose image. */
 export async function colourPictures(record: ReskinRunRecord): Promise<RgbaImage[]> {
   const pictures: RgbaImage[] = [];
   const weapon = record.hasWeaponReference ? await getBlob(blobKey.weaponReference(record.runId)) : null;
   if (weapon) pictures.push(decodePng(await bytesOf(weapon)));
+  for (const assetId of record.companionReferenceAssetIds ?? []) {
+    const compRef = await getBlob(blobKey.companionReference(record.runId, assetId));
+    if (compRef) pictures.push(decodePng(await bytesOf(compRef)));
+  }
   const design = record.design != null ? await getBlob(blobKey.result(record.runId, record.design)) : null;
   if (design) pictures.push(await decodeResult(design));
   const pose = record.pose != null ? await poseBlob(record, record.pose) : null;
@@ -1002,7 +1036,7 @@ export function templateDnaOfDoc(template: StaticTemplate, doc: SkelDoc): Templa
       : presetDna;
   } else {
     dna = buildTemplateDna(template, doc, {
-      rigProfile: template.custom?.rigProfile,
+      rigProfile: rigProfileOfDoc(template, doc),
       overrides,
     });
   }
@@ -1224,6 +1258,7 @@ export function planCompanionAndPhantomTracks(input: {
   originals: ReadonlyMap<string, RgbaImage>;
   companionPoseImages: ReadonlyMap<string, RgbaImage>;
   targetPalette?: TargetOklchPaletteInput | null;
+  companionPalettes?: ReadonlyMap<string, TargetOklchPaletteInput> | null;
   backgroundColor: string;
   customSlotLabels?: Readonly<Record<string, string>> | null;
 }): {
@@ -1267,7 +1302,7 @@ export function planCompanionAndPhantomTracks(input: {
           referenceTimeSeconds: isolation.referenceFrame.sampleTime.effectiveTimeSeconds,
           viewport,
           sheetBackgroundHex: input.backgroundColor,
-          targetPalette: input.targetPalette ?? null,
+          targetPalette: input.companionPalettes?.get(comp.assetId) ?? input.targetPalette ?? null,
           slotLabels: input.customSlotLabels ?? null,
         });
         phantomSplits.push({ assetId: comp.assetId, split });

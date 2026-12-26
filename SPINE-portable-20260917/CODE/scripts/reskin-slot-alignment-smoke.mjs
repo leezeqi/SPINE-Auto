@@ -554,8 +554,8 @@ await runTests({
       pose,
       templateOriginals: originals,
       placements,
-      targetRegions: new Set(['zuoxiaobi']),
-    }).decomposedParts.get('zuoxiaobi');
+      targetRegions: new Set(['zuoxiaobi', 'xiabai']),
+    });
     const trimmed = decomposePoseToTemplateParts({
       template: shuangdao.template,
       doc: sdDoc,
@@ -563,10 +563,17 @@ await runTests({
       pose,
       templateOriginals: originals,
       placements,
-      targetRegions: new Set(['zuoxiaobi']),
-      slotTrims: [{ regionName: 'zuoxiaobi', trimEdges: ['bottom'], trimRatio: 0.48, reason: '修身短袖' }],
-    }).decomposedParts.get('zuoxiaobi');
-    assert.ok(untrimmed && trimmed);
+      targetRegions: new Set(['zuoxiaobi', 'xiabai']),
+      slotTrims: [
+        { regionName: 'zuoxiaobi', trimEdges: ['bottom'], trimRatio: 0.48, reason: '修身短袖' },
+        { regionName: 'xiabai', trimEdges: ['bottom'], trimRatio: 0.48, reason: '改短前裙摆' },
+      ],
+    });
+    const untrimmedArm = untrimmed.decomposedParts.get('zuoxiaobi');
+    const trimmedArm = trimmed.decomposedParts.get('zuoxiaobi');
+    const untrimmedHem = untrimmed.decomposedParts.get('xiabai');
+    const trimmedHem = trimmed.decomposedParts.get('xiabai');
+    assert.ok(untrimmedArm && trimmedArm && untrimmedHem && trimmedHem);
 
     const splitHalfPixels = (img) => {
       let top = 0;
@@ -580,10 +587,16 @@ await runTests({
       }
       return { top, bottom };
     };
-    const uPx = splitHalfPixels(untrimmed);
-    const tPx = splitHalfPixels(trimmed);
-    assert.ok(tPx.bottom < uPx.bottom * 0.72, `expected bottom trim on zuoxiaobi (trimmed=${tPx.bottom} vs untrimmed=${uPx.bottom})`);
-    assert.ok(tPx.top >= uPx.top * 0.70 && tPx.top > 50, `expected upper core anatomy preserved (trimmedTop=${tPx.top} vs untrimmedTop=${uPx.top})`);
+    // Rigid forearm `zuoxiaobi` protects its child wrist joint (`lHand=13:zuoshou2`), trimming only overhang past wrist.
+    const uArmPx = splitHalfPixels(untrimmedArm);
+    const tArmPx = splitHalfPixels(trimmedArm);
+    assert.ok(tArmPx.bottom < uArmPx.bottom, `expected wrist-protected cuff trim on zuoxiaobi (trimmed=${tArmPx.bottom} vs untrimmed=${uArmPx.bottom})`);
+    assert.ok(tArmPx.top >= uArmPx.top * 0.70 && tArmPx.top > 50, `expected upper core anatomy preserved on zuoxiaobi (trimmedTop=${tArmPx.top} vs untrimmedTop=${uArmPx.top})`);
+    // Oversized hanging front hem `xiabai` (no distal core joint) shrinks decisively on the bottom half while preserving upper waist anchor.
+    const uHemPx = splitHalfPixels(untrimmedHem);
+    const tHemPx = splitHalfPixels(trimmedHem);
+    assert.ok(tHemPx.bottom < uHemPx.bottom * 0.72, `expected bottom trim on xiabai (trimmed=${tHemPx.bottom} vs untrimmed=${uHemPx.bottom})`);
+    assert.ok(tHemPx.top >= uHemPx.top * 0.70 && tHemPx.top > 50, `expected upper anchor preserved on xiabai (trimmedTop=${tHemPx.top} vs untrimmedTop=${uHemPx.top})`);
   },
 
   case5SingleSlotPatchUpdatesOnlyTargetSlotOnPoseAndSilhouetteSheets() {

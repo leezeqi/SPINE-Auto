@@ -783,6 +783,38 @@ await runTests({
       assert.equal('jiao1' in mergedFree && hasJiao2Free, true, '217双刀兵 footwear opens up freely');
     }
     assert.equal(liveView.qaReport?.ok, true);
+
+    // Regression: real (`fake: false`) local repaint of a non-LR part sharing a sheet with `__LR_L`/`__LR_R` virtual slots
+    // must render the style-anchor sheet (`anchorBlob`) without throwing `RESKIN_SHEET_ORIGINAL_MISSING:*__LR_L`,
+    // and in-place repainting a virtual `__LR_L` slot directly with a note must also succeed without polluting `preparedCache`.
+    const sheetWithLr = liveView.record.requests.find(
+      (r) => r.kind === 'sheet' && !r.trackRole && r.plan.slots.some((s) => /__LR_(?:L|R)$/u.test(s.regionName)),
+    );
+    assert.ok(sheetWithLr, 'Expected live protagonist sheet with virtual __LR_L/__LR_R slots');
+    const lrSlotOnSheet = sheetWithLr.plan.slots.find((s) => /__LR_(?:L|R)$/u.test(s.regionName))?.regionName;
+    const nonLrSlotOnSameSheet = sheetWithLr.plan.slots.find((s) => !/__LR_(?:L|R)$/u.test(s.regionName))?.regionName;
+    assert.ok(lrSlotOnSheet && nonLrSlotOnSameSheet, 'Sheet with LR slots must also carry a non-LR sibling slot');
+
+    const nonLrRepaint = await runner.repaintReskinParts(
+      startRec.runId,
+      { regions: [nonLrSlotOnSameSheet], note: '', choice: modelChoice, partMode: 'free' },
+      () => undefined,
+      hostDeps,
+    );
+    assert.equal(nonLrRepaint.errorCode, null, `Live repaint next to ${lrSlotOnSheet} failed: ${nonLrRepaint.errorCode}`);
+    assert.deepEqual(nonLrRepaint.failedRegions, []);
+
+    const lrInPlaceRepaint = await runner.repaintReskinParts(
+      startRec.runId,
+      { regions: [lrSlotOnSheet], note: '加强细节纹理', choice: modelChoice, partMode: 'free' },
+      () => undefined,
+      hostDeps,
+    );
+    assert.equal(lrInPlaceRepaint.errorCode, null, `Live in-place repaint of ${lrSlotOnSheet} failed: ${lrInPlaceRepaint.errorCode}`);
+    assert.deepEqual(lrInPlaceRepaint.failedRegions, []);
+
+    const afterRepaintView = await runner.loadReskinRunView(startRec.runId);
+    assert.equal(afterRepaintView.qaReport?.ok, true, 'QA Gate remains green after live repaint beside and on virtual LR slots');
   },
 
   async freeModePreAnchorsPoseHeadAndAutoCorrectsMirroredHeadFacing() {

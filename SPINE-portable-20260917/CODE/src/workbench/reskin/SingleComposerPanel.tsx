@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { ArrowRight, ChevronDown, Dna, FileImage, ImagePlus, LoaderCircle, PersonStanding, Settings2, Sword, X, Zap } from 'lucide-react';
+import { ArrowRight, Bird, ChevronDown, Cpu, Dna, FileImage, Ghost, ImagePlus, LoaderCircle, PawPrint, PersonStanding, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react';
 import { imagePixels, type ImageDetail, type ImageQuality, type ImageResolution } from '../../domain/api-settings/imageDetail';
 import type { HostGenerationModelChoice } from '../../modules/component-editor/generationModelChoices';
 import type {
@@ -15,7 +15,7 @@ import type { DeletedTemplate, LibraryState } from '../../modules/reskin/templat
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import { VlmReviewingInlineStatus, type VlmReviewLiveProgress } from './GeneratingFeedback';
 import { GenerationModelSourceSelect } from './ModelSourceSelect';
-import { PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 import { StylePresetBox } from './StylePresetBox';
 import { TemplatePicker } from './TemplatePicker';
 import { firstImage, OWN_NAMES, QUALITY_TEXT, type OwnKind } from './reskinPrefs';
@@ -46,6 +46,36 @@ export function formatCompanionDisplayName(comp: Pick<CompanionAsset, 'kind' | '
   return comp.instances.length > 1 ? `${title}×${comp.instances.length}` : title;
 }
 
+function companionUploadCopy(kind: CompanionKind | null): { title: string; alt: string; hint: string } {
+  switch (kind) {
+    case 'phantom_avatar':
+      return { title: '魂体参考图', alt: '魂体参考图', hint: '可选 · 不传随角色' };
+    case 'mount':
+      return { title: '坐骑参考图', alt: '坐骑参考图', hint: '可选 · 不传随角色' };
+    case 'pet_bird':
+      return { title: '灵禽参考图', alt: '灵禽参考图', hint: '可选 · 不传随角色' };
+    case 'floating_construct':
+      return { title: '机关参考图', alt: '机关参考图', hint: '可选 · 不传随角色' };
+    case 'pure_creature':
+      return { title: '伴生参考图', alt: '伴生参考图', hint: '可选 · 不传随角色' };
+    default:
+      return { title: '坐骑/魂体图', alt: '坐骑/魂体参考图', hint: '当前模板无坐骑/魂体' };
+  }
+}
+
+function renderCompanionIcon(kind: CompanionKind | null, size = 19) {
+  switch (kind) {
+    case 'mount':
+      return <PawPrint size={size} />;
+    case 'pet_bird':
+      return <Bird size={size} />;
+    case 'floating_construct':
+      return <Cpu size={size} />;
+    default:
+      return <Ghost size={size} />;
+  }
+}
+
 export function SingleComposerPanel({
   templates,
   deletedTemplates,
@@ -55,6 +85,8 @@ export function SingleComposerPanel({
   library,
   referenceUrl,
   weaponUrl,
+  companionUrl,
+  extraCompanionUrls,
   canReshape,
   hasTemplateWeapons,
   hasTemplateEffectsOrCompanions,
@@ -89,15 +121,20 @@ export function SingleComposerPanel({
   composerOverrides,
   composerReviewImages,
   composerVlmProgress,
+  composerPromptGate = null,
   fileInput,
   weaponBox,
   weaponInput,
+  companionBox,
+  companionInput,
   ownBoxes,
   ownInputs,
   onChoosePicture,
   onRemovePicture,
   onChooseWeaponPicture,
   onRemoveWeaponPicture,
+  onChooseCompanionPicture,
+  onRemoveCompanionPicture,
   onWeaponPolicyChange,
   onCompanionPolicyChange,
   onSharedLRPolicyChange,
@@ -121,6 +158,7 @@ export function SingleComposerPanel({
   onChangeCustomStylePrompt,
   onUpdateComposerOverride,
   onReviewProgressChange,
+  onPromptGateChange,
   onOpenSettings,
   onSubmitSingle,
 }: {
@@ -132,6 +170,8 @@ export function SingleComposerPanel({
   library: LibraryState | 'loading';
   referenceUrl: string;
   weaponUrl: string;
+  companionUrl: string;
+  extraCompanionUrls: Readonly<Record<string, string>>;
   canReshape: boolean;
   hasTemplateWeapons: boolean;
   hasTemplateEffectsOrCompanions: boolean;
@@ -167,15 +207,20 @@ export function SingleComposerPanel({
   composerOverrides: Readonly<Record<string, string>>;
   composerReviewImages: PromptReviewImageMap;
   composerVlmProgress: VlmReviewLiveProgress | null;
+  composerPromptGate?: VlmPromptActionGate | null;
   fileInput: RefObject<HTMLInputElement | null>;
   weaponBox: RefObject<HTMLDivElement | null>;
   weaponInput: RefObject<HTMLInputElement | null>;
+  companionBox: RefObject<HTMLDivElement | null>;
+  companionInput: RefObject<HTMLInputElement | null>;
   ownBoxes: Record<OwnKind, RefObject<HTMLDivElement | null>>;
   ownInputs: Record<OwnKind, RefObject<HTMLInputElement | null>>;
   onChoosePicture: (file: Blob | null) => void;
   onRemovePicture: () => void;
   onChooseWeaponPicture: (file: Blob | null) => void;
   onRemoveWeaponPicture: () => void;
+  onChooseCompanionPicture: (file: Blob | null, assetId?: string) => void;
+  onRemoveCompanionPicture: (assetId?: string) => void;
   onWeaponPolicyChange: (policy: ReskinWeaponPolicy) => void;
   onCompanionPolicyChange: (assetId: string, policy: ReskinCompanionPolicy) => void;
   onSharedLRPolicyChange: (policy: ReskinSharedLrPolicy) => void;
@@ -199,11 +244,16 @@ export function SingleComposerPanel({
   onChangeCustomStylePrompt: (text: string) => void;
   onUpdateComposerOverride: (slotKey: string, next: string | null) => void;
   onReviewProgressChange: (progress: VlmReviewLiveProgress | null) => void;
+  onPromptGateChange?: (gate: VlmPromptActionGate | null) => void;
   onOpenSettings: () => void;
   onSubmitSingle: () => void;
 }) {
   const hasOwnEarly = Boolean(own.design || own.pose);
+  const needsPromptGen = Boolean(composerPromptGate && canStart && !submitting && !composerVlmProgress);
   const companions = templateDna?.companions ?? [];
+  const primaryCompanion = companions[0] ?? null;
+  const hasCompanions = companions.length > 0;
+  const primaryCompCopy = companionUploadCopy(primaryCompanion?.kind ?? null);
   const sharedLrCount = templateDna?.sharedLrPairs.length ?? 0;
   const rigidWeaponUnitsCount = (templateDna?.weaponGroups ?? []).reduce(
     (sum, g) => sum + g.units.filter((u) => u.strategy === 'rigid_free_reshape').length,
@@ -299,7 +349,115 @@ export function SingleComposerPanel({
                 onChange={(event) => { onChooseWeaponPicture(event.target.files?.[0] ?? null); event.target.value = ''; }}
               />
             </div>
+
+            <div
+              ref={companionBox}
+              className="rs-picture rs-picture-companion"
+              data-reskin-companion-box
+              onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
+              onDrop={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onSetDragging(false);
+                if (hasCompanions) onChooseCompanionPicture(firstImage(event.dataTransfer?.files), primaryCompanion?.assetId);
+              }}
+            >
+              {companionUrl && hasCompanions ? (
+                <figure>
+                  <img src={companionUrl} alt={primaryCompCopy.alt} data-reskin-companion-preview />
+                  <button
+                    type="button"
+                    className="rs-picture-remove"
+                    aria-label="移除坐骑/魂体参考图"
+                    disabled={submitting}
+                    onClick={() => onRemoveCompanionPicture(primaryCompanion?.assetId)}
+                  >
+                    <X size={13} />
+                  </button>
+                </figure>
+              ) : (
+                <button
+                  type="button"
+                  className="rs-picture-empty"
+                  disabled={submitting || !hasCompanions}
+                  title={
+                    !hasCompanions
+                      ? (template && !templateDna ? '正在解析模板骨架…' : '当前模板没有独立的坐骑或魂体轨道')
+                      : `可选上传${primaryCompCopy.title}；不传则按角色图风格自动重绘${formatCompanionDisplayName(primaryCompanion!)}`
+                  }
+                  onClick={() => companionInput.current?.click()}
+                >
+                  {renderCompanionIcon(primaryCompanion?.kind ?? null, 19)}
+                  <span>{primaryCompCopy.title}</span>
+                  <small>{template && !templateDna ? '正在解析骨架…' : primaryCompCopy.hint}</small>
+                </button>
+              )}
+              <input
+                ref={companionInput}
+                className="rs-file"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                tabIndex={-1}
+                aria-label="上传坐骑/魂体参考图"
+                data-reskin-companion-input
+                disabled={submitting || !hasCompanions}
+                onChange={(event) => { onChooseCompanionPicture(event.target.files?.[0] ?? null, primaryCompanion?.assetId); event.target.value = ''; }}
+              />
+            </div>
           </div>
+
+          {companions.length > 1 && (
+            <div className="rs-extra-companions" data-reskin-extra-companions>
+              {companions.slice(1).map((comp) => {
+                const url = extraCompanionUrls[comp.assetId] ?? '';
+                const title = formatCompanionDisplayName(comp);
+                return (
+                  <div
+                    key={comp.assetId}
+                    className="rs-picture rs-picture-small"
+                    data-reskin-extra-companion-box={comp.assetId}
+                    onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onSetDragging(false);
+                      onChooseCompanionPicture(firstImage(event.dataTransfer?.files), comp.assetId);
+                    }}
+                  >
+                    {url ? (
+                      <figure>
+                        <img src={url} alt={`${title}参考图`} data-reskin-extra-companion-preview={comp.assetId} />
+                        <button
+                          type="button"
+                          className="rs-picture-remove"
+                          aria-label={`移除${title}参考图`}
+                          disabled={submitting}
+                          onClick={() => onRemoveCompanionPicture(comp.assetId)}
+                        >
+                          <X size={12} />
+                        </button>
+                      </figure>
+                    ) : (
+                      <label className={`rs-picture-empty${submitting ? ' is-disabled' : ''}`}>
+                        {renderCompanionIcon(comp.kind, 15)}
+                        <span>{title}参考图</span>
+                        <input
+                          className="rs-file"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          tabIndex={-1}
+                          aria-label={`上传${title}参考图`}
+                          data-reskin-extra-companion-input={comp.assetId}
+                          disabled={submitting}
+                          onChange={(event) => { onChooseCompanionPicture(event.target.files?.[0] ?? null, comp.assetId); event.target.value = ''; }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <div className="rs-skin-name-row">
             <input
@@ -487,9 +645,10 @@ export function SingleComposerPanel({
 
               {companions.length > 0 && (
                 <div className="rs-strategy-companions">
-                  {companions.map((comp) => {
+                  {companions.map((comp, compIdx) => {
                     const currentPolicy = companionPolicies[comp.assetId] ?? comp.defaultPolicy;
                     const displayTitle = formatCompanionDisplayName(comp);
+                    const hasCompRef = compIdx === 0 ? Boolean(companionUrl) : Boolean(extraCompanionUrls[comp.assetId]);
                     return (
                       <div key={comp.assetId} className="rs-strategy-comp-item" data-reskin-companion-row={comp.assetId}>
                         <span className="rs-strategy-label">
@@ -497,6 +656,9 @@ export function SingleComposerPanel({
                           <em className="rs-strategy-pill">{comp.activeRegions.length} 件</em>
                           {comp.activation.presenceMode === 'skill_summoned' && (
                             <em className="rs-strategy-pill is-accent">技能召唤</em>
+                          )}
+                          {hasCompRef && (
+                            <em className="rs-strategy-pill is-accent">独立参考图</em>
                           )}
                         </span>
                         <div
@@ -518,6 +680,19 @@ export function SingleComposerPanel({
                             </button>
                           ))}
                         </div>
+                        {hasCompRef && currentPolicy !== 'redesign' && (
+                          <p className="rs-strategy-hint is-full-row">
+                            已上传独立参考图，当前为「{currentPolicy === 'harmonize' ? '仅同调换色' : '隐藏'}」不会按参考图重画；
+                            <button
+                              type="button"
+                              className="rs-link-btn"
+                              disabled={submitting}
+                              onClick={() => onCompanionPolicyChange(comp.assetId, 'redesign')}
+                            >
+                              切为全新重画
+                            </button>
+                          </p>
+                        )}
                       </div>
                     );
                   })}
@@ -653,6 +828,7 @@ export function SingleComposerPanel({
           onChangeOverride={onUpdateComposerOverride}
           reviewImages={composerReviewImages}
           onReviewProgressChange={onReviewProgressChange}
+          onPromptGateChange={onPromptGateChange}
           disabled={submitting}
           heading="即将发送的提示词"
         />
@@ -670,15 +846,24 @@ export function SingleComposerPanel({
           ) : (
             <button
               type="button"
-              className="rs-send rs-send-full"
+              className={needsPromptGen ? 'rs-send rs-send-full is-prompt-gen' : 'rs-send rs-send-full'}
               data-generating={submitting || undefined}
+              data-reskin-prompt-gate={needsPromptGen ? 'single-composer' : undefined}
               disabled={!canStart || Boolean(composerVlmProgress)}
-              onClick={onSubmitSingle}
+              onClick={() => {
+                if (needsPromptGen) {
+                  composerPromptGate?.generatePrompt();
+                } else {
+                  onSubmitSingle();
+                }
+              }}
             >
               {submitting ? (
                 <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在加入队列…</>
               ) : composerVlmProgress ? (
-                <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿优化中…</>
+                <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+              ) : needsPromptGen ? (
+                <><Sparkles size={16} aria-hidden="true" />生成提示词</>
               ) : (
                 <>{singleStartLabel}<ArrowRight size={16} /></>
               )}

@@ -96,6 +96,7 @@ export async function widenAllRoundInner(record: ReskinRunRecord, template: Stat
 
 /** The run's widening worked out again as it was chosen (after the pose image, or all round), e.g. for parts sheets laid out anew. */
 export async function widenAgain(record: ReskinRunRecord, template: StaticTemplate, reference: Blob): Promise<ReskinWiden | null> {
+  if (record.pipelineVersion === 2 || (record.partMode ?? 'template') === 'free') return null;
   const before = record.widen;
   if (before?.mode === 'even') return widenAllRound(record, template, reference, before.limit ?? EVEN_GROWTH, before.enabled);
   if (record.pose == null) return null;

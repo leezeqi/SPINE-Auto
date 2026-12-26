@@ -466,8 +466,8 @@ export function templateCanBeSharp(template: StaticTemplate): boolean {
   return canBeSharp(template.runtimeSets[0].pages.map((page) => { const file = template.files.find((entry) => entry.relativePath === page.relativePath); return { width: file?.width ?? Infinity, height: file?.height ?? Infinity }; }));
 }
 
-/** A weapon, part, design sheet or pose image picture: the same checks as the character picture, reported as that picture's own. */
-export async function normalizePicture(file: Blob, kind: 'WEAPON' | 'PART' | 'DESIGN' | 'POSE'): Promise<Blob> {
+/** A weapon, companion, part, design sheet or pose image picture: the same checks as the character picture, reported as that picture's own. */
+export async function normalizePicture(file: Blob, kind: 'WEAPON' | 'COMPANION' | 'PART' | 'DESIGN' | 'POSE'): Promise<Blob> {
   try { return await normalizeReferenceImage(file); }
   catch (error) { throw new Error(errorCode(error).replace('RESKIN_REFERENCE_', `RESKIN_${kind}_REFERENCE_`)); }
 }

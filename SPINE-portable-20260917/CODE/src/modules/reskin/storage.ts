@@ -65,6 +65,8 @@ export const blobKey = {
   referenceThumb: (runId: string) => `${runId}:reference-thumb`,
   /** The weapon picture the user gave, when the template's weapon can take a new shape. */
   weaponReference: (runId: string) => `${runId}:weapon-reference`,
+  /** Explicit mount/phantom/companion reference picture uploaded by the user, keyed by companion `assetId`. */
+  companionReference: (runId: string, assetId: string) => `${runId}:companion-reference:${assetId}`,
   guide: (runId: string) => `${runId}:guide`,
   /** The guide with the template weapon hidden, for weapon requests. */
   guideNoWeapon: (runId: string) => `${runId}:guide-no-weapon`,

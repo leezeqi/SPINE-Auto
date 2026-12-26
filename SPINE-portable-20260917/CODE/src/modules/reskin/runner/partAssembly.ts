@@ -384,13 +384,15 @@ export async function currentImages(record: ReskinRunRecord, prepared: PreparedR
     if (shaped) { images.set(regionName, fitWeaponInto(await versionAt(pick, regionName), original.width * scale, original.height * scale)); continue; }
     if (pickedFree && !prepared.freeParts.has(regionName)) {
       const raw = await versionAt(pick, regionName);
-      const guarded = applyPoseGuard(record, prepared, pick, regionName, raw, pickedFree, poseCtx, softClampRegions, headExtras);
+      const guardRegion = parseVirtualLrRegionName(regionName)?.baseRegionName ?? regionName;
+      const guarded = applyPoseGuard(record, prepared, pick, guardRegion, raw, pickedFree, poseCtx, softClampRegions, headExtras);
       images.set(regionName, fitWeaponInto(guarded, original.width * scale, original.height * scale));
       continue;
     }
     if (pickedFree) {
       const raw = await versionAt(pick, regionName);
-      images.set(regionName, applyPoseGuard(record, prepared, pick, regionName, raw, pickedFree, poseCtx, softClampRegions, headExtras));
+      const guardRegion = parseVirtualLrRegionName(regionName)?.baseRegionName ?? regionName;
+      images.set(regionName, applyPoseGuard(record, prepared, pick, guardRegion, raw, pickedFree, poseCtx, softClampRegions, headExtras));
       continue;
     }
     if (pick !== ORIGINAL_VERSION && !pickedFree && prepared.freeParts.has(regionName)) {
@@ -406,15 +408,16 @@ export async function currentImages(record: ReskinRunRecord, prepared: PreparedR
 
 /** Ensures every slot of a specific sheet plan has an image matching its slot box aspect (used for comparison sheets and style anchors). */
 export async function sheetSlotImages(record: ReskinRunRecord, prepared: PreparedReskin, plan: SheetPlan, scale: 1 | 2, request?: ReskinRequest, poseCtx: PoseReferenceContext | null = null, softClampRegions?: ReadonlySet<string>): Promise<Map<string, RgbaImage>> {
-  const images = await currentImages(record, prepared, scale, poseCtx, softClampRegions);
+  const effectivePrepared = await ensurePreparedTrackOriginalsForPlan(record, plan, prepared, request);
+  const images = await currentImages(record, effectivePrepared, scale, poseCtx, softClampRegions);
   const slotFree = request?.freeParts;
   for (const slot of plan.slots) {
     const regionName = slot.regionName;
-    if (prepared.heads.has(regionName)) continue;
+    if (effectivePrepared.heads.has(regionName)) continue;
     const expectedFree = slotFree?.[regionName];
     const current = images.get(regionName);
     if (!current) continue;
-    const targetBox = expectedFree ? { width: expectedFree.width * scale, height: expectedFree.height * scale } : { width: prepared.templateOriginals.get(regionName)!.width * scale, height: prepared.templateOriginals.get(regionName)!.height * scale };
+    const targetBox = expectedFree ? { width: expectedFree.width * scale, height: expectedFree.height * scale } : { width: effectivePrepared.templateOriginals.get(regionName)!.width * scale, height: effectivePrepared.templateOriginals.get(regionName)!.height * scale };
     if (current.width === targetBox.width && current.height === targetBox.height) continue;
     images.set(regionName, fitWeaponInto(current, targetBox.width, targetBox.height));
   }
@@ -564,15 +567,25 @@ export function neuralMattedFreeSheetOf(
   return cached;
 }
 
-/** Ensures `prepared` includes `templateOriginals` / `originals` for any virtual L/R, companion, or phantom slot on `request`. */
-export async function ensurePreparedTrackOriginals(
+/** Ensures `prepared` includes `templateOriginals` / `originals` (and `freeParts` / expanded head boxes) for any virtual L/R, companion, or phantom slot on `plan` / `request` without mutating cached `prepared`. */
+export async function ensurePreparedTrackOriginalsForPlan(
   record: ReskinRunRecord,
-  request: ReskinRequest,
+  plan: SheetPlan,
   prepared: PreparedReskin,
+  request?: ReskinRequest,
 ): Promise<PreparedReskin> {
-  const missingSlots = request.plan.slots.filter((s) => !prepared.templateOriginals.has(s.regionName));
-  const expandedHeads = request.heads
-    ? request.plan.slots.filter((s) => prepared.heads.has(s.regionName) && Boolean(request.placements?.[s.regionName]))
+  const freeBoxOf = (regionName: string): PartPlacement | undefined => {
+    if (request) return request.freeParts?.[regionName];
+    const pick = record.picks[regionName];
+    return pick !== undefined && pick !== ORIGINAL_VERSION ? record.requests[pick]?.freeParts?.[regionName] : undefined;
+  };
+  const missingSlots = plan.slots.filter((s) => (
+    !prepared.templateOriginals.has(s.regionName)
+    || !prepared.originals.has(s.regionName)
+    || (Boolean(freeBoxOf(s.regionName)) && !prepared.freeParts.has(s.regionName))
+  ));
+  const expandedHeads = request?.heads
+    ? plan.slots.filter((s) => prepared.heads.has(s.regionName) && Boolean(request.placements?.[s.regionName]))
     : [];
   if (!missingSlots.length && !expandedHeads.length) return prepared;
 
@@ -584,16 +597,16 @@ export async function ensurePreparedTrackOriginals(
   const nextHeads = expandedHeads.length ? new Map(prepared.heads) : prepared.heads;
 
   for (const slot of missingSlots) {
-    const baseName = request.virtualLrMap?.[slot.regionName]?.baseRegion
+    const baseName = request?.virtualLrMap?.[slot.regionName]?.baseRegion
       ?? parseVirtualLrRegionName(slot.regionName)?.baseRegionName
       ?? slot.regionName;
-    let baseOrig = nextTplOriginals.get(baseName);
+    let baseOrig = nextTplOriginals.get(slot.regionName) ?? nextTplOriginals.get(baseName);
     if (!baseOrig) {
       const meta = partMap.get(baseName);
       baseOrig = meta ? extractOriginalPart(prepared.pagePma, meta.region) : createImage(slot.width, slot.height);
     }
     nextTplOriginals.set(slot.regionName, baseOrig);
-    const freeBox = request.freeParts?.[slot.regionName];
+    const freeBox = freeBoxOf(slot.regionName);
     if (freeBox) {
       nextFreeParts.set(slot.regionName, freeBox);
       nextOriginals.set(slot.regionName, layInto(baseOrig, freeBox));
@@ -603,7 +616,7 @@ export async function ensurePreparedTrackOriginals(
   }
 
   for (const slot of expandedHeads) {
-    const headPlace = request.placements?.[slot.regionName];
+    const headPlace = request?.placements?.[slot.regionName];
     const baseOrig = nextTplOriginals.get(slot.regionName);
     if (headPlace && baseOrig) {
       nextHeads.set(slot.regionName, headPlace);
@@ -618,6 +631,15 @@ export async function ensurePreparedTrackOriginals(
     freeParts: nextFreeParts,
     heads: nextHeads,
   };
+}
+
+/** Ensures `prepared` includes `templateOriginals` / `originals` for any virtual L/R, companion, or phantom slot on `request`. */
+export async function ensurePreparedTrackOriginals(
+  record: ReskinRunRecord,
+  request: ReskinRequest,
+  prepared: PreparedReskin,
+): Promise<PreparedReskin> {
+  return ensurePreparedTrackOriginalsForPlan(record, request.plan, prepared, request);
 }
 
 /** One version of a part in SHARP_SCALE times the pixels, cut from the request's result again; its stored version enlarged when that is not there any more. */

@@ -9,15 +9,58 @@ export type PromptReviewImageMap = {
   /** Optional previous output Blob per slotKey for redraw/find-flaws comparison. */
   previousOutputBySlot?: Readonly<Record<string, Blob | null | undefined>>;
   /**
-   * `'immediate'` (default): auto-runs VLM review as soon as images & prompt settle.
-   * `'on-note-or-manual'`: on optional redraw panels where a result already exists, auto-runs when user types a note/ref, or on manual click.
+   * `'immediate'` (default): auto-runs VLM review on initial load/image upload when no user modification input is entered.
+   * `'on-note-or-manual'`: on redraw panels where a result already exists, never auto-runs; entering a modification switches the action button to "生成提示词".
    */
   autoTriggerMode?: 'immediate' | 'on-note-or-manual';
-  /** True when user typed a redraw note or attached an extra reference image on an optional redraw step. */
+  /** True when user typed a modification requirement / note or attached an extra reference image. */
   hasRedrawIntent?: boolean;
   /** Opens API Settings so user can add/enable a VLM reasoning model. */
   onOpenSettings?: () => void;
 };
+
+export type VlmPromptActionGate = {
+  /** Number of reviewable prompt items waiting for user-triggered VLM prompt generation. */
+  pendingCount: number;
+  /** Triggers VLM prompt generation for the pending items; once finished, the gate clears so the button returns to generate/regenerate. */
+  generatePrompt: () => void;
+};
+
+export type PromptReviewTriggerAction = 'none' | 'auto' | 'button-gate';
+
+/**
+ * Pure decision function for whether VLM prompt review should:
+ * - `'none'`: stay idle (already reviewed, disabled, no VLM configured, or redraw step with empty note),
+ * - `'auto'`: run automatically (initial generation with no modification requirement entered), or
+ * - `'button-gate'`: NEVER auto-trigger on blur/debounce; instead transform the primary Generate/Redraw button into "生成提示词".
+ */
+export function decidePromptReviewTrigger(input: {
+  supportsVlmReview: boolean;
+  autoReview: boolean;
+  disabled: boolean;
+  hasActiveVlmChoice: boolean;
+  hasModificationInput: boolean;
+  triggerMode: 'immediate' | 'on-note-or-manual';
+  pendingTargetCount: number;
+  isReviewing: boolean;
+}): PromptReviewTriggerAction {
+  if (
+    !input.supportsVlmReview
+    || !input.autoReview
+    || input.disabled
+    || !input.hasActiveVlmChoice
+    || input.pendingTargetCount <= 0
+  ) {
+    return 'none';
+  }
+  if (input.hasModificationInput) {
+    return input.isReviewing ? 'none' : 'button-gate';
+  }
+  if (input.triggerMode === 'immediate') {
+    return 'auto';
+  }
+  return 'none';
+}
 
 export type SlotReviewState =
   | { status: 'reviewing'; basePrompt: string; ownerKey?: string; imageSig?: string; runToken?: number }

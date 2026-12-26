@@ -16,7 +16,7 @@ import {
   type GenerationProgress,
   type VlmReviewLiveProgress,
 } from './GeneratingFeedback';
-import { PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 import type { StepTarget } from './RunSteps';
 import { firstImage, poseHeadText, type ViewUrls } from './reskinPrefs';
 
@@ -170,6 +170,7 @@ export function PoseStepView({
   currentProgress,
   activeModelSuffix,
   stepVlmProgress,
+  stepPromptGate = null,
   currentWorking,
   earlyUrl,
   earlyChoice,
@@ -213,6 +214,7 @@ export function PoseStepView({
   onClearEarlyRef,
   onDraftPromptChange,
   onVlmProgressChange,
+  onPromptGateChange,
   onReturnToDesign,
   onJumpToStep,
   onDrawEarly,
@@ -236,6 +238,7 @@ export function PoseStepView({
   currentProgress: GenerationProgress | null;
   activeModelSuffix: string;
   stepVlmProgress: VlmReviewLiveProgress | null;
+  stepPromptGate?: VlmPromptActionGate | null;
   currentWorking: LocalWorkingHint | null;
   earlyUrl: string;
   earlyChoice: ReactNode;
@@ -279,6 +282,7 @@ export function PoseStepView({
   onClearEarlyRef: () => void;
   onDraftPromptChange: (slotKey: string, next: string | null) => void;
   onVlmProgressChange: (progress: VlmReviewLiveProgress | null) => void;
+  onPromptGateChange?: (gate: VlmPromptActionGate | null) => void;
   onReturnToDesign: () => void;
   onJumpToStep: (target: StepTarget) => void;
   onDrawEarly: () => void;
@@ -297,6 +301,7 @@ export function PoseStepView({
   const anyTrackHasPose = isMultiTrack && poseTracks ? poseTracks.some((entry) => entry.hasPose) : Boolean(urls.pose);
   const pendingTrackCount = isMultiTrack && poseTracks ? poseTracks.filter((entry) => !entry.hasPose).length : 0;
   const expectedPoseReqCount = !anyTrackHasPose && isMultiTrack && poseTracks ? poseTracks.length : 1;
+  const needsPromptGen = Boolean(stepPromptGate && !poseGenerating && !stepVlmProgress);
 
   return (
     <section className="rs-split" data-reskin-step="pose" aria-label="同姿势图">
@@ -310,7 +315,9 @@ export function PoseStepView({
                 : stepVlmProgress
                   ? '视觉 AI 正在审核提示词…'
                   : isMultiTrack && !isProtagonistTrack
-                    ? `当前为「${activeTrackLabel}」独立无遮挡轨道（已隔离隐藏其他主体），请核对姿态轮廓与新角色主题一致性`
+                    ? (activeTrack?.entityId && activeView.record.companionReferenceAssetIds?.includes(activeTrack.entityId)
+                      ? `当前为「${activeTrackLabel}」独立无遮挡轨道（按已上传的坐骑/魂体参考图生成），请核对姿态轮廓与参考图一致性`
+                      : `当前为「${activeTrackLabel}」独立无遮挡轨道（已隔离隐藏其他主体），请核对姿态轮廓与新角色主题一致性`)
                     : '对照模板站姿与朝向（手部留空不画武器），后续部件均按右图拆解生成'}
             </small>
           </div>
@@ -626,16 +633,25 @@ export function PoseStepView({
           {hasCurrentTrackPose && (
             <button
               type="button"
-              className="rs-quiet rs-w-full"
+              className={needsPromptGen ? 'rs-quiet rs-w-full is-prompt-gen' : 'rs-quiet rs-w-full'}
               data-generating={poseGenerating || undefined}
+              data-reskin-prompt-gate={needsPromptGen ? 'step-pose' : undefined}
               disabled={panelBusy || Boolean(stepVlmProgress)}
-              onClick={onDrawEarly}
+              onClick={() => {
+                if (needsPromptGen) {
+                  stepPromptGate?.generatePrompt();
+                } else {
+                  onDrawEarly();
+                }
+              }}
             >
               {poseGenerating
                 ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在生成…</>
                 : stepVlmProgress
-                  ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                  : <><RotateCcw size={14} />{poseRedrawMode === 'edit' ? '执行局部修补' : '彻底重新生成'}</>}
+                  ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                  : needsPromptGen
+                    ? <><Sparkles size={14} aria-hidden="true" />生成提示词</>
+                    : <><RotateCcw size={14} />{poseRedrawMode === 'edit' ? '执行局部修补' : '彻底重新生成'}</>}
             </button>
           )}
 
@@ -664,6 +680,7 @@ export function PoseStepView({
                 onChangeOverride={onDraftPromptChange}
                 reviewImages={poseReviewImages}
                 onReviewProgressChange={onVlmProgressChange}
+                onPromptGateChange={onPromptGateChange}
                 disabled={panelBusy}
                 heading={previewHeading}
                 sentTabLabel="当前已发"
@@ -688,16 +705,25 @@ export function PoseStepView({
           {!hasCurrentTrackPose ? (
             <button
               type="button"
-              className="rs-send rs-send-full"
+              className={needsPromptGen ? 'rs-send rs-send-full is-prompt-gen' : 'rs-send rs-send-full'}
               data-generating={poseGenerating || undefined}
+              data-reskin-prompt-gate={needsPromptGen ? 'step-pose' : undefined}
               disabled={panelBusy || Boolean(stepVlmProgress)}
-              onClick={onDrawEarly}
+              onClick={() => {
+                if (needsPromptGen) {
+                  stepPromptGate?.generatePrompt();
+                } else {
+                  onDrawEarly();
+                }
+              }}
             >
               {poseGenerating
                 ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在生成…</>
                 : stepVlmProgress
-                  ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                  : <>生成同姿势图<ArrowRight size={15} /></>}
+                  ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                  : needsPromptGen
+                    ? <><Sparkles size={15} aria-hidden="true" />生成提示词</>
+                    : <>生成同姿势图<ArrowRight size={15} /></>}
             </button>
           ) : (
             <button

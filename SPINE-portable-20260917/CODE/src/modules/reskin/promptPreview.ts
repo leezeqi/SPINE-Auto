@@ -71,6 +71,7 @@ import {
 export type ReskinReferenceRole =
   | 'reskin-target-character'
   | 'reskin-target-weapon'
+  | 'reskin-target-companion'
   | 'reskin-part-reference'
   | 'reskin-design-sheet'
   | 'reskin-pose-image'
@@ -83,6 +84,7 @@ export type ReskinReferenceRole =
 const ROLE_SOURCE_KIND: Record<ReskinReferenceRole, WorkflowReference['sourceKind']> = {
   'reskin-target-character': 'uploaded',
   'reskin-target-weapon': 'uploaded',
+  'reskin-target-companion': 'uploaded',
   'reskin-part-reference': 'uploaded',
   'reskin-design-sheet': 'generated',
   'reskin-pose-image': 'generated',
@@ -96,6 +98,7 @@ const ROLE_SOURCE_KIND: Record<ReskinReferenceRole, WorkflowReference['sourceKin
 export const RESKIN_ROLE_LABELS: Record<ReskinReferenceRole, string> = {
   'reskin-target-character': '角色参考图',
   'reskin-target-weapon': '武器参考图',
+  'reskin-target-companion': '坐骑/魂体参考图',
   'reskin-part-reference': '补充参考图',
   'reskin-design-sheet': '三视图',
   'reskin-pose-image': '同姿势角色图',
@@ -213,9 +216,19 @@ export const PHANTOM_AVATAR_POSE_SUBMARKER = '半身巨型守护法相/魔神魂
  * Shared Chinese prompt directive for companion / phantom pose generation (`trackRole === 'companion-pose'`),
  * imported directly by `runner/generation.ts` to guarantee 100% zero preview-to-send drift.
  */
-export function buildCompanionPosePromptExtra(comp: { kind: string; label: string }): string {
+export function buildCompanionPosePromptExtra(
+  comp: { kind: string; label: string },
+  hasCompanionReference = false,
+): string {
   const cleanLabel = comp.label.trim() || (comp.kind === 'phantom_avatar' ? '背后守护法相/魂体' : '坐骑/伴生副主体');
   if (comp.kind === 'phantom_avatar') {
+    if (hasCompanionReference) {
+      return [
+        `【副主体独立姿态轨：${cleanLabel}（${PHANTOM_AVATAR_POSE_SUBMARKER} · 独立参考图）】`,
+        '图1为已隐藏前方小体型本体角色、无遮挡的半身巨型守护法相/魔神魂体姿态底图（无下半身双腿与足部，腰部以下化为灵体气焰/披风拖尾，头部已抹除旧五官替换为无五官雕塑假人头几何体，严禁照搬旧模板面孔或紫色）；请严格按照用户上传的魂体/法相参考图自身的造型、面容神态、发冠/角饰、甲胄纹饰、灵体气焰材质与主副配色体系（不照搬人类主角外观），重绘一尊半身巨型守护法相/魔神魂体。',
+        '严格锁定图1的双臂张开姿态、头肩胸廓体量、手掌动作、腰部以下灵体气焰/披风拖尾走势与画面落位；画面中严禁画出前方小体型人类本体角色或下半身双腿，严禁把假人头几何体或十字线画进成图，严禁照搬或残留图1旧模板原有的面孔、耳饰或紫色配色，保持均匀纯色背景。',
+      ].join('');
+    }
     return [
       `【副主体独立姿态轨：${cleanLabel}（${PHANTOM_AVATAR_POSE_SUBMARKER}）】`,
       '图1为已隐藏前方小体型本体角色、无遮挡的半身巨型守护法相/魔神魂体姿态底图（无下半身双腿与足部，腰部以下化为灵体气焰/披风拖尾，头部已抹除旧五官替换为无五官雕塑假人头几何体，严禁照搬旧模板面孔或紫色）；请参照新角色三视图设定图的发冠/发型主题元素、盔甲纹样风格与主副配色体系，重绘一尊与之配套的全新半身巨型守护法相/魔神魂体。',
@@ -227,6 +240,14 @@ export function buildCompanionPosePromptExtra(comp: { kind: string; label: strin
       : comp.kind === 'pet_bird' ? '伴生飞禽/灵鸟'
         : comp.kind === 'floating_construct' ? '悬浮机关/伴生造物'
           : '独立伴生生物';
+  if (hasCompanionReference) {
+    return [
+      `【副主体独立姿态轨：${cleanLabel}（${kindDesc} · 独立参考图）】`,
+      `图1为已隐藏骑乘人物与其他遮挡、无遮挡的独立${kindDesc}姿态底图；请严格按照用户上传的${kindDesc}参考图自身的物种外形、头部吻部神态、鬃毛/冠羽/角饰、毛羽或鳞甲材质、鞍具甲具纹饰与主副配色体系（不照搬人类角色外观），重绘一只与之高度一致的`,
+      `${kindDesc}，严格锁定图1的动作姿态、左右朝向、四肢/羽翼关节角度、鞍具/挽具连接位置与画面落位。`,
+      '画面中仅绘制该独立坐骑/伴生生物本体，严禁在背上或周围画出骑手/人类角色，严禁残留旧模板原生物配色，保持均匀纯色背景。',
+    ].join('');
+  }
   return [
     `【副主体独立姿态轨：${cleanLabel}（${kindDesc}）】`,
     '图1为已隐藏骑乘人物与其他遮挡、无遮挡的独立坐骑/伴生生物姿态底图；请参照新角色三视图设定图的阵营画风、甲胄纹饰与主副配色体系，重绘一只与之配套的全新',
@@ -243,14 +264,57 @@ export function buildCompanionPosePromptExtra(comp: { kind: string; label: strin
 export function rewritePosePromptForCompanion(
   finalPrompt: string,
   comp: { kind: string; label: string },
+  hasCompanionReference?: boolean,
 ): string {
+  const companionRefImg =
+    /^(图\d+)：用户上传的坐骑\/魂体\/副主体参考图/mu.exec(finalPrompt)?.[1]
+    ?? /坐骑\/魂体参考图（(图\d+)）/u.exec(finalPrompt)?.[1]
+    ?? null;
+  const usesCompanionRef = Boolean(hasCompanionReference || companionRefImg);
   const designImg =
-    /^(图\d+)：已确认的(?:目标|新)角色三视图设定图/mu.exec(finalPrompt)?.[1]
+    companionRefImg
+    ?? /^(图\d+)：已确认的(?:目标|新)角色三视图设定图/mu.exec(finalPrompt)?.[1]
     ?? /三视图设定图（(图\d+)）/u.exec(finalPrompt)?.[1]
     ?? /设定图（(图\d+)）/u.exec(finalPrompt)?.[1]
     ?? '图2';
 
   if (comp.kind === 'phantom_avatar') {
+    if (usesCompanionRef) {
+      return finalPrompt
+        .replace(
+          /去掉武器且已转为无彩色灰阶素描的模板姿态底图（[^）]*）：[^。\n]+/u,
+          `已隐藏前方小体型本体角色并转为无彩色灰阶素描的法相姿态底图（半身巨型守护法相/魔神魂体（无下半身双腿与足部，腰部以下化为灵体气焰/披风拖尾），头部已抹除旧五官替换为无五官雕塑假人头几何体，严禁照搬旧模板面孔或紫色）：严格复制其半身张臂动作、头肩胸廓体量、双臂手腕与手掌手势、躯干3/4朝向、头部偏转方向、腰部以下灵体气焰/披风拖尾落位及画面大小；严禁把假人头几何体、十字线、灰阶底色或旧模板面孔/耳饰/紫色花纹画进成图，头冠面容、甲胄纹饰、灵体材质与配色必须100%按${designImg}坐骑/魂体参考图重绘为唯一完整半身巨型守护法相/魔神魂体`,
+        )
+        .replace(
+          /全身头身比例与四肢长度严格服从图1骨架或槽位落位（不擅自拉高躯干或强行改变原模板头身比，避免双层肩膀、叠人或错位）/gu,
+          '半身巨型法相头肩胸廓体量、双臂跨度与腰部以下灵体气焰比例严格服从图1底图落位（无下半身双腿，避免双层肩膀、叠人或错位）',
+        )
+        .replace(
+          /面部脸型长短与下颌圆润或折角比例严格忠实于目标角色参考图自身五官特征（禁止脱离原图擅自拉长下巴或套用千篇一律的大众模板脸）/gu,
+          '法相面容神态与冠冕轮廓严格忠实于坐骑/魂体参考图自身造型（头部已抹除旧五官替换为无五官雕塑假人头几何体，严禁照搬旧模板面孔或紫色）',
+        )
+        .replace(
+          /以待局部修改的当前同姿势基线图（(图\d+)）为底本进行受控局部修补：[^\n]+/u,
+          (_match, baseImg: string) => {
+            const partMatch = /补充参考图（(图\d+)）/u.exec(finalPrompt);
+            const partClause = partMatch ? `参照用户补充参考图（${partMatch[1]}）完成所要求的外观调整，同时严格保持图1的法相姿态与${designImg}的其余造型设定。` : '';
+            return `以待局部修改的当前同姿势基线图（${baseImg}）为底本进行受控局部修补：仅针对【补充说明与槽位约束】中指出的问题部位，参照坐骑/魂体参考图（${designImg}）进行精准修正，并对齐图1半身巨型守护法相/魔神魂体的完全相同张臂姿势、头肩胸廓体量、双臂手掌位置、头部与躯干朝向以及腰部以下灵体气焰/披风拖尾落位（严禁把假人头几何体、十字线或石膏灰块画出）。除本次明确要求修改的部位外，${baseImg}中其余已画对的法相头冠面容、甲胄纹饰、灵体气焰、配色与手型均须原样保留，严禁推倒重画或引起未修改部位变形。${partClause}双手保持空手（不画任何武器），严禁画出前方小体型人类角色或下半身双腿，严禁照搬旧模板面孔或紫色，不添加文字、标签或杂乱背景特效。`;
+          },
+        )
+        .replace(
+          /将坐骑\/魂体参考图（(图\d+)）中的目标坐骑\/魂体\/副主体，严格按照(图\d+)底图的完全相同姿势[^\n]+/u,
+          (_match, cImg: string, guideImg: string) => {
+            const partMatch = /补充参考图（(图\d+)）/u.exec(finalPrompt);
+            const partClause = partMatch ? `参照用户补充参考图（${partMatch[1]}）完成所要求的外观调整，同时严格保持${guideImg}的法相姿态与${cImg}的其余造型设定。` : '';
+            return `将坐骑/魂体参考图（${cImg}）中的目标守护法相/魔神魂体，严格按照${guideImg}底图的完全相同姿势与位置绘制为一尊半身巨型守护法相/魔神魂体纯色背景图：保持相同的半身张臂动作、头肩胸廓体量、双臂与手掌摆放、头部倾斜角度与朝向（头部视线、躯干胸骨中线及双臂展开方向全部严格对齐${guideImg}无五官雕塑假人头几何体的鼻楔十字线朝向，严禁把假人头球体、十字线或石膏灰色画进成图）、腰部以下化为灵体气焰/披风拖尾的走势，以及在画面中相同的大小与落位。100% 忠实还原${cImg}自身的头冠角饰、面容神态、甲胄纹样、灵体气焰材质与主副配色体系；该主体为半身巨型守护法相/魔神魂体（无下半身双腿与足部，腰部以下自然化为连贯的灵体气焰与披风条带拖尾），严禁补画下半身双腿。每只可见的法相手掌均严格放在${guideImg}对应的手腕与手掌位置上且保持空手（不画任何武器或手持物）。${partClause}绝不照搬或残留${guideImg}旧模板原有的面孔、耳饰、旧盔甲或紫色灵体配色，画面中只绘制唯一一尊完整威严的半身巨型守护法相/魔神魂体（严禁在前方画出小体型本体角色，严禁双层肩膀或多余手臂），不添加文字或标签。`;
+          },
+        )
+        .replace(/、?双脚落位/gu, '、腰部以下灵体气焰/披风拖尾落位')
+        .replace(/[及与]双脚鞋尖全部(?:必须)?严格对齐/gu, '及下部灵体气焰走势全部严格对齐')
+        .replace(/、?双脚鞋尖/gu, '、下部灵体气焰走势')
+        .replace(/、?鞋靴(?:以及|及)(?:全身)?服装(?:的真实宽窄长短)?/gu, '、甲胄服饰及腰部以下灵体气焰/披风拖尾')
+        .replace(/鞋靴/gu, '下部灵体拖尾');
+    }
     return finalPrompt
       .replace(
         /去掉武器且已转为无彩色灰阶素描的模板姿态底图（[^）]*）：[^。\n]+/u,
@@ -304,6 +368,16 @@ export function rewritePosePromptForCompanion(
       : comp.kind === 'pet_bird' ? '伴生飞禽/灵鸟'
         : comp.kind === 'floating_construct' ? '悬浮机关/伴生造物'
           : '独立伴生生物';
+  if (usesCompanionRef) {
+    return rewritePosePromptForPureCreature(finalPrompt)
+      .replace(
+        /已转为无彩色灰阶素描的异兽\/动物模板姿态底图（[^）]*）：[^。\n]+/u,
+        `已隐藏骑乘人物并转为无彩色灰阶素描的独立${kindDesc}姿态底图（完整保留原模板生物的头部吻部、躯干体量、四肢蹄爪或羽翼、尾巴及鞍具/挽具的灰阶结构与朝向）：严格复制其站姿动作、身体比例体量、四肢/羽翼关节角度、躯干与头部左右朝向、蹄爪落位及画面大小；严禁残留无彩色灰阶底色或照搬旧模板原有生物配色与旧纹饰，全身毛羽/鳞甲、头部神态、鞍具配饰与配色必须100%按${designImg}坐骑/魂体参考图重绘为唯一完整${kindDesc}`,
+      )
+      .replace(/、?双脚落位/gu, '、四肢/支撑落位')
+      .replace(/、?双脚鞋尖/gu, '、四肢/支撑朝向')
+      .replace(/鞋靴/gu, '甲具配饰');
+  }
   return rewritePosePromptForPureCreature(finalPrompt)
     .replace(
       /已确认的目标角色三视图设定图：绘制该异兽\/动物主体本身，[^。\n]+/u,
@@ -325,12 +399,15 @@ export function rewritePosePromptForCompanion(
 export function buildCompanionSheetPromptExtra(
   comp: { kind: string; label: string },
   isPhantomCompletion: boolean,
+  hasCompanionReference = false,
 ): string {
   const cleanLabel = comp.label.trim() || (isPhantomCompletion || comp.kind === 'phantom_avatar' ? '守护法相/魂体' : '坐骑/伴生副主体');
   if (isPhantomCompletion || comp.kind === 'phantom_avatar') {
-    return `【守护法相独立补全部件版：${cleanLabel}】图1画布上的所有部件槽位均属于图2（法相同姿势参考图）中重新设计的背后巨型守护法相/神魔灵体的躯干、披风条带、发束或肢体拆件，绝非前方小体型人类本体角色！请严格对齐图2守护法相的配色、灵体材质、甲胄花纹与光影绘制每个完整闭合的独立条带/部件，结合设定图补全被遮挡端头，严禁画成人类小角色的衣服或肢体，严禁残留旧模板紫色法相纹理。`;
+    const refPhrase = hasCompanionReference ? '结合坐骑/魂体参考图补全被遮挡端头与细节' : '结合设定图补全被遮挡端头';
+    return `【守护法相独立补全部件版：${cleanLabel}】图1画布上的所有部件槽位均属于背后巨型守护法相/神魔灵体的躯干、披风条带、发束或肢体拆件，绝非前方小体型人类本体角色！请严格对齐参考图中守护法相的配色、灵体材质、甲胄花纹与光影绘制每个完整闭合的独立条带/部件，${refPhrase}，严禁画成人类小角色的衣服或肢体，严禁残留旧模板紫色法相纹理。`;
   }
-  return `【副主体独立拆件部件版：${cleanLabel}】图1画布上的所有部件槽位均属于图2（副主体同姿势参考图）中重新设计的坐骑/伴生生物（${cleanLabel}）的身体、四肢、羽翼、尾羽或鞍具拆件，绝非骑乘的人类小角色/主角本体！请严格按照图2副主体的外观配色、毛羽/甲具材质与朝向，在每个槽位内绘制完整闭合的独立生物/坐骑部件并补全关节重叠圆弧端头，严禁混入人类主角的头部、衣服或四肢。`;
+  const refPhrase = hasCompanionReference ? '严格按照坐骑/魂体参考图与副主体同姿势图的外观配色、毛羽/甲具材质与朝向' : '严格按照图2副主体的外观配色、毛羽/甲具材质与朝向';
+  return `【副主体独立拆件部件版：${cleanLabel}】图1画布上的所有部件槽位均属于坐骑/伴生生物（${cleanLabel}）的身体、四肢、羽翼、尾羽或鞍具拆件，绝非骑乘的人类小角色/主角本体！请${refPhrase}，在每个槽位内绘制完整闭合的独立生物/坐骑部件并补全关节重叠圆弧端头，严禁混入人类主角的头部、衣服或四肢。`;
 }
 
 /**
@@ -489,7 +566,7 @@ export function compileReskinPreviewPrompt(input: {
       : null);
   const finalPrompt = input.outputKind === 'reskin-pose'
     ? inferredCompanion
-      ? rewritePosePromptForCompanion(rawFinalPrompt, inferredCompanion)
+      ? rewritePosePromptForCompanion(rawFinalPrompt, inferredCompanion, sortedRoles.includes('reskin-target-companion'))
       : (
         input.isPureCreature
         || input.userPrompt.includes(PURE_CREATURE_POSE_MARKER)
@@ -510,14 +587,19 @@ function sheetRolesForContext(options: {
   hasPose: boolean;
   poseEqualsCharacter?: boolean;
   hasDesign: boolean;
+  hasCompanionRef?: boolean;
   extraRole?: 'reskin-part-reference' | 'reskin-style-anchor' | null;
 }): ReskinReferenceRole[] {
   const roles: ReskinReferenceRole[] = ['reskin-parts-sheet'];
   if (options.hasPose && !options.poseEqualsCharacter) {
-    roles.push('reskin-pose-image', 'reskin-design-sheet');
+    roles.push('reskin-pose-image', options.hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet');
   } else {
     roles.push(
-      options.hasDesign ? 'reskin-design-sheet' : 'reskin-target-character',
+      options.hasCompanionRef
+        ? 'reskin-target-companion'
+        : options.hasDesign
+          ? 'reskin-design-sheet'
+          : 'reskin-target-character',
       'reskin-assembly-guide',
     );
   }
@@ -551,6 +633,8 @@ export function buildComposerPromptPreviews(input: {
   withDesign: boolean;
   autoAdvance: boolean;
   hasWeaponReference: boolean;
+  /** Companion `assetId`s for which the user uploaded an explicit mount/phantom reference image. */
+  companionReferenceAssetIds?: readonly string[];
   hasOwnDesign?: boolean;
   hasOwnPose?: boolean;
   /** True when the user uploaded BOTH a primary character reference portrait AND a distinct `own.design` sheet. */
@@ -727,17 +811,19 @@ export function buildComposerPromptPreviews(input: {
       status: 'upcoming',
     });
 
+    const companionRefSet = new Set(input.companionReferenceAssetIds ?? []);
     if (resolvedPrePlan && !hasOwnPose) {
       for (const compTrack of resolvedPrePlan.companionTracks) {
         if (compTrack.poseRequests < 1) continue;
         const refSample = compTrack.referenceFrame.sampleTime;
         const compSpec = { kind: compTrack.kind, label: compTrack.label };
-        const compExtra = buildCompanionPosePromptExtra(compSpec);
+        const hasCompRef = companionRefSet.has(compTrack.assetId);
+        const compExtra = buildCompanionPosePromptExtra(compSpec, hasCompRef);
         const compPosePrompt = [buildEarlyUserPrompt('pose', cleanPrompt, '', ''), compExtra].filter(Boolean).join('\n');
         const compRoles: ReskinReferenceRole[] = [
           'reskin-assembly-guide',
-          'reskin-design-sheet',
-          ...(attachPoseStyleAnchor ? ['reskin-style-anchor' as const] : []),
+          hasCompRef ? 'reskin-target-companion' : 'reskin-design-sheet',
+          ...(!hasCompRef && attachPoseStyleAnchor ? ['reskin-style-anchor' as const] : []),
         ];
         const compCompiled = compileReskinPreviewPrompt({
           outputKind: 'reskin-pose',
@@ -754,7 +840,7 @@ export function buildComposerPromptPreviews(input: {
           id: `composer-companion-pose-${compTrack.assetId}`,
           slotKey: `pose:companion:${compTrack.assetId}`,
           tabLabel: `${compTrack.label}姿态`,
-          title: `副主体同姿势图（${compTrack.label} · ${refSample.animation}）`,
+          title: `副主体同姿势图（${compTrack.label} · ${refSample.animation}${hasCompRef ? ' · 独立参考图' : ''}）`,
           outputKind: 'reskin-pose',
           outputKindLabel: RESKIN_OUTPUT_KIND_LABELS['reskin-pose'],
           size: `${plan.width}×${plan.height}`,
@@ -762,7 +848,7 @@ export function buildComposerPromptPreviews(input: {
           backgroundApproximate: true,
           images: compCompiled.images,
           userInstruction: compPosePrompt,
-          finalPrompt: rewritePosePromptForCompanion(compCompiled.finalPrompt, compSpec),
+          finalPrompt: rewritePosePromptForCompanion(compCompiled.finalPrompt, compSpec, hasCompRef),
           trackRole: 'companion-pose',
           trackEntityId: compTrack.assetId,
           status: 'upcoming',
@@ -802,6 +888,7 @@ export function buildComposerPromptPreviews(input: {
             : []
         )),
       );
+      const companionRefSet = new Set(input.companionReferenceAssetIds ?? []);
       const directOnSheetWeaponRef = hasWeaponRef && !startAtDesign;
       const emitPlannedSheetPreview = (
         plan: SheetPlan,
@@ -812,6 +899,7 @@ export function buildComposerPromptPreviews(input: {
           titlePrefix: string;
           sameTrackIndex: number;
           isCompanionTrack?: boolean;
+          hasCompanionRef?: boolean;
           trackRole?: ReskinRequest['trackRole'];
           trackEntityId?: string;
           status?: ReskinPromptPreviewItem['status'];
@@ -828,17 +916,18 @@ export function buildComposerPromptPreviews(input: {
           : (meta.sameTrackIndex > 0 ? 'reskin-style-anchor' : null);
         const extraRole = hasWeaponSlotOnSheet
           ? 'reskin-part-reference'
-          : shouldAttachOriginalStyleAnchorForSheet({
+          : (!meta.hasCompanionRef && shouldAttachOriginalStyleAnchorForSheet({
               styleLockActive: styleActive,
               hasAiDesignOrPose: willHaveAiDesignOrPose,
               existingExtraRole: baseExtraRole,
-            })
+            }))
             ? 'reskin-style-anchor'
             : baseExtraRole;
         const roles = sheetRolesForContext({
-          hasPose: willHavePose,
+          hasPose: meta.isCompanionTrack ? (startAtDesign || startAtPose) : willHavePose,
           poseEqualsCharacter: Boolean(hasOwnPose && input.poseIsOnlyReference && !willHaveDesign && !meta.isCompanionTrack),
           hasDesign: willHaveDesign,
+          hasCompanionRef: Boolean(meta.hasCompanionRef),
           extraRole,
         });
         const compiled = compileReskinPreviewPrompt({
@@ -884,6 +973,7 @@ export function buildComposerPromptPreviews(input: {
       });
 
       for (const compTrack of resolvedPrePlan.companionTracks) {
+        const hasCompRef = companionRefSet.has(compTrack.assetId);
         compTrack.baseSheets.forEach((plan, cIdx) => {
           emitPlannedSheetPreview(plan, {
             id: `composer-companion-sheet-${compTrack.assetId}-${cIdx + 1}`,
@@ -892,18 +982,21 @@ export function buildComposerPromptPreviews(input: {
             titlePrefix: `副主体部件版（${compTrack.label}${compTrack.baseSheets.length > 1 ? ` · ${cIdx + 1}` : ''}）`,
             sameTrackIndex: cIdx,
             isCompanionTrack: true,
+            hasCompanionRef: hasCompRef,
             trackRole: 'companion-sheet',
             trackEntityId: compTrack.assetId,
-            trackNote: buildCompanionSheetPromptExtra({ kind: compTrack.kind, label: compTrack.label }, false),
+            trackNote: buildCompanionSheetPromptExtra({ kind: compTrack.kind, label: compTrack.label }, false, hasCompRef),
           });
         });
       }
 
       if (input.autoAdvance && resolvedPrePlan.worstCaseCompletionSheets.length > 0) {
         const phantomTrack = resolvedPrePlan.companionTracks.find((t) => t.kind === 'phantom_avatar' && t.policy === 'redesign');
+        const hasPhantomRef = Boolean(phantomTrack && companionRefSet.has(phantomTrack.assetId));
         const phantomNote = buildCompanionSheetPromptExtra(
           phantomTrack ? { kind: phantomTrack.kind, label: phantomTrack.label } : { kind: 'phantom_avatar', label: '守护法相' },
           true,
+          hasPhantomRef,
         );
         resolvedPrePlan.worstCaseCompletionSheets.forEach((plan, optIdx) => {
           emitPlannedSheetPreview(plan, {
@@ -913,6 +1006,7 @@ export function buildComposerPromptPreviews(input: {
             titlePrefix: `可选法相补全版 ${optIdx + 1}`,
             sameTrackIndex: optIdx,
             isCompanionTrack: true,
+            hasCompanionRef: hasPhantomRef,
             trackRole: 'phantom-completion',
             ...(phantomTrack?.assetId ? { trackEntityId: phantomTrack.assetId } : {}),
             status: ' deferred',
@@ -1214,13 +1308,14 @@ export function buildPoseStepPromptPreview(input: {
     ?? (input.template?.custom?.faces === 'left' ? 'left' : undefined);
   const facingOverride = !resolvedCompanion && !hasBasePose ? poseFacingOverridePrompt(classicFacing) : '';
   const useMannequin = resolvedCompanion ? false : usesMannequinPoseGuide(record);
+  const hasCompanionRef = Boolean(resolvedCompanion && record.companionReferenceAssetIds?.includes(resolvedCompanion.assetId));
   const creatureExtra = !resolvedCompanion && !useMannequin && pureCreature ? PURE_CREATURE_POSE_EXTRA : '';
   const userInstruction = resolvedCompanion
-    ? [baseEarlyPrompt, buildCompanionPosePromptExtra(resolvedCompanion)].filter(Boolean).join('\n')
+    ? [baseEarlyPrompt, buildCompanionPosePromptExtra(resolvedCompanion, hasCompanionRef)].filter(Boolean).join('\n')
     : [baseEarlyPrompt, facingOverride, creatureExtra].filter(Boolean).join('\n');
   const outputKind: ReskinOutputKind = useMannequin ? 'reskin-pose-master' : 'reskin-pose';
   const hasExtraRef = Boolean(input.hasExtraReference && !input.extraReferenceDuplicate);
-  const attachPoseStyleAnchor = shouldAttachOriginalStyleAnchorForPose({
+  const attachPoseStyleAnchor = !hasCompanionRef && shouldAttachOriginalStyleAnchorForPose({
     styleLockActive: isReskinStyleLockActive(record.stylePresetId, record.stylePrompt),
     hasAiDesign: record.design != null && !record.requests[record.design]?.uploaded,
     hasSeparateOriginalCharacter: Boolean(input.hasSeparateOriginalCharacter ?? record.hasSeparateOriginalCharacter),
@@ -1241,7 +1336,7 @@ export function buildPoseStepPromptPreview(input: {
     : [
       'reskin-assembly-guide',
       ...(hasBasePose ? ['reskin-pose-image' as const] : []),
-      'reskin-design-sheet',
+      hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet',
       ...trailingRole,
     ];
   const compiled = compileReskinPreviewPrompt({
@@ -1257,7 +1352,7 @@ export function buildPoseStepPromptPreview(input: {
     companionPose: resolvedCompanion,
   });
   const finalPosePrompt = resolvedCompanion
-    ? rewritePosePromptForCompanion(compiled.finalPrompt, resolvedCompanion)
+    ? rewritePosePromptForCompanion(compiled.finalPrompt, resolvedCompanion, hasCompanionRef)
     : compiled.finalPrompt;
   const modeLabel = resolvedCompanion
     ? (hasBasePose
@@ -1415,7 +1510,10 @@ export function buildSheetsStepPromptPreviews(input: {
           label: isPhantomCompletion ? '守护法相' : (request.trackEntityId || '副主体'),
         })
       : null;
-    const compSheetExtra = compMeta ? buildCompanionSheetPromptExtra(compMeta, isPhantomCompletion) : '';
+    const hasCompanionRef = Boolean(
+      isCompanionSheet && request.trackEntityId && record.companionReferenceAssetIds?.includes(request.trackEntityId),
+    );
+    const compSheetExtra = compMeta ? buildCompanionSheetPromptExtra(compMeta, isPhantomCompletion, hasCompanionRef) : '';
     const slotNote = outputKind === 'reskin-sheet-free'
       ? [
         freeSheetSlotNote(plan),
@@ -1446,11 +1544,11 @@ export function buildSheetsStepPromptPreviews(input: {
     const baseExtra = hasWeaponSlotOnSheet ? 'reskin-part-reference' : (hasPrevSameTrackSheet ? 'reskin-style-anchor' : null);
     const extraRole = hasWeaponSlotOnSheet
       ? 'reskin-part-reference'
-      : shouldAttachOriginalStyleAnchorForSheet({
+      : (!hasCompanionRef && shouldAttachOriginalStyleAnchorForSheet({
           styleLockActive: styleActive,
           hasAiDesignOrPose,
           existingExtraRole: baseExtra,
-        })
+        }))
         ? 'reskin-style-anchor'
         : baseExtra;
     const compPoseIdx = isCompanionSheet && request.trackEntityId
@@ -1464,12 +1562,13 @@ export function buildSheetsStepPromptPreviews(input: {
             && (!request.trackEntityId || r.trackEntityId === request.trackEntityId)
             && r.status === 'received',
         )
-        || (recordWithCompPoses.companionPoses === undefined && hasPose))
+        || (recordWithCompPoses.companionPoses === undefined && hasPose && !hasCompanionRef))
       : hasPose;
     const roles = sheetRolesForContext({
       hasPose: hasPoseForSheet,
       poseEqualsCharacter: isCompanionSheet ? false : input.poseEqualsCharacter,
       hasDesign,
+      hasCompanionRef,
       extraRole,
     });
     const compiled = compileReskinPreviewPrompt({
@@ -1773,6 +1872,7 @@ export function buildRepaintPromptPreviews(input: {
   plannedTrackSheets.forEach(({ plan, trackRole, comp }, index) => {
     const outputKind: ReskinOutputKind = partMode === 'free' ? 'reskin-sheet-free' : 'reskin-sheet';
     const isCompanionRepaint = Boolean(trackRole && comp);
+    const hasCompanionRef = Boolean(isCompanionRepaint && comp && record.companionReferenceAssetIds?.includes(comp.assetId));
     const basePromptText = buildRepaintSheetPromptText({
       userPrompt: record.userPrompt,
       note: input.note,
@@ -1783,7 +1883,7 @@ export function buildRepaintPromptPreviews(input: {
       outputKind,
     });
     const promptText = isCompanionRepaint && comp
-      ? [basePromptText, buildCompanionSheetPromptExtra({ kind: comp.kind, label: comp.label }, trackRole === 'phantom-completion')].filter(Boolean).join('\n')
+      ? [basePromptText, buildCompanionSheetPromptExtra({ kind: comp.kind, label: comp.label }, trackRole === 'phantom-completion', hasCompanionRef)].filter(Boolean).join('\n')
       : basePromptText;
     const baseExtra: 'reskin-part-reference' | 'reskin-style-anchor' | null =
       hasCustomPartRef
@@ -1791,7 +1891,7 @@ export function buildRepaintPromptPreviews(input: {
         : (!isCompanionRepaint && hasProtagonistStyleAnchor)
           ? 'reskin-style-anchor'
           : null;
-    const extraRole = shouldAttachOriginalStyleAnchorForSheet({
+    const extraRole = !hasCompanionRef && shouldAttachOriginalStyleAnchorForSheet({
       styleLockActive: styleActive,
       hasAiDesignOrPose,
       existingExtraRole: baseExtra,
@@ -1813,6 +1913,7 @@ export function buildRepaintPromptPreviews(input: {
       hasPose: hasPoseForSheet,
       poseEqualsCharacter: isCompanionRepaint ? false : input.poseEqualsCharacter,
       hasDesign,
+      hasCompanionRef,
       extraRole,
     });
     const compiled = compileReskinPreviewPrompt({
@@ -2050,6 +2151,7 @@ function parseImagesFromFinalPrompt(finalPrompt: string, outputKind: ReskinOutpu
     else if (body.includes('同姿势角色') || body.includes('同姿势母版') || body.includes('同姿势基线图')) role = 'reskin-pose-image';
     else if (body.includes('三视图设定图') || body.includes('目标角色设定图')) role = 'reskin-design-sheet';
     else if (body.includes('武器参考图')) role = 'reskin-target-weapon';
+    else if (body.includes('坐骑/魂体') || body.includes('副主体参考图')) role = 'reskin-target-companion';
     else if (body.includes('用户上传')) role = 'reskin-part-reference';
     else if (body.includes('前序部件图') || body.includes('第 1 张已生成图') || body.includes('画风与笔触') || body.includes('面部与画风特写锚点图')) role = 'reskin-style-anchor';
     else if (body.includes('模板角色') || body.includes('拼装结构') || body.includes('模板部位方位') || body.includes('固定姿势底图') || body.includes('模板姿态底图')) role = 'reskin-assembly-guide';
@@ -2120,7 +2222,12 @@ function synthesizePromptForFakeRequest(
       const dNote = request.design != null ? (record.requests[request.design]?.note ?? '') : '';
       userPrompt = buildEarlyUserPrompt('pose', record.userPrompt, request.note, dNote);
     } else if (outputKind === 'reskin-pose') {
-      const attachAnchor = shouldAttachOriginalStyleAnchorForPose({
+      const hasCompanionRef = Boolean(
+        request.trackRole === 'companion-pose'
+        && request.trackEntityId
+        && record.companionReferenceAssetIds?.includes(request.trackEntityId),
+      );
+      const attachAnchor = !hasCompanionRef && shouldAttachOriginalStyleAnchorForPose({
         styleLockActive: styleActive,
         hasAiDesign,
         hasSeparateOriginalCharacter: Boolean(record.hasSeparateOriginalCharacter),
@@ -2129,7 +2236,7 @@ function synthesizePromptForFakeRequest(
       roles = [
         'reskin-assembly-guide',
         ...(request.basePose != null ? ['reskin-pose-image' as const] : []),
-        'reskin-design-sheet',
+        hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet',
         ...(attachAnchor ? ['reskin-style-anchor' as const] : []),
       ];
       const dNote = request.design != null ? (record.requests[request.design]?.note ?? '') : '';
@@ -2141,7 +2248,7 @@ function synthesizePromptForFakeRequest(
           : /niao|bird|wing/iu.test(eid)
             ? 'pet_bird'
             : 'mount';
-        userPrompt = [basePosePrompt, buildCompanionPosePromptExtra({ kind: inferredKind, label: eid })].filter(Boolean).join('\n');
+        userPrompt = [basePosePrompt, buildCompanionPosePromptExtra({ kind: inferredKind, label: eid }, hasCompanionRef)].filter(Boolean).join('\n');
       } else {
         userPrompt = basePosePrompt;
       }
@@ -2196,8 +2303,11 @@ function synthesizePromptForFakeRequest(
         ));
       const isPhantomComp = request.trackRole === 'phantom-completion';
       const isCompSheet = request.trackRole === 'companion-sheet' || isPhantomComp;
+      const hasCompanionRef = Boolean(
+        isCompSheet && request.trackEntityId && record.companionReferenceAssetIds?.includes(request.trackEntityId),
+      );
       const baseExtra = sameTrackBefore || (request.kind === 'repaint' && !isCompSheet) ? 'reskin-style-anchor' : null;
-      const extraRole = shouldAttachOriginalStyleAnchorForSheet({
+      const extraRole = !hasCompanionRef && shouldAttachOriginalStyleAnchorForSheet({
         styleLockActive: styleActive,
         hasAiDesignOrPose,
         existingExtraRole: baseExtra,
@@ -2207,6 +2317,7 @@ function synthesizePromptForFakeRequest(
       roles = sheetRolesForContext({
         hasPose,
         hasDesign,
+        hasCompanionRef,
         extraRole,
       });
       const base = request.kind === 'repaint' ? repaintPrompt(record.userPrompt, request.note) : record.userPrompt.trim();
@@ -2214,6 +2325,7 @@ function synthesizePromptForFakeRequest(
         ? buildCompanionSheetPromptExtra(
             { kind: isPhantomComp ? 'phantom_avatar' : 'mount', label: request.trackEntityId ?? '副主体' },
             isPhantomComp,
+            hasCompanionRef,
           )
         : '';
       const slotNote = outputKind === 'reskin-sheet-free' ? freeSheetSlotNote(request.plan) : '';
@@ -2339,28 +2451,36 @@ export function buildComposerReviewImages(input: {
   items: readonly ReskinPromptPreviewItem[];
   characterReference?: Blob | null;
   weaponReference?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   ownDesign?: Blob | null;
   ownPose?: Blob | null;
 }): ReskinReviewImageSlots {
   const bySlotRole: Record<string, Partial<Record<ReskinReferenceRole, Blob | null | undefined>>> = {};
-  if (input.ownPose) {
-    for (const item of input.items) {
-      const key = item.slotKey ?? item.id;
-      const isCompanionItem = item.trackRole === 'companion-pose'
-        || item.trackRole === 'companion-sheet'
-        || item.trackRole === 'phantom-completion'
-        || key.startsWith('pose:companion:')
-        || key.startsWith('companion-sheet:')
-        || key.startsWith('phantom-completion:');
-      if (!isCompanionItem) {
-        bySlotRole[key] = { 'reskin-pose-image': input.ownPose };
+  const firstCompBlob = input.companionReferences
+    ? Object.values(input.companionReferences).find((b): b is Blob => Boolean(b)) ?? null
+    : null;
+  for (const item of input.items) {
+    const key = item.slotKey ?? item.id;
+    const isCompanionItem = item.trackRole === 'companion-pose'
+      || item.trackRole === 'companion-sheet'
+      || item.trackRole === 'phantom-completion'
+      || key.startsWith('pose:companion:')
+      || key.startsWith('companion-sheet:')
+      || key.startsWith('phantom-completion:');
+    if (isCompanionItem) {
+      const compBlob = (item.trackEntityId ? input.companionReferences?.[item.trackEntityId] : null) ?? firstCompBlob;
+      if (compBlob) {
+        bySlotRole[key] = { 'reskin-target-companion': compBlob };
       }
+    } else if (input.ownPose) {
+      bySlotRole[key] = { 'reskin-pose-image': input.ownPose };
     }
   }
   return {
     byRole: {
       'reskin-target-character': input.characterReference ?? null,
       'reskin-target-weapon': input.weaponReference ?? null,
+      'reskin-target-companion': firstCompBlob,
       'reskin-design-sheet': input.ownDesign ?? null,
       'reskin-style-anchor': input.characterReference ?? null,
     },
@@ -2383,10 +2503,14 @@ export function buildPoseReviewImages(input: {
   singleTrackIsEditMode?: boolean;
   designSheet?: Blob | null;
   characterReference?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   extraReference?: Blob | null;
 }): ReskinReviewImageSlots {
   const bySlotRole: Record<string, Partial<Record<ReskinReferenceRole, Blob | null | undefined>>> = {};
   const previousOutputBySlot: Record<string, Blob | null | undefined> = {};
+  const firstCompBlob = input.companionReferences
+    ? Object.values(input.companionReferences).find((b): b is Blob => Boolean(b)) ?? null
+    : null;
 
   if (input.poseTracks && input.poseTracks.length > 0) {
     for (const trk of input.poseTracks) {
@@ -2395,6 +2519,7 @@ export function buildPoseReviewImages(input: {
       const guideBlob = isProtag
         ? (trk.poseAiGuide ?? trk.poseTemplate ?? input.singleTrackGuide ?? null)
         : (trk.poseAiGuide ?? trk.poseTemplate ?? null);
+      const compRefBlob = !isProtag && trk.entityId ? (input.companionReferences?.[trk.entityId] ?? null) : null;
       const chosenIdx = input.chosenIndexBySlot && slotKey in input.chosenIndexBySlot
         ? input.chosenIndexBySlot[slotKey]
         : (trk.chosenIndex ?? trk.poses?.at(-1)?.index);
@@ -2408,6 +2533,7 @@ export function buildPoseReviewImages(input: {
           'reskin-assembly-guide': guideBlob,
           'reskin-mannequin-guide': guideBlob,
           'reskin-pose-image': isEdit ? trkPoseBlob : null,
+          ...(compRefBlob ? { 'reskin-target-companion': compRefBlob } : {}),
         };
         if (trkPoseBlob && !isEdit) {
           previousOutputBySlot[slotKey] = trkPoseBlob;
@@ -2417,6 +2543,7 @@ export function buildPoseReviewImages(input: {
           'reskin-assembly-guide': guideBlob,
           'reskin-mannequin-guide': guideBlob,
           'reskin-pose-image': trkPoseBlob,
+          ...(compRefBlob ? { 'reskin-target-companion': compRefBlob } : {}),
         };
         if (trkPoseBlob) {
           previousOutputBySlot[slotKey] = trkPoseBlob;
@@ -2427,6 +2554,7 @@ export function buildPoseReviewImages(input: {
       byRole: {
         'reskin-design-sheet': input.designSheet ?? null,
         'reskin-target-character': input.characterReference ?? null,
+        'reskin-target-companion': firstCompBlob,
         'reskin-style-anchor': input.characterReference ?? null,
         'reskin-part-reference': input.extraReference ?? null,
       },
@@ -2447,6 +2575,7 @@ export function buildPoseReviewImages(input: {
     byRole: {
       'reskin-design-sheet': input.designSheet ?? null,
       'reskin-target-character': input.characterReference ?? null,
+      'reskin-target-companion': firstCompBlob,
       'reskin-style-anchor': input.characterReference ?? null,
       'reskin-part-reference': input.extraReference ?? null,
     },
@@ -2472,8 +2601,12 @@ export function buildSheetsReviewImages(input: {
   designSheet?: Blob | null;
   characterReference?: Blob | null;
   weaponReference?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   includePreviousOutputs?: boolean;
 }): ReskinReviewImageSlots {
+  const firstCompBlob = input.companionReferences
+    ? Object.values(input.companionReferences).find((b): b is Blob => Boolean(b)) ?? null
+    : null;
   const activeWave = latestSheetGroup(input.record.requests);
   const activeWaveSheets = input.record.requests.filter((r) => r.kind === 'sheet' && r.group === activeWave);
   const activeWaveWeapons = input.record.requests.filter((r) => r.kind === 'weapon' && r.group === activeWave);
@@ -2530,11 +2663,13 @@ export function buildSheetsReviewImages(input: {
       const companionGuideBlob = useFreeGuide
         ? (compTrack?.poseAiGuide ?? compTrack?.poseTemplate ?? null)
         : (compTrack?.poseTemplate ?? compTrack?.poseAiGuide ?? null);
+      const compRefBlob = (req?.trackEntityId ? input.companionReferences?.[req.trackEntityId] : null) ?? firstCompBlob;
       const slotMap: Partial<Record<ReskinReferenceRole, Blob | null | undefined>> = {
         'reskin-parts-sheet': sheet?.original ?? null,
         'reskin-pose-image': companionPoseBlob,
         'reskin-assembly-guide': companionGuideBlob,
         'reskin-style-anchor': styleAnchorBlob,
+        ...(compRefBlob ? { 'reskin-target-companion': compRefBlob } : {}),
       };
       bySlotRole[slotKey] = slotMap;
       const sameTrackOffset = activeWaveSheets
@@ -2574,6 +2709,7 @@ export function buildSheetsReviewImages(input: {
       'reskin-design-sheet': input.designSheet ?? null,
       'reskin-target-character': input.characterReference ?? null,
       'reskin-target-weapon': input.weaponReference ?? null,
+      'reskin-target-companion': firstCompBlob,
       'reskin-style-anchor': input.characterReference ?? null,
     },
     bySlotRole,
@@ -2596,8 +2732,12 @@ export function buildRepaintReviewImages(input: {
   designSheet?: Blob | null;
   characterReference?: Blob | null;
   weaponReference?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   partReference?: Blob | null;
 }): ReskinReviewImageSlots {
+  const firstCompBlob = input.companionReferences
+    ? Object.values(input.companionReferences).find((b): b is Blob => Boolean(b)) ?? null
+    : null;
   const protTrack = input.poseTracks?.find((t) => t.kind === 'protagonist' || !t.entityId) ?? null;
   const protPoseBlob = input.poseImage ?? protTrack?.poseImage ?? null;
   const protAiGuideBlob = input.poseAiGuide ?? protTrack?.poseAiGuide ?? input.poseTemplate ?? protTrack?.poseTemplate ?? null;
@@ -2634,9 +2774,11 @@ export function buildRepaintReviewImages(input: {
       const compTrack = findCompanionPoseTrack(input.poseTracks, entityId, preferredKind);
       const compPoseBlob = compTrack?.poseImage ?? compTrack?.poseTemplate ?? compTrack?.poseAiGuide ?? null;
       const compGuideBlob = compTrack?.poseAiGuide ?? compTrack?.poseTemplate ?? null;
+      const compRefBlob = (entityId ? input.companionReferences?.[entityId] : null) ?? firstCompBlob;
       bySlotRole[slotKey] = {
         'reskin-pose-image': compPoseBlob,
         'reskin-assembly-guide': compGuideBlob,
+        ...(compRefBlob ? { 'reskin-target-companion': compRefBlob } : {}),
       };
     } else {
       bySlotRole[slotKey] = {
@@ -2651,6 +2793,7 @@ export function buildRepaintReviewImages(input: {
       'reskin-design-sheet': input.designSheet ?? null,
       'reskin-target-character': input.characterReference ?? null,
       'reskin-target-weapon': input.weaponReference ?? null,
+      'reskin-target-companion': firstCompBlob,
       'reskin-style-anchor': input.characterReference ?? null,
       'reskin-part-reference': input.partReference ?? null,
     },

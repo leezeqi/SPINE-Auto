@@ -30,14 +30,21 @@ import {
 } from '../src/modules/reskin/core/stylePresets.ts';
 import {
   buildComposerPromptPreviews,
+  buildComposerReviewImages,
   buildDesignStepPromptPreview,
   buildExplodedPromptPreview,
+  buildPoseReviewImages,
   buildPoseStepPromptPreview,
   buildRepaintPromptPreviews,
+  buildRepaintReviewImages,
   buildRepaintSheetPromptText,
   buildRunSentPromptItems,
+  buildSheetsReviewImages,
   buildSheetsStepPromptPreviews,
+  rewritePosePromptForCompanion,
 } from '../src/modules/reskin/promptPreview.ts';
+import { resolveTemplateDnaForPlan } from '../src/modules/reskin/requestPlan.ts';
+import { decidePromptReviewTrigger, resolveEntryReviewBlobs } from '../src/workbench/reskin/promptPreviewHelpers.ts';
 import {
   applyVisualReviewToPrompt,
   promptReviewSignature,
@@ -818,7 +825,101 @@ await runTests({
     assert.equal(resolveReskinStylePrompt({ stylePresetId: 'none' }), '');
   },
 
-  'VLM auto-review waits until prompt inputs blur or Ctrl+Enter (never triggers mid-typing)'() {
+  'modification inputs gate Generate/Redraw buttons behind "生成提示词" instead of auto-triggering on blur'() {
+    // 1. Pure state-machine checks for `decidePromptReviewTrigger`
+    // Redraw step with empty note -> idle (no auto-trigger, no button gate)
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: false,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'none');
+
+    // Redraw step WITH modification input -> button-gate ("生成提示词"), NEVER 'auto'!
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: true,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'button-gate');
+
+    // Initial step WITH modification input -> also button-gate ("生成提示词"), NEVER 'auto'!
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: true,
+      triggerMode: 'immediate',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'button-gate');
+
+    // Initial step WITHOUT modification input -> 'auto' (initial image review still works)
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: false,
+      triggerMode: 'immediate',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'auto');
+
+    // After clicking "生成提示词": while reviewing -> 'none' (shows loading state); once completed (pendingTargetCount=0) -> 'none' (button becomes regenerate!)
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: true,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 1,
+      isReviewing: true,
+    }), 'none');
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: true,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 0,
+      isReviewing: false,
+    }), 'none');
+
+    // When autoReview is OFF or no VLM choice is configured -> 'none' (button directly generates)
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: false,
+      disabled: false,
+      hasActiveVlmChoice: true,
+      hasModificationInput: true,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'none');
+    assert.equal(decidePromptReviewTrigger({
+      supportsVlmReview: true,
+      autoReview: true,
+      disabled: false,
+      hasActiveVlmChoice: false,
+      hasModificationInput: true,
+      triggerMode: 'on-note-or-manual',
+      pendingTargetCount: 1,
+      isReviewing: false,
+    }), 'none');
+
+    // 2. Structural wiring checks across every workbench panel
     const readReskinUi = (name) => fs.readFileSync(
       path.join(codeRoot, 'src', 'workbench', 'reskin', name),
       'utf8',
@@ -826,6 +927,7 @@ await runTests({
     const singleComposerPanel = readReskinUi('SingleComposerPanel.tsx');
     const designStepView = readReskinUi('DesignStepView.tsx');
     const poseStepView = readReskinUi('PoseStepView.tsx');
+    const sheetsStepView = readReskinUi('SheetsStepView.tsx');
     const repaintPanel = readReskinUi('RepaintPanel.tsx');
     const batchComposer = readReskinUi('BatchComposer.tsx');
     const stylePresetBox = readReskinUi('StylePresetBox.tsx');
@@ -838,12 +940,31 @@ await runTests({
     assert.ok(batchComposer.includes('data-reskin-prompt-input="batch-composer"'));
     assert.ok(stylePresetBox.includes('data-reskin-prompt-input={promptInputScope}'));
 
-    assert.ok(previewBox.includes('if (isEditingInput || currentlyFocusedInDom || composingInputRef.current)'));
+    for (const [name, src] of [
+      ['SingleComposerPanel.tsx', singleComposerPanel],
+      ['DesignStepView.tsx', designStepView],
+      ['PoseStepView.tsx', poseStepView],
+      ['SheetsStepView.tsx', sheetsStepView],
+      ['RepaintPanel.tsx', repaintPanel],
+      ['BatchComposer.tsx', batchComposer],
+    ]) {
+      assert.ok(src.includes('生成提示词'), `${name} must switch primary generate/redraw button to "生成提示词"`);
+      assert.ok(src.includes('onPromptGateChange'), `${name} must wire onPromptGateChange from PromptPreviewBox`);
+      assert.ok(src.includes('data-reskin-prompt-gate'), `${name} must expose data-reskin-prompt-gate attribute`);
+    }
+
+    assert.ok(previewBox.includes('decidePromptReviewTrigger'));
+    assert.ok(previewBox.includes('handleGeneratePromptFromGate'));
     assert.ok(previewBox.includes('data-reskin-vlm-controls'));
     assert.equal(
-      previewBox.includes('Lock Generate buttons and display live reviewing status immediately (even during typing debounce)'),
+      previewBox.includes('justBlurredInputRef'),
       false,
-      'PromptPreviewBox must not lock or show overlay immediately while user is typing',
+      'PromptPreviewBox must not auto-trigger VLM review on input blur',
+    );
+    assert.equal(
+      previewBox.includes('输完修改要求离开输入框后将自动视觉审稿'),
+      false,
+      'PromptPreviewBox copy must no longer describe auto-triggering on input blur',
     );
   },
 
@@ -927,7 +1048,31 @@ await runTests({
       assert.ok(facelessSolid > 500 && addedDummyHead > 400, `${entry.templateId}: faceless Q-chibi dummy head must be drawn (added=${addedDummyHead}, total=${facelessSolid})`);
       assert.equal(bodyHueBleed, 0, `${entry.templateId}: desaturated pose guide must strip template costume hue bleed (${bodyHueBleed})`);
       if (entry.templateId === '6019甄姬') {
-        assert.ok(erasedOrphanScraps > 100, `6019甄姬 floating head-tassel orphan islands must be stripped (${erasedOrphanScraps})`);
+        // With reconciled `coreBones.head = bone4(6)`, all 8 head/hair/earring slots hide cleanly at skeleton level!
+        assert.ok(headHidden.length >= 8, `6019甄姬 must hide all head/hair/earring slots (${headHidden.length})`);
+        // Also verify `overlayFacelessPoseDummyHead` still strips any stray floating head-tassel orphan island near the head.
+        const withOrphan = {
+          width: headlessPose.frame.guide.width,
+          height: headlessPose.frame.guide.height,
+          rgba: new Uint8Array(headlessPose.frame.guide.rgba),
+        };
+        for (let oy = 24; oy < 40; oy += 1) {
+          for (let ox = 200; ox < 216; ox += 1) {
+            const p = (oy * withOrphan.width + ox) * 4;
+            withOrphan.rgba[p] = 180;
+            withOrphan.rgba[p + 1] = 190;
+            withOrphan.rgba[p + 2] = 220;
+            withOrphan.rgba[p + 3] = 255;
+          }
+        }
+        const strippedOrphan = overlayFacelessPoseDummyHead(withOrphan, { template: entry, doc, originals });
+        let orphanRemaining = 0;
+        for (let oy = 24; oy < 40; oy += 1) {
+          for (let ox = 200; ox < 216; ox += 1) {
+            if (strippedOrphan.rgba[(oy * strippedOrphan.width + ox) * 4 + 3] >= 128) orphanRemaining += 1;
+          }
+        }
+        assert.equal(orphanRemaining, 0, `6019甄姬 floating orphan island must be stripped (${orphanRemaining})`);
       }
       assert.ok(diffVsFull > 500, `${entry.templateId}: template face must be replaced (${diffVsFull})`);
     }
@@ -1201,5 +1346,210 @@ await runTests({
     assert.equal(previews.length, 1);
     assert.ok(previews[0].title.includes('披风（CAPE · jia2）'), `title shows mapped Chinese + prompt label + raw id: ${previews[0].title}`);
     assert.ok(previews[0].finalPrompt.includes('【本次重画槽位：CAPE（披风）】'), 'finalPrompt carries overridden slot label + Chinese name');
+  },
+
+  'companion reference image routes reskin-target-companion across composer, pose, sheets, repaint & review images (505 mount)'() {
+    const tpl505 = catalog.templates.find((t) => t.templateId === '505魔神马超');
+    assert.ok(tpl505, 'shipped catalog must contain 505魔神马超');
+    const dna505 = resolveTemplateDnaForPlan(tpl505);
+    const mountComp = dna505?.companions.find((c) => c.kind === 'mount');
+    assert.ok(mountComp, '505魔神马超 DNA must expose a mount companion');
+    const mountAssetId = mountComp.assetId;
+
+    const composer = buildComposerPromptPreviews({
+      template: tpl505,
+      userPrompt: '银白霜甲女将',
+      partMode: 'free',
+      withDesign: true,
+      autoAdvance: true,
+      hasWeaponReference: false,
+      companionReferenceAssetIds: [mountAssetId],
+      initialBackgroundColor: '#22cc44',
+      stylePresetId: DEFAULT_UI_STYLE_PRESET_ID,
+    });
+    const protagPose = composer.items.find((i) => i.slotKey === 'pose');
+    const compPose = composer.items.find((i) => i.slotKey === `pose:companion:${mountAssetId}`);
+    const compSheet = composer.items.find((i) => i.trackRole === 'companion-sheet' && i.trackEntityId === mountAssetId);
+    assert.ok(protagPose && compPose && compSheet, '505 composer preview must include protagonist pose, mount pose, and mount sheet');
+
+    // Protagonist pose keeps protagonist design sheet; companion pose & sheet switch strictly to reskin-target-companion (no protagonist design sheet or style anchor).
+    assert.deepEqual(protagPose.images.map((i) => i.role), ['reskin-assembly-guide', 'reskin-design-sheet']);
+    assert.deepEqual(compPose.images.map((i) => i.role), ['reskin-assembly-guide', 'reskin-target-companion']);
+    assert.equal(compPose.images[1].label, '坐骑/魂体参考图');
+    assert.equal(compPose.finalPrompt.includes('图0'), false);
+    assert.ok(compPose.finalPrompt.includes('坐骑/魂体参考图（图2）'));
+    assert.equal(compPose.finalPrompt.includes('按主角角色图与三视图设定图的统一画风'), false);
+
+    assert.deepEqual(compSheet.images.map((i) => i.role), ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion']);
+    assert.equal(compSheet.finalPrompt.includes('图0'), false);
+    assert.ok(compSheet.finalPrompt.includes('坐骑/魂体参考图（图3）'));
+
+    const expectedCompPose = planWorkflowGeneration({
+      projectId: 'reskin-505-comp',
+      outputKind: 'reskin-pose',
+      intent: 'new',
+      userPrompt: compPose.userInstruction,
+      reskinStylePrompt: DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT,
+      parameters: { size: '1024x1024', background: 'solid', backgroundColor: compPose.backgroundColor, quality: 'auto' },
+      references: [
+        ref('guide', 'reskin-assembly-guide', 'composed', 1),
+        ref('comp', 'reskin-target-companion', 'uploaded', 2),
+      ],
+    });
+    assert.equal(compPose.finalPrompt, rewritePosePromptForCompanion(expectedCompPose.finalPrompt, mountComp, true));
+    assert.ok(compPose.finalPrompt.includes('按图2坐骑/魂体参考图重绘为唯一完整坐骑/骑兽'));
+
+    const expectedCompSheet = planWorkflowGeneration({
+      projectId: 'reskin-505-comp',
+      outputKind: 'reskin-sheet-free',
+      intent: 'new',
+      userPrompt: compSheet.userInstruction,
+      reskinStylePrompt: DARK_COMIC_CHIBI_4H_POSE_STYLE_PROMPT,
+      parameters: { size: '1536x1024', background: 'solid', backgroundColor: compSheet.backgroundColor, quality: 'auto' },
+      references: [
+        ref('sheet', 'reskin-parts-sheet', 'composed', 1),
+        ref('pose', 'reskin-pose-image', 'generated', 2),
+        ref('comp', 'reskin-target-companion', 'uploaded', 3),
+      ],
+    });
+    assert.equal(compSheet.finalPrompt, expectedCompSheet.finalPrompt);
+
+    // Review image routing attaches uploaded mount blob ONLY to companion tracks, never protagonist.
+    const charBlob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    const designBlob = new Blob([new Uint8Array([4, 5, 6])], { type: 'image/png' });
+    const mountBlob = new Blob([new Uint8Array([7, 8, 9])], { type: 'image/png' });
+    const mountGuideBlob = new Blob([new Uint8Array([10, 11, 12])], { type: 'image/png' });
+    const mountPoseBlob = new Blob([new Uint8Array([13, 14, 15])], { type: 'image/png' });
+    const protagGuideBlob = new Blob([new Uint8Array([16, 17, 18])], { type: 'image/png' });
+    const protagPoseBlob = new Blob([new Uint8Array([19, 20, 21])], { type: 'image/png' });
+
+    const compRev = buildComposerReviewImages({
+      items: composer.items,
+      characterReference: charBlob,
+      companionReferences: { [mountAssetId]: mountBlob },
+    });
+    const resolvedCompPose = resolveEntryReviewBlobs(compPose, compRev);
+    const resolvedProtagPose = resolveEntryReviewBlobs(protagPose, compRev);
+    assert.equal(resolvedCompPose.attached.some((a) => a.blob === mountBlob), true);
+    assert.equal(resolvedCompPose.attached.some((a) => a.blob === charBlob), false);
+    assert.equal(resolvedProtagPose.attached.some((a) => a.blob === mountBlob), false);
+
+    // Step 2 (Pose fresh + edit), Step 3 (Sheets), and Step 4 (Repaint) with record.companionReferenceAssetIds.
+    const sampleMountRegion = mountComp.activeRegions[0];
+    const rec505 = {
+      runId: 'r-505-comp',
+      createdAt: '2026-12-26T00:00:00Z',
+      templateId: tpl505.templateId,
+      templateVersion: tpl505.version,
+      userPrompt: '银白霜甲女将',
+      status: 'waiting',
+      checkpoint: 'sheets',
+      partMode: 'free',
+      stylePresetId: DEFAULT_UI_STYLE_PRESET_ID,
+      companionReferenceAssetIds: [mountAssetId],
+      design: 0,
+      pose: 1,
+      companionPoses: { [mountAssetId]: 2 },
+      requests: [
+        { kind: 'design', status: 'received', group: 0, plan: { width: 1536, height: 1024, backgroundColor: '#22cc44', slots: [] } },
+        { kind: 'pose', status: 'received', group: 1, trackRole: 'protagonist', plan: { width: 1024, height: 1024, backgroundColor: '#22cc44', slots: [] } },
+        { kind: 'pose', status: 'received', group: 1, trackRole: 'companion-pose', trackEntityId: mountAssetId, plan: { width: 1024, height: 1024, backgroundColor: '#22cc44', slots: [] } },
+        {
+          kind: 'sheet',
+          status: 'pending',
+          group: 2,
+          trackRole: 'companion-sheet',
+          trackEntityId: mountAssetId,
+          freeParts: { [sampleMountRegion]: { offsetX: -12, offsetY: -12, width: 140, height: 120, trim: false } },
+          plan: { width: 1536, height: 1024, backgroundColor: '#22cc44', slots: [{ regionName: sampleMountRegion, x: 40, y: 40, width: 140, height: 120 }] },
+        },
+      ],
+      picks: {},
+      lastRepaint: null,
+      sheetCount: 1,
+      warnings: [],
+      suspectRegions: [],
+      errorCode: null,
+      fake: false,
+      remoteModelId: 'gemini-nano-banana-3',
+    };
+
+    const step2Edit = buildPoseStepPromptPreview({
+      record: rec505,
+      template: tpl505,
+      note: '加强冰霜铠甲纹理',
+      hasExtraReference: false,
+      isRedraw: true,
+      basePoseIndex: 2,
+      trackEntityId: mountAssetId,
+      companion: { assetId: mountAssetId, kind: 'mount', label: mountComp.label },
+      backgroundColor: '#22cc44',
+    });
+    assert.deepEqual(step2Edit.images.map((i) => i.role), ['reskin-assembly-guide', 'reskin-pose-image', 'reskin-target-companion']);
+    assert.equal(step2Edit.finalPrompt.includes('图0'), false);
+    assert.ok(step2Edit.finalPrompt.includes('坐骑/魂体参考图（图3）'));
+
+    const poseTracks = [
+      { slotKey: 'pose', entityId: null, kind: 'protagonist', title: '主角', poseImage: protagPoseBlob, poseAiGuide: protagGuideBlob, poseTemplate: protagGuideBlob, requestIndex: 1 },
+      { slotKey: `pose:companion:${mountAssetId}`, entityId: mountAssetId, kind: 'mount', title: '坐骑', poseImage: mountPoseBlob, poseAiGuide: mountGuideBlob, poseTemplate: mountGuideBlob, requestIndex: 2 },
+    ];
+    const step2Rev = buildPoseReviewImages({
+      poseTracks,
+      redrawModeBySlot: { [`pose:companion:${mountAssetId}`]: 'edit' },
+      designSheet: designBlob,
+      characterReference: charBlob,
+      companionReferences: { [mountAssetId]: mountBlob },
+    });
+    const resolvedStep2 = resolveEntryReviewBlobs(step2Edit, step2Rev);
+    assert.equal(resolvedStep2.attached.some((a) => a.blob === mountBlob), true);
+    assert.equal(resolvedStep2.attached.some((a) => a.blob === designBlob || a.blob === charBlob), false);
+
+    const step3Items = buildSheetsStepPromptPreviews({ record: rec505, template: tpl505 });
+    assert.equal(step3Items.length, 1);
+    assert.deepEqual(step3Items[0].images.map((i) => i.role), ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion']);
+    const sheetBlob = new Blob([new Uint8Array([22, 23, 24])], { type: 'image/png' });
+    const step3Rev = buildSheetsReviewImages({
+      record: rec505,
+      sheets: [{ index: 3, sheet: sheetBlob, result: null, regions: [sampleMountRegion], state: 'pending', errorCode: null }],
+      poseTracks,
+      poseImage: protagPoseBlob,
+      poseTemplate: protagGuideBlob,
+      poseAiGuide: protagGuideBlob,
+      designSheet: designBlob,
+      characterReference: charBlob,
+      companionReferences: { [mountAssetId]: mountBlob },
+    });
+    const resolvedStep3 = resolveEntryReviewBlobs(step3Items[0], step3Rev);
+    assert.equal(resolvedStep3.attached.some((a) => a.blob === mountBlob), true);
+    assert.equal(resolvedStep3.attached.some((a) => a.blob === mountPoseBlob), true);
+    assert.equal(resolvedStep3.attached.some((a) => a.blob === designBlob || a.blob === protagPoseBlob), false);
+
+    const step4Items = buildRepaintPromptPreviews({
+      record: { ...rec505, checkpoint: 'generated' },
+      template: tpl505,
+      selectedRegions: [sampleMountRegion],
+      partMode: 'free',
+      note: '换成冰晶甲片',
+      hasPartReference: false,
+      templateSizes: [{ regionName: sampleMountRegion, width: 120, height: 100 }],
+      freeSizes: [{ regionName: sampleMountRegion, width: 140, height: 120 }],
+      backgroundColor: '#22cc44',
+    });
+    assert.equal(step4Items.length, 1);
+    assert.deepEqual(step4Items[0].images.map((i) => i.role), ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion']);
+    const step4Rev = buildRepaintReviewImages({
+      items: step4Items,
+      parts: [{ regionName: sampleMountRegion, thumb: sheetBlob }],
+      poseTracks,
+      poseImage: protagPoseBlob,
+      poseTemplate: protagGuideBlob,
+      poseAiGuide: protagGuideBlob,
+      designSheet: designBlob,
+      characterReference: charBlob,
+      companionReferences: { [mountAssetId]: mountBlob },
+    });
+    const resolvedStep4 = resolveEntryReviewBlobs(step4Items[0], step4Rev);
+    assert.equal(resolvedStep4.attached.some((a) => a.blob === mountBlob), true);
+    assert.equal(resolvedStep4.attached.some((a) => a.blob === designBlob || a.blob === charBlob), false);
   },
 });

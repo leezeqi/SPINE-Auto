@@ -74,16 +74,22 @@ const R = {
   sheet: ref('reskin-parts-sheet', 'composed'), character: ref('reskin-target-character', 'uploaded'), guide: ref('reskin-assembly-guide', 'composed'),
   mannequin: ref('reskin-mannequin-guide', 'composed'),
   anchor: ref('reskin-style-anchor', 'composed'), canvas: ref('reskin-weapon-canvas', 'composed'), weapon: ref('reskin-target-weapon', 'uploaded'),
+  companion: ref('reskin-target-companion', 'uploaded'),
   design: ref('reskin-design-sheet', 'generated'), pose: ref('reskin-pose-image', 'generated'), partReference: ref('reskin-part-reference', 'uploaded'),
 };
 /** Every reference set the Host accepts, by output kind. */
 const ACCEPTED_SETS = [
   ['reskin-sheet', [R.sheet, R.character, R.guide]], ['reskin-sheet', [R.sheet, R.design, R.guide]], ['reskin-sheet', [R.sheet, R.design, R.guide, R.anchor]],
+  ['reskin-sheet', [R.sheet, R.companion, R.guide]], ['reskin-sheet', [R.sheet, R.companion, R.guide, R.partReference]],
+  ['reskin-sheet', [R.sheet, R.pose, R.companion]], ['reskin-sheet', [R.sheet, R.pose, R.companion, R.partReference]],
+  ['reskin-sheet-free', [R.sheet, R.companion, R.guide]], ['reskin-sheet-free', [R.sheet, R.pose, R.companion]], ['reskin-sheet-free', [R.sheet, R.pose, R.companion, R.partReference]],
   ['reskin-weapon', [R.canvas, R.character, R.guide]], ['reskin-weapon', [R.canvas, R.weapon, R.character, R.guide]],
   ['reskin-weapon', [R.canvas, R.design, R.guide]], ['reskin-weapon', [R.canvas, R.weapon, R.design, R.guide]],
   ['reskin-design', [R.character]], ['reskin-design', [R.character, R.weapon]], ['reskin-design', [R.character, R.partReference]], ['reskin-design', [R.character, R.weapon, R.partReference]],
   ['reskin-pose', [R.guide, R.design]], ['reskin-pose', [R.guide, R.design, R.partReference]], ['reskin-pose', [R.guide, R.design, R.anchor]],
   ['reskin-pose', [R.guide, R.pose, R.design]], ['reskin-pose', [R.guide, R.pose, R.design, R.partReference]], ['reskin-pose', [R.guide, R.pose, R.design, R.anchor]],
+  ['reskin-pose', [R.guide, R.companion]], ['reskin-pose', [R.guide, R.companion, R.partReference]], ['reskin-pose', [R.guide, R.companion, R.anchor]],
+  ['reskin-pose', [R.guide, R.pose, R.companion]], ['reskin-pose', [R.guide, R.pose, R.companion, R.partReference]], ['reskin-pose', [R.guide, R.pose, R.companion, R.anchor]],
   ['reskin-pose-master', [R.mannequin, R.design]], ['reskin-pose-master', [R.mannequin, R.design, R.anchor]],
   ['reskin-pose-master', [R.mannequin, R.pose, R.design]], ['reskin-pose-master', [R.mannequin, R.pose, R.design, R.anchor]], ['reskin-pose-master', [R.mannequin, R.pose, R.design, R.partReference]],
   ['reskin-exploded', [R.character]], ['reskin-exploded', [R.character, R.partReference]], ['reskin-exploded', [R.design, R.weapon, R.partReference]],
@@ -100,6 +106,8 @@ async function uploadAll(host, id) {
     anchor: await upload(host, id, 'anchor', 'composed', ['reskin-style-anchor'], [9, 9, 9]),
     canvas: await upload(host, id, 'canvas', 'composed', ['reskin-weapon-canvas'], [11, 200, 10]),
     weapon: await upload(host, id, 'brush', 'uploaded', ['reskin-target-weapon'], [90, 50, 30]),
+    companion: await upload(host, id, 'mount', 'uploaded', ['reskin-target-companion'], [50, 90, 210]),
+    companionComposed: await upload(host, id, 'mount-c', 'composed', ['reskin-target-companion'], [51, 90, 210]),
     design: await upload(host, id, 'design', 'generated', ['reskin-design-sheet'], [120, 60, 60]),
     designUploaded: await upload(host, id, 'design-up', 'uploaded', ['reskin-design-sheet'], [121, 60, 60]),
     pose: await upload(host, id, 'pose', 'generated', ['reskin-pose-image'], [60, 120, 60]),
@@ -166,10 +174,17 @@ await runTests({
     for (const [outputKind, references] of ACCEPTED_SETS) {
       const prompt = reskinRequest({ projectId: projectId(), outputKind, references }).finalPrompt;
       const label = `${outputKind} [${references.map((r) => r.roles[0]).join(', ')}]`;
-      for (const match of prompt.matchAll(/图(\d+)/gu)) assert.ok(Number(match[1]) <= references.length, `${label}: names 图${match[1]}`);
-      for (const match of prompt.matchAll(/Image (\d+)/gu)) assert.ok(Number(match[1]) <= references.length, `${label}: names Image ${match[1]}`);
+      for (const match of prompt.matchAll(/图(\d+)/gu)) {
+        const idx = Number(match[1]);
+        assert.ok(idx >= 1 && idx <= references.length, `${label}: names out-of-range 图${match[1]}`);
+      }
+      for (const match of prompt.matchAll(/Image (\d+)/gu)) {
+        const idx = Number(match[1]);
+        assert.ok(idx >= 1 && idx <= references.length, `${label}: names out-of-range Image ${match[1]}`);
+      }
       if (references.includes(R.design)) assert.ok(/设定图/u.test(prompt), `${label}: mentions the design sheet`);
       if (references.includes(R.weapon)) assert.ok(/武器参考图/u.test(prompt), `${label}: mentions the weapon image`);
+      if (references.includes(R.companion)) assert.ok(/坐骑\/魂体参考图/u.test(prompt), `${label}: mentions the companion reference image`);
       if (references.includes(R.pose)) assert.ok(/同姿势/u.test(prompt), `${label}: mentions the pose image`);
       if (references.includes(R.partReference)) assert.ok(/参考图/u.test(prompt), `${label}: mentions the user's reference picture`);
     }
@@ -461,5 +476,45 @@ await runTests({
     const mismatched = { ...withStyle, operationId: `op-${crypto.randomUUID()}`, finalPrompt: base.finalPrompt };
     const rejected = await dispatch(host, 'POST', '/requests', mismatched);
     assert.equal(rejected.body?.error?.code, 'WORKFLOW_PROMPT_MISMATCH');
+  },
+  async companionReferenceAcceptedAndEnforced() {
+    const { host } = makeHost();
+    const id = projectId();
+    const u = await uploadAll(host, id);
+    const valid = [
+      ['reskin-pose', [u.guide, u.companion]],
+      ['reskin-pose', [u.guide, u.companion, u.partReference]],
+      ['reskin-pose', [u.guide, u.companion, u.anchor]],
+      ['reskin-pose', [u.guide, u.pose, u.companion]],
+      ['reskin-pose', [u.guide, u.pose, u.companion, u.partReference]],
+      ['reskin-sheet', [u.sheet, u.companion, u.guide]],
+      ['reskin-sheet', [u.sheet, u.companion, u.guide, u.partReference]],
+      ['reskin-sheet', [u.sheet, u.pose, u.companion]],
+      ['reskin-sheet', [u.sheet, u.pose, u.companion, u.partReference]],
+      ['reskin-sheet-free', [u.sheet, u.companion, u.guide]],
+      ['reskin-sheet-free', [u.sheet, u.pose, u.companion]],
+      ['reskin-sheet-free', [u.sheet, u.pose, u.companion, u.partReference]],
+    ];
+    for (const [outputKind, refs] of valid) {
+      const req = reskinRequest({ projectId: id, references: refs, outputKind });
+      assert.equal(req.finalPrompt.includes('图0'), false, `${outputKind} must never emit 图0`);
+      assert.ok(req.finalPrompt.includes('坐骑/魂体参考图'), `${outputKind} prompt must describe companion reference`);
+      const res = await dispatch(host, 'POST', '/requests', req);
+      assert.equal(res.status, 200, `${outputKind} rejected: ${JSON.stringify(res.body)}`);
+    }
+    const invalid = [
+      ['poseComposed', 'reskin-pose', [u.guide, u.companionComposed]],
+      ['sheetComposed', 'reskin-sheet', [u.sheet, u.companionComposed, u.guide]],
+      ['sheetFreeComposed', 'reskin-sheet-free', [u.sheet, u.pose, u.companionComposed]],
+      ['poseWrongOrder', 'reskin-pose', [u.companion, u.guide]],
+      ['poseBothDesignAndCompanion', 'reskin-pose', [u.guide, u.design, u.companion]],
+      ['sheetWrongOrder', 'reskin-sheet', [u.sheet, u.companion, u.pose]],
+      ['designWithCompanion', 'reskin-design', [u.character, u.companion]],
+      ['weaponWithCompanion', 'reskin-weapon', [u.canvas, u.companion, u.guide]],
+    ];
+    for (const [name, outputKind, refs] of invalid) {
+      const res = await submitStatus(host, id, outputKind, refs);
+      assert.equal(res?.error?.code, 'WORKFLOW_RESKIN_REFERENCES_INVALID', name);
+    }
   },
 });

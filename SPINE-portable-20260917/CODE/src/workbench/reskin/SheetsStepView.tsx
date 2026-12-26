@@ -9,7 +9,7 @@ import { WIDEN_TEXT, type ViewUrls } from './reskinPrefs';
 import type { ReskinRunView } from '../../modules/reskin/runner';
 import type { LocalWorkingHint } from '../../modules/reskin/taskManager';
 import { VlmReviewingInlineStatus, VlmReviewingStageBanner, type VlmReviewLiveProgress } from './GeneratingFeedback';
-import { PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 import type { StepTarget } from './RunSteps';
 import { SheetPartCropDialog } from './SheetPartCropDialog';
 import { SheetTrioComparison, type HoveredSheetSlot } from './SheetTrioComparison';
@@ -24,6 +24,7 @@ export function SheetsStepView({
   panelBusy,
   currentWorking,
   stepVlmProgress,
+  stepPromptGate = null,
   hoveredSheetSlot,
   onHoverSlot,
   onOpenLightbox,
@@ -64,6 +65,7 @@ export function SheetsStepView({
   onApplyWidenGrowth,
   onDraftPromptChange,
   onVlmProgressChange,
+  onPromptGateChange,
   onReturnToPose,
   onJumpToStep,
   onBackToComposer,
@@ -81,6 +83,7 @@ export function SheetsStepView({
   panelBusy: boolean;
   currentWorking: LocalWorkingHint | null;
   stepVlmProgress: VlmReviewLiveProgress | null;
+  stepPromptGate?: VlmPromptActionGate | null;
   hoveredSheetSlot: HoveredSheetSlot | null;
   onHoverSlot: Dispatch<SetStateAction<HoveredSheetSlot | null>>;
   onOpenLightbox: (src: string, title: string, transparent?: boolean) => void;
@@ -126,6 +129,7 @@ export function SheetsStepView({
   onApplyWidenGrowth: () => void;
   onDraftPromptChange: (slotKey: string, next: string | null) => void;
   onVlmProgressChange: (progress: VlmReviewLiveProgress | null) => void;
+  onPromptGateChange?: (gate: VlmPromptActionGate | null) => void;
   onReturnToPose: () => void;
   onJumpToStep: (target: StepTarget) => void;
   onBackToComposer: () => void;
@@ -143,6 +147,7 @@ export function SheetsStepView({
   const isFreeManual = runPartMode === 'free' && !activeView.record.dualDomain && canChangeWiden;
   const canEditParts = isFreeManual && !panelBusy;
   const vlmBusy = currentWorking?.where === 'widen' && currentWorking.text.includes('视觉');
+  const needsPromptGen = Boolean(stepPromptGate && !stepVlmProgress);
 
   const overriddenRegions = useMemo(
     () => new Set(Object.keys(activeView.record.customSheetPartOverrides ?? {})),
@@ -326,6 +331,7 @@ export function SheetsStepView({
           onChangeOverride={onDraftPromptChange}
           reviewImages={sheetsReviewImages}
           onReviewProgressChange={onVlmProgressChange}
+          onPromptGateChange={onPromptGateChange}
           disabled={panelBusy}
           heading="部件版生图提示词"
           sentTabLabel="已发送记录"
@@ -364,8 +370,24 @@ export function SheetsStepView({
             <button type="button" className="rs-send" onClick={onOpenSettings}>先配置接口</button>
           ) : sheetsNeedRegenerate ? (
             <>
-              <button type="button" className="rs-quiet" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={onGenerate}>
-                {stepVlmProgress ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />AI 审稿中…</> : <><RotateCcw size={14} />重新生成部件</>}
+              <button
+                type="button"
+                className={needsPromptGen ? 'rs-quiet is-prompt-gen' : 'rs-quiet'}
+                data-reskin-prompt-gate={needsPromptGen ? 'step-sheets' : undefined}
+                disabled={panelBusy || Boolean(stepVlmProgress)}
+                onClick={() => {
+                  if (needsPromptGen) {
+                    stepPromptGate?.generatePrompt();
+                  } else {
+                    onGenerate();
+                  }
+                }}
+              >
+                {stepVlmProgress
+                  ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                  : needsPromptGen
+                    ? <><Sparkles size={14} aria-hidden="true" />生成提示词</>
+                    : <><RotateCcw size={14} />重新生成部件</>}
               </button>
               <button type="button" className="rs-send" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={() => onJumpToStep(hasCompletedOnce ? 'done' : 'preview')}>
                 前往预览与导出<ArrowRight size={15} />
@@ -377,15 +399,29 @@ export function SheetsStepView({
                 type="button"
                 className="rs-quiet"
                 data-reskin-auto-continue
-                disabled={panelBusy || Boolean(stepVlmProgress)}
-                title="生成完成后直接进入 Spine 动画预览"
+                disabled={panelBusy || Boolean(stepVlmProgress) || needsPromptGen}
+                title={needsPromptGen ? '请先点击「生成提示词」' : '生成完成后直接进入 Spine 动画预览'}
                 onClick={onStartAutoContinue}
               >
                 <Zap size={14} />直出到预览
               </button>
-              <button type="button" className="rs-send" disabled={panelBusy || Boolean(stepVlmProgress)} onClick={onGenerate}>
+              <button
+                type="button"
+                className={needsPromptGen ? 'rs-send is-prompt-gen' : 'rs-send'}
+                data-reskin-prompt-gate={needsPromptGen ? 'step-sheets' : undefined}
+                disabled={panelBusy || Boolean(stepVlmProgress)}
+                onClick={() => {
+                  if (needsPromptGen) {
+                    stepPromptGate?.generatePrompt();
+                  } else {
+                    onGenerate();
+                  }
+                }}
+              >
                 {stepVlmProgress ? (
-                  <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
+                  <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                ) : needsPromptGen ? (
+                  <><Sparkles size={15} aria-hidden="true" />生成提示词</>
                 ) : (
                   <>{hasGenerated ? '重新生成' : '开始生成部件'}<ArrowRight size={15} /></>
                 )}

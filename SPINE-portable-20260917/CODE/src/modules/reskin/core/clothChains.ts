@@ -27,7 +27,7 @@ const LIMB_TORSO_BELT_NAME = /(?:^|[_/\d])(?:(?:zuo|you|z|y|l|r)?(?:da|shang|xia
 const CLOTH_OVERRIDE_NAME = /xiabai|qunbai|pifeng|piaodai|doupeng|qun\d|houdai|qiandai|dangjia|dangbu|houjia/iu;
 
 const REVIEWED_NON_CLOTH_LABEL = /\b(?:HEAD|HAND|FOOT|BOOT|SHOE|FOREARM|UP-ARM|ARM|THIGH|SHIN|LEG|TORSO|CHEST|BODY|BELT|SHOULDER|SHLDR|WEAPON)\b/iu;
-const REVIEWED_CLOTH_LABEL = /\b(?:SASH|RIBBON|SKIRT|HEM|CAPE)\b/iu;
+const REVIEWED_CLOTH_LABEL = /\b(?:SASH|RIBBON|SKIRT|HEM|CAPE|SLEEVE)\b/iu;
 
 const SIDE_THRESHOLD = 0.15;
 
@@ -173,7 +173,7 @@ export function detectClothChains(
   if (rigChains) {
     const out: ClothChainInfo[] = [];
     for (const sc of rigChains) {
-      if (!sc.enabled || sc.kind === 'tail' || sc.bones.length < 2) continue;
+      if (!sc.enabled || sc.kind === 'tail' || sc.kind === 'hair' || sc.bones.length < 2) continue;
       const rootW = world[sc.bones[0]];
       const tipBone = sc.bones[sc.bones.length - 1];
       const tipW = world[tipBone];

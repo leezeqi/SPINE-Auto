@@ -37,7 +37,7 @@ import {
 
 export type LiveTaskKind = 'prepare' | 'design' | 'pose' | 'generate' | 'repaint' | 'exploded' | 'edit';
 export type LiveProgress = { stage: ReskinStage; detail?: { sheet: number; of: number } };
-export type LocalWorkingHint = { where: 'widen' | 'pose' | 'part-widen' | 'mode' | 'enhance'; text: string };
+export type LocalWorkingHint = { where: 'design' | 'widen' | 'pose' | 'part-widen' | 'mode' | 'enhance'; text: string };
 
 export type LiveTask = {
   runId: string;
@@ -101,6 +101,7 @@ export type SubmitReskinInput = {
   template: StaticTemplate;
   reference: Blob;
   weaponPicture?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   prompt: string;
   designSheet?: Blob | null;
   poseImage?: Blob | null;
@@ -152,16 +153,23 @@ const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
         : dna && dna.companions.length > 0 && dna.primaryEntity.entityKind === 'humanoid_protagonist'
           ? protagonistTemplateGuideOf(runId, template).catch(() => null)
           : guideNoWeaponOf(runId, template).catch(() => null);
-      const [templateGuideBlob, targetBlob, generatedPoseBlob] = await Promise.all([
+      const compRefPromise = comp && record.companionReferenceAssetIds?.includes(comp.assetId)
+        ? getBlob(blobKey.companionReference(runId, comp.assetId)).catch(() => null)
+        : Promise.resolve(null);
+      const [templateGuideBlob, compRefBlob, fallbackTargetBlob, generatedPoseBlob] = await Promise.all([
         guidePromise,
+        compRefPromise,
         record.design != null ? getBlob(blobKey.result(runId, record.design)) : getBlob(blobKey.reference(runId)),
         poseBlob(record, poseIndex),
       ]);
+      const targetBlob = compRefBlob ?? fallbackTargetBlob;
       if (!templateGuideBlob || !targetBlob || !generatedPoseBlob) return null;
       const auditUserPrompt = comp
         ? [
             record.userPrompt,
-            `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/守护法相，不含前方人类主角，配色与主题元素跟随目标角色设定】`,
+            compRefBlob
+              ? `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/坐骑/守护法相，请对照用户上传的独立坐骑/魂体参考图核查物种造型、材质与配色一致性，不含前方人类主角】`
+              : `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/守护法相，不含前方人类主角，配色与主题元素跟随目标角色设定】`,
           ].filter(Boolean).join('\n')
         : record.userPrompt;
       const res = await requestVlmPoseResultAudit({
@@ -417,6 +425,7 @@ export class ReskinTaskManager {
       template: input.template,
       reference: input.reference,
       weaponReference: input.weaponPicture ?? null,
+      ...(input.companionReferences ? { companionReferences: input.companionReferences } : {}),
       userPrompt: input.prompt,
       choice: input.choice,
       fake: input.fake,
@@ -1013,8 +1022,10 @@ export class ReskinTaskManager {
     fake: boolean;
     working?: LocalWorkingHint | null;
     action: () => Promise<T>;
+    /** Runs inside the same busy lock after `action` resolves (e.g. loading the next step view); return `true` when the view is already synced to skip a duplicate `runRevisions` reload. */
+    afterSuccess?: (value: T) => Promise<boolean | void> | boolean | void;
   }): Promise<{ ok: true; value: T } | { ok: false; error?: ReskinProblem }> {
-    const { runId, where, displayLabel, fake, working = null, action } = input;
+    const { runId, where, displayLabel, fake, working = null, action, afterSuccess } = input;
     if (this.#tasks[runId]) return { ok: false };
     this.clearMessages(runId);
     this.#setTask(runId, {
@@ -1031,8 +1042,12 @@ export class ReskinTaskManager {
       autoAdvance: false,
       working,
     });
+    let viewSynced = false;
     try {
       const value = await action();
+      if (afterSuccess && !this.#deleted.has(runId)) {
+        viewSynced = (await afterSuccess(value)) === true;
+      }
       return { ok: true, value };
     } catch (reason) {
       if (!this.#deleted.has(runId) && (reason instanceof Error ? reason.message : '') !== 'RESKIN_RUN_DELETED') {
@@ -1042,8 +1057,12 @@ export class ReskinTaskManager {
       }
       return { ok: false };
     } finally {
-      this.#setTask(runId, null);
-      this.#bumpRuns(runId);
+      if (runId in this.#tasks) {
+        const next = { ...this.#tasks };
+        delete next[runId];
+        this.#tasks = next;
+      }
+      this.#bumpRuns(viewSynced ? undefined : runId);
       this.#emit();
     }
   }

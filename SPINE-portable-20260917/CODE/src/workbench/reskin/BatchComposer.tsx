@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { ArrowRight, CopyPlus, Dna, ImagePlus, LoaderCircle, Settings2, Sword, Trash2, X, Zap } from 'lucide-react';
+import { ArrowRight, CopyPlus, Dna, Ghost, ImagePlus, LoaderCircle, PawPrint, Settings2, Sparkles, Sword, Trash2, X, Zap } from 'lucide-react';
 import type { ImageDetail, ImageQuality, ImageResolution } from '../../domain/api-settings/imageDetail';
 import { imagePixels } from '../../domain/api-settings/imageDetail';
 import type { HostGenerationModelChoice } from '../../modules/component-editor/generationModelChoices';
@@ -31,7 +31,7 @@ import { loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
 import { templateLabel } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import { GenerationModelSourceSelect } from './ModelSourceSelect';
-import { PromptPreviewBox } from './PromptPreviewBox';
+import { PromptPreviewBox, type VlmPromptActionGate } from './PromptPreviewBox';
 import { formatCompanionDisplayName } from './SingleComposerPanel';
 import { StylePresetBox } from './StylePresetBox';
 import { VlmReviewingInlineStatus, type VlmReviewLiveProgress } from './GeneratingFeedback';
@@ -44,6 +44,8 @@ export type BatchDraftItem = {
   skinName: string;
   weaponPicture: Blob | null;
   weaponUrl: string;
+  companionPicture: Blob | null;
+  companionUrl: string;
   prompt: string;
   promptOverrides?: Record<string, string>;
 };
@@ -80,6 +82,7 @@ type Props = {
     template: StaticTemplate;
     reference: Blob;
     weaponPicture: Blob | null;
+    companionReferences?: Readonly<Record<string, Blob>>;
     skinName: string;
     prompt: string;
     customPrompts?: Readonly<Record<string, string>>;
@@ -126,6 +129,7 @@ export function BatchComposer({
   const [asyncDnaByKey, setAsyncDnaByKey] = useState<Record<string, TemplateDnaV23>>({});
   const multiInput = useRef<HTMLInputElement>(null);
   const weaponInputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const companionInputs = useRef<Record<string, HTMLInputElement | null>>({});
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -133,6 +137,7 @@ export function BatchComposer({
     for (const item of itemsRef.current) {
       if (item.referenceUrl) URL.revokeObjectURL(item.referenceUrl);
       if (item.weaponUrl) URL.revokeObjectURL(item.weaponUrl);
+      if (item.companionUrl) URL.revokeObjectURL(item.companionUrl);
     }
   }, []);
 
@@ -200,6 +205,8 @@ export function BatchComposer({
         skinName: skinNameFromFile(file),
         weaponPicture: null,
         weaponUrl: '',
+        companionPicture: null,
+        companionUrl: '',
         prompt: '',
       })),
     ]);
@@ -258,6 +265,14 @@ export function BatchComposer({
     }));
   };
 
+  const setItemCompanion = (id: string, file: Blob | null) => {
+    setItems((prev) => prev.map((item) => {
+      if (item.id !== id) return item;
+      if (item.companionUrl) URL.revokeObjectURL(item.companionUrl);
+      return { ...item, companionPicture: file, companionUrl: file ? URL.createObjectURL(file) : '' };
+    }));
+  };
+
   const duplicateItem = (source: BatchDraftItem) => {
     const nextTemplate = templates.find((tpl) => tpl.templateId !== source.templateId)?.templateId ?? source.templateId;
     setItems((prev) => [
@@ -270,6 +285,8 @@ export function BatchComposer({
         skinName: source.skinName,
         weaponPicture: source.weaponPicture,
         weaponUrl: source.weaponPicture ? URL.createObjectURL(source.weaponPicture) : '',
+        companionPicture: source.companionPicture,
+        companionUrl: source.companionPicture ? URL.createObjectURL(source.companionPicture) : '',
         prompt: source.prompt,
         ...(nextTemplate === source.templateId && source.promptOverrides
           ? { promptOverrides: { ...source.promptOverrides } }
@@ -283,6 +300,7 @@ export function BatchComposer({
       const target = prev.find((item) => item.id === id);
       if (target?.referenceUrl) URL.revokeObjectURL(target.referenceUrl);
       if (target?.weaponUrl) URL.revokeObjectURL(target.weaponUrl);
+      if (target?.companionUrl) URL.revokeObjectURL(target.companionUrl);
       return prev.filter((item) => item.id !== id);
     });
   };
@@ -291,6 +309,7 @@ export function BatchComposer({
     for (const item of items) {
       if (item.referenceUrl) URL.revokeObjectURL(item.referenceUrl);
       if (item.weaponUrl) URL.revokeObjectURL(item.weaponUrl);
+      if (item.companionUrl) URL.revokeObjectURL(item.companionUrl);
     }
     setItems([]);
   };
@@ -340,11 +359,16 @@ export function BatchComposer({
     const canReshape = canReshapeWeaponInMode(tpl, partMode, dna);
     const weaponPic = canReshape ? item.weaponPicture : null;
     const userConfig = resolveConfigForItem(tpl, dna, weaponPic);
+    const primaryComp = dna?.companions[0] ?? null;
+    const companionReferences = item.companionPicture && primaryComp && userConfig.companionPolicies[primaryComp.assetId] !== 'hide'
+      ? { [primaryComp.assetId]: item.companionPicture }
+      : undefined;
     return [{
       template: tpl,
       dna,
       reference: item.reference,
       weaponPicture: weaponPic,
+      ...(companionReferences ? { companionReferences } : {}),
       skinName: item.skinName.trim(),
       prompt: item.prompt.trim(),
       customPrompts: item.promptOverrides,
@@ -403,6 +427,10 @@ export function BatchComposer({
     if (!tpl) return { immediateSend: withDesign || autoAdvance, items: [], label: '' };
     const dna = dnaOfTemplate(tpl);
     const cfg = resolveConfigForItem(tpl, dna, activePreviewItem?.weaponPicture ?? null);
+    const primaryComp = dna?.companions[0] ?? null;
+    const compRefIds = activePreviewItem?.companionPicture && primaryComp && cfg.companionPolicies[primaryComp.assetId] !== 'hide'
+      ? [primaryComp.assetId]
+      : undefined;
     const built = buildComposerPromptPreviews({
       template: tpl,
       userPrompt: activePreviewItem?.prompt ?? '',
@@ -410,6 +438,7 @@ export function BatchComposer({
       withDesign,
       autoAdvance,
       hasWeaponReference: cfg.hasWeaponReference,
+      ...(compRefIds ? { companionReferenceAssetIds: compRefIds } : {}),
       stylePresetId,
       stylePrompt: stylePresetId === 'custom' ? customStylePrompt : undefined,
       dna,
@@ -431,16 +460,21 @@ export function BatchComposer({
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [batchVlmState, setBatchVlmState] = useState<{ itemId: string; progress: VlmReviewLiveProgress } | null>(null);
+  const [batchPromptGateState, setBatchPromptGateState] = useState<{ itemId: string; gate: VlmPromptActionGate } | null>(null);
   const activePreviewItemId = activePreviewItem?.id ?? 'batch-empty';
   const batchVlmProgress = activePreviewItem && batchVlmState?.itemId === activePreviewItem.id ? batchVlmState.progress : null;
+  const batchPromptGate = activePreviewItem && batchPromptGateState?.itemId === activePreviewItem.id ? batchPromptGateState.gate : null;
+  const needsBatchPromptGen = Boolean(batchPromptGate && canSubmit && !submitting && !batchVlmProgress);
   const batchReviewImages = useMemo(() => ({
     byRole: {
       'reskin-target-character': activePreviewItem?.reference ?? null,
       'reskin-target-weapon': activePreviewItem?.weaponPicture ?? null,
+      'reskin-target-companion': activePreviewItem?.companionPicture ?? null,
       'reskin-style-anchor': activePreviewItem?.reference ?? null,
     },
+    hasRedrawIntent: Boolean(activePreviewItem?.prompt.trim() || (stylePresetId === 'custom' && customStylePrompt.trim())),
     onOpenSettings,
-  }), [activePreviewItem?.reference, activePreviewItem?.weaponPicture, onOpenSettings]);
+  }), [activePreviewItem?.reference, activePreviewItem?.weaponPicture, activePreviewItem?.companionPicture, activePreviewItem?.prompt, stylePresetId, customStylePrompt, onOpenSettings]);
 
   const handleSubmit = async () => {
     if (!canSubmit || batchVlmProgress) return;
@@ -570,7 +604,11 @@ export function BatchComposer({
                     data-reskin-prompt-input="batch-composer"
                     placeholder="补充说明（可选）"
                     value={item.prompt}
-                    onChange={(event) => updateItem(item.id, { prompt: event.target.value })}
+                    onFocus={() => setPreviewItemId(item.id)}
+                    onChange={(event) => {
+                      setPreviewItemId(item.id);
+                      updateItem(item.id, { prompt: event.target.value });
+                    }}
                   />
                   {canWeapon && (
                     item.weaponUrl ? (
@@ -598,6 +636,37 @@ export function BatchComposer({
                     onChange={(event) => {
                       const f = event.target.files?.[0] ?? null;
                       if (f) setItemWeapon(item.id, f);
+                      event.target.value = '';
+                    }}
+                  />
+                  {hasCompanions && itemDna?.companions[0] && (
+                    item.companionUrl ? (
+                      <span className="rs-batch-weapon-chip" data-reskin-batch-companion-chip={idx}>
+                        <img src={item.companionUrl} alt="坐骑/魂体图" />
+                        <button type="button" aria-label="移除坐骑/魂体图" onClick={() => setItemCompanion(item.id, null)}><X size={11} /></button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="rs-quiet rs-batch-weapon-btn"
+                        data-reskin-batch-companion-btn={idx}
+                        title={`可选上传${itemDna.companions[0].kind === 'phantom_avatar' ? '魂体参考图' : '坐骑参考图'}`}
+                        onClick={() => companionInputs.current[item.id]?.click()}
+                      >
+                        {itemDna.companions[0].kind === 'mount' ? <PawPrint size={13} aria-hidden="true" /> : <Ghost size={13} aria-hidden="true" />}
+                        {itemDna.companions[0].kind === 'phantom_avatar' ? '魂体图' : '坐骑图'}
+                      </button>
+                    )
+                  )}
+                  <input
+                    ref={(el) => { companionInputs.current[item.id] = el; }}
+                    className="rs-file"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    tabIndex={-1}
+                    onChange={(event) => {
+                      const f = event.target.files?.[0] ?? null;
+                      if (f) setItemCompanion(item.id, f);
                       event.target.value = '';
                     }}
                   />
@@ -824,6 +893,12 @@ export function BatchComposer({
               return prev?.itemId === activePreviewItemId ? null : prev;
             });
           }}
+          onPromptGateChange={(gate) => {
+            setBatchPromptGateState((prev) => {
+              if (gate) return { itemId: activePreviewItemId, gate };
+              return prev?.itemId === activePreviewItemId ? null : prev;
+            });
+          }}
           disabled={submitting || !activePreviewItem}
           heading="批量提示词"
           badge={batchPreview.label || undefined}
@@ -840,16 +915,25 @@ export function BatchComposer({
           ) : (
             <button
               type="button"
-              className="rs-send rs-send-full"
+              className={needsBatchPromptGen ? 'rs-send rs-send-full is-prompt-gen' : 'rs-send rs-send-full'}
               data-reskin-batch-submit
+              data-reskin-prompt-gate={needsBatchPromptGen ? 'batch-composer' : undefined}
               disabled={!canSubmit || Boolean(batchVlmProgress)}
-              onClick={() => void handleSubmit()}
+              onClick={() => {
+                if (needsBatchPromptGen) {
+                  batchPromptGate?.generatePrompt();
+                } else {
+                  void handleSubmit();
+                }
+              }}
             >
               {submitting
                 ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在加入队列…</>
                 : batchVlmProgress
-                  ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                  : <>全部开始{resolvedItems.length > 0 ? `（${resolvedItems.length} 个任务）` : ''}<ArrowRight size={16} /></>}
+                  ? <><LoaderCircle size={16} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                  : needsBatchPromptGen
+                    ? <><Sparkles size={16} aria-hidden="true" />生成提示词</>
+                    : <>全部开始{resolvedItems.length > 0 ? `（${resolvedItems.length} 个任务）` : ''}<ArrowRight size={16} /></>}
             </button>
           )}
         </div>

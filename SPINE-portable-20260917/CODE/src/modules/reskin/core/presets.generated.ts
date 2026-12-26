@@ -3807,7 +3807,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -3824,7 +3824,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 2.903,
-          "baselineMaxAnchorGap": 32.326
+          "baselineMaxAnchorGap": 12.315
         },
         {
           "type": "grip",
@@ -3858,22 +3858,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 1.194,
-          "baselineMaxAnchorGap": 48.959
+          "baselineMaxOpaqueGap": 1.267,
+          "baselineMaxAnchorGap": 25.192
         },
         {
           "type": "ankle",
@@ -3882,23 +3882,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 2.188,
-          "baselineMaxAnchorGap": 45.199
+          "baselineMaxOpaqueGap": 1.255,
+          "baselineMaxAnchorGap": 23.179
         },
         {
           "type": "grip",
@@ -3908,7 +3907,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -3925,7 +3924,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 1.571,
-          "baselineMaxAnchorGap": 27.875
+          "baselineMaxAnchorGap": 9.63
         },
         {
           "type": "grip",
@@ -3935,7 +3934,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "detached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 28,
           "primaryRegions": [
             "youshou",
@@ -4011,22 +4010,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 1.075,
-          "baselineMaxAnchorGap": 44.442
+          "baselineMaxOpaqueGap": 0.971,
+          "baselineMaxAnchorGap": 23.481
         },
         {
           "type": "ankle",
@@ -4035,23 +4034,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 1.034,
-          "baselineMaxAnchorGap": 44.214
+          "baselineMaxOpaqueGap": 1.255,
+          "baselineMaxAnchorGap": 21.959
         },
         {
           "type": "grip",
@@ -4061,7 +4059,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -4078,7 +4076,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 1.571,
-          "baselineMaxAnchorGap": 27.679
+          "baselineMaxAnchorGap": 9.63
         },
         {
           "type": "grip",
@@ -4112,22 +4110,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.433333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
           "baselineMaxOpaqueGap": 1.009,
-          "baselineMaxAnchorGap": 44.793
+          "baselineMaxAnchorGap": 23.481
         },
         {
           "type": "ankle",
@@ -4136,23 +4134,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.433333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 1.381,
-          "baselineMaxAnchorGap": 44.19
+          "baselineMaxOpaqueGap": 1.255,
+          "baselineMaxAnchorGap": 21.959
         },
         {
           "type": "grip",
@@ -4162,7 +4159,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -4179,7 +4176,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 1.571,
-          "baselineMaxAnchorGap": 27.151
+          "baselineMaxAnchorGap": 9.63
         },
         {
           "type": "grip",
@@ -4213,22 +4210,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 0.473,
-          "baselineMaxAnchorGap": 45.721
+          "baselineMaxOpaqueGap": 0.813,
+          "baselineMaxAnchorGap": 24.1
         },
         {
           "type": "ankle",
@@ -4237,23 +4234,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 0.887,
-          "baselineMaxAnchorGap": 44.245
+          "baselineMaxOpaqueGap": 1.255,
+          "baselineMaxAnchorGap": 21.959
         },
         {
           "type": "grip",
@@ -4263,7 +4259,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -4280,7 +4276,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 1.571,
-          "baselineMaxAnchorGap": 26.635
+          "baselineMaxAnchorGap": 9.63
         },
         {
           "type": "grip",
@@ -4314,22 +4310,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.666667,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 1.426,
-          "baselineMaxAnchorGap": 45.386
+          "baselineMaxOpaqueGap": 0.929,
+          "baselineMaxAnchorGap": 23.886
         },
         {
           "type": "ankle",
@@ -4338,23 +4334,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.666667,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 1.562,
-          "baselineMaxAnchorGap": 43.753
+          "baselineMaxOpaqueGap": 1.253,
+          "baselineMaxAnchorGap": 21.959
         },
         {
           "type": "grip",
@@ -4364,7 +4359,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -4381,7 +4376,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 2.106,
-          "baselineMaxAnchorGap": 29.369
+          "baselineMaxAnchorGap": 10.81
         },
         {
           "type": "grip",
@@ -4415,22 +4410,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 0.633,
-          "baselineMaxAnchorGap": 45.383
+          "baselineMaxOpaqueGap": 0.653,
+          "baselineMaxAnchorGap": 23.886
         },
         {
           "type": "ankle",
@@ -4439,23 +4434,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 1.183,
-          "baselineMaxAnchorGap": 44.172
+          "baselineMaxOpaqueGap": 1.267,
+          "baselineMaxAnchorGap": 21.959
         },
         {
           "type": "grip",
@@ -4465,7 +4459,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "expectedState": "attached",
           "anchorId": "grip:left",
           "label": "左手握持点（wuqi）",
-          "primaryBone": 12,
+          "primaryBone": 13,
           "secondaryBone": 14,
           "primaryRegions": [
             "youshou",
@@ -4482,7 +4476,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             24
           ],
           "baselineMaxOpaqueGap": 1.571,
-          "baselineMaxAnchorGap": 27.649
+          "baselineMaxAnchorGap": 9.63
         },
         {
           "type": "grip",
@@ -4516,22 +4510,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（jiao1/zuojiao）",
-          "primaryBone": 5,
+          "label": "左脚踝靴口接缝（jiao1/jiao2）",
+          "primaryBone": 6,
           "secondaryBone": 31,
           "primaryRegions": [
+            "zuojiao",
             "zuotui"
           ],
           "secondaryRegions": [
             "jiao1",
-            "zuojiao"
+            "jiao2"
           ],
           "slots": [
-            11,
-            12
+            11
           ],
-          "baselineMaxOpaqueGap": 0.752,
-          "baselineMaxAnchorGap": 45.269
+          "baselineMaxOpaqueGap": 0.653,
+          "baselineMaxAnchorGap": 23.886
         },
         {
           "type": "ankle",
@@ -4540,23 +4534,22 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao2/youjiao）",
-          "primaryBone": 7,
+          "label": "右脚踝靴口接缝（jiao2）",
+          "primaryBone": 8,
           "secondaryBone": 33,
           "primaryRegions": [
+            "youjiao",
             "youtui"
           ],
           "secondaryRegions": [
-            "jiao2",
-            "youjiao"
+            "jiao2"
           ],
           "slots": [
             3,
-            4,
             11
           ],
-          "baselineMaxOpaqueGap": 1.299,
-          "baselineMaxAnchorGap": 44.225
+          "baselineMaxOpaqueGap": 1.253,
+          "baselineMaxAnchorGap": 21.959
         }
       ]
     }
@@ -8788,17 +8781,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -8820,7 +8813,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -8844,6 +8836,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -8867,17 +8860,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -8885,7 +8878,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 2.451,
+          "baselineMaxOpaqueGap": 2.61,
           "baselineMaxAnchorGap": 36.403
         },
         {
@@ -8899,7 +8892,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -8923,6 +8915,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -8946,17 +8939,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -8964,7 +8957,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 2.226,
+          "baselineMaxOpaqueGap": 2.65,
           "baselineMaxAnchorGap": 36.419
         },
         {
@@ -8978,7 +8971,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9002,6 +8994,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9025,17 +9018,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9043,7 +9036,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 1.757,
+          "baselineMaxOpaqueGap": 2.65,
           "baselineMaxAnchorGap": 41.187
         },
         {
@@ -9057,7 +9050,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9081,6 +9073,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9104,17 +9097,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9122,7 +9115,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 1.965,
+          "baselineMaxOpaqueGap": 2.796,
           "baselineMaxAnchorGap": 36.431
         },
         {
@@ -9136,7 +9129,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9160,6 +9152,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9183,17 +9176,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9201,7 +9194,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 1.337,
+          "baselineMaxOpaqueGap": 3.182,
           "baselineMaxAnchorGap": 36.421
         },
         {
@@ -9215,7 +9208,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9239,6 +9231,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9262,17 +9255,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9280,7 +9273,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 2.301,
+          "baselineMaxOpaqueGap": 2.368,
           "baselineMaxAnchorGap": 36.419
         },
         {
@@ -9294,7 +9287,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9304,7 +9296,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             11
           ],
-          "baselineMaxOpaqueGap": 3.591,
+          "baselineMaxOpaqueGap": 4.024,
           "baselineMaxAnchorGap": 32.974
         },
         {
@@ -9318,6 +9310,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9341,17 +9334,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9359,7 +9352,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 2.924,
+          "baselineMaxOpaqueGap": 3.31,
           "baselineMaxAnchorGap": 36.467
         },
         {
@@ -9373,7 +9366,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9397,6 +9389,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9420,17 +9413,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9438,7 +9431,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 3.121,
+          "baselineMaxOpaqueGap": 3.233,
           "baselineMaxAnchorGap": 36.418
         },
         {
@@ -9452,7 +9445,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9476,6 +9468,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9499,17 +9492,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9517,7 +9510,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 2.877,
+          "baselineMaxOpaqueGap": 2.927,
           "baselineMaxAnchorGap": 36.431
         },
         {
@@ -9531,7 +9524,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9555,6 +9547,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9578,17 +9571,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9610,7 +9603,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9634,6 +9626,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9657,17 +9650,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9689,7 +9682,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9713,6 +9705,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9736,17 +9729,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9754,7 +9747,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 1.381,
+          "baselineMaxOpaqueGap": 1.751,
           "baselineMaxAnchorGap": 36.412
         },
         {
@@ -9768,7 +9761,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9792,6 +9784,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9815,17 +9808,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9847,7 +9840,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9871,6 +9863,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -9894,17 +9887,17 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 47,
           "secondaryBone": 49,
           "primaryRegions": [
+            "z_dabi2",
             "z_zuoxiu12",
             "z_zuoshou",
             "sho",
             "z_zuoxiu11",
+            "yousho",
             "z_dabi1",
             "z_youxiu22",
             "z_youshou",
             "z_youxiu21",
-            "yousho1",
-            "yousho",
-            "z_dabi2"
+            "yousho1"
           ],
           "secondaryRegions": [
             "z_wuqi"
@@ -9912,7 +9905,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "slots": [
             36
           ],
-          "baselineMaxOpaqueGap": 1.265,
+          "baselineMaxOpaqueGap": 2.61,
           "baselineMaxAnchorGap": 36.403
         },
         {
@@ -9926,7 +9919,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 34,
           "secondaryBone": 77,
           "primaryRegions": [
-            "z_kuzi",
             "zuodatui",
             "z_jiao2"
           ],
@@ -9950,6 +9942,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 32,
           "secondaryBone": 75,
           "primaryRegions": [
+            "z_kuzi",
             "youdatui",
             "z_jiao1"
           ],
@@ -14454,7 +14447,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
       "archetype": "humanoid",
       "primaryEntity": {
         "entityKind": "humanoid_protagonist",
-        "posture": "grounded_normal",
+        "posture": "floating_airborne",
         "facing": "right",
         "rootBone": 1,
         "rootBoneName": "bone2",
@@ -15144,22 +15137,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.866667,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.036,
-          "baselineMaxAnchorGap": 81.736
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.602,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15168,22 +15160,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.866667,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.878,
-          "baselineMaxAnchorGap": 82.529
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 2.346,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15225,22 +15216,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.433333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 1.942,
-          "baselineMaxAnchorGap": 81.741
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.571,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15249,22 +15239,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.433333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.651,
-          "baselineMaxAnchorGap": 77.542
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 2.043,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15306,22 +15295,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 1.909,
-          "baselineMaxAnchorGap": 81.559
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.541,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15330,22 +15318,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 1.904,
-          "baselineMaxAnchorGap": 47.779
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.529,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15387,22 +15374,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.111,
-          "baselineMaxAnchorGap": 81.751
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.456,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15411,22 +15397,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 1.21,
-          "baselineMaxAnchorGap": 51.271
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.503,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15468,22 +15453,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.933333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.223,
-          "baselineMaxAnchorGap": 81.751
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.538,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15492,22 +15476,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.933333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.871,
-          "baselineMaxAnchorGap": 68.52
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.591,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15615,22 +15598,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 2.066667,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.223,
-          "baselineMaxAnchorGap": 81.747
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.516,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15639,22 +15621,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 2.066667,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.538,
-          "baselineMaxAnchorGap": 77.531
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.466,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15696,22 +15677,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 2.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.223,
-          "baselineMaxAnchorGap": 81.751
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.58,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15720,22 +15700,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 2.333333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.564,
-          "baselineMaxAnchorGap": 67.955
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.514,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15777,22 +15756,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 1.531,
-          "baselineMaxAnchorGap": 81.333
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.564,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15801,22 +15779,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 1.647,
-          "baselineMaxAnchorGap": 68.727
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.564,
+          "baselineMaxAnchorGap": 36.492
         },
         {
           "type": "grip",
@@ -15891,22 +15868,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 3.4,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（youjiao/00z_50）",
-          "primaryBone": 38,
+          "label": "左脚踝靴口接缝（youjiao）",
+          "primaryBone": 39,
           "secondaryBone": 92,
           "primaryRegions": [
-            "00z_51"
-          ],
-          "secondaryRegions": [
-            "youjiao",
+            "00z_51",
             "00z_50"
           ],
-          "slots": [
-            13,
-            14
+          "secondaryRegions": [
+            "youjiao"
           ],
-          "baselineMaxOpaqueGap": 2.288,
-          "baselineMaxAnchorGap": 80.68
+          "slots": [
+            13
+          ],
+          "baselineMaxOpaqueGap": 0.449,
+          "baselineMaxAnchorGap": 38.772
         },
         {
           "type": "ankle",
@@ -15915,22 +15891,21 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 3.4,
           "expectedState": "attached",
           "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（zuojiao/00z_52）",
-          "primaryBone": 29,
+          "label": "右脚踝靴口接缝（zuojiao）",
+          "primaryBone": 30,
           "secondaryBone": 93,
           "primaryRegions": [
-            "00z_53"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
+            "00z_53",
             "00z_52"
           ],
-          "slots": [
-            10,
-            11
+          "secondaryRegions": [
+            "zuojiao"
           ],
-          "baselineMaxOpaqueGap": 2.133,
-          "baselineMaxAnchorGap": 32.678
+          "slots": [
+            10
+          ],
+          "baselineMaxOpaqueGap": 1.467,
+          "baselineMaxAnchorGap": 36.492
         }
       ]
     }
@@ -16797,34 +16772,80 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.7,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 0.514,
           "baselineMaxAnchorGap": 83.228
+        },
+        {
+          "type": "grip",
+          "animation": "attack",
+          "startTime": 0,
+          "endTime": 0.333333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.974,
+          "baselineMaxAnchorGap": 12.821
+        },
+        {
+          "type": "grip",
+          "animation": "attack",
+          "startTime": 0.333333,
+          "endTime": 0.7,
+          "expectedState": "detached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 92,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
         },
         {
           "type": "ankle",
@@ -16837,7 +16858,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -16855,34 +16876,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.666667,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 1.981,
           "baselineMaxAnchorGap": 44.5
+        },
+        {
+          "type": "grip",
+          "animation": "die",
+          "startTime": 0,
+          "endTime": 0.666667,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.528,
+          "baselineMaxAnchorGap": 11.507
         },
         {
           "type": "ankle",
@@ -16895,7 +16936,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -16918,7 +16959,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": -1,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -16936,34 +16977,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.433333,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 0.358,
           "baselineMaxAnchorGap": 28.09
+        },
+        {
+          "type": "grip",
+          "animation": "hit",
+          "startTime": 0,
+          "endTime": 0.433333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.189,
+          "baselineMaxAnchorGap": 11.424
         },
         {
           "type": "ankle",
@@ -16976,7 +17037,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -16994,34 +17055,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.333333,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 0.354,
           "baselineMaxAnchorGap": 27.719
+        },
+        {
+          "type": "grip",
+          "animation": "idle",
+          "startTime": 0,
+          "endTime": 1.333333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0.799,
+          "baselineMaxAnchorGap": 11.4
         },
         {
           "type": "ankle",
@@ -17034,7 +17115,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17052,34 +17133,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.733333,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 0.355,
           "baselineMaxAnchorGap": 27.832
+        },
+        {
+          "type": "grip",
+          "animation": "run",
+          "startTime": 0,
+          "endTime": 0.733333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.304,
+          "baselineMaxAnchorGap": 12.323
         },
         {
           "type": "ankle",
@@ -17092,7 +17193,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": -1,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17108,36 +17209,244 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "type": "grip",
           "animation": "skill1",
           "startTime": 0,
-          "endTime": 1.866667,
+          "endTime": 0.166667,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
-          "baselineMaxOpaqueGap": 2.314,
-          "baselineMaxAnchorGap": 103.761
+          "baselineMaxOpaqueGap": 7.734,
+          "baselineMaxAnchorGap": 59.919
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0.166667,
+          "endTime": 0.533333,
+          "expectedState": "detached",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
+          "primaryBone": 21,
+          "secondaryBone": 106,
+          "primaryRegions": [
+            "shouzhang",
+            "youshou",
+            "xiabi",
+            "xiabizhedang"
+          ],
+          "secondaryRegions": [
+            "xian",
+            "gonga2"
+          ],
+          "slots": [
+            33,
+            35,
+            34,
+            36
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0.533333,
+          "endTime": 1.866667,
+          "expectedState": "attached",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
+          "primaryBone": 21,
+          "secondaryBone": 91,
+          "primaryRegions": [
+            "shouzhang",
+            "youshou",
+            "xiabi",
+            "xiabizhedang"
+          ],
+          "secondaryRegions": [
+            "xian",
+            "gonga2"
+          ],
+          "slots": [
+            33,
+            35,
+            34,
+            36
+          ],
+          "baselineMaxOpaqueGap": 0.523,
+          "baselineMaxAnchorGap": 86.864
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0,
+          "endTime": 0.733333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 2.07,
+          "baselineMaxAnchorGap": 13.161
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0.733333,
+          "endTime": 0.766667,
+          "expectedState": "detached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": -1,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0.766667,
+          "endTime": 0.9,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.876,
+          "baselineMaxAnchorGap": 12.812
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 0.9,
+          "endTime": 1,
+          "expectedState": "detached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": -1,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 1,
+          "endTime": 1.533333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 1.908,
+          "baselineMaxAnchorGap": 13.072
+        },
+        {
+          "type": "grip",
+          "animation": "skill1",
+          "startTime": 1.533333,
+          "endTime": 1.866667,
+          "expectedState": "detached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": -1,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
         },
         {
           "type": "ankle",
@@ -17150,7 +17459,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17173,7 +17482,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": -1,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17196,7 +17505,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17214,34 +17523,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.333333,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
           "baselineMaxOpaqueGap": 0.489,
           "baselineMaxAnchorGap": 27.36
+        },
+        {
+          "type": "grip",
+          "animation": "stun",
+          "startTime": 0,
+          "endTime": 1.333333,
+          "expectedState": "attached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": 31,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0.809,
+          "baselineMaxAnchorGap": 11.328
         },
         {
           "type": "ankle",
@@ -17254,7 +17583,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17272,34 +17601,54 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 3.866667,
           "expectedState": "attached",
-          "anchorId": "grip:primary",
-          "label": "武器握持点（xian/gonga2/jian）",
+          "anchorId": "grip:left",
+          "label": "左手握持点（xian/gonga2）",
           "primaryBone": 21,
           "secondaryBone": 91,
           "primaryRegions": [
             "shouzhang",
             "youshou",
             "xiabi",
-            "xiabizhedang",
-            "shouzhangaa",
-            "zuoshou_a",
-            "bu1"
+            "xiabizhedang"
           ],
           "secondaryRegions": [
             "xian",
-            "gonga2",
-            "jian"
+            "gonga2"
           ],
           "slots": [
             33,
             35,
-            39,
-            25,
             34,
             36
           ],
-          "baselineMaxOpaqueGap": 1.353,
+          "baselineMaxOpaqueGap": 1.399,
           "baselineMaxAnchorGap": 23.46
+        },
+        {
+          "type": "grip",
+          "animation": "win",
+          "startTime": 0,
+          "endTime": 3.866667,
+          "expectedState": "detached",
+          "anchorId": "grip:right",
+          "label": "右手握持点（jian）",
+          "primaryBone": 6,
+          "secondaryBone": -1,
+          "primaryRegions": [
+            "bu1",
+            "xiukou",
+            "shouzhangaa",
+            "zuoshou_a"
+          ],
+          "secondaryRegions": [
+            "jian"
+          ],
+          "slots": [
+            39,
+            25
+          ],
+          "baselineMaxOpaqueGap": 0,
+          "baselineMaxAnchorGap": 0
         },
         {
           "type": "ankle",
@@ -17312,7 +17661,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "primaryBone": 35,
           "secondaryBone": 36,
           "primaryRegions": [
-            "datuiaaa",
+            "datui",
             "tuijia"
           ],
           "secondaryRegions": [
@@ -17853,13 +18202,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -17871,8 +18219,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.366,
-          "baselineMaxAnchorGap": 23.086
+          "baselineMaxOpaqueGap": 0.496,
+          "baselineMaxAnchorGap": 17.84
         },
         {
           "type": "grip",
@@ -17905,13 +18253,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.633333,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -17923,8 +18270,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.366,
-          "baselineMaxAnchorGap": 28.338
+          "baselineMaxOpaqueGap": 0.496,
+          "baselineMaxAnchorGap": 17.84
         },
         {
           "type": "grip",
@@ -17957,13 +18304,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.566667,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -17975,8 +18321,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.366,
-          "baselineMaxAnchorGap": 21.839
+          "baselineMaxOpaqueGap": 0.677,
+          "baselineMaxAnchorGap": 17.84
         },
         {
           "type": "grip",
@@ -18009,13 +18355,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.533333,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -18027,8 +18372,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.852,
-          "baselineMaxAnchorGap": 21.965
+          "baselineMaxOpaqueGap": 0.951,
+          "baselineMaxAnchorGap": 18.507
         },
         {
           "type": "grip",
@@ -18061,13 +18406,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.333333,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -18079,8 +18423,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.366,
-          "baselineMaxAnchorGap": 20.16
+          "baselineMaxOpaqueGap": 0.496,
+          "baselineMaxAnchorGap": 17.84
         },
         {
           "type": "grip",
@@ -18113,13 +18457,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 0.666667,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -18131,8 +18474,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 0.925,
-          "baselineMaxAnchorGap": 39.803
+          "baselineMaxOpaqueGap": 0.718,
+          "baselineMaxAnchorGap": 18.019
         },
         {
           "type": "grip",
@@ -18165,13 +18508,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.9,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -18183,8 +18525,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.423,
-          "baselineMaxAnchorGap": 22.658
+          "baselineMaxOpaqueGap": 0.604,
+          "baselineMaxAnchorGap": 17.84
         },
         {
           "type": "grip",
@@ -18217,13 +18559,12 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "startTime": 0,
           "endTime": 1.333333,
           "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（jiao/jiao1）",
-          "primaryBone": 26,
+          "anchorId": "ankle:left",
+          "label": "左脚踝靴口接缝（jiao/jiao1）",
+          "primaryBone": 29,
           "secondaryBone": 30,
           "primaryRegions": [
-            "youdatui_a",
-            "youxiaotui_a",
+            "youdatui_c",
             "zuoxiaotui_a"
           ],
           "secondaryRegions": [
@@ -18235,8 +18576,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             1,
             4
           ],
-          "baselineMaxOpaqueGap": 1.366,
-          "baselineMaxAnchorGap": 19.626
+          "baselineMaxOpaqueGap": 0.496,
+          "baselineMaxAnchorGap": 17.84
         }
       ]
     }
@@ -19147,7 +19488,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19169,37 +19509,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.666667,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 2.85,
-          "baselineMaxAnchorGap": 21.473
-        },
-        {
-          "type": "ankle",
-          "animation": "attack1",
-          "startTime": 0,
-          "endTime": 0.666667,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19210,6 +19526,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 0.881,
           "baselineMaxAnchorGap": 28.184
+        },
+        {
+          "type": "ankle",
+          "animation": "attack1",
+          "startTime": 0,
+          "endTime": 0.666667,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 2.85,
+          "baselineMaxAnchorGap": 21.473
         },
         {
           "type": "grip",
@@ -19230,7 +19570,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19264,7 +19603,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19298,7 +19636,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19320,37 +19657,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 3.036,
-          "baselineMaxAnchorGap": 21.473
-        },
-        {
-          "type": "ankle",
-          "animation": "attack2",
-          "startTime": 0,
-          "endTime": 0.8,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19361,6 +19674,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 2.121,
           "baselineMaxAnchorGap": 28.584
+        },
+        {
+          "type": "ankle",
+          "animation": "attack2",
+          "startTime": 0,
+          "endTime": 0.8,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 3.036,
+          "baselineMaxAnchorGap": 21.473
         },
         {
           "type": "grip",
@@ -19381,7 +19718,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19415,7 +19751,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19437,37 +19772,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.9,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 3.565,
-          "baselineMaxAnchorGap": 23.071
-        },
-        {
-          "type": "ankle",
-          "animation": "die",
-          "startTime": 0,
-          "endTime": 0.9,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19478,6 +19789,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 1.813,
           "baselineMaxAnchorGap": 27.481
+        },
+        {
+          "type": "ankle",
+          "animation": "die",
+          "startTime": 0,
+          "endTime": 0.9,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 3.565,
+          "baselineMaxAnchorGap": 23.071
         },
         {
           "type": "grip",
@@ -19498,7 +19833,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19520,37 +19854,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.433333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 3.555,
-          "baselineMaxAnchorGap": 23.017
-        },
-        {
-          "type": "ankle",
-          "animation": "hit",
-          "startTime": 0,
-          "endTime": 0.433333,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19561,6 +19871,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 1.637,
           "baselineMaxAnchorGap": 28.528
+        },
+        {
+          "type": "ankle",
+          "animation": "hit",
+          "startTime": 0,
+          "endTime": 0.433333,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 3.555,
+          "baselineMaxAnchorGap": 23.017
         },
         {
           "type": "grip",
@@ -19581,7 +19915,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19593,7 +19926,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             6,
             1
           ],
-          "baselineMaxOpaqueGap": 5.455,
+          "baselineMaxOpaqueGap": 6.475,
           "baselineMaxAnchorGap": 13.089
         },
         {
@@ -19603,37 +19936,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.666667,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 2.376,
-          "baselineMaxAnchorGap": 21.473
-        },
-        {
-          "type": "ankle",
-          "animation": "idle",
-          "startTime": 0,
-          "endTime": 1.666667,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19644,6 +19953,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 0.915,
           "baselineMaxAnchorGap": 27.481
+        },
+        {
+          "type": "ankle",
+          "animation": "idle",
+          "startTime": 0,
+          "endTime": 1.666667,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 2.376,
+          "baselineMaxAnchorGap": 21.473
         },
         {
           "type": "grip",
@@ -19664,7 +19997,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19686,12 +20018,37 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 0.8,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
+          "primaryBone": 26,
+          "secondaryBone": 59,
+          "primaryRegions": [
+            "dz_zuojiao",
+            "dz_zuojiao_2",
+            "dz_zuotui"
+          ],
+          "secondaryRegions": [
+            "youjiao",
+            "youjiao1"
+          ],
+          "slots": [
+            11
+          ],
+          "baselineMaxOpaqueGap": 2.99,
+          "baselineMaxAnchorGap": 28.505
+        },
+        {
+          "type": "ankle",
+          "animation": "run",
+          "startTime": 0,
+          "endTime": 0.8,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
           "primaryBone": 28,
           "secondaryBone": 62,
           "primaryRegions": [
             "dz_youjiao",
-            "dz_zuotui"
+            "dz_youtui"
           ],
           "secondaryRegions": [
             "zuojiao",
@@ -19704,31 +20061,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "baselineMaxAnchorGap": 21.473
         },
         {
-          "type": "ankle",
-          "animation": "run",
-          "startTime": 0,
-          "endTime": 0.8,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
-          "primaryBone": 26,
-          "secondaryBone": 59,
-          "primaryRegions": [
-            "dz_youtui",
-            "dz_zuojiao",
-            "dz_zuojiao_2"
-          ],
-          "secondaryRegions": [
-            "youjiao",
-            "youjiao1"
-          ],
-          "slots": [
-            11
-          ],
-          "baselineMaxOpaqueGap": 3.754,
-          "baselineMaxAnchorGap": 28.505
-        },
-        {
           "type": "grip",
           "animation": "skill1",
           "startTime": 0,
@@ -19747,7 +20079,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19769,37 +20100,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.533333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 3.34,
-          "baselineMaxAnchorGap": 22.163
-        },
-        {
-          "type": "ankle",
-          "animation": "skill1",
-          "startTime": 0,
-          "endTime": 1.533333,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19812,6 +20119,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "baselineMaxAnchorGap": 29.968
         },
         {
+          "type": "ankle",
+          "animation": "skill1",
+          "startTime": 0,
+          "endTime": 1.533333,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 3.34,
+          "baselineMaxAnchorGap": 22.163
+        },
+        {
           "type": "grip",
           "animation": "stun",
           "startTime": 0,
@@ -19830,7 +20161,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19852,37 +20182,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.333333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 2.376,
-          "baselineMaxAnchorGap": 21.473
-        },
-        {
-          "type": "ankle",
-          "animation": "stun",
-          "startTime": 0,
-          "endTime": 1.333333,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19893,6 +20199,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 1.289,
           "baselineMaxAnchorGap": 27.481
+        },
+        {
+          "type": "ankle",
+          "animation": "stun",
+          "startTime": 0,
+          "endTime": 1.333333,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 2.376,
+          "baselineMaxAnchorGap": 21.473
         },
         {
           "type": "grip",
@@ -19913,7 +20243,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "bm_shou9",
             "dz_zuoshou",
             "yshou11",
-            "a_xiuzidi",
             "dz_youdabi_2",
             "dz_youshou",
             "dz_youshouzi"
@@ -19935,37 +20264,13 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "endTime": 1.433333,
           "expectedState": "attached",
           "anchorId": "ankle:left",
-          "label": "左脚踝靴口接缝（zuojiao/zuojiao1）",
-          "primaryBone": 28,
-          "secondaryBone": 62,
-          "primaryRegions": [
-            "dz_youjiao",
-            "dz_zuotui"
-          ],
-          "secondaryRegions": [
-            "zuojiao",
-            "zuojiao1"
-          ],
-          "slots": [
-            8
-          ],
-          "baselineMaxOpaqueGap": 2.376,
-          "baselineMaxAnchorGap": 21.473
-        },
-        {
-          "type": "ankle",
-          "animation": "win",
-          "startTime": 0,
-          "endTime": 1.433333,
-          "expectedState": "attached",
-          "anchorId": "ankle:right",
-          "label": "右脚踝靴口接缝（youjiao/youjiao1）",
+          "label": "左脚踝靴口接缝（youjiao/youjiao1）",
           "primaryBone": 26,
           "secondaryBone": 59,
           "primaryRegions": [
-            "dz_youtui",
             "dz_zuojiao",
-            "dz_zuojiao_2"
+            "dz_zuojiao_2",
+            "dz_zuotui"
           ],
           "secondaryRegions": [
             "youjiao",
@@ -19976,6 +20281,30 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           ],
           "baselineMaxOpaqueGap": 0.556,
           "baselineMaxAnchorGap": 27.481
+        },
+        {
+          "type": "ankle",
+          "animation": "win",
+          "startTime": 0,
+          "endTime": 1.433333,
+          "expectedState": "attached",
+          "anchorId": "ankle:right",
+          "label": "右脚踝靴口接缝（zuojiao/zuojiao1）",
+          "primaryBone": 28,
+          "secondaryBone": 62,
+          "primaryRegions": [
+            "dz_youjiao",
+            "dz_youtui"
+          ],
+          "secondaryRegions": [
+            "zuojiao",
+            "zuojiao1"
+          ],
+          "slots": [
+            8
+          ],
+          "baselineMaxOpaqueGap": 2.376,
+          "baselineMaxAnchorGap": 21.473
         }
       ]
     }
@@ -20668,8 +20997,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -20752,8 +21081,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -20787,8 +21116,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -20871,8 +21200,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -20955,8 +21284,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -21039,8 +21368,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -21123,8 +21452,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -21207,8 +21536,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -21291,8 +21620,8 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "00z_44",
             "zuosho2",
             "zuosho1",
-            "00z_49",
             "00z_28",
+            "00z_49",
             "00z_29",
             "00z_23",
             "00z_26",
@@ -22293,6 +22622,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22302,9 +22634,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22333,6 +22662,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 79,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22342,9 +22674,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22373,6 +22702,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22382,9 +22714,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22461,6 +22790,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22470,9 +22802,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22549,6 +22878,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22558,9 +22890,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22637,6 +22966,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22646,9 +22978,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22725,6 +23054,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22734,9 +23066,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22813,6 +23142,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22822,9 +23154,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22901,6 +23230,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22910,9 +23242,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",
@@ -22989,6 +23318,9 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
           "secondaryBone": 54,
           "primaryRegions": [
             "zuodabi",
+            "b_youxiu3",
+            "c_youxiu3",
+            "youxiu3",
             "b_zuoxiaobi",
             "zuoxiaobi",
             "b_zuoshou",
@@ -22998,9 +23330,6 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
             "shou1",
             "youshou",
             "youshou_a",
-            "b_youxiu3",
-            "c_youxiu3",
-            "youxiu3",
             "b_youdabi",
             "youdabi",
             "b_youxiaobi",

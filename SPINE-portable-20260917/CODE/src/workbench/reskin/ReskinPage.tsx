@@ -92,7 +92,7 @@ import {
   type PoseTrackViewItem,
 } from './PoseStepView';
 import { PreviewCompareStage } from './PreviewCompareStage';
-import { blobObjectId, PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { blobObjectId, PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 import { vlmErrorText } from './promptPreviewHelpers';
 import { RepaintPanel } from './RepaintPanel';
 import { ReskinQaCard } from './ReskinQaCard';
@@ -144,6 +144,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const [skinNameManual, setSkinNameManual] = useState(false);
   const [weaponPicture, setWeaponPicture] = useState<Blob | null>(null);
   const [weaponUrl, setWeaponUrl] = useState('');
+  const [companionPicture, setCompanionPicture] = useState<Blob | null>(null);
+  const [companionUrl, setCompanionUrl] = useState('');
+  const [extraCompanionPictures, setExtraCompanionPictures] = useState<Record<string, Blob>>({});
+  const [extraCompanionUrls, setExtraCompanionUrls] = useState<Record<string, string>>({});
   const [withDesign, setWithDesign] = useState(true);
   const [partMode, setPartMode] = useState<ReskinPartMode>('free');
   const [stylePresetId, setStylePresetId] = useState<ReskinStylePresetId>(readLastStylePreset);
@@ -218,13 +222,21 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const [composerOverrides, setComposerOverrides] = useState<Record<string, string>>({});
   const [stepComputedBg, setStepComputedBg] = useState<{ key: string; bg: string; hasSeparateOriginal?: boolean } | null>(null);
   const [liveGenRecord, setLiveGenRecord] = useState<ReskinRunRecord | null>(null);
-  const [runRefBlobs, setRunRefBlobs] = useState<{ runId: string; reference: Blob | null; weapon: Blob | null }>({
+  const [runRefBlobs, setRunRefBlobs] = useState<{
+    runId: string;
+    reference: Blob | null;
+    weapon: Blob | null;
+    companions: Record<string, Blob>;
+  }>({
     runId: '',
     reference: null,
     weapon: null,
+    companions: {},
   });
   const [composerVlmProgress, setComposerVlmProgress] = useState<VlmReviewLiveProgress | null>(null);
+  const [composerPromptGate, setComposerPromptGate] = useState<VlmPromptActionGate | null>(null);
   const [stepVlmState, setStepVlmState] = useState<{ runId: string; progress: VlmReviewLiveProgress } | null>(null);
+  const [stepPromptGateState, setStepPromptGateState] = useState<{ runId: string; gate: VlmPromptActionGate } | null>(null);
   const [poseQaRuntime, setPoseQaRuntime] = useState<Record<string, { status: 'auditing' | 'done' | 'error'; audit?: PoseVisualAudit; error?: string }>>({});
   const [poseQaManualReq, setPoseQaManualReq] = useState<{ key: string; seq: number }>({ key: '', seq: 0 });
   const poseQaAutoAttemptedRef = useRef(new Set<string>());
@@ -236,14 +248,25 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     generated: null,
   });
   const stepVlmProgress = selectedRunId && stepVlmState?.runId === selectedRunId ? stepVlmState.progress : null;
+  const stepPromptGate = selectedRunId && stepPromptGateState?.runId === selectedRunId ? stepPromptGateState.gate : null;
   const makeStepVlmHandler = useCallback((targetRunId: string) => (prog: VlmReviewLiveProgress | null) => {
     setStepVlmState((prev) => {
       if (prog) return { runId: targetRunId, progress: prog };
       return prev?.runId === targetRunId ? null : prev;
     });
   }, []);
+  const makeStepPromptGateHandler = useCallback((targetRunId: string) => (gate: VlmPromptActionGate | null) => {
+    setStepPromptGateState((prev) => {
+      if (gate) return { runId: targetRunId, gate };
+      return prev?.runId === targetRunId ? null : prev;
+    });
+  }, []);
 
-  const composerMediaSig = `${blobObjectId(reference)}:${blobObjectId(weaponPicture)}:${blobObjectId(own.design)}:${blobObjectId(own.pose)}`;
+  const extraCompSig = Object.entries(extraCompanionPictures)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${blobObjectId(v)}`)
+    .join(',');
+  const composerMediaSig = `${blobObjectId(reference)}:${blobObjectId(weaponPicture)}:${blobObjectId(companionPicture)}:${extraCompSig}:${blobObjectId(own.design)}:${blobObjectId(own.pose)}`;
   const composerStrategySig = `${weaponPolicy}:${sharedLRPolicy}:${harmonizeEffects ? '1' : '0'}:${autoBudgetCap ?? ''}:${Object.entries(companionPolicies).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(',')}`;
   const composerOverrideScope = `${templateId}:${partMode}:${stylePresetId}:${stylePresetId === 'custom' ? customStylePrompt : ''}:${composerStrategySig}:${composerMediaSig}`;
   const [syncedComposerScope, setSyncedComposerScope] = useState(composerOverrideScope);
@@ -288,6 +311,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const fileInput = useRef<HTMLInputElement>(null);
   const weaponInput = useRef<HTMLInputElement>(null);
   const weaponBox = useRef<HTMLDivElement>(null);
+  const companionInput = useRef<HTMLInputElement>(null);
+  const companionBox = useRef<HTMLDivElement>(null);
   const ownInputs = { design: useRef<HTMLInputElement>(null), pose: useRef<HTMLInputElement>(null) };
   const ownBoxes = { design: useRef<HTMLDivElement>(null), pose: useRef<HTMLDivElement>(null) };
   const earlyRefInputs = { design: useRef<HTMLInputElement>(null), pose: useRef<HTMLInputElement>(null) };
@@ -597,6 +622,21 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   }, [weaponPicture]);
 
   useEffect(() => {
+    if (!companionPicture) { setCompanionUrl(''); return; }
+    const url = URL.createObjectURL(companionPicture); setCompanionUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [companionPicture]);
+
+  useEffect(() => {
+    const made: Record<string, string> = {};
+    for (const [assetId, blob] of Object.entries(extraCompanionPictures)) {
+      made[assetId] = URL.createObjectURL(blob);
+    }
+    setExtraCompanionUrls(made);
+    return () => { for (const url of Object.values(made)) URL.revokeObjectURL(url); };
+  }, [extraCompanionPictures]);
+
+  useEffect(() => {
     const made = { design: own.design ? URL.createObjectURL(own.design) : '', pose: own.pose ? URL.createObjectURL(own.pose) : '' };
     setOwnUrls(made);
     return () => { for (const url of Object.values(made)) if (url) URL.revokeObjectURL(url); };
@@ -708,6 +748,23 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     setPageProblem(null);
   }, [submitting]);
 
+  const templateCompanions = templateDna?.companions ?? [];
+  const primaryTemplateCompanion = templateCompanions[0] ?? null;
+
+  const chooseCompanionPicture = useCallback((file: Blob | null, assetId?: string) => {
+    if (!file || submitting) return;
+    const targetId = assetId ?? primaryTemplateCompanion?.assetId;
+    if (!targetId || targetId === primaryTemplateCompanion?.assetId) {
+      setCompanionPicture(file);
+    } else {
+      setExtraCompanionPictures((prev) => ({ ...prev, [targetId]: file }));
+    }
+    if (targetId) {
+      setCompanionPolicies((prev) => (prev[targetId] === 'redesign' ? prev : { ...prev, [targetId]: 'redesign' }));
+    }
+    setPageProblem(null);
+  }, [submitting, primaryTemplateCompanion?.assetId]);
+
   const chooseOwn = useCallback((kind: OwnKind, file: Blob | null) => {
     if (!file || submitting) return;
     setOwn((now) => ({ ...now, [kind]: file })); setPageProblem(null);
@@ -722,12 +779,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       event.preventDefault();
       const ownKind = (['design', 'pose'] as const).find((kind) => ownBoxes[kind].current?.contains(document.activeElement));
       if (canReshape && weaponBox.current?.contains(document.activeElement)) chooseWeaponPicture(file);
+      else if (templateCompanions.length > 0 && companionBox.current?.contains(document.activeElement)) chooseCompanionPicture(file, primaryTemplateCompanion?.assetId);
       else if (ownKind) chooseOwn(ownKind, file);
       else choosePicture(file);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [composerMode, selectedRunId, settingsOpen, lightbox, templateWindow, choosePicture, chooseWeaponPicture, chooseOwn, canReshape]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [composerMode, selectedRunId, settingsOpen, lightbox, templateWindow, choosePicture, chooseWeaponPicture, chooseCompanionPicture, chooseOwn, canReshape, templateCompanions.length, primaryTemplateCompanion?.assetId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -771,6 +829,20 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     setWeaponPicture(null);
     setWeaponPolicy((current) => (current === 'custom_ref' ? 'keep_original' : current));
     if (weaponInput.current) weaponInput.current.value = '';
+  }
+
+  function removeCompanionPicture(assetId?: string) {
+    if (!assetId || assetId === primaryTemplateCompanion?.assetId) {
+      setCompanionPicture(null);
+      if (companionInput.current) companionInput.current.value = '';
+      return;
+    }
+    setExtraCompanionPictures((prev) => {
+      if (!(assetId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[assetId];
+      return copy;
+    });
   }
 
   function removeOwn(kind: OwnKind) {
@@ -818,6 +890,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     setSkinNameManual(false);
     removePicture();
     removeWeaponPicture();
+    setCompanionPicture(null);
+    setExtraCompanionPictures({});
+    if (companionInput.current) companionInput.current.value = '';
     removeOwn('design');
     removeOwn('pose');
   }
@@ -1033,6 +1108,23 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     return '';
   }, [singleBudget, autoBudgetCap]);
 
+  const activeCompanionReferences = useMemo(() => {
+    const out: Record<string, Blob> = {};
+    for (let i = 0; i < templateCompanions.length; i += 1) {
+      const comp = templateCompanions[i];
+      const policy = companionPolicies[comp.assetId] ?? comp.defaultPolicy;
+      if (policy === 'hide') continue;
+      const blob = i === 0 ? companionPicture : (extraCompanionPictures[comp.assetId] ?? null);
+      if (blob) out[comp.assetId] = blob;
+    }
+    return out;
+  }, [templateCompanions, companionPolicies, companionPicture, extraCompanionPictures]);
+
+  const activeCompanionRefAssetIds = useMemo(
+    () => Object.keys(activeCompanionReferences),
+    [activeCompanionReferences],
+  );
+
   const composerPromptPreview = useMemo(() => buildComposerPromptPreviews({
     template,
     userPrompt: prompt,
@@ -1040,6 +1132,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     withDesign,
     autoAdvance,
     hasWeaponReference: hasWeaponRef,
+    ...(activeCompanionRefAssetIds.length > 0 ? { companionReferenceAssetIds: activeCompanionRefAssetIds } : {}),
     hasOwnDesign: Boolean(own.design),
     hasOwnPose: Boolean(own.pose),
     hasSeparateCharacterAndDesign: Boolean(reference && own.design && reference !== own.design),
@@ -1054,7 +1147,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     harmonizeEffects,
     autoBudgetCap,
   }), [
-    template, prompt, partMode, withDesign, autoAdvance, hasWeaponRef,
+    template, prompt, partMode, withDesign, autoAdvance, hasWeaponRef, activeCompanionRefAssetIds,
     own.design, own.pose, reference, composerInitialBg, stylePresetId, customStylePrompt,
     templateDna, effectiveWeaponPolicy, companionPolicies, sharedLRPolicy, harmonizeEffects, autoBudgetCap,
   ]);
@@ -1066,11 +1159,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       items: composerPromptPreview.items,
       characterReference: effectiveReference ?? null,
       weaponReference: hasWeaponRef ? weaponPicture : null,
+      companionReferences: activeCompanionReferences,
       ownDesign: own.design,
       ownPose: own.pose,
     }),
+    hasRedrawIntent: Boolean(prompt.trim() || (stylePresetId === 'custom' && customStylePrompt.trim())),
     onOpenSettings: openSettingsDrawer,
-  }), [composerPromptPreview.items, effectiveReference, hasWeaponRef, weaponPicture, own.design, own.pose, openSettingsDrawer]);
+  }), [composerPromptPreview.items, effectiveReference, hasWeaponRef, weaponPicture, activeCompanionReferences, own.design, own.pose, prompt, stylePresetId, customStylePrompt, openSettingsDrawer]);
 
   async function submitSingle(overrides?: {
     withDesign?: boolean;
@@ -1080,6 +1175,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       template: StaticTemplate;
       reference: Blob;
       weaponPicture: Blob | null;
+      companionReferences?: Readonly<Record<string, Blob>>;
       prompt: string;
       designSheet: Blob | null;
       poseImage: Blob | null;
@@ -1102,6 +1198,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       template,
       reference: effectiveReference,
       weaponPicture: hasWeaponRef ? weaponPicture : null,
+      ...(activeCompanionRefAssetIds.length > 0 ? { companionReferences: activeCompanionReferences } : {}),
       prompt,
       designSheet: own.design,
       poseImage: own.pose,
@@ -1132,10 +1229,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     setPageProblem(null);
     setPageNotice('');
     try {
-    const submitPayload: SubmitReskinInput = {
+      const submitPayload: SubmitReskinInput = {
         template: src.template,
         reference: src.reference,
         weaponPicture: src.weaponPicture,
+        ...(src.companionReferences && Object.keys(src.companionReferences).length > 0
+          ? { companionReferences: src.companionReferences }
+          : {}),
         prompt: src.prompt,
         designSheet: src.designSheet,
         poseImage: src.poseImage,
@@ -1173,6 +1273,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     template: StaticTemplate;
     reference: Blob;
     weaponPicture: Blob | null;
+    companionReferences?: Readonly<Record<string, Blob>>;
     skinName: string;
     prompt: string;
     customPrompts?: Readonly<Record<string, string>>;
@@ -1200,6 +1301,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         template: item.template,
         reference: item.reference,
         weaponPicture: item.weaponPicture,
+        ...(item.companionReferences && Object.keys(item.companionReferences).length > 0
+          ? { companionReferences: item.companionReferences }
+          : {}),
         prompt: item.prompt,
         withDesign,
         partMode,
@@ -1255,14 +1359,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         if (needsUnlock) await setReskinCheckpoint(runId, 'preview');
         return action();
       },
-    }).then((result) => {
-      if (!result.ok || deletingRef.current.has(runId) || viewId.current !== runId) return;
-      if (shown && !needsUnlock) {
-        setView((now) => (now && now.record.runId === runId ? { ...now, record: result.value as ReskinRunRecord } : now));
-      } else {
+      afterSuccess: async (value) => {
+        if (deletingRef.current.has(runId) || viewId.current !== runId) return false;
+        if (shown && !needsUnlock) {
+          setView((now) => (now && now.record.runId === runId ? { ...now, record: value as ReskinRunRecord } : now));
+          return true;
+        }
         const seq = ++openSeq.current;
-        void openRun(runId, seq);
-      }
+        return openRun(runId, seq);
+      },
     });
     return true;
   }
@@ -1445,6 +1550,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
           ?? null;
         if (picture && tpl) {
           const weaponPictureOfRun = rec.hasWeaponReference ? (await getBlob(blobKey.weaponReference(rec.runId)).catch(() => undefined)) ?? null : null;
+          const compRefsOfRun: Record<string, Blob> = {};
+          for (const assetId of rec.companionReferenceAssetIds ?? []) {
+            const cBlob = await getBlob(blobKey.companionReference(rec.runId, assetId)).catch(() => undefined);
+            if (cBlob) compRefsOfRun[assetId] = cBlob;
+          }
           const ownOfRun = async (index: number | null | undefined) => (
             index != null && rec.requests[index]?.uploaded
               ? (await getBlob(blobKey.result(rec.runId, index)).catch(() => undefined)) ?? null
@@ -1458,6 +1568,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
               template: tpl,
               reference: picture,
               weaponPicture: weaponPictureOfRun,
+              ...(Object.keys(compRefsOfRun).length > 0 ? { companionReferences: compRefsOfRun } : {}),
               prompt: rec.userPrompt,
               designSheet: await ownOfRun(rec.design),
               poseImage: await ownOfRun(rec.pose),
@@ -1500,6 +1611,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     const picture = await getBlob(blobKey.reference(rec.runId));
     if (!picture) { setPageProblem({ text: '原角色图已不存在，请新建换皮并重新上传。' }); return; }
     const weaponPictureOfRun = rec.hasWeaponReference ? (await getBlob(blobKey.weaponReference(rec.runId))) ?? null : null;
+    const compRefsOfRun: Record<string, Blob> = {};
+    for (const assetId of rec.companionReferenceAssetIds ?? []) {
+      const cBlob = await getBlob(blobKey.companionReference(rec.runId, assetId)).catch(() => undefined);
+      if (cBlob) compRefsOfRun[assetId] = cBlob;
+    }
     const ownOfRun = async (index: number | null | undefined) => (index != null && rec.requests[index]?.uploaded ? (await getBlob(blobKey.result(rec.runId, index))) ?? null : null);
     const current = await findCurrentTemplate(rec.templateId).catch(() => null) ?? owner;
     await submitSingle({
@@ -1510,6 +1626,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         template: current,
         reference: picture,
         weaponPicture: weaponPictureOfRun,
+        ...(Object.keys(compRefsOfRun).length > 0 ? { companionReferences: compRefsOfRun } : {}),
         prompt: rec.userPrompt,
         designSheet: await ownOfRun(rec.design),
         poseImage: await ownOfRun(rec.pose),
@@ -1650,13 +1767,14 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       fake: activeView.record.fake,
       working: { where: 'widen', text: '正在更新单部件裁剪并刷新轮廓图…' },
       action: () => action(targetRunId),
+      afterSuccess: async () => {
+        if (deletingRef.current.has(targetRunId) || viewId.current !== targetRunId) return false;
+        const seq = ++openSeq.current;
+        return openRun(targetRunId, seq);
+      },
     });
     if (!result.ok) {
       throw new Error(result.error?.text ?? '更新单部件裁剪失败');
-    }
-    if (!deletingRef.current.has(targetRunId) && viewId.current === targetRunId) {
-      const seq = ++openSeq.current;
-      await openRun(targetRunId, seq);
     }
   }
 
@@ -1996,33 +2114,43 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const sharpOn = activeView?.record.outputScale === 2;
   const activeRunIdForBlobs = activeView?.record.runId ?? '';
   const activeRunHasWeaponForBlobs = Boolean(activeView?.record.hasWeaponReference);
+  const activeRunCompRefKey = (activeView?.record.companionReferenceAssetIds ?? []).join(',');
   useEffect(() => {
     if (!activeRunIdForBlobs) {
-      setRunRefBlobs({ runId: '', reference: null, weapon: null });
+      setRunRefBlobs({ runId: '', reference: null, weapon: null, companions: {} });
       return;
     }
     let cancelled = false;
+    const compIds = activeRunCompRefKey ? activeRunCompRefKey.split(',') : [];
     void (async () => {
-      const [refBlob, wpnBlob] = await Promise.all([
+      const [refBlob, wpnBlob, ...compBlobs] = await Promise.all([
         getBlob(blobKey.reference(activeRunIdForBlobs)).catch(() => null),
         activeRunHasWeaponForBlobs ? getBlob(blobKey.weaponReference(activeRunIdForBlobs)).catch(() => null) : Promise.resolve(null),
+        ...compIds.map((assetId) => getBlob(blobKey.companionReference(activeRunIdForBlobs, assetId)).catch(() => null)),
       ]);
       if (!cancelled) {
-        setRunRefBlobs({ runId: activeRunIdForBlobs, reference: refBlob ?? null, weapon: wpnBlob ?? null });
+        const companions: Record<string, Blob> = {};
+        compIds.forEach((assetId, idx) => {
+          const b = compBlobs[idx];
+          if (b) companions[assetId] = b;
+        });
+        setRunRefBlobs({ runId: activeRunIdForBlobs, reference: refBlob ?? null, weapon: wpnBlob ?? null, companions });
       }
     })();
     return () => { cancelled = true; };
-  }, [activeRunIdForBlobs, activeRunHasWeaponForBlobs]);
+  }, [activeRunIdForBlobs, activeRunHasWeaponForBlobs, activeRunCompRefKey]);
 
   const currentRunRefBlob = activeView && runRefBlobs.runId === activeView.record.runId ? runRefBlobs.reference : null;
   const currentRunWeaponBlob = activeView && runRefBlobs.runId === activeView.record.runId ? runRefBlobs.weapon : null;
+  const currentRunCompanionBlobs = activeView && runRefBlobs.runId === activeView.record.runId ? runRefBlobs.companions : {};
 
   const sharedRunReviewBlobs = useMemo(() => ({
     'reskin-design-sheet': activeView?.designSheet ?? null,
     'reskin-target-character': currentRunRefBlob,
     'reskin-target-weapon': currentRunWeaponBlob,
+    'reskin-target-companion': Object.values(currentRunCompanionBlobs)[0] ?? null,
     'reskin-style-anchor': currentRunRefBlob,
-  }), [activeView?.designSheet, currentRunRefBlob, currentRunWeaponBlob]);
+  }), [activeView?.designSheet, currentRunRefBlob, currentRunWeaponBlob, currentRunCompanionBlobs]);
 
   const repaintReviewImagesFor = useCallback((items: readonly ReskinPromptPreviewItem[], partReference: Blob | null): PromptReviewImageMap => ({
     ...buildRepaintReviewImages({
@@ -2035,12 +2163,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       designSheet: activeView?.designSheet ?? null,
       characterReference: currentRunRefBlob,
       weaponReference: currentRunWeaponBlob,
+      companionReferences: currentRunCompanionBlobs,
       partReference,
     }),
     onOpenSettings: openSettingsDrawer,
   }), [
     activeView?.parts, activeView?.poseTracks, activeView?.poseImage, activeView?.poseTemplate,
-    activeView?.poseAiGuide, activeView?.designSheet, currentRunRefBlob, currentRunWeaponBlob, openSettingsDrawer,
+    activeView?.poseAiGuide, activeView?.designSheet, currentRunRefBlob, currentRunWeaponBlob, currentRunCompanionBlobs, openSettingsDrawer,
   ]);
 
   const activeRunStylePresetId = normalizeReskinStylePresetId(activeView?.record.stylePresetId, 'none');
@@ -2415,8 +2544,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const poseHead = viewAt === 'pose' ? activePoseEntry?.head : undefined;
 
   const activeEarlyRef = viewAt === 'design' ? earlyRefs.design : viewAt === 'pose' ? earlyRefs.pose : null;
+  const activePoseCompRefId = viewAt === 'pose' && isMultiTrackPose && selectedPoseRawTrack && selectedPoseRawTrack.kind !== 'protagonist' && selectedPoseRawTrack.entityId && activeView?.record.companionReferenceAssetIds?.includes(selectedPoseRawTrack.entityId)
+    ? selectedPoseRawTrack.entityId
+    : '';
   const stepBgKey = activeView && (viewAt === 'design' || viewAt === 'pose')
-    ? `${activeView.record.runId}:${viewAt}:${activeView.record.design ?? ''}:${activeEarlyRef ? `${activeEarlyRef.size}:${activeEarlyRef.type}` : 'none'}`
+    ? `${activeView.record.runId}:${viewAt}:${activeView.record.design ?? ''}:${activePoseCompRefId}:${activeEarlyRef ? `${activeEarlyRef.size}:${activeEarlyRef.type}` : 'none'}`
     : '';
 
   useEffect(() => {
@@ -2425,21 +2557,28 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     let cancelled = false;
     const runId = activeView.record.runId;
     void (async () => {
-      const refBlob = await getBlob(blobKey.reference(runId));
-      if (!refBlob || cancelled) return;
-      const blobs: Blob[] = [refBlob];
-      if (viewAt === 'design' && activeView.record.hasWeaponReference) {
-        const wpn = await getBlob(blobKey.weaponReference(runId));
-        if (wpn) blobs.push(wpn);
-      }
+      let blobs: Blob[];
       let hasSeparateOriginal = Boolean(activeView.record.hasSeparateOriginalCharacter);
-      if (viewAt === 'pose' && activeView.record.design != null) {
-        const des = await getBlob(blobKey.result(runId, activeView.record.design));
-        if (des) {
-          blobs.push(des);
-          if (activeView.record.requests[activeView.record.design]?.uploaded && !hasSeparateOriginal) {
-            const [refNorm, desNorm] = await Promise.all([normalizeReferenceImage(refBlob), normalizeReferenceImage(des)]);
-            hasSeparateOriginal = (await workflowBlobHash(refNorm)) !== (await workflowBlobHash(desNorm));
+      if (activePoseCompRefId) {
+        const compRefBlob = await getBlob(blobKey.companionReference(runId, activePoseCompRefId));
+        if (!compRefBlob || cancelled) return;
+        blobs = [compRefBlob];
+      } else {
+        const refBlob = await getBlob(blobKey.reference(runId));
+        if (!refBlob || cancelled) return;
+        blobs = [refBlob];
+        if (viewAt === 'design' && activeView.record.hasWeaponReference) {
+          const wpn = await getBlob(blobKey.weaponReference(runId));
+          if (wpn) blobs.push(wpn);
+        }
+        if (viewAt === 'pose' && activeView.record.design != null) {
+          const des = await getBlob(blobKey.result(runId, activeView.record.design));
+          if (des) {
+            blobs.push(des);
+            if (activeView.record.requests[activeView.record.design]?.uploaded && !hasSeparateOriginal) {
+              const [refNorm, desNorm] = await Promise.all([normalizeReferenceImage(refBlob), normalizeReferenceImage(des)]);
+              hasSeparateOriginal = (await workflowBlobHash(refNorm)) !== (await workflowBlobHash(desNorm));
+            }
           }
         }
       }
@@ -2458,7 +2597,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       }
     })().catch(() => undefined);
     return () => { cancelled = true; };
-  }, [stepBgKey, activeView, viewAt, activeEarlyRef]);
+  }, [stepBgKey, activeView, viewAt, activeEarlyRef, activePoseCompRefId]);
 
   const exactStepBg = stepComputedBg?.key === stepBgKey ? stepComputedBg.bg : null;
   const stepHasSeparateOriginal = stepComputedBg?.key === stepBgKey
@@ -2703,6 +2842,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         singleTrackIsEditMode: effectiveBasePoseIndex !== null,
         designSheet: activeView?.designSheet ?? null,
         characterReference: currentRunRefBlob,
+        companionReferences: currentRunCompanionBlobs,
         extraReference: earlyRefs.pose,
       }),
       autoTriggerMode: (anyTrackHasPose ? Boolean(posePicture) : false) ? ('on-note-or-manual' as const) : ('immediate' as const),
@@ -2712,7 +2852,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   }, [
     rawPoseTracks, activeView, posePickByTrack, isMultiTrackPose, earlyIndex,
     selectedRunId, poseModeByTrack, poseRedrawMode, selectedTrackGuideBlob,
-    activeEarlyBlob, effectiveBasePoseIndex, currentRunRefBlob, earlyRefs.pose,
+    activeEarlyBlob, effectiveBasePoseIndex, currentRunRefBlob, currentRunCompanionBlobs, earlyRefs.pose,
     posePicture, activePoseNote, openSettingsDrawer,
   ]);
 
@@ -2732,7 +2872,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         ? 'error'
         : 'idle';
   const poseQaError = runtimePoseQa?.status === 'error' ? (runtimePoseQa.error ?? '') : '';
-  const poseQaTargetBlob = activeView?.designSheet ?? currentRunRefBlob ?? null;
+  const activeTrackCompRefBlob = isMultiTrackPose && selectedPoseRawTrack && selectedPoseRawTrack.kind !== 'protagonist' && selectedPoseRawTrack.entityId
+    ? (currentRunCompanionBlobs[selectedPoseRawTrack.entityId] ?? null)
+    : null;
+  const poseQaTargetBlob = activeTrackCompRefBlob ?? activeView?.designSheet ?? currentRunRefBlob ?? null;
   const poseQaTemplateBlob = selectedTrackTemplateCompareBlob;
   const poseQaGeneratedBlob = activeEarlyBlob;
   poseQaBlobsRef.current = {
@@ -2744,7 +2887,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const poseQaFake = Boolean(activeView?.record.fake);
   const rawPoseQaUserPrompt = activeView?.record.userPrompt ?? '';
   const poseQaUserPrompt = isMultiTrackPose && selectedPoseRawTrack && selectedPoseRawTrack.kind !== 'protagonist'
-    ? `【当前验收副主体独立轨道：${selectedPoseRawTrack.label}（已隔离隐藏本体人物，画面仅含该副主体）】${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`
+    ? (activeTrackCompRefBlob
+      ? `【当前验收副主体独立轨道：${selectedPoseRawTrack.label}（已隔离隐藏本体人物，请对照用户上传的坐骑/魂体参考图核查物种造型、材质与配色一致性）】${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`
+      : `【当前验收副主体独立轨道：${selectedPoseRawTrack.label}（已隔离隐藏本体人物，画面仅含该副主体）】${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`)
     : rawPoseQaUserPrompt;
   const poseQaHasWeaponRef = Boolean(activeView?.record.hasWeaponReference);
 
@@ -2886,12 +3031,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         designSheet: activeView.designSheet ?? null,
         characterReference: currentRunRefBlob,
         weaponReference: currentRunWeaponBlob,
+        companionReferences: currentRunCompanionBlobs,
         includePreviousOutputs: sheetsNeedRegenerate,
       }),
       autoTriggerMode: sheetsNeedRegenerate ? ('on-note-or-manual' as const) : ('immediate' as const),
       onOpenSettings: openSettingsDrawer,
     };
-  }, [activeView, sharedRunReviewBlobs, currentRunRefBlob, currentRunWeaponBlob, sheetsNeedRegenerate, openSettingsDrawer]);
+  }, [activeView, sharedRunReviewBlobs, currentRunRefBlob, currentRunWeaponBlob, currentRunCompanionBlobs, sheetsNeedRegenerate, openSettingsDrawer]);
 
   const runHistoryPromptsBox = allRunSentPrompts.length > 0 && (
     <PromptPreviewBox
@@ -3112,6 +3258,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   library={library}
                   referenceUrl={referenceUrl}
                   weaponUrl={weaponUrl}
+                  companionUrl={companionUrl}
+                  extraCompanionUrls={extraCompanionUrls}
                   canReshape={canReshape}
                   hasTemplateWeapons={hasTemplateWeapons}
                   hasTemplateEffectsOrCompanions={hasTemplateEffectsOrCompanions}
@@ -3147,15 +3295,20 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   composerOverrides={composerOverrides}
                   composerReviewImages={composerReviewImages}
                   composerVlmProgress={composerVlmProgress}
+                  composerPromptGate={composerPromptGate}
                   fileInput={fileInput}
                   weaponBox={weaponBox}
                   weaponInput={weaponInput}
+                  companionBox={companionBox}
+                  companionInput={companionInput}
                   ownBoxes={ownBoxes}
                   ownInputs={ownInputs}
                   onChoosePicture={choosePicture}
                   onRemovePicture={removePicture}
                   onChooseWeaponPicture={chooseWeaponPicture}
                   onRemoveWeaponPicture={removeWeaponPicture}
+                  onChooseCompanionPicture={chooseCompanionPicture}
+                  onRemoveCompanionPicture={removeCompanionPicture}
                   onWeaponPolicyChange={setWeaponPolicy}
                   onCompanionPolicyChange={(assetId, nextPolicy) => {
                     setCompanionPolicies((prev) => (prev[assetId] === nextPolicy ? prev : { ...prev, [assetId]: nextPolicy }));
@@ -3184,6 +3337,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onChangeCustomStylePrompt={changeCustomStylePrompt}
                   onUpdateComposerOverride={updateComposerOverride}
                   onReviewProgressChange={setComposerVlmProgress}
+                  onPromptGateChange={setComposerPromptGate}
                   onOpenSettings={openSettingsDrawer}
                   onSubmitSingle={() => void submitSingle()}
                 />
@@ -3295,6 +3449,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   currentProgress={currentProgress}
                   activeModelSuffix={activeModelSuffix}
                   stepVlmProgress={stepVlmProgress}
+                  stepPromptGate={stepPromptGate}
+                  currentWorking={currentWorking}
                   earlyUrl={earlyUrl}
                   earlyChoice={earlyChoice}
                   earlyIndex={earlyIndex}
@@ -3324,12 +3480,13 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onClearEarlyRef={() => clearEarlyRef('design')}
                   onDraftPromptChange={makeRunDraftPromptUpdater(activeView.record.runId)}
                   onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                  onPromptGateChange={makeStepPromptGateHandler(activeView.record.runId)}
                   onJumpToStep={jumpToStep}
                   onBackToComposer={() => void backToComposer()}
                   onDrawEarly={() => void drawEarly('design')}
                   onReplaceEarly={(file) => replaceEarly('design', file)}
                   onAutoContinue={startAutoContinue}
-                  onAcceptDesign={(idx) => void edit(() => acceptDesign(activeView.record.runId, idx))}
+                  onAcceptDesign={(idx) => void edit(() => acceptDesign(activeView.record.runId, idx), false, { where: 'design', text: '正在准备同姿势对齐底图…' })}
                 />
               )}
 
@@ -3352,6 +3509,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   currentProgress={currentProgress}
                   activeModelSuffix={activeModelSuffix}
                   stepVlmProgress={stepVlmProgress}
+                  stepPromptGate={stepPromptGate}
                   currentWorking={currentWorking}
                   earlyUrl={earlyUrl}
                   earlyChoice={earlyChoice}
@@ -3410,6 +3568,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onClearEarlyRef={() => clearEarlyRef('pose')}
                   onDraftPromptChange={makeRunDraftPromptUpdater(activeView.record.runId)}
                   onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                  onPromptGateChange={makeStepPromptGateHandler(activeView.record.runId)}
                   onReturnToDesign={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'design') : backToDesign(activeView.record.runId)))}
                   onJumpToStep={jumpToStep}
                   onDrawEarly={() => void drawEarly('pose')}
@@ -3486,6 +3645,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   panelBusy={panelBusy}
                   currentWorking={currentWorking}
                   stepVlmProgress={stepVlmProgress}
+                  stepPromptGate={stepPromptGate}
                   hoveredSheetSlot={hoveredSheetSlot}
                   onHoverSlot={setHoveredSheetSlot}
                   onOpenLightbox={openLightbox}
@@ -3554,6 +3714,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onApplyWidenGrowth={() => changeWiden({})}
                   onDraftPromptChange={handleSheetsDraftPromptChange}
                   onVlmProgressChange={makeStepVlmHandler(activeView.record.runId)}
+                  onPromptGateChange={makeStepPromptGateHandler(activeView.record.runId)}
                   onReturnToPose={() => void edit(() => (hasGenerated ? setReskinCheckpoint(activeView.record.runId, 'pose') : backToPose(activeView.record.runId)))}
                   onJumpToStep={jumpToStep}
                   onBackToComposer={() => void backToComposer()}

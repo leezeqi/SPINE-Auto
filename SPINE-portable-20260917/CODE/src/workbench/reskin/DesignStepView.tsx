@@ -1,8 +1,9 @@
 import type { ReactNode, RefObject } from 'react';
-import { ArrowRight, Download, ImagePlus, LoaderCircle, RotateCcw, Undo2, Upload, X, Zap } from 'lucide-react';
+import { ArrowRight, Download, ImagePlus, LoaderCircle, RotateCcw, Sparkles, Undo2, Upload, X, Zap } from 'lucide-react';
 import { earlyFailure } from '../../modules/reskin/messages';
 import type { ReskinPromptPreviewItem } from '../../modules/reskin/promptPreview';
 import type { ReskinRunView } from '../../modules/reskin/runner';
+import type { LocalWorkingHint } from '../../modules/reskin/taskManager';
 import {
   GeneratingCanvas,
   GeneratingOverlay,
@@ -14,7 +15,7 @@ import {
   type GenerationProgress,
   type VlmReviewLiveProgress,
 } from './GeneratingFeedback';
-import { PromptPreviewBox, type PromptReviewImageMap } from './PromptPreviewBox';
+import { PromptPreviewBox, type PromptReviewImageMap, type VlmPromptActionGate } from './PromptPreviewBox';
 import type { StepTarget } from './RunSteps';
 import { firstImage, type ViewUrls } from './reskinPrefs';
 
@@ -28,6 +29,8 @@ export function DesignStepView({
   currentProgress,
   activeModelSuffix,
   stepVlmProgress,
+  stepPromptGate = null,
+  currentWorking = null,
   earlyUrl,
   earlyChoice,
   earlyIndex,
@@ -57,6 +60,7 @@ export function DesignStepView({
   onClearEarlyRef,
   onDraftPromptChange,
   onVlmProgressChange,
+  onPromptGateChange,
   onJumpToStep,
   onBackToComposer,
   onDrawEarly,
@@ -75,6 +79,8 @@ export function DesignStepView({
   currentProgress: GenerationProgress | null;
   activeModelSuffix: string;
   stepVlmProgress: VlmReviewLiveProgress | null;
+  stepPromptGate?: VlmPromptActionGate | null;
+  currentWorking?: LocalWorkingHint | null;
   earlyUrl: string;
   earlyChoice: ReactNode;
   earlyIndex: number | undefined;
@@ -104,6 +110,7 @@ export function DesignStepView({
   onClearEarlyRef: () => void;
   onDraftPromptChange: (slotKey: string, next: string | null) => void;
   onVlmProgressChange: (progress: VlmReviewLiveProgress | null) => void;
+  onPromptGateChange?: (gate: VlmPromptActionGate | null) => void;
   onJumpToStep: (target: StepTarget) => void;
   onBackToComposer: () => void;
   onDrawEarly: () => void;
@@ -254,19 +261,33 @@ export function DesignStepView({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="rs-quiet rs-w-full"
-            data-generating={designGenerating || undefined}
-            disabled={panelBusy || Boolean(stepVlmProgress)}
-            onClick={onDrawEarly}
-          >
-            {designGenerating
-              ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在重画三视图…</>
-              : stepVlmProgress
-                ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />AI 审稿中…</>
-                : <><RotateCcw size={14} />按要求再画一次</>}
-          </button>
+          {(() => {
+            const needsPromptGen = Boolean(stepPromptGate && !designGenerating && !stepVlmProgress);
+            return (
+              <button
+                type="button"
+                className={needsPromptGen ? 'rs-quiet rs-w-full is-prompt-gen' : 'rs-quiet rs-w-full'}
+                data-generating={designGenerating || undefined}
+                data-reskin-prompt-gate={needsPromptGen ? 'step-design' : undefined}
+                disabled={panelBusy || Boolean(stepVlmProgress)}
+                onClick={() => {
+                  if (needsPromptGen) {
+                    stepPromptGate?.generatePrompt();
+                  } else {
+                    onDrawEarly();
+                  }
+                }}
+              >
+                {designGenerating
+                  ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在重画三视图…</>
+                  : stepVlmProgress
+                    ? <><LoaderCircle size={14} className="rs-spin" aria-hidden="true" />正在生成提示词…</>
+                    : needsPromptGen
+                      ? <><Sparkles size={14} aria-hidden="true" />生成提示词</>
+                      : <><RotateCcw size={14} />按要求再画一次</>}
+              </button>
+            );
+          })()}
 
           {styleBox}
 
@@ -282,6 +303,7 @@ export function DesignStepView({
               onChangeOverride={onDraftPromptChange}
               reviewImages={designReviewImages}
               onReviewProgressChange={onVlmProgressChange}
+              onPromptGateChange={onPromptGateChange}
               disabled={panelBusy}
               heading="三视图提示词"
               sentTabLabel="当前已发"
@@ -291,13 +313,20 @@ export function DesignStepView({
 
         <div className="rs-side-card rs-action-dock">
           {stepVlmProgress && <VlmReviewingInlineStatus progress={stepVlmProgress} />}
+          {currentWorking?.where === 'design' && (
+            <p className="rs-working" role="status" data-reskin-working>
+              <LoaderCircle size={13} aria-hidden="true" />{currentWorking.text}
+            </p>
+          )}
           <button
             type="button"
             className="rs-send rs-send-full"
             disabled={panelBusy || !earlyUrl || Boolean(stepVlmProgress)}
             onClick={() => onAcceptDesign(earlyIndex)}
           >
-            满意，下一步<ArrowRight size={15} />
+            {currentWorking?.where === 'design'
+              ? <><LoaderCircle size={15} className="rs-spin" aria-hidden="true" />正在进入同姿势图…</>
+              : <>满意，下一步<ArrowRight size={15} /></>}
           </button>
           <div className="rs-action-subrow">
             {hasGenerated ? (

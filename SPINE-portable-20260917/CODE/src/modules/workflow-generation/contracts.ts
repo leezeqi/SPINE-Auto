@@ -5,7 +5,7 @@ export type WorkflowOutputKind = 'character' | 'character-slice' | 'weapon' | 'e
 export type SplitRichness = 'basic' | 'standard' | 'detailed' | 'strong';
 export type ReferenceRole = 'generated-character' | 'template-pose' | 'uploaded-reference' | 'weapon-reference' | 'template-export-layout' | 'parent-image'
   | 'reskin-parts-sheet' | 'reskin-target-character' | 'reskin-assembly-guide' | 'reskin-mannequin-guide' | 'reskin-style-anchor' | 'reskin-weapon-canvas'
-  | 'reskin-design-sheet' | 'reskin-target-weapon' | 'reskin-pose-image' | 'reskin-part-reference';
+  | 'reskin-design-sheet' | 'reskin-target-weapon' | 'reskin-target-companion' | 'reskin-pose-image' | 'reskin-part-reference';
 export type WorkflowCapabilities = { maxReferenceCount: number; supportedSizes: string[]; supportsAlpha: boolean | null; maxBatchCount: number; /** 画质 the Host can ask this model for; a Host from before does not say. */ resolutions?: ImageResolution[]; qualities?: ImageQuality[] };
 export type WorkflowReference = {
   imageId: string; version: string; sha256: string; roles: ReferenceRole[];

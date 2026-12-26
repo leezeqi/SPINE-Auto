@@ -446,6 +446,8 @@ export type ReskinRunRecord = {
   customSlotLabels?: Record<string, string>;
   /** A weapon picture was given (and kept: the template's weapon can take a new shape). */
   hasWeaponReference?: boolean;
+  /** Companion `assetId`s for which the user uploaded an explicit mount/phantom/companion reference image (`blobKey.companionReference(runId, assetId)`). */
+  companionReferenceAssetIds?: string[];
   /** True when the user provided BOTH a primary character reference portrait AND a distinct uploaded design sheet (`sha256(design) !== sha256(reference)`). */
   hasSeparateOriginalCharacter?: boolean;
   /** 武器大小 and 武器旋转 of a new-shape weapon, about the grip: the size in % of the automatic one (default 100), and degrees clockwise (default 0). */

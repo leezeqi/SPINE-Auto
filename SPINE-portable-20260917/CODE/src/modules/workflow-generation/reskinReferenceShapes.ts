@@ -5,7 +5,14 @@ export type ReskinOutputKind = 'reskin-sheet' | 'reskin-sheet-free' | 'reskin-we
 type ReskinSlot = { accepts: Array<[role: string, sourceKind: string]>; optional?: true };
 
 const CHARACTER_OR_DESIGN: ReskinSlot = { accepts: [['reskin-target-character', 'uploaded'], ['reskin-design-sheet', 'generated']] };
-const DESIGN: ReskinSlot = { accepts: [['reskin-design-sheet', 'generated']] };
+const DESIGN_OR_COMPANION: ReskinSlot = { accepts: [['reskin-design-sheet', 'generated'], ['reskin-target-companion', 'uploaded']] };
+const CHARACTER_DESIGN_OR_COMPANION: ReskinSlot = {
+  accepts: [
+    ['reskin-target-character', 'uploaded'],
+    ['reskin-design-sheet', 'generated'],
+    ['reskin-target-companion', 'uploaded'],
+  ],
+};
 const GUIDE: ReskinSlot = { accepts: [['reskin-assembly-guide', 'composed']] };
 const MANNEQUIN_GUIDE: ReskinSlot = { accepts: [['reskin-mannequin-guide', 'composed']] };
 const POSE_IMAGE: ReskinSlot = { accepts: [['reskin-pose-image', 'generated']] };
@@ -17,8 +24,8 @@ const PARTS_SHEET: ReskinSlot = { accepts: [['reskin-parts-sheet', 'composed']] 
 /** Every shape a kind may have; a request must fit one of them. */
 export const RESKIN_REFERENCE_SHAPES: Record<ReskinOutputKind, ReskinSlot[][]> = {
   'reskin-design': [[{ accepts: [['reskin-target-character', 'uploaded']] }, { accepts: [['reskin-target-weapon', 'uploaded']], optional: true }, PART_REFERENCE]],
-  // The template in its pose as it is (plus optional current pose attempt for local editing), who to draw in it, and an optional user adjustment reference or original-character style anchor.
-  'reskin-pose': [[GUIDE, { ...POSE_IMAGE, optional: true }, DESIGN, PART_REFERENCE_OR_ANCHOR]],
+  // The template in its pose as it is (plus optional current pose attempt for local editing), who to draw in it (design sheet or explicit companion reference), and an optional user adjustment reference or original-character style anchor.
+  'reskin-pose': [[GUIDE, { ...POSE_IMAGE, optional: true }, DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR]],
   // Costume-free anatomical rig mannequin guide (+ optional current pose attempt for local editing) + approved 3-view design sheet (or uploaded character) -> Pose Master.
   'reskin-pose-master': [[MANNEQUIN_GUIDE, { ...POSE_IMAGE, optional: true }, CHARACTER_OR_DESIGN, PART_REFERENCE_OR_ANCHOR]],
   // Step 3A: unbroken root-to-tip continuous soft appendages (BACK HAIR, CAPE, L/R RIBBON) & standalone WEAPON sheet.
@@ -30,16 +37,16 @@ export const RESKIN_REFERENCE_SHAPES: Record<ReskinOutputKind, ReskinSlot[][]> =
     [PARTS_SHEET, POSE_IMAGE, CHARACTER_OR_DESIGN, PART_REFERENCE_OR_ANCHOR],
   ],
   'reskin-sheet': [
-    [PARTS_SHEET, CHARACTER_OR_DESIGN, { ...GUIDE, optional: true }, PART_REFERENCE_OR_ANCHOR],
+    [PARTS_SHEET, CHARACTER_DESIGN_OR_COMPANION, { ...GUIDE, optional: true }, PART_REFERENCE_OR_ANCHOR],
     // The pose image shows how the pieces fit together, so the guide is not sent with it.
-    [PARTS_SHEET, { accepts: [['reskin-pose-image', 'generated']] }, DESIGN, PART_REFERENCE_OR_ANCHOR],
+    [PARTS_SHEET, { accepts: [['reskin-pose-image', 'generated']] }, DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR],
   ],
   // Free-shape mode: when an approved pose image is present it leads (authoritative for visible appearance/silhouette),
-  // with the design sheet filling in occluded/unseen details; legacy [sheet, design, pose] order remains accepted.
+  // with the design sheet (or explicit companion reference) filling in occluded/unseen details; legacy [sheet, design, pose] order remains accepted.
   'reskin-sheet-free': [
-    [PARTS_SHEET, CHARACTER_OR_DESIGN, { ...GUIDE, optional: true }, PART_REFERENCE_OR_ANCHOR],
-    [PARTS_SHEET, { accepts: [['reskin-pose-image', 'generated']] }, DESIGN, PART_REFERENCE_OR_ANCHOR],
-    [PARTS_SHEET, DESIGN, { accepts: [['reskin-pose-image', 'generated']] }, PART_REFERENCE_OR_ANCHOR],
+    [PARTS_SHEET, CHARACTER_DESIGN_OR_COMPANION, { ...GUIDE, optional: true }, PART_REFERENCE_OR_ANCHOR],
+    [PARTS_SHEET, { accepts: [['reskin-pose-image', 'generated']] }, DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR],
+    [PARTS_SHEET, DESIGN_OR_COMPANION, { accepts: [['reskin-pose-image', 'generated']] }, PART_REFERENCE_OR_ANCHOR],
   ],
   // Standalone exploded free-form parts sheet generated purely from the design sheet / character (+ optional weapon / reference).
   'reskin-exploded': [[CHARACTER_OR_DESIGN, { accepts: [['reskin-target-weapon', 'uploaded']], optional: true }, PART_REFERENCE]],
@@ -75,12 +82,12 @@ export function fitsReskinShape(outputKind: ReskinOutputKind, references: Array<
 /** The order each kind sends its roles in, whichever of its shapes it uses. */
 const ROLE_ORDER: Record<ReskinOutputKind, string[]> = {
   'reskin-design': ['reskin-target-character', 'reskin-target-weapon', 'reskin-part-reference'],
-  'reskin-pose': ['reskin-assembly-guide', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
+  'reskin-pose': ['reskin-assembly-guide', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-companion', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
   'reskin-pose-master': ['reskin-mannequin-guide', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
   'reskin-appendages': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-target-weapon', 'reskin-part-reference'],
   'reskin-paperdoll': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-design-sheet', 'reskin-target-character', 'reskin-part-reference', 'reskin-style-anchor'],
-  'reskin-sheet': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-character', 'reskin-design-sheet', 'reskin-assembly-guide', 'reskin-part-reference', 'reskin-style-anchor'],
-  'reskin-sheet-free': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-character', 'reskin-design-sheet', 'reskin-assembly-guide', 'reskin-part-reference', 'reskin-style-anchor'],
+  'reskin-sheet': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-character', 'reskin-design-sheet', 'reskin-target-companion', 'reskin-assembly-guide', 'reskin-part-reference', 'reskin-style-anchor'],
+  'reskin-sheet-free': ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-character', 'reskin-design-sheet', 'reskin-target-companion', 'reskin-assembly-guide', 'reskin-part-reference', 'reskin-style-anchor'],
   'reskin-exploded': ['reskin-design-sheet', 'reskin-target-character', 'reskin-target-weapon', 'reskin-part-reference'],
   'reskin-weapon': ['reskin-weapon-canvas', 'reskin-target-weapon', 'reskin-target-character', 'reskin-design-sheet', 'reskin-assembly-guide'],
 };

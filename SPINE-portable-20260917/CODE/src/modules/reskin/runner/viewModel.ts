@@ -122,20 +122,40 @@ export async function originalPng(runId: string, regionName: string, image: Rgba
   return blob;
 }
 
+const refreshingSheets = new Map<string, Promise<boolean>>();
+
 /** ① of a run laid out by an earlier version, nothing sent yet: laid out again the way its request will now be worded, before its cost is shown. */
-export async function refreshUnsentSheets(record: ReskinRunRecord, template: StaticTemplate): Promise<void> {
-  const first = record.requests.findIndex((request) => request.kind === 'sheet'), rest = record.requests.slice(first);
-  if (first < 0 || active.has(record.runId) || record.status !== 'waiting' || record.checkpoint !== 'sheets' || template.version !== record.templateVersion) return;
-  const needsUpgrade = rest.some((request) => request.kind === 'sheet' && (!request.heads || (request.sheetLayoutRules ?? 0) < SHEET_LAYOUT_RULES));
-  if (rest.some((request) => request.operationId || request.status === 'received') || !needsUpgrade) return;
-  const reference = await getBlob(blobKey.reference(record.runId));
-  if (!reference) return;
-  active.add(record.runId);
-  try {
-    record.requests = record.requests.slice(0, first);
-    record.widen = await widenAgain(record, template, reference);
-    await layOutSheets(record, template, reference);
-  } finally { releaseRun(record.runId); }
+export async function refreshUnsentSheets(record: ReskinRunRecord, template: StaticTemplate): Promise<boolean> {
+  const runId = record.runId;
+  const inflight = refreshingSheets.get(runId);
+  if (inflight) return inflight;
+  const first = record.requests.findIndex((request) => request.kind === 'sheet');
+  if (first < 0 || active.has(runId) || record.status !== 'waiting' || record.checkpoint !== 'sheets' || template.version !== record.templateVersion) return false;
+  const rest = record.requests.slice(first);
+  const needsUpgrade = rest.some((request) => {
+    if (request.kind !== 'sheet' || request.status === 'cancelled') return false;
+    if ((request.sheetLayoutRules ?? 0) < SHEET_LAYOUT_RULES) return true;
+    // Companion/phantom/dual-domain sheets deliberately omit protagonist `heads: true`.
+    if (!request.trackRole && !request.dualDomainKind && !request.heads) return true;
+    return false;
+  });
+  if (rest.some((request) => request.operationId || request.status === 'received') || !needsUpgrade) return false;
+  active.add(runId);
+  const work = (async () => {
+    try {
+      const reference = await getBlob(blobKey.reference(runId));
+      if (!reference) return false;
+      record.requests = record.requests.slice(0, first);
+      record.widen = await widenAgain(record, template, reference);
+      await layOutSheets(record, template, reference);
+      return true;
+    } finally {
+      releaseRun(runId);
+      refreshingSheets.delete(runId);
+    }
+  })();
+  refreshingSheets.set(runId, work);
+  return work;
 }
 
 /**
@@ -338,7 +358,7 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
   let record = await requireRun(runId);
   const template = await findRunTemplate(record.templateId, record.templateVersion);
   if (!template) throw new Error('RESKIN_TEMPLATE_CHANGED');
-  await refreshUnsentSheets(record, template);
+  if (await refreshUnsentSheets(record, template)) record = await requireRun(runId);
   if (await refreshOutput(record, template)) record = await requireRun(runId);
   if (record.checkpoint === 'pose') { await straightenPoses(runId, template); record = await requireRun(runId); }
   const legacy = isLegacyRun(record);

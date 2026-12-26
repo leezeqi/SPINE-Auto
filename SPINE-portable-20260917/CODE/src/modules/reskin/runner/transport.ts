@@ -144,9 +144,14 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
   const start = [await referenceInput(`sheet-${index + 1}`, sheet, 'reskin-parts-sheet', 'composed')];
   const req = record.requests[index];
   const isCompanionTrack = req?.trackRole === 'phantom-completion' || req?.trackRole === 'companion-sheet';
+  const companionRefBlob = isCompanionTrack && req?.trackEntityId && record.companionReferenceAssetIds?.includes(req.trackEntityId)
+    ? (await getBlob(blobKey.companionReference(record.runId, req.trackEntityId))) ?? null
+    : null;
   // An uploaded design sheet or pose image is sent as if drawn here: the request shapes (reskinReferenceShapes.ts) know them so.
-  // A pose image goes with a design sheet; with an uploaded one and none, the character picture stands in for it.
-  const character = await characterInput(record, reference);
+  // A pose image goes with a design sheet (or explicit companion reference); with an uploaded one and none, the character picture stands in for it.
+  const character = companionRefBlob
+    ? await referenceInput(`companion-ref-${req!.trackEntityId}`, companionRefBlob, 'reskin-target-companion', 'uploaded')
+    : await characterInput(record, reference);
 
   let pose: WorkflowReferenceInput | null = null;
   if (isCompanionTrack) {
@@ -169,8 +174,10 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
 
   // The same picture twice (a pose image that is the character picture) would be refused: then it goes as without one.
   if (pose && pose.sha256 !== character.sha256) {
-    const design = character.roles[0] === 'reskin-design-sheet' ? character : { ...character, imageId: 'design', roles: ['reskin-design-sheet'] as WorkflowReferenceInput['roles'], sourceKind: 'generated' as const };
-    // Both template and free-shape modes put the approved pose image BEFORE the design sheet so the pose image is authoritative for visible details.
+    const design = companionRefBlob || character.roles[0] === 'reskin-design-sheet'
+      ? character
+      : { ...character, imageId: 'design', roles: ['reskin-design-sheet'] as WorkflowReferenceInput['roles'], sourceKind: 'generated' as const };
+    // Both template and free-shape modes put the approved pose image BEFORE the design sheet / companion reference so the pose image is authoritative for visible details.
     start.push(pose, design);
   } else {
     const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
@@ -223,7 +230,7 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
   const withPart = effectivePart ? withoutRepeats([...start, await referenceInput('part-reference', effectivePart, 'reskin-part-reference', 'uploaded')]) : start;
   if (withPart.length > start.length) return withPart;
   if (extra.anchor) return [...start, await referenceInput(`anchor-${index + 1}`, extra.anchor, 'reskin-style-anchor', 'composed')];
-  if (shouldAttachOriginalStyleAnchorForSheet({
+  if (!companionRefBlob && shouldAttachOriginalStyleAnchorForSheet({
     styleLockActive: isReskinStyleLockActive(record.stylePresetId, record.stylePrompt),
     hasAiDesignOrPose: recordHasAiDesignOrPose(record),
     existingExtraRole: null,

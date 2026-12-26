@@ -30,6 +30,7 @@ import { PromptItemDetail } from './PromptItemDetail';
 import {
   blobObjectId,
   copyTextToClipboard,
+  decidePromptReviewTrigger,
   matchesPromptInputScope,
   promptKeyOf,
   resolveEntryReviewBlobs,
@@ -37,6 +38,7 @@ import {
   vlmErrorText,
   type PromptReviewImageMap,
   type SlotReviewState,
+  type VlmPromptActionGate,
 } from './promptPreviewHelpers';
 
 export {
@@ -44,6 +46,7 @@ export {
   matchesPromptInputScope,
   promptKeyOf,
   type PromptReviewImageMap,
+  type VlmPromptActionGate,
 } from './promptPreviewHelpers';
 
 type Props = {
@@ -61,6 +64,8 @@ type Props = {
   reviewImages?: PromptReviewImageMap;
   /** Reports live VLM review progress (`null` when idle/finished) so parent stage canvases show progress and disable Generate buttons. */
   onReviewProgressChange?: (progress: VlmReviewLiveProgress | null) => void;
+  /** Reports when user modification input is waiting for a manual click on "生成提示词" before generating/regenerating. */
+  onPromptGateChange?: (gate: VlmPromptActionGate | null) => void;
   /** Disable editing while a request is actively submitting/generating. */
   disabled?: boolean;
   /** Box heading, e.g. `即将发送给生图模型的中文提示词（可编辑）`. */
@@ -87,6 +92,7 @@ export function PromptPreviewBox({
   onChangeOverride,
   reviewImages,
   onReviewProgressChange,
+  onPromptGateChange,
   disabled = false,
   heading = '即将发送给生图模型的提示词（可编辑）',
   sentTabLabel = '当前已发送',
@@ -117,6 +123,7 @@ export function PromptPreviewBox({
   const [slotReviews, setSlotReviews] = useState<Record<string, SlotReviewState>>({});
   const [dismissedAiKeys, setDismissedAiKeys] = useState<Record<string, string>>({});
   const [liveProgress, setLiveProgress] = useState<VlmReviewLiveProgress | null>(null);
+  const [reviewEpoch, setReviewEpoch] = useState(0);
 
   // Refs prevent `slotReviews` state updates from re-triggering or self-aborting the auto-review `useEffect`!
   const effectiveOwnerKey = ownerKey ?? '';
@@ -124,6 +131,7 @@ export function PromptPreviewBox({
   ownerKeyRef.current = effectiveOwnerKey;
   const completedSigByKeyRef = useRef<Record<string, string>>({});
   const lastAutoAppliedRef = useRef<Record<string, { ownerKey: string; imageSig: string; baseSkeleton: string; appliedText: string }>>({});
+  const manualEditedBaseRef = useRef<Record<string, string>>({});
   const dismissedAiRef = useRef<Record<string, string>>({});
   dismissedAiRef.current = dismissedAiKeys;
   const overridesRef = useRef(overrides);
@@ -132,6 +140,9 @@ export function PromptPreviewBox({
   onChangeOverrideRef.current = onChangeOverride;
   const onProgressChangeRef = useRef(onReviewProgressChange);
   onProgressChangeRef.current = onReviewProgressChange;
+  const onPromptGateChangeRef = useRef(onPromptGateChange);
+  onPromptGateChangeRef.current = onPromptGateChange;
+  const triggerGateRef = useRef<(() => void) | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const reviewImagesRef = useRef(reviewImages);
@@ -141,6 +152,8 @@ export function PromptPreviewBox({
   const activeRunTokenRef = useRef(0);
   const activeReviewDepKeyRef = useRef('');
   const inFlightSigByKeyRef = useRef<Record<string, string>>({});
+  const dirtyScopedInputsRef = useRef<Set<HTMLElement>>(new Set());
+  const [scopedInputDirty, setScopedInputDirty] = useState(false);
 
   // Immediately purge per-task VLM verdicts, auto-applied trackers, and in-flight reviews whenever `ownerKey` switches.
   const [syncedOwnerKey, setSyncedOwnerKey] = useState(effectiveOwnerKey);
@@ -152,12 +165,14 @@ export function PromptPreviewBox({
     inFlightSigByKeyRef.current = {};
     completedSigByKeyRef.current = {};
     lastAutoAppliedRef.current = {};
+    manualEditedBaseRef.current = {};
+    dirtyScopedInputsRef.current.clear();
+    if (scopedInputDirty) setScopedInputDirty(false);
     if (Object.keys(slotReviews).length > 0) setSlotReviews({});
     if (Object.keys(dismissedAiKeys).length > 0) setDismissedAiKeys({});
     if (liveProgress !== null) setLiveProgress(null);
   }
   const composingInputRef = useRef(false);
-  const justBlurredInputRef = useRef(false);
   const blurSettleTimerRef = useRef<number | null>(null);
   const lastPointerDownRef = useRef<{ target: Node | null; at: number }>({ target: null, at: 0 });
   const [isEditingInput, setIsEditingInput] = useState<boolean>(
@@ -173,8 +188,36 @@ export function PromptPreviewBox({
       }
     };
 
+    const syncScopedInputDirty = () => {
+      let hasDirty = false;
+      for (const el of dirtyScopedInputsRef.current) {
+        if (!el.isConnected) {
+          dirtyScopedInputsRef.current.delete(el);
+          continue;
+        }
+        const val = 'value' in el ? String((el as HTMLInputElement | HTMLTextAreaElement).value) : '';
+        if (val.trim().length > 0) {
+          hasDirty = true;
+        } else {
+          dirtyScopedInputsRef.current.delete(el);
+        }
+      }
+      setScopedInputDirty(hasDirty);
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       lastPointerDownRef.current = { target: event.target as Node | null, at: Date.now() };
+    };
+
+    const onInput = (event: Event) => {
+      if (!matchesPromptInputScope(event.target, scope)) return;
+      const el = event.target as HTMLInputElement | HTMLTextAreaElement;
+      if (el.value.trim().length > 0) {
+        dirtyScopedInputsRef.current.add(el);
+      } else {
+        dirtyScopedInputsRef.current.delete(el);
+      }
+      syncScopedInputDirty();
     };
 
     const onFocusIn = (event: FocusEvent) => {
@@ -195,8 +238,12 @@ export function PromptPreviewBox({
     const onCompositionEnd = (event: CompositionEvent) => {
       if (matchesPromptInputScope(event.target, scope)) {
         composingInputRef.current = false;
+        const el = event.target as HTMLInputElement | HTMLTextAreaElement;
+        if (el.value.trim().length > 0) {
+          dirtyScopedInputsRef.current.add(el);
+          syncScopedInputDirty();
+        }
         if (!matchesPromptInputScope(document.activeElement, scope)) {
-          justBlurredInputRef.current = true;
           setIsEditingInput(false);
         }
       }
@@ -210,12 +257,13 @@ export function PromptPreviewBox({
         && event.keyCode !== 229
         && matchesPromptInputScope(event.target, scope)
       ) {
-        event.preventDefault();
-        clearBlurTimer();
-        composingInputRef.current = false;
-        justBlurredInputRef.current = true;
-        (event.target as HTMLElement).blur();
-        setIsEditingInput(false);
+        if (triggerGateRef.current) {
+          event.preventDefault();
+          clearBlurTimer();
+          composingInputRef.current = false;
+          setIsEditingInput(false);
+          triggerGateRef.current();
+        }
       }
     };
 
@@ -229,24 +277,21 @@ export function PromptPreviewBox({
       if (matchesPromptInputScope(nextTarget, scope)) {
         return;
       }
-      // When clicking VLM toolbar controls (e.g. manual review button or auto-review checkbox),
-      // let the control's click handler complete before blur switches button DOM state.
       const clickingVlmControls = nextTarget instanceof Element && Boolean(nextTarget.closest('[data-reskin-vlm-controls]'));
       const delayMs = clickingVlmControls ? 260 : 0;
       blurSettleTimerRef.current = window.setTimeout(() => {
         blurSettleTimerRef.current = null;
-        // Keep editing active if the browser window lost OS focus (Alt+Tab) while cursor stays in the input.
         if (matchesPromptInputScope(document.activeElement, scope)) {
           return;
         }
         composingInputRef.current = false;
-        justBlurredInputRef.current = true;
         setIsEditingInput(false);
       }, delayMs);
     };
 
     setIsEditingInput(matchesPromptInputScope(document.activeElement, scope));
     document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('input', onInput, true);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('compositionstart', onCompositionStart);
@@ -255,6 +300,7 @@ export function PromptPreviewBox({
     return () => {
       clearBlurTimer();
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('input', onInput, true);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('compositionstart', onCompositionStart);
@@ -270,6 +316,7 @@ export function PromptPreviewBox({
   useEffect(() => () => {
     activeRunControllerRef.current?.abort();
     onProgressChangeRef.current?.(null);
+    onPromptGateChangeRef.current?.(null);
   }, []);
 
   const supportsVlmReview = Boolean(onChangeOverride && reviewImages);
@@ -290,6 +337,7 @@ export function PromptPreviewBox({
     // Only listen to explicit user edits in API Settings (never `spine:provider-credentials-changed` emitted by sync itself).
     const onSettingsChanged = () => {
       completedSigByKeyRef.current = {};
+      setReviewEpoch((n) => n + 1);
       refreshVlmChoices(true);
     };
     const onVlmPrefsChanged = () => {
@@ -387,6 +435,7 @@ export function PromptPreviewBox({
       const key = promptKeyOf(entry);
       completedSigByKeyRef.current[key] = computeEntrySig(entry, curImages, curChoice?.id);
     }
+    setReviewEpoch((n) => n + 1);
     setSlotReviews((prev) => {
       let changed = false;
       const copy = { ...prev };
@@ -407,6 +456,7 @@ export function PromptPreviewBox({
       runToken: number;
       startedAt: number;
       bypassCache?: boolean;
+      forceApplyResult?: boolean;
       allowFallbackCharacter?: boolean;
       signal: AbortSignal;
     },
@@ -475,6 +525,7 @@ export function PromptPreviewBox({
 
         if (options.signal.aborted || activeRunTokenRef.current !== options.runToken || ownerKeyRef.current !== batchOwner) return;
         completedSigByKeyRef.current[key] = entrySig;
+        setReviewEpoch((n) => n + 1);
 
         if (!res.ok) {
           if (res.code === 'VLM_ABORTED') return;
@@ -510,15 +561,17 @@ export function PromptPreviewBox({
             const currentOverride = overridesRef.current?.[key];
             const autoOwned = lastAutoAppliedRef.current[key]?.ownerKey === batchOwner
               && lastAutoAppliedRef.current[key]?.appliedText === currentOverride;
-            const userDismissedThisBase = !options.bypassCache && dismissedAiRef.current[key] === baseSkeleton;
-            if (!userDismissedThisBase && (currentOverride === undefined || autoOwned || options.bypassCache)) {
-              if (options.bypassCache) {
+            const forceApply = Boolean(options.bypassCache || options.forceApplyResult);
+            const userDismissedThisBase = !forceApply && dismissedAiRef.current[key] === baseSkeleton;
+            if (!userDismissedThisBase && (currentOverride === undefined || autoOwned || forceApply)) {
+              if (forceApply) {
                 setDismissedAiKeys((prev) => {
                   if (!(key in prev)) return prev;
                   const copy = { ...prev };
                   delete copy[key];
                   return copy;
                 });
+                delete manualEditedBaseRef.current[key];
               }
               lastAutoAppliedRef.current[key] = { ownerKey: batchOwner, imageSig, baseSkeleton, appliedText: optimizedText };
               onChangeOverrideRef.current(key, optimizedText);
@@ -528,10 +581,16 @@ export function PromptPreviewBox({
           const currentOverride = overridesRef.current?.[key];
           if (
             currentOverride !== undefined
-            && lastAutoAppliedRef.current[key]?.ownerKey === batchOwner
-            && lastAutoAppliedRef.current[key]?.appliedText === currentOverride
+            && (
+              options.forceApplyResult
+              || (
+                lastAutoAppliedRef.current[key]?.ownerKey === batchOwner
+                && lastAutoAppliedRef.current[key]?.appliedText === currentOverride
+              )
+            )
           ) {
             delete lastAutoAppliedRef.current[key];
+            delete manualEditedBaseRef.current[key];
             onChangeOverrideRef.current(key, null);
           }
         }
@@ -557,18 +616,64 @@ export function PromptPreviewBox({
     }
   }, [computeImageSig, computeEntrySig, skipActiveReview]);
 
-  // Automatic pre-generation review whenever eligible items/images/notes settle (NO `slotReviews` or unstable `items` array dependency!).
+  // Determine whether VLM prompt review should run automatically (initial generation with no modification note)
+  // or gate the parent's primary Generate/Redraw button behind "生成提示词" (whenever user entered a modification requirement).
   const triggerMode = reviewImages?.autoTriggerMode ?? 'immediate';
-  const hasRedrawIntent = Boolean(reviewImages?.hasRedrawIntent);
-  const shouldAutoTrigger = supportsVlmReview
-    && autoReview
-    && !disabled
-    && Boolean(activeVlmChoice)
-    && items.length > 0
-    && (triggerMode === 'immediate' || hasRedrawIntent);
+  const hasModificationInput = Boolean(reviewImages?.hasRedrawIntent) || scopedInputDirty;
+  const isReviewing = effectiveMode === 'primary' && Boolean(liveProgress);
 
-  const autoReviewDepKey = useMemo(() => {
-    if (!shouldAutoTrigger || !reviewImages || !activeVlmChoice) return '';
+  const pendingReviewTargets = useMemo(() => {
+    if (!supportsVlmReview || !autoReview || disabled || !activeVlmChoice || !reviewImages || !items.length) {
+      return [] as ReskinPromptPreviewItem[];
+    }
+    return items.filter((entry) => {
+      const key = promptKeyOf(entry);
+      const resolved = resolveEntryReviewBlobs(entry, reviewImages, false);
+      if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
+      const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
+      if (completedSigByKeyRef.current[key] === sig) return false;
+      const ov = overrides?.[key];
+      const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
+      const isStaleAutoOverride = lastAutoAppliedRef.current[key]?.ownerKey === effectiveOwnerKey
+        && lastAutoAppliedRef.current[key]?.appliedText === ov;
+      const hasFreshManualEdit = ov !== undefined
+        && ov !== entry.finalPrompt
+        && ov !== aiOptimizedByKey[key]
+        && !isStaleAutoOverride
+        && manualEditedBaseRef.current[key] === baseSkeleton;
+      if (hasFreshManualEdit) return false;
+      return true;
+    });
+  }, [
+    supportsVlmReview,
+    autoReview,
+    disabled,
+    activeVlmChoice,
+    reviewImages,
+    items,
+    overrides,
+    aiOptimizedByKey,
+    effectiveOwnerKey,
+    computeEntrySig,
+    reviewEpoch,
+  ]);
+
+  const triggerAction = decidePromptReviewTrigger({
+    supportsVlmReview,
+    autoReview,
+    disabled,
+    hasActiveVlmChoice: Boolean(activeVlmChoice),
+    hasModificationInput,
+    triggerMode,
+    pendingTargetCount: pendingReviewTargets.length,
+    isReviewing,
+  });
+
+  const shouldAutoTrigger = triggerAction === 'auto';
+  const isPromptGateActive = effectiveMode === 'primary' && triggerAction === 'button-gate';
+
+  const currentItemsSigKey = useMemo(() => {
+    if (!supportsVlmReview || !reviewImages || !activeVlmChoice || !items.length) return '';
     return items.map((entry) => {
       const resolved = resolveEntryReviewBlobs(entry, reviewImages, false);
       if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) {
@@ -576,8 +681,34 @@ export function PromptPreviewBox({
       }
       return computeEntrySig(entry, reviewImages, activeVlmChoice.id);
     }).join('||');
-  }, [shouldAutoTrigger, items, reviewImages, activeVlmChoice, computeEntrySig]);
+  }, [supportsVlmReview, items, reviewImages, activeVlmChoice, computeEntrySig]);
 
+  const autoReviewDepKey = shouldAutoTrigger ? currentItemsSigKey : '';
+
+  // Abort any in-flight VLM run whose prompt/image signature became stale (e.g. user edited the modification note mid-review).
+  useEffect(() => {
+    const inFlightEntries = Object.entries(inFlightSigByKeyRef.current);
+    if (!inFlightEntries.length || !activeRunControllerRef.current) return;
+    const curChoice = activeVlmChoiceRef.current;
+    const curImages = reviewImagesRef.current;
+    if (!curChoice || !curImages) return;
+    const byKey = new Map(itemsRef.current.map((entry) => [promptKeyOf(entry), entry]));
+    const stale = inFlightEntries.some(([key, expectedSig]) => {
+      const entry = byKey.get(key);
+      if (!entry) return true;
+      return computeEntrySig(entry, curImages, curChoice.id) !== expectedSig;
+    });
+    if (stale) {
+      activeRunTokenRef.current += 1;
+      activeRunControllerRef.current.abort();
+      activeRunControllerRef.current = null;
+      inFlightSigByKeyRef.current = {};
+      setLiveProgress(null);
+    }
+  }, [currentItemsSigKey, computeEntrySig]);
+
+  // Auto-review ONLY runs for initial generation without modification input (`triggerAction === 'auto'`).
+  // Whenever a modification requirement is entered, blur NEVER auto-triggers VLM — the user clicks "生成提示词" instead.
   useEffect(() => {
     const curChoice = activeVlmChoiceRef.current;
     const curImages = reviewImagesRef.current;
@@ -607,10 +738,8 @@ export function PromptPreviewBox({
     });
     if (!targets.length) return undefined;
 
-    const fromInputBlur = justBlurredInputRef.current;
-    justBlurredInputRef.current = false;
     const hadPriorCompletion = targets.some((entry) => Boolean(completedSigByKeyRef.current[promptKeyOf(entry)]));
-    const debounceMs = fromInputBlur ? 30 : (hadPriorCompletion ? 320 : 40);
+    const debounceMs = hadPriorCompletion ? 320 : 40;
 
     activeRunControllerRef.current?.abort();
     const controller = new AbortController();
@@ -650,6 +779,68 @@ export function PromptPreviewBox({
     };
   }, [autoReviewDepKey, shouldAutoTrigger, isEditingInput, scope, computeEntrySig, executeReviewBatch, skipActiveReview]);
 
+  const handleGeneratePromptFromGate = useCallback(() => {
+    const curChoice = activeVlmChoiceRef.current;
+    const curImages = reviewImagesRef.current;
+    const curItems = itemsRef.current;
+    if (!curChoice || !curImages || !curItems.length) return;
+    if (blurSettleTimerRef.current !== null) {
+      window.clearTimeout(blurSettleTimerRef.current);
+      blurSettleTimerRef.current = null;
+    }
+    composingInputRef.current = false;
+    setIsEditingInput(false);
+    const targets = curItems.filter((entry) => {
+      const key = promptKeyOf(entry);
+      const resolved = resolveEntryReviewBlobs(entry, curImages, false);
+      if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
+      const sig = computeEntrySig(entry, curImages, curChoice.id);
+      return completedSigByKeyRef.current[key] !== sig;
+    });
+    if (!targets.length) return;
+    activeRunControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeRunControllerRef.current = controller;
+    activeReviewDepKeyRef.current = '';
+    const runToken = ++activeRunTokenRef.current;
+    const startedAt = Date.now();
+    const nextInFlight: Record<string, string> = {};
+    for (const entry of targets) {
+      nextInFlight[promptKeyOf(entry)] = computeEntrySig(entry, curImages, curChoice.id);
+    }
+    inFlightSigByKeyRef.current = nextInFlight;
+    setLiveProgress({
+      active: true,
+      startedAt,
+      doneCount: 0,
+      totalCount: targets.length,
+      currentTabLabel: targets[0].tabLabel || targets[0].title,
+      modelLabel: curChoice.label,
+      skip: skipActiveReview,
+    });
+    void executeReviewBatch(targets, {
+      runToken,
+      startedAt,
+      bypassCache: false,
+      forceApplyResult: true,
+      allowFallbackCharacter: false,
+      signal: controller.signal,
+    });
+  }, [computeEntrySig, executeReviewBatch, skipActiveReview]);
+
+  triggerGateRef.current = isPromptGateActive ? handleGeneratePromptFromGate : null;
+
+  useEffect(() => {
+    if (isPromptGateActive) {
+      onPromptGateChangeRef.current?.({
+        pendingCount: pendingReviewTargets.length,
+        generatePrompt: handleGeneratePromptFromGate,
+      });
+    } else {
+      onPromptGateChangeRef.current?.(null);
+    }
+  }, [isPromptGateActive, pendingReviewTargets.length, handleGeneratePromptFromGate]);
+
   const handleManualReview = (targetAll = false) => {
     if (!activeVlmChoice || !items.length) return;
     if (blurSettleTimerRef.current !== null) {
@@ -657,12 +848,11 @@ export function PromptPreviewBox({
       blurSettleTimerRef.current = null;
     }
     composingInputRef.current = false;
-    justBlurredInputRef.current = false;
     setIsEditingInput(false);
     activeRunControllerRef.current?.abort();
     const controller = new AbortController();
     activeRunControllerRef.current = controller;
-    activeReviewDepKeyRef.current = autoReviewDepKey;
+    activeReviewDepKeyRef.current = '';
     const runToken = ++activeRunTokenRef.current;
     const startedAt = Date.now();
     const targets = targetAll || items.length === 1 ? items : (current ? [current] : items);
@@ -684,6 +874,7 @@ export function PromptPreviewBox({
       runToken,
       startedAt,
       bypassCache: true,
+      forceApplyResult: true,
       allowFallbackCharacter: true,
       signal: controller.signal,
     });
@@ -701,12 +892,14 @@ export function PromptPreviewBox({
     setPreferredVlmId(nextModelId);
     writePreferredVlmModelId(nextModelId);
     completedSigByKeyRef.current = {};
+    setReviewEpoch((n) => n + 1);
     setSlotReviews({});
   };
 
   const handleAdoptOriginalForSlot = (entry: ReskinPromptPreviewItem) => {
     const key = promptKeyOf(entry);
     delete lastAutoAppliedRef.current[key];
+    delete manualEditedBaseRef.current[key];
     setDismissedAiKeys((prev) => ({ ...prev, [key]: stripHexForBaselineCompare(entry.finalPrompt) }));
     onChangeOverride?.(key, null);
   };
@@ -717,6 +910,7 @@ export function PromptPreviewBox({
     if (!aiText) return;
     const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
     const imageSig = computeImageSig(entry, reviewImages, effectiveOwnerKey);
+    delete manualEditedBaseRef.current[key];
     setDismissedAiKeys((prev) => {
       if (!(key in prev)) return prev;
       const copy = { ...prev };
@@ -725,6 +919,16 @@ export function PromptPreviewBox({
     });
     lastAutoAppliedRef.current[key] = { ownerKey: effectiveOwnerKey, imageSig, baseSkeleton, appliedText: aiText };
     onChangeOverride?.(key, aiText);
+  };
+
+  const handleEditPromptSlot = (entry: ReskinPromptPreviewItem, next: string | null) => {
+    const key = promptKeyOf(entry);
+    if (next !== null && next !== entry.finalPrompt) {
+      manualEditedBaseRef.current[key] = stripHexForBaselineCompare(entry.finalPrompt);
+    } else {
+      delete manualEditedBaseRef.current[key];
+    }
+    onChangeOverride?.(key, next);
   };
 
   const textOf = (entry: ReskinPromptPreviewItem) => {
@@ -746,8 +950,6 @@ export function PromptPreviewBox({
       return Boolean(aiOptimizedByKey[key] && overrides[key] === aiOptimizedByKey[key]);
     }).length
     : 0;
-
-  const isReviewing = effectiveMode === 'primary' && Boolean(liveProgress);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -780,16 +982,7 @@ export function PromptPreviewBox({
       : undefined;
   }, [slotReviews, effectiveOwnerKey, reviewImages, computeImageSig]);
 
-  const hasUnreviewedTargets = useMemo(() => {
-    if (!shouldAutoTrigger || !reviewImages || !activeVlmChoice) return false;
-    return items.some((entry) => {
-      const key = promptKeyOf(entry);
-      const resolved = resolveEntryReviewBlobs(entry, reviewImages, false);
-      if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
-      const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
-      return completedSigByKeyRef.current[key] !== sig;
-    });
-  }, [shouldAutoTrigger, items, reviewImages, activeVlmChoice, computeEntrySig, slotReviews]);
+  const hasUnreviewedTargets = pendingReviewTargets.length > 0;
 
   if (!items.length && !hasSent) {
     return null;
@@ -814,6 +1007,7 @@ export function PromptPreviewBox({
     for (const entry of items) {
       const key = promptKeyOf(entry);
       delete lastAutoAppliedRef.current[key];
+      delete manualEditedBaseRef.current[key];
       if (aiOptimizedByKey[key]) {
         nextDismissed[key] = stripHexForBaselineCompare(entry.finalPrompt);
       }
@@ -822,13 +1016,31 @@ export function PromptPreviewBox({
     setDismissedAiKeys(nextDismissed);
   };
 
-  const waitingForInputFinish = isEditingInput && hasUnreviewedTargets && !isReviewing;
+  const waitingForInputFinish = isEditingInput && hasUnreviewedTargets && !isReviewing && !isPromptGateActive;
+  const aiPassedCount = effectiveMode === 'primary'
+    ? items.filter((entry) => {
+      const key = promptKeyOf(entry);
+      const st = freshReviewFor(entry);
+      return Boolean(
+        st?.status === 'done'
+        && st.verdict.status === 'pass'
+        && !(overrides?.[key] !== undefined && overrides[key] !== entry.finalPrompt),
+      );
+    }).length
+    : 0;
+  const aiErrorCount = effectiveMode === 'primary'
+    ? items.filter((entry) => freshReviewFor(entry)?.status === 'error').length
+    : 0;
 
   const currentKey = current ? promptKeyOf(current) : '';
   const currentReview = freshReviewFor(current);
   const currentResolved = current && isEditable ? resolveEntryReviewBlobs(current, reviewImages, false) : null;
   const currentWaitingEarlierStep = Boolean(
-    currentResolved && currentResolved.missingCoreRoles.length > 0 && (reviewImages?.byRole?.['reskin-target-character'] || reviewImages?.byRole?.['reskin-design-sheet']),
+    currentResolved && currentResolved.missingCoreRoles.length > 0 && (
+      reviewImages?.byRole?.['reskin-target-character']
+      || reviewImages?.byRole?.['reskin-design-sheet']
+      || reviewImages?.byRole?.['reskin-target-companion']
+    ),
   );
 
   const renderVlmToolbar = () => {
@@ -854,33 +1066,38 @@ export function PromptPreviewBox({
     }
 
     return (
-      <div className="rs-vlm-bar" data-reskin-vlm-bar={isReviewing ? 'reviewing' : waitingForInputFinish ? 'typing' : 'ready'}>
+      <div className="rs-vlm-bar" data-reskin-vlm-bar={isReviewing ? 'reviewing' : isPromptGateActive ? 'pending-generate' : waitingForInputFinish ? 'typing' : 'ready'}>
         <div className="rs-vlm-bar-lead">
           {isReviewing && liveProgress ? (
             <>
               <LoaderCircle size={13} className="rs-spin rs-vlm-accent" aria-hidden="true" />
               <span>
-                视觉 AI 正在看图审核提示词
+                视觉 AI 正在看图生成并优化提示词
                 {liveProgress.totalCount > 1
                   ? `（第 ${Math.min(liveProgress.totalCount, liveProgress.doneCount + 1)}/${liveProgress.totalCount} 条 · ${liveProgress.currentTabLabel}）`
                   : ''}
-                ，完成后自动解锁生图按钮…
+                ，完成后即可重新生成…
               </span>
+            </>
+          ) : isPromptGateActive ? (
+            <>
+              <Sparkles size={13} className="rs-vlm-accent" aria-hidden="true" />
+              <span>已输入修改要求 · 请先点击「生成提示词」（或按 Ctrl+Enter），生成后即可重新生成</span>
             </>
           ) : waitingForInputFinish ? (
             <>
               <PencilLine size={13} className="rs-vlm-accent" aria-hidden="true" />
-              <span>正在输入说明 · 输完点击输入框外（或按 Ctrl+Enter）自动开始视觉审稿</span>
+              <span>正在输入说明 · 输入修改要求后请点击「生成提示词」由视觉 AI 优化提示词</span>
             </>
           ) : currentWaitingEarlierStep && !currentReview ? (
             <>
               <Sparkles size={13} className="rs-vlm-accent" aria-hidden="true" />
               <span>此步骤依赖前序生图结果（分步推进时会自动看真图审稿，也可先按角色图预审）</span>
             </>
-          ) : triggerMode === 'on-note-or-manual' && !hasRedrawIntent && !currentReview ? (
+          ) : triggerMode === 'on-note-or-manual' && !hasModificationInput && !currentReview ? (
             <>
               <Sparkles size={13} className="rs-vlm-accent" aria-hidden="true" />
-              <span>输完修改要求离开输入框后将自动视觉审稿，也可直接点右侧让 AI 看图找茬优化</span>
+              <span>输入修改要求后，原生成按钮会先变为「生成提示词」；也可直接点右侧让 AI 看图找茬优化</span>
             </>
           ) : (
             <>
@@ -900,7 +1117,7 @@ export function PromptPreviewBox({
             showSingleTag
             onSelect={handleSelectVlmModel}
           />
-          <label className="rs-vlm-auto-toggle" title="开启后，上传参考图或输完修改说明（离开输入框 / 按 Ctrl+Enter）时自动让视觉 AI 审核优化提示词">
+          <label className="rs-vlm-auto-toggle" title="开启后，初始生图会自动视觉审稿；输入修改要求后，生图按钮会先切换为「生成提示词」，点击后再重新生成">
             <input
               type="checkbox"
               checked={autoReview}
@@ -954,10 +1171,13 @@ export function PromptPreviewBox({
           {isEditable ? <Sparkles size={13} aria-hidden="true" className="rs-prompt-icon" /> : <FileText size={13} aria-hidden="true" className="rs-prompt-icon" />}
           <strong className="rs-prompt-heading">{effectiveMode === 'sent' ? `${sentTabLabel}提示词` : isEditable ? '提示词与视觉审稿' : heading}</strong>
           <span className="rs-prompt-count">{countText}</span>
-          {isReviewing && <span className="rs-prompt-ai-pill"><LoaderCircle size={10} className="rs-spin" aria-hidden="true" />AI 审稿中</span>}
-          {!isReviewing && aiOptimizedCount > 0 && <span className="rs-prompt-ai-pill"><Sparkles size={10} aria-hidden="true" />AI 优化 {aiOptimizedCount}</span>}
+          {isReviewing && <span className="rs-prompt-ai-pill"><LoaderCircle size={10} className="rs-spin" aria-hidden="true" />生成提示词中</span>}
+          {!isReviewing && isPromptGateActive && <span className="rs-prompt-pending-pill"><Sparkles size={10} aria-hidden="true" />待生成提示词</span>}
+          {!isReviewing && !isPromptGateActive && aiOptimizedCount > 0 && <span className="rs-prompt-ai-pill"><Sparkles size={10} aria-hidden="true" />AI 优化 {aiOptimizedCount}</span>}
+          {!isReviewing && !isPromptGateActive && aiOptimizedCount === 0 && aiPassedCount > 0 && <span className="rs-prompt-pass-pill"><Check size={10} aria-hidden="true" />提示词已就绪</span>}
+          {!isReviewing && !isPromptGateActive && aiOptimizedCount === 0 && aiPassedCount === 0 && aiErrorCount > 0 && <span className="rs-prompt-warn-pill">审稿失败</span>}
           {manualEditedCount > 0 && <span className="rs-prompt-edited-pill">已改 {manualEditedCount}</span>}
-          {!isReviewing && aiOptimizedCount === 0 && manualEditedCount === 0 && isEditable && activeVlmChoice && autoReview && (
+          {!isReviewing && !isPromptGateActive && aiOptimizedCount === 0 && aiPassedCount === 0 && aiErrorCount === 0 && manualEditedCount === 0 && isEditable && activeVlmChoice && autoReview && (
             <span className="rs-prompt-count">自动审稿开</span>
           )}
           <ChevronDown size={13} aria-hidden="true" className="rs-prompt-chevron" />
@@ -1037,7 +1257,7 @@ export function PromptPreviewBox({
             editable={isEditable}
             disabled={disabled || isReviewing}
             compact={compact}
-            onChange={isEditable ? (next) => onChangeOverride?.(currentKey, next) : undefined}
+            onChange={isEditable ? (next) => handleEditPromptSlot(current, next) : undefined}
             onAdoptOriginal={isEditable ? () => handleAdoptOriginalForSlot(current) : undefined}
             onApplyAiOptimized={isEditable ? () => handleApplyAiForSlot(current) : undefined}
           />
@@ -1118,7 +1338,7 @@ export function PromptPreviewBox({
                     editable={isEditable}
                     disabled={disabled || isReviewing}
                     inDialog
-                    onChange={isEditable ? (next) => onChangeOverride?.(key, next) : undefined}
+                    onChange={isEditable ? (next) => handleEditPromptSlot(entry, next) : undefined}
                     onAdoptOriginal={isEditable ? () => handleAdoptOriginalForSlot(entry) : undefined}
                     onApplyAiOptimized={isEditable ? () => handleApplyAiForSlot(entry) : undefined}
                   />

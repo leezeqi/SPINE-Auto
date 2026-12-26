@@ -108,6 +108,7 @@ export const blobKey = {
   reference: (runId) => \`\${runId}:reference\`,
   referenceThumb: (runId) => \`\${runId}:reference-thumb\`,
   weaponReference: (runId) => \`\${runId}:weapon-reference\`,
+  companionReference: (runId, assetId) => \`\${runId}:companion-reference:\${assetId}\`,
   guide: (runId) => \`\${runId}:guide\`,
   guideNoWeapon: (runId) => \`\${runId}:guide-no-weapon\`,
   widened: (runId, regionName) => \`\${runId}:widened:\${regionName}\`,
@@ -762,6 +763,7 @@ await runTests({
     const roleSourceKind = {
       'reskin-target-character': 'uploaded',
       'reskin-target-weapon': 'uploaded',
+      'reskin-target-companion': 'uploaded',
       'reskin-part-reference': 'uploaded',
       'reskin-design-sheet': 'generated',
       'reskin-pose-image': 'generated',
@@ -2708,6 +2710,266 @@ await runTests({
       console.log(
         `  [Four Live 502 Fixes] Bug4(502+502tx headBone=84+2earrings+0footWords)=OK; Bug1(Wave1->Wave2 UV switch=${switchedToUvInWave2.join('+')})=OK; Bug2(1x&2x 1:1 IoU>=0.94)=OK; Bug3(VLM review routing)=OK`,
       );
+    } finally {
+      fs.rmSync(hostRoot, { recursive: true, force: true });
+    }
+  },
+
+  async uploadedCompanionReferenceRoutesThroughRunnerHostAndRepeatFromDesign() {
+    const tpl505 = distTemplates.find((t) => t.templateId === '505魔神马超');
+    const tpl502 = customTemplates.find((t) => t.templateId === 'custom-c512e00e16e6');
+    assert.ok(tpl505 && tpl502, '505魔神马超 and 502 魔神司马懿 must exist');
+    const mount505 = resolveTemplateDnaForPlan(tpl505)?.companions.find((c) => c.kind === 'mount');
+    const phantom502 = resolveTemplateDnaForPlan(tpl502)?.companions.find((c) => c.kind === 'phantom_avatar');
+    assert.ok(mount505 && phantom502, 'mount505 and phantom502 companions must exist');
+
+    const capabilities = {
+      maxReferenceCount: 4,
+      supportedSizes: ['1024x1024', '1536x1024', '1024x1536'],
+      supportsAlpha: true,
+      maxBatchCount: 1,
+    };
+    const modelChoice = {
+      providerId: 'p-comp',
+      providerProfileId: 'pp-comp',
+      localModelId: 'm-comp',
+      remoteModelId: 'gemini-nano-banana-3',
+      providerConfigRevision: 'r-comp',
+      manifestRevision: 'mr-comp',
+      operationProfileId: 'op-comp',
+      bindingId: 'b-comp',
+      requestCodecId: 'rc-comp',
+      resultCodecId: 'rr-comp',
+    };
+    const shaHex = (buf) => `sha256-${crypto.createHash('sha256').update(buf).digest('hex')}`;
+
+    const hostRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rsk-comp-ref-'));
+    const captured = [];
+    const charBlob = makeThemedCharacterBlob([232, 86, 52], [246, 206, 62]);
+    const compRefBlob = makeThemedCharacterBlob([36, 114, 242], [186, 232, 255]);
+    const charDec = decodeBrowserRgbaPng(await blobBytes(charBlob));
+    const charImg = { width: charDec.width, height: charDec.height, rgba: new Uint8Array(charDec.rgba) };
+    const compDec = decodeBrowserRgbaPng(await blobBytes(compRefBlob));
+    const compImg = { width: compDec.width, height: compDec.height, rgba: new Uint8Array(compDec.rgba) };
+
+    const host = createLocalWorkflowGenerationHost({
+      root: hostRoot,
+      templateRoot: hostRoot,
+      validateSelection: async () => capabilities,
+      executeProvider: async (_session, input) => {
+        input.markProviderIssued();
+        const req = input.request;
+        const currentRec = [...memRuns.values()].find((r) => `reskin-${r.runId}` === req.projectId);
+        const matchIdx = currentRec.requests.findIndex((r) => r.operationId === req.operationId);
+        const matchReq = currentRec.requests[matchIdx];
+        captured.push({
+          runId: currentRec.runId,
+          templateId: currentRec.templateId,
+          outputKind: req.outputKind,
+          trackRole: matchReq?.trackRole ?? null,
+          trackEntityId: matchReq?.trackEntityId ?? null,
+          roles: req.references.map((r) => r.roles[0]),
+          shas: req.references.map((r) => r.sha256),
+          finalPrompt: req.finalPrompt,
+        });
+        const bgHex = req.parameters.backgroundColor || '#22cc44';
+        if (req.outputKind === 'reskin-design') {
+          return { bytes: encodeBrowserRgbaPng(fakeDesignSheet(charImg, null, bgHex)) };
+        }
+        if (req.outputKind === 'reskin-pose' || req.outputKind === 'reskin-pose-master') {
+          const guideBytes = input.resolveArtifact(req.references[0].artifactRef).bytes;
+          const guideDec = decodeBrowserRgbaPng(new Uint8Array(guideBytes));
+          const srcImg = matchReq?.trackRole === 'companion-pose' ? compImg : charImg;
+          const pose = fakePoseImage(
+            { width: guideDec.width, height: guideDec.height, rgba: new Uint8Array(guideDec.rgba) },
+            srcImg,
+            bgHex,
+          );
+          return { bytes: encodeBrowserRgbaPng(pose) };
+        }
+        const tpl = all60Templates.find((t) => t.templateId === currentRec.templateId);
+        const sheetBlob = memBlobs.get(`${currentRec.runId}:sheet:${matchIdx}`);
+        const sheetDec = decodeBrowserRgbaPng(await blobBytes(sheetBlob));
+        const placeholders = new Set([
+          ...Object.keys(matchReq?.freeParts ?? {}),
+          ...(matchReq?.plan.slots ?? []).map((s) => s.regionName).filter((name) => isHead(tpl, name)),
+        ]);
+        const painted = fakeRepaintFreeSheet(
+          { width: sheetDec.width, height: sheetDec.height, rgba: new Uint8Array(sheetDec.rgba) },
+          bgHex,
+          placeholders,
+          matchReq.plan,
+        );
+        return { bytes: encodeBrowserRgbaPng(painted) };
+      },
+    });
+    const dispatch = (method, pathname, body, searchParams = new URLSearchParams()) =>
+      host.dispatch({ method, pathname: `/api/local-workflow-generation${pathname}`, body, searchParams, sessionHash: 'v23-comp-ref-session' });
+    const hostDeps = {
+      pollMs: 5,
+      async prepare(input) {
+        const uploadedRefs = [];
+        for (const ref of input.references) {
+          const bytes = await blobBytes(ref.blob);
+          const up = await dispatch('POST', '/references', {
+            projectId: input.projectId,
+            reference: { imageId: ref.imageId, version: ref.version, sha256: ref.sha256, sourceKind: ref.sourceKind, roles: ref.roles },
+            base64: Buffer.from(bytes).toString('base64'),
+          });
+          assert.equal(up.status, 200, JSON.stringify(up.body));
+          uploadedRefs.push(up.body);
+        }
+        return {
+          schemaVersion: 'workflow-generation-1',
+          operationId: `op-${crypto.randomUUID()}`,
+          projectId: input.projectId,
+          outputKind: input.outputKind,
+          intent: 'new',
+          userPrompt: input.userPrompt,
+          correctionPrompt: '',
+          ...(input.customFinalPrompt ? { customFinalPrompt: input.customFinalPrompt } : {}),
+          ...(input.reskinStylePrompt ? { reskinStylePrompt: input.reskinStylePrompt } : {}),
+          finalPrompt: compileWorkflowPrompt({
+            outputKind: input.outputKind,
+            references: uploadedRefs,
+            userPrompt: input.userPrompt,
+            correctionPrompt: '',
+            ...(input.customFinalPrompt ? { customFinalPrompt: input.customFinalPrompt } : {}),
+            ...(input.reskinStylePrompt ? { reskinStylePrompt: input.reskinStylePrompt } : {}),
+            richness: 'standard',
+            handheldScope: 'include',
+            parameters: input.parameters,
+            ruleVersion: WORKFLOW_REFERENCE_RULE_VERSION,
+          }),
+          styleLockPrompt: STYLE_LOCK_PROMPT,
+          styleLockVersion: 'short-style-4.8.1',
+          styleLockHash: shaHex(Buffer.from(STYLE_LOCK_PROMPT)),
+          styleLockSent: false,
+          splitRuleId: null,
+          richness: 'standard',
+          handheldScope: 'include',
+          ruleVersion: WORKFLOW_REFERENCE_RULE_VERSION,
+          ruleHash: shaHex(Buffer.from('reskin')),
+          promptLanguage: 'zh',
+          model: modelChoice,
+          capabilities,
+          parameters: input.parameters,
+          references: uploadedRefs,
+          parentImageId: null,
+        };
+      },
+      async start(frozen) {
+        const res = await dispatch('POST', '/requests', frozen);
+        assert.equal(res.status, 200, `Host rejected ${frozen.outputKind} (${frozen.references.map((r) => r.roles[0]).join(',')}): ${JSON.stringify(res.body)}`);
+        await host.settle();
+      },
+      async get(operationId, projectId) {
+        await host.settle();
+        const res = await dispatch('GET', `/requests/${operationId}`, undefined, new URLSearchParams({ projectId }));
+        assert.equal(res.status, 200);
+        return res.body;
+      },
+      async receive(receipt, onOutput) {
+        for (const out of receipt.outputs ?? []) {
+          const dl = await dispatch('GET', `/requests/${receipt.generationId}/outputs/${out.outputIndex}`, undefined, new URLSearchParams({ projectId: receipt.projectId }));
+          assert.equal(dl.status, 200);
+          const pngBytes = dl.binary?.bytes ?? dl.rawBytes ?? dl.body;
+          await onOutput({ outputIndex: out.outputIndex, blob: new Blob([pngBytes], { type: 'image/png' }) });
+          await dispatch('POST', `/requests/${receipt.generationId}/ack`, {
+            projectId: receipt.projectId,
+            outputIndex: out.outputIndex,
+            sha256: out.sha256,
+          });
+        }
+      },
+      async cancel() { return false; },
+    };
+
+    try {
+      for (const [label, tpl, comp] of [
+        ['505 mount', tpl505, mount505],
+        ['502 phantom', tpl502, phantom502],
+      ]) {
+        const startIdx = captured.length;
+        let rec = await runner.prepareReskinRun({
+          template: tpl,
+          reference: charBlob,
+          companionReferences: { [comp.assetId]: compRefBlob },
+          userPrompt: '赤金甲将',
+          choice: modelChoice,
+          fake: false,
+          design: true,
+          partMode: 'free',
+        });
+        assert.deepEqual(rec.companionReferenceAssetIds, [comp.assetId], `[${label}] record.companionReferenceAssetIds persisted`);
+        const storedCompBlob = memBlobs.get(`${rec.runId}:companion-reference:${comp.assetId}`);
+        assert.ok(storedCompBlob, `[${label}] normalized companion reference blob persisted in storage`);
+        const storedCompSha = await sha256OfBlob(storedCompBlob);
+
+        rec = await runner.generateDesign(rec.runId, modelChoice, () => undefined, hostDeps);
+        rec = await runner.acceptDesign(rec.runId);
+        rec = await runner.drawPose(rec.runId, '', modelChoice, () => undefined, hostDeps);
+        rec = await runner.acceptPose(rec.runId);
+        rec = await runner.generateReskinRun(rec.runId, modelChoice, () => undefined, hostDeps);
+        assert.equal(rec.checkpoint, 'generated', `[${label}] full run completed`);
+        const beforeRepaintIdx = captured.length;
+
+        // Step 4 local repaint of a companion region also sends reskin-target-companion!
+        const sampleCompRegion = comp.activeRegions[0];
+        const repaintOut = await runner.repaintReskinParts(
+          rec.runId,
+          { regions: [sampleCompRegion], note: '强化寒冰甲片反光', choice: modelChoice },
+          () => undefined,
+          hostDeps,
+        );
+        assert.equal(repaintOut.errorCode, null, `[${label}] companion repaint succeeded`);
+        rec = repaintOut.record;
+
+        const runCalls = captured.slice(startIdx, beforeRepaintIdx);
+        const repaintCalls = captured.slice(beforeRepaintIdx);
+        const protagCalls = runCalls.filter((c) => c.trackRole !== 'companion-pose' && c.trackRole !== 'companion-sheet' && c.trackRole !== 'phantom-completion' && c.trackEntityId !== comp.assetId);
+        const compPoseCall = runCalls.find((c) => c.trackRole === 'companion-pose' && c.trackEntityId === comp.assetId);
+        const compSheetCalls = runCalls.filter((c) => (c.trackRole === 'companion-sheet' || c.trackRole === 'phantom-completion') && c.trackEntityId === comp.assetId);
+        assert.equal(repaintCalls.length, 1, `[${label}] Step 4 companion repaint sends exactly 1 request`);
+        const compRepaintCall = repaintCalls[0];
+
+        assert.ok(compPoseCall, `[${label}] companion-pose request sent`);
+        assert.deepEqual(compPoseCall.roles, ['reskin-assembly-guide', 'reskin-target-companion'], `[${label}] companion-pose sends companion ref instead of protagonist design sheet`);
+        assert.equal(compPoseCall.shas[1], storedCompSha, `[${label}] companion-pose sends exact uploaded companion blob SHA-256`);
+        assert.equal(compPoseCall.finalPrompt.includes('图0'), false);
+        assert.ok(compPoseCall.finalPrompt.includes('坐骑/魂体参考图（图2）'));
+
+        assert.ok(compSheetCalls.length >= 1, `[${label}] at least one companion sheet / phantom completion sent`);
+        compSheetCalls.forEach((call, callIdx) => {
+          const expectedRoles = callIdx === 0
+            ? ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion']
+            : ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion', 'reskin-style-anchor'];
+          assert.deepEqual(
+            call.roles,
+            expectedRoles,
+            `[${label}] companion sheet #${callIdx + 1} uses reskin-target-companion (sheet 1 omits protagonist style anchor; sheet 2+ anchors on companion sheet 1)`,
+          );
+          assert.equal(call.shas[2], storedCompSha, `[${label}] companion sheet #${callIdx + 1} sends exact uploaded companion blob SHA-256`);
+          assert.equal(call.finalPrompt.includes('图0'), false);
+        });
+
+        assert.deepEqual(compRepaintCall.roles, ['reskin-parts-sheet', 'reskin-pose-image', 'reskin-target-companion'], `[${label}] Step 4 companion repaint sends reskin-target-companion`);
+        assert.equal(compRepaintCall.shas[2], storedCompSha);
+
+        for (const pCall of protagCalls) {
+          assert.equal(pCall.roles.includes('reskin-target-companion'), false, `[${label}] protagonist ${pCall.outputKind} must NEVER receive reskin-target-companion`);
+          assert.equal(pCall.shas.includes(storedCompSha), false, `[${label}] protagonist ${pCall.outputKind} must NEVER receive companion ref blob`);
+        }
+
+        // repeatFromDesign preserves companionReferenceAssetIds and copies the companion reference blob!
+        const repeated = await runner.repeatFromDesign(rec.runId);
+        assert.deepEqual(repeated.companionReferenceAssetIds, [comp.assetId], `[${label}] repeatFromDesign preserves companionReferenceAssetIds`);
+        const repeatedCompBlob = memBlobs.get(`${repeated.runId}:companion-reference:${comp.assetId}`);
+        assert.ok(repeatedCompBlob, `[${label}] repeatFromDesign copies companion reference blob`);
+        assert.equal(await sha256OfBlob(repeatedCompBlob), storedCompSha);
+      }
+
+      console.log('  [Companion Reference E2E] 505 mount + 502 phantom: Pose + Sheet + Repaint + repeatFromDesign + Host SHA-256 isolation = OK');
     } finally {
       fs.rmSync(hostRoot, { recursive: true, force: true });
     }

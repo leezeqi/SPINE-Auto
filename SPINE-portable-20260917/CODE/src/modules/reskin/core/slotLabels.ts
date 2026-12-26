@@ -84,8 +84,8 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     youxiaobi: 'R FOREARM',
     zuoshou: 'L HAND',
     youshou: 'R HAND',
-    jianjia1: 'HIP GUARD',
-    jianjia2: 'R SHOULDER',
+    jianjia1: 'R SHLDR 1',
+    jianjia2: 'R SHLDR 2',
     jianjia3: 'L SHOULDER',
     jia1: 'ARMOR 1',
     jia2: 'ARMOR 2',
@@ -111,8 +111,8 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     sc1_dangbu: 'FRONT HEM',
   },
   '501魔神诸葛亮': {
-    z_jiao1: 'L LEG',
-    z_jiao2: 'R LEG',
+    z_jiao1: 'R LEG',
+    z_jiao2: 'L LEG',
     z_zuiopiao1: 'L RIBBON',
   },
   '506魔神张角': {
@@ -136,9 +136,9 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     '00z_48': 'R SKIRT',
     '00z_49': 'L SKIRT',
     '00z_50': 'L SHIN',
-    '00z_51': 'L SHIN',
+    '00z_51': 'L THIGH',
     '00z_52': 'R SHIN',
-    '00z_53': 'R SHIN',
+    '00z_53': 'R THIGH',
     '00z_54': 'L SKIRT',
     '00z_55': 'R SKIRT',
     '00z_56': 'BACK HAIR',
@@ -146,10 +146,12 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     '00z_59': 'ORNAMENT 2',
   },
   '6013孙尚香': {
-    bu1: 'SKIRT',
-    xiabizhedang: 'HAND',
+    bu1: 'R UP-ARM',
+    xiabizhedang: 'L FINGERS',
   },
   '6018董卓': {
+    a_xiuzidi: 'BK SKIRT',
+    dz_huzi: 'HEAD',
     dz_youjiao: 'R LEG',
     dz_zuojiao: 'L LEG',
     dz_mao: 'HELMET',
@@ -163,13 +165,13 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     '00z_13': 'BACK HAIR',
     '00z_14': 'HAIR',
     '00z_17': 'L EARRING',
-    '00z_23': 'R SLEEVE',
+    '00z_23': 'FRONT HEM',
     '00z_24': 'R HAND',
     '00z_25': 'R SLEEVE',
     '00z_26': 'R UP-ARM',
-    '00z_28': 'R SLEEVE',
-    '00z_29': 'R SLEEVE',
-    '00z_30': 'TORSO',
+    '00z_28': 'BK SKIRT',
+    '00z_29': 'R SKIRT',
+    '00z_30': 'BELT',
     '00z_31': 'TORSO',
     '00z_34': 'R SHIN',
     '00z_35': 'R THIGH',
@@ -178,9 +180,14 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     '00z_44': 'L HAND',
     '00z_45': 'L SLEEVE',
     '00z_46': 'L UP-ARM',
-    '00z_48': 'CAPE',
-    '00z_49': 'L RIBBON',
+    '00z_48': 'INNER HEM',
+    '00z_49': 'L SKIRT',
     '00z_50': 'BACK HAIR',
+  },
+  '6020貂蝉': {
+    youxiu3: 'R RIBBON',
+    b_youxiu3: 'BK R RIBBON',
+    c_youxiu3: 'ALT R RIBBON',
   },
   '6025关羽': {
     '00bu_0': 'HEAD',
@@ -233,8 +240,8 @@ const TEMPLATE_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
     tf3: 'HAIR 3',
   },
   '主角2': {
-    aa1: 'L EARRING',
-    aa2: 'R EARRING',
+    aa1: 'ORNAMENT 1',
+    aa2: 'ORNAMENT 2',
     qianshi: 'ORNAMENT',
     qianshi1: 'ALT ORNAMENT',
     tf1: 'HAIR 1',
@@ -595,6 +602,7 @@ function disambiguateDuplicateLabels(
   hints: ReadonlyMap<string, AnatomicalHint>,
   reviewedLabels?: Readonly<Record<string, string>>,
   facing: 'right' | 'left' | null = null,
+  hasCalibratedRig = false,
 ): void {
   const groups = new Map<string, string[]>();
   for (const regionName of characterRegions) {
@@ -651,9 +659,11 @@ function disambiguateDuplicateLabels(
       const spanX = maxNx - minNx;
       const midX = (minNx + maxNx) / 2;
       const stem = rawLabel.replace(SIDE_PREFIX_RE, '').trim() || rawLabel;
+      const hasExplicitSide = /^(?:L|R)\s+/u.test(rawLabel);
       const isAnatomicalPairedLimb = /\b(?:HAND|FINGERS|FNGR|FOREARM|F-ARM|UP-ARM|THIGH|SHIN|FOOT|BOOT)\b/u.test(stem);
+      const isSidedPairedPart = isAnatomicalPairedLimb || /\b(?:SLEEVE|SHLDR|SHOULDER|BRACER|BRCR|EARRING|EAR|LEG)\b/u.test(stem);
       const sideBuckets = new Map<string, string[]>();
-      if (spanX >= 0.16) {
+      if (spanX >= 0.16 && !(isSidedPairedPart && hasExplicitSide && hasCalibratedRig)) {
         for (const r of active) {
           const nx = hints.get(r)!.nx;
           let prefix: string;
@@ -804,7 +814,14 @@ export function buildSlotLabels(
   }
 
   if (characterRegions.length > 1) {
-    disambiguateDuplicateLabels(labels, characterRegions, effectiveHints ?? new Map(), reviewedLabels, templateFacing(effectiveTemplate));
+    disambiguateDuplicateLabels(
+      labels,
+      characterRegions,
+      effectiveHints ?? new Map(),
+      reviewedLabels,
+      templateFacing(effectiveTemplate),
+      Boolean(effectiveTemplate.custom?.rigProfile),
+    );
   }
   return labels;
 }

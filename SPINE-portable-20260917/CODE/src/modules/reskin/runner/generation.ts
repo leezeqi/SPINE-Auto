@@ -131,6 +131,8 @@ export async function prepareReskinRun(input: {
   template: StaticTemplate;
   reference: Blob;
   weaponReference?: Blob | null;
+  companionReference?: Blob | null;
+  companionReferences?: Readonly<Record<string, Blob | null | undefined>> | null;
   userPrompt: string;
   choice: ReskinModelChoice | null;
   fake: boolean;
@@ -202,6 +204,24 @@ export async function prepareReskinRun(input: {
       if (await workflowBlobHash(picture) !== await workflowBlobHash(reference)) {
         await persistBlob(blobKey.weaponReference(record.runId), picture);
         record.hasWeaponReference = true;
+      }
+    }
+    if (dna && dna.companions.length > 0 && (input.companionReferences || input.companionReference)) {
+      const effectiveCompanionPolicies = input.companionPolicies ?? input.userConfig?.companionPolicies ?? {};
+      const storedCompanionIds: string[] = [];
+      for (let i = 0; i < dna.companions.length; i += 1) {
+        const comp = dna.companions[i];
+        const policy = effectiveCompanionPolicies[comp.assetId] ?? comp.defaultPolicy;
+        if (policy === 'hide') continue;
+        const rawCompBlob = input.companionReferences?.[comp.assetId]
+          ?? (i === 0 ? (input.companionReference ?? null) : null);
+        if (!rawCompBlob) continue;
+        const picture = await normalizePicture(rawCompBlob, 'COMPANION');
+        await persistBlob(blobKey.companionReference(record.runId, comp.assetId), picture);
+        storedCompanionIds.push(comp.assetId);
+      }
+      if (storedCompanionIds.length > 0) {
+        record.companionReferenceAssetIds = storedCompanionIds;
       }
     }
     if (dna) {
@@ -471,6 +491,7 @@ export async function layOutDualDomainSheetsInner(
     ));
     record.requests.push({
       ...newRequest('sheet', waveGroup, planned.appendagePlan.sheetPlan, ''),
+      sheetLayoutRules: SHEET_LAYOUT_RULES,
       partMode: 'free',
       dualDomainKind: 'appendages',
       dualDomainSheetIndex: 0,
@@ -492,6 +513,7 @@ export async function layOutDualDomainSheetsInner(
     record.requests.push({
       ...newRequest('sheet', waveGroup, sh.sheetPlan, ''),
       heads: sh.parts.some((p) => p.id === 'head'),
+      sheetLayoutRules: SHEET_LAYOUT_RULES,
       partMode: 'free',
       dualDomainKind: 'paperdoll',
       dualDomainSheetIndex: sIdx,
@@ -590,8 +612,8 @@ function latestCompanionPose(requests: readonly ReskinRequest[], design: number 
 }
 
 type PromptPreviewExtras = {
-  buildCompanionPosePromptExtra?: (comp: { kind: string; label: string }) => string;
-  buildCompanionSheetPromptExtra?: (comp: { kind: string; label: string }, isPhantomCompletion: boolean) => string;
+  buildCompanionPosePromptExtra?: (comp: { kind: string; label: string }, hasCompanionReference?: boolean) => string;
+  buildCompanionSheetPromptExtra?: (comp: { kind: string; label: string }, isPhantomCompletion: boolean, hasCompanionReference?: boolean) => string;
   buildMultiWeaponPromptExtra?: (unit: { regionName: string; label: string }, autoTheme: boolean) => string;
   rewritePosePromptForPureCreature?: (finalPrompt: string) => string;
 };
@@ -610,32 +632,44 @@ function rewritePureCreaturePosePromptFallback(finalPrompt: string): string {
     .replace(/唯一一个完整连贯的目标角色（严禁双层肩膀、多余手臂或旧模板身体覆盖残留）/gu, '唯一一只完整连贯的目标生物主体（严禁在背上或身旁添加骑乘人物、多余肢体或旧模板残留）');
 }
 
-function resolveCompanionPosePromptExtra(comp: { kind: string; label: string }): string {
+function resolveCompanionPosePromptExtra(comp: { kind: string; label: string }, hasCompanionReference = false): string {
   const shared = (promptPreviewModule as unknown as PromptPreviewExtras).buildCompanionPosePromptExtra;
-  if (typeof shared === 'function') return shared(comp);
+  if (typeof shared === 'function') return shared(comp, hasCompanionReference);
   if (comp.kind === 'phantom_avatar') {
     return [
       `【守护法相 / 背后巨型魂体独立姿态轨（${comp.label}）】`,
-      'Image 1 是已隐藏前方小体人偶后的无遮挡巨型守护法相/魂体灰阶姿态底图；Image 2 是新角色的三视图设定图。',
-      '请严格锁定 Image 1 的张臂巨型半身轮廓、躯干头肩体量、长发条带走向与手掌姿态，结合 Image 2 新角色的冠冕发饰母题、甲胄纹样与主副配色，全新设计一尊与新角色同源配套的巨型半身守护法相/神魔魂体。',
+      hasCompanionReference
+        ? 'Image 1 是已隐藏前方小体人偶后的无遮挡巨型守护法相/魂体灰阶姿态底图；Image 2 是用户上传的魂体/法相参考图。'
+        : 'Image 1 是已隐藏前方小体人偶后的无遮挡巨型守护法相/魂体灰阶姿态底图；Image 2 是新角色的三视图设定图。',
+      hasCompanionReference
+        ? '请严格锁定 Image 1 的张臂巨型半身轮廓、躯干头肩体量、长发条带走向与手掌姿态，严格按照 Image 2 魂体/法相参考图的造型、面容神态、冠角发饰、甲胄纹饰与主副配色重绘该守护法相/魔神魂体。'
+        : '请严格锁定 Image 1 的张臂巨型半身轮廓、躯干头肩体量、长发条带走向与手掌姿态，结合 Image 2 新角色的冠冕发饰母题、甲胄纹样与主副配色，全新设计一尊与新角色同源配套的巨型半身守护法相/神魔魂体。',
       '严禁在画面前排画出小型本体人物，严禁照抄 Image 1 旧模板原本的紫色色调或旧五官面容。',
     ].join('\n');
   }
   return [
     `【副主体 / 坐骑伴生灵兽独立姿态轨（${comp.label}）】`,
-    'Image 1 是已隐藏骑乘人物后的无遮挡独立坐骑/伴生灵兽灰阶姿态底图；Image 2 是新角色的三视图设定图。',
-    '请严格锁定 Image 1 的生物朝向、四肢/双翼关节角度、躯干比例与鞍具连接位置，按 Image 2 新角色的阵营风格、甲具纹样与主题配色重绘配套的坐骑/伴生灵兽。',
+    hasCompanionReference
+      ? 'Image 1 是已隐藏骑乘人物后的无遮挡独立坐骑/伴生灵兽灰阶姿态底图；Image 2 是用户上传的坐骑/副主体参考图。'
+      : 'Image 1 是已隐藏骑乘人物后的无遮挡独立坐骑/伴生灵兽灰阶姿态底图；Image 2 是新角色的三视图设定图。',
+    hasCompanionReference
+      ? '请严格锁定 Image 1 的生物朝向、四肢/双翼关节角度、躯干比例与鞍具连接位置，按 Image 2 坐骑/副主体参考图的物种外形、毛羽鳞甲、鞍具纹饰与主题配色重绘该坐骑/伴生灵兽。'
+      : '请严格锁定 Image 1 的生物朝向、四肢/双翼关节角度、躯干比例与鞍具连接位置，按 Image 2 新角色的阵营风格、甲具纹样与主题配色重绘配套的坐骑/伴生灵兽。',
     '严禁在坐骑背上或身旁画出骑乘人物，严禁残留旧模板原色。',
   ].join('\n');
 }
 
-function resolveCompanionSheetPromptExtra(comp: { kind: string; label: string }, isPhantomCompletion: boolean): string {
+function resolveCompanionSheetPromptExtra(
+  comp: { kind: string; label: string },
+  isPhantomCompletion: boolean,
+  hasCompanionReference = false,
+): string {
   const shared = (promptPreviewModule as unknown as PromptPreviewExtras).buildCompanionSheetPromptExtra;
-  if (typeof shared === 'function') return shared(comp, isPhantomCompletion);
+  if (typeof shared === 'function') return shared(comp, isPhantomCompletion, hasCompanionReference);
   if (isPhantomCompletion || comp.kind === 'phantom_avatar') {
-    return `【守护法相独立补全部件版（${comp.label}）】本版所有槽位均属于背后巨型守护法相/魂体（对应参考图中的法相同姿势图），绝非前方小型本体角色；请按新法相的主题配色与材质绘制完整独立的法相条带/部件。`;
+    return `【守护法相独立补全部件版（${comp.label}）】本版所有槽位均属于背后巨型守护法相/魂体（对应参考图中的法相同姿势图${hasCompanionReference ? '与魂体参考图' : ''}），绝非前方小型本体角色；请按新法相的主题配色与材质绘制完整独立的法相条带/部件。`;
   }
-  return `【副主体拆件版（${comp.label}）】本版所有槽位均属于独立坐骑/伴生灵兽（对应参考图中的副主体同姿势图），绝非骑乘人物本体；请按副主体同姿势图的外观与配色逐槽绘制完整单件。`;
+  return `【副主体拆件版（${comp.label}）】本版所有槽位均属于独立坐骑/伴生灵兽（对应参考图中的副主体同姿势图${hasCompanionReference ? '与坐骑参考图' : ''}），绝非骑乘人物本体；请按副主体同姿势图的外观与配色逐槽绘制完整单件。`;
 }
 
 function resolveMultiWeaponPromptExtra(unit: { regionName: string; label: string }, autoTheme: boolean): string {
@@ -1339,6 +1373,14 @@ export async function layOutSheetsInner(
     }
     const paletteImgs = await loadTargetPaletteImages(record, reference);
     const targetPalette = extractDominantOklchPalette([...paletteImgs, ...avoid]);
+    const companionPalettes = new Map<string, ReturnType<typeof extractDominantOklchPalette>>();
+    for (const assetId of record.companionReferenceAssetIds ?? []) {
+      const compRefBlob = await getBlob(blobKey.companionReference(record.runId, assetId));
+      if (compRefBlob) {
+        const decodedComp = decodePng(await bytesOf(compRefBlob));
+        companionPalettes.set(assetId, extractDominantOklchPalette([decodedComp]));
+      }
+    }
     const tracks = planCompanionAndPhantomTracks({
       template,
       doc: skelDoc,
@@ -1347,6 +1389,7 @@ export async function layOutSheetsInner(
       originals: allOriginals,
       companionPoseImages,
       targetPalette,
+      companionPalettes,
       backgroundColor: sheetBgHex,
       customSlotLabels: record.customSlotLabels,
     });
@@ -1462,6 +1505,7 @@ export async function layOutSheetsInner(
         pictures.push([sheetTemplateBlobKey(record.runId, reqIdx), pngBlob(renderTransparentPartsSheet(plan, templateSlotMap))]);
         record.requests.push({
           ...newRequest('sheet', waveGroup, plan, ''),
+          sheetLayoutRules: SHEET_LAYOUT_RULES,
           partMode: 'free',
           trackRole: 'phantom-completion',
           trackEntityId: assetId,
@@ -1547,6 +1591,7 @@ export async function layOutSheetsInner(
         pictures.push([sheetTemplateBlobKey(record.runId, reqIdx), pngBlob(renderTransparentPartsSheet(plan, templateSlotMap))]);
         record.requests.push({
           ...newRequest('sheet', waveGroup, plan, ''),
+          sheetLayoutRules: SHEET_LAYOUT_RULES,
           ...(mode === 'free' ? { partMode: 'free' as const } : {}),
           trackRole: sheetTrackRole,
           trackEntityId: assetId,
@@ -1842,6 +1887,7 @@ export async function repeatFromDesign(runId: string): Promise<ReskinRunRecord> 
     userPrompt: from.userPrompt,
     status: 'waiting', checkpoint: 'design', requests: designs.map(({ request }) => structuredClone(request)), picks: {}, lastRepaint: null, sheetCount: 0,
     warnings: [], suspectRegions: [], errorCode: null, fake: from.fake, remoteModelId: from.remoteModelId, hasWeaponReference: from.hasWeaponReference, weaponBySpan: true, outputScale: templateCanBeSharp(template) ? 2 : 1,
+    ...(from.companionReferenceAssetIds?.length ? { companionReferenceAssetIds: [...from.companionReferenceAssetIds] } : {}),
     ...(from.partMode === 'free' ? { partMode: 'free' } : {}),
     ...(from.stylePresetId ? { stylePresetId: from.stylePresetId } : {}),
     ...(from.stylePrompt ? { stylePrompt: from.stylePrompt } : {}),
@@ -1859,6 +1905,10 @@ export async function repeatFromDesign(runId: string): Promise<ReskinRunRecord> 
   } catch { /* non-fatal on synthetic fixtures */ }
   const pictures: Array<[string, Blob]> = [];
   for (const key of [blobKey.reference, blobKey.referenceThumb, blobKey.weaponReference]) { const blob = await getBlob(key(runId)); if (blob) pictures.push([key(record.runId), blob]); }
+  for (const assetId of from.companionReferenceAssetIds ?? []) {
+    const blob = await getBlob(blobKey.companionReference(runId, assetId));
+    if (blob) pictures.push([blobKey.companionReference(record.runId, assetId), blob]);
+  }
   for (const [position, { index }] of designs.entries()) { const blob = await getBlob(blobKey.result(runId, index)); if (!blob) throw notReady(); pictures.push([blobKey.result(record.runId, position), blob]); }
   if (!pictures.some(([key]) => key === blobKey.reference(record.runId))) throw notReady();
   await persistRunWith(record, pictures);
@@ -1941,7 +1991,18 @@ export async function drawPose(
   const sheet = design != null ? (await getBlob(blobKey.result(runId, design)))! : characterRef;
   const decodedRef = decodePng(await bytesOf(characterRef));
   const decodedDesign = design != null ? await decodeResult(sheet) : null;
-  const refImages = [decodedRef, ...(decodedDesign ? [decodedDesign] : []), ...(extra ? [decodePng(await bytesOf(extra))] : [])];
+  const decodedExtra = extra ? decodePng(await bytesOf(extra)) : null;
+  const refImages = [decodedRef, ...(decodedDesign ? [decodedDesign] : []), ...(decodedExtra ? [decodedExtra] : [])];
+  const companionBgFor = async (assetId: string): Promise<string> => {
+    if (record.companionReferenceAssetIds?.includes(assetId)) {
+      const compRefBlob = await getBlob(blobKey.companionReference(runId, assetId));
+      if (compRefBlob) {
+        const decodedComp = decodePng(await bytesOf(compRefBlob));
+        return pickRunBackground(record, [decodedComp, ...(decodedExtra ? [decodedExtra] : [])]);
+      }
+    }
+    return pickRunBackground(record, refImages);
+  };
 
   const batchStartIndex = record.requests.length;
   const useMannequin = usesMannequinPoseGuide(record);
@@ -1958,7 +2019,7 @@ export async function drawPose(
     const prevBaseBg = validBase != null ? record.requests[validBase]?.plan.backgroundColor : undefined;
     const bg = prevBaseBg && /^#[a-f0-9]{6}$/iu.test(prevBaseBg) && !extra
       ? prevBaseBg
-      : pickRunBackground(record, refImages);
+      : await companionBgFor(targetCompanion.assetId);
     record.requests.push({
       ...newRequest('pose', 0, planPoseRequest(bg), note.trim()),
       ...(design != null ? { design } : {}),
@@ -1979,10 +2040,10 @@ export async function drawPose(
   ) {
     // Partial Step-2 resume when protagonist pose already succeeded and one or more companion poses are missing:
     // queue ONLY the missing companion tracks without duplicating a paid protagonist pose call!
-    const bg = pickRunBackground(record, refImages);
     for (const comp of missingRedesignCompanions) {
+      const compBg = await companionBgFor(comp.assetId);
       record.requests.push({
-        ...newRequest('pose', 0, planPoseRequest(bg), note.trim()),
+        ...newRequest('pose', 0, planPoseRequest(compBg), note.trim()),
         ...(design != null ? { design } : {}),
         trackRole: 'companion-pose',
         trackEntityId: comp.assetId,
@@ -2009,8 +2070,9 @@ export async function drawPose(
     // queue one `companion-pose` request per `'redesign'` companion!
     if (!isExplicitProtagonist && !hasAnyExistingCompanionPoseForDesign && redesignCompanions.length > 0) {
       for (const comp of redesignCompanions) {
+        const compBg = await companionBgFor(comp.assetId);
         record.requests.push({
-          ...newRequest('pose', 0, planPoseRequest(bg), note.trim()),
+          ...newRequest('pose', 0, planPoseRequest(compBg), note.trim()),
           ...(design != null ? { design } : {}),
           trackRole: 'companion-pose',
           trackEntityId: comp.assetId,
@@ -2052,10 +2114,19 @@ export async function drawPose(
       const dna = templateDnaOfDoc(template, doc);
       const comp = dna.companions.find((c) => c.assetId === req.trackEntityId) ?? targetCompanion;
       if (!comp) throw notReady();
-      const compExtraPrompt = resolveCompanionPosePromptExtra(comp);
-      const paletteTargets = [ ...(decodedDesign ? [decodedDesign] : []), decodedRef ];
+      const compRefBlob = current.companionReferenceAssetIds?.includes(comp.assetId)
+        ? (await getBlob(blobKey.companionReference(runId, comp.assetId))) ?? null
+        : null;
+      const hasCompanionRef = Boolean(compRefBlob);
+      const compExtraPrompt = resolveCompanionPosePromptExtra(comp, hasCompanionRef);
+      const paletteTargets = compRefBlob
+        ? [decodePng(await bytesOf(compRefBlob))]
+        : [...(decodedDesign ? [decodedDesign] : []), decodedRef];
       const compMapCustom = resolvedCustomPrompts?.[`pose:companion:${comp.assetId}`]
         ?? resolvedCustomPrompts?.[`companion-pose:${comp.assetId}`];
+      const compBasePoseBlob = rawBasePoseBlob && compRefBlob
+        ? ((await workflowBlobHash(rawBasePoseBlob)) !== (await workflowBlobHash(compRefBlob)) ? rawBasePoseBlob : null)
+        : basePoseBlob;
       const buildCompReferences = async () => withoutRepeats([
         await referenceInput(
           `companion-pose-ai-guide-${comp.assetId}`,
@@ -2063,11 +2134,13 @@ export async function drawPose(
           'reskin-assembly-guide',
           'composed',
         ),
-        ...(basePoseBlob ? [await referenceInput('pose-edit-base', basePoseBlob, 'reskin-pose-image', 'generated')] : []),
-        await referenceInput('design', sheet, 'reskin-design-sheet', 'generated'),
+        ...(compBasePoseBlob ? [await referenceInput('pose-edit-base', compBasePoseBlob, 'reskin-pose-image', 'generated')] : []),
+        compRefBlob
+          ? await referenceInput(`companion-ref-${comp.assetId}`, compRefBlob, 'reskin-target-companion', 'uploaded')
+          : await referenceInput('design', sheet, 'reskin-design-sheet', 'generated'),
         ...(extra
           ? [await referenceInput('pose-reference', extra, 'reskin-part-reference', 'uploaded')]
-          : attachPoseStyleAnchor
+          : !hasCompanionRef && attachPoseStyleAnchor
             ? [await referenceInput('pose-style-anchor', await recordOriginalStyleAnchorBlob(current, ref), 'reskin-style-anchor', 'composed')]
             : []),
       ]);
@@ -2095,7 +2168,7 @@ export async function drawPose(
         compCustomOverride = rewritePosePromptForCompanion(compiledCompDefault, {
           kind: comp.kind,
           label: comp.label ?? '',
-        });
+        }, hasCompanionRef);
       }
       return {
         outputKind: 'reskin-pose',
@@ -3481,7 +3554,12 @@ export async function generateReskinRun(runId: string, choice: ReskinModelChoice
                     laidOutBySlot.set(sl.regionName, baseLaid);
                   }
                 }
-                out = fakeRepaintThemedTrackSheet(sheet, request.plan, laidOutBySlot, paletteImgs, request.note);
+                let compFakePaletteImgs = paletteImgs;
+                if (request.trackEntityId && record.companionReferenceAssetIds?.includes(request.trackEntityId)) {
+                  const compRefBlob = await getBlob(blobKey.companionReference(runId, request.trackEntityId));
+                  if (compRefBlob) compFakePaletteImgs = [decodePng(await bytesOf(compRefBlob))];
+                }
+                out = fakeRepaintThemedTrackSheet(sheet, request.plan, laidOutBySlot, compFakePaletteImgs, request.note);
               } else {
                 const sheet = (await getBlob(blobKey.sheet(runId, index)))!;
                 const reqPlaceholders = new Set<string>([
@@ -3520,8 +3598,9 @@ export async function generateReskinRun(runId: string, choice: ReskinModelChoice
                 ));
               const previous = prevSameTrack ? await getBlob(blobKey.result(runId, prevSameTrack.index)) : undefined;
               const references = await sheetReferences(record, index, sheet, reference, template, { anchor: previous });
+              const hasCompRef = Boolean(compAsset && record.companionReferenceAssetIds?.includes(compAsset.assetId));
               const trackExtra = compAsset
-                ? resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion')
+                ? resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion', hasCompRef)
                 : '';
               const slotNote = outputKind === 'reskin-sheet-free'
                 ? [
@@ -3641,7 +3720,13 @@ export async function repaintReskinParts(
       return notReceived().flatMap(regionsOf);
     };
     try {
-      const { template, reference, prepared } = await preparedForRecord(record);
+      const { template, reference, prepared: cachedPrepared } = await preparedForRecord(record);
+      const prepared: PreparedReskin = {
+        ...cachedPrepared,
+        templateOriginals: new Map(cachedPrepared.templateOriginals),
+        originals: new Map(cachedPrepared.originals),
+        freeParts: new Map(cachedPrepared.freeParts),
+      };
       const skelDoc = readSkel((await spineFilesOf(template)).skeletonBytes);
       const dna = templateDnaOfDoc(template, skelDoc);
       const runConfig = resolveRunUserConfig(record, dna);
@@ -3914,9 +3999,17 @@ export async function repaintReskinParts(
       record.status = 'generating'; record.errorCode = null; await persistRun(record);
       const sheetGroup = activeCompletedGroup(record);
       const allSheetRequests = record.requests.filter((request) => request.kind === 'sheet' && request.group === sheetGroup);
-      const sameModePlans = allSheetRequests.filter((request) => !request.trackRole && (request.partMode ?? 'template') === repaintMode).map((request) => request.plan);
-      const anchor = protagonistSheetRegions.length ? (anchorPlan(sameModePlans, protagonistSheetRegions, background) ?? anchorPlan(sheetPlansOf(record), protagonistSheetRegions, background)) : null;
-      const anchorReq = anchor ? allSheetRequests.find((request) => request.plan.sheetIndex === anchor.sheetIndex && (request.partMode ?? 'template') === repaintMode) ?? allSheetRequests.find((request) => request.plan.sheetIndex === anchor.sheetIndex) : undefined;
+      const protagonistSheetRequests = allSheetRequests.filter((request) => !request.trackRole);
+      const sameModePlans = protagonistSheetRequests.filter((request) => (request.partMode ?? 'template') === repaintMode).map((request) => request.plan);
+      const fallbackPlans = protagonistSheetRequests.length ? protagonistSheetRequests.map((request) => request.plan) : sheetPlansOf(record);
+      const anchor = protagonistSheetRegions.length ? (anchorPlan(sameModePlans, protagonistSheetRegions, background) ?? anchorPlan(fallbackPlans, protagonistSheetRegions, background)) : null;
+      const anchorReq = anchor
+        ? (
+            protagonistSheetRequests.find((request) => request.plan.sheetIndex === anchor.sheetIndex && (request.partMode ?? 'template') === repaintMode)
+            ?? protagonistSheetRequests.find((request) => request.plan.sheetIndex === anchor.sheetIndex)
+            ?? allSheetRequests.find((request) => request.plan.sheetIndex === anchor.sheetIndex)
+          )
+        : undefined;
       // As fine as it was drawn: the model takes over how soft or crisp this picture is.
       const anchorBlob = anchor && !record.fake ? pngBlob(renderSheet(anchor, await sheetSlotImages(record, prepared, anchor, SHARP_SCALE, anchorReq, poseCtx, softClamp))) : null;
       const fakePaletteImgs = record.fake ? await loadTargetPaletteImages(record, reference) : [];
@@ -4054,13 +4147,18 @@ export async function repaintReskinParts(
             const isCompanionRepaint = request.trackRole === 'phantom-completion' || request.trackRole === 'companion-sheet';
             const isAutoThemeWeapon = isWeapon && !part && (runConfig.weaponPolicy === 'auto_theme' || !record.hasWeaponReference);
             const wpnOrigForFake = isWeapon ? prepared.templateOriginals.get(reqWeaponRegion!)! : null;
+            let repaintFakePalette = fakePaletteImgs;
+            if (isCompanionRepaint && request.trackEntityId && record.companionReferenceAssetIds?.includes(request.trackEntityId)) {
+              const compRefBlob = await getBlob(blobKey.companionReference(runId, request.trackEntityId));
+              if (compRefBlob) repaintFakePalette = [decodePng(await bytesOf(compRefBlob))];
+            }
             const fakeOut = isWeapon
               ? fakeRepaintWeapon(
                   request.plan,
                   isAutoThemeWeapon ? tintWeaponForFakeAutoTheme(wpnOrigForFake!, fakePaletteImgs) : wpnOrigForFake!,
                 )
               : isCompanionRepaint
-                ? fakeRepaintThemedTrackSheet(sheet, request.plan, repaintPictures, fakePaletteImgs, note, 42 * group)
+                ? fakeRepaintThemedTrackSheet(sheet, request.plan, repaintPictures, repaintFakePalette, note, 42 * group)
                 : request.partMode === 'free'
                   ? fakeRepaintFreeSheet(sheet, background, repaintPlaceholders, request.plan, 120 + 60 * group)
                   : fakeRepaintSheet(sheet, background, 120 + 60 * group);
@@ -4101,8 +4199,9 @@ export async function repaintReskinParts(
             hasPartReference: Boolean(part),
             outputKind,
           });
+          const hasCompRef = Boolean(compAsset && record.companionReferenceAssetIds?.includes(compAsset.assetId));
           const promptText = compAsset
-            ? [basePromptText, resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion')].filter(Boolean).join('\n')
+            ? [basePromptText, resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion', hasCompRef)].filter(Boolean).join('\n')
             : basePromptText;
           outcome = await sendRequest(record, index, input.choice!, deps, references, promptText, outputKind, (state) => onProgress(state === 'queued' ? 'queued' : 'repainting', detail), repaintCustom);
         }
