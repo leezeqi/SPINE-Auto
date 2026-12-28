@@ -27,6 +27,8 @@ import {
 } from '../src/modules/reskin/core/differentialQa.ts';
 import { compileSharedLrSkeletonAndAtlas, detectSharedLrPairs } from '../src/modules/reskin/core/sharedLrSplit.ts';
 import { TEMPLATE_DNA_ALGORITHM_REVISION } from '../src/modules/reskin/core/templateDna.ts';
+import { widenInPlace } from '../src/modules/reskin/core/widenSkeleton.ts';
+import { createImage } from '../src/modules/reskin/core/image.ts';
 import { readSkel, refString, writeSkel } from '../src/modules/reskin/skel/codec.ts';
 import { setupWorldTransforms } from '../src/modules/reskin/skel/pose.ts';
 import { decodeStrictRgbaPng } from '../src/modules/image-processing/pngCodec.ts';
@@ -658,6 +660,52 @@ await runTests({
     });
     assert.equal(brokenSplitQa.ok, false);
     assert.ok(brokenSplitQa.contactViolations.some((v) => v.type === 'ankle' && v.driftWorld >= 35));
+  },
+
+  differentialQaPassesCleanWidenedDianWeiAndCatchesSelfIntersectingWidenedMesh() {
+    const dw = loadCustomTemplateFixture('custom-ca7fa33ecbb2');
+    const origTou = dw.images.get('tou');
+    assert.ok(origTou, '6017典韦 has tou image');
+    const placement = { offsetX: -35, offsetY: -35, width: origTou.width + 70, height: origTou.height + 70 };
+    const wideTouImg = createImage(placement.width, placement.height, [60, 50, 50, 255]);
+    const cleanDoc = readSkel(dw.skelBytes);
+    const canvas = widenInPlace(cleanDoc, 'tou', origTou, { image: wideTouImg, placement });
+    const outImages = new Map(dw.images);
+    outImages.set('tou', createImage(canvas.width, canvas.height, [60, 50, 50, 255]));
+
+    const cleanQa = runDifferentialReskinQa({
+      template: dw.template,
+      baseSkelBytes: dw.skelBytes,
+      outputSkelBytes: writeSkel(cleanDoc),
+      baseImages: dw.images,
+      outputImages: outImages,
+      baseAtlasText: dw.atlasText,
+      outputAtlasText: dw.atlasText,
+      pixiSpineRuntime: pixiSpine,
+    });
+    assert.equal(cleanQa.ok, true, `Clean widened 6017典韦 must pass differential QA: ${JSON.stringify(cleanQa.warnings)}`);
+
+    // Deliberately tangle two hull vertices on the widened `tou` mesh -> QA must flag `mesh-topology:`!
+    const tangledDoc = readSkel(writeSkel(cleanDoc));
+    const touMesh = tangledDoc.skins[0].slots.find((g) => g.slot === 17).entries[0].attachment;
+    const swapIdx = Math.min(4, touMesh.hullLength - 2);
+    const u0 = touMesh.uvs[0], v0 = touMesh.uvs[1];
+    touMesh.uvs[0] = touMesh.uvs[swapIdx * 2];
+    touMesh.uvs[1] = touMesh.uvs[swapIdx * 2 + 1];
+    touMesh.uvs[swapIdx * 2] = u0;
+    touMesh.uvs[swapIdx * 2 + 1] = v0;
+
+    const tangledQa = runDifferentialReskinQa({
+      template: dw.template,
+      baseSkelBytes: dw.skelBytes,
+      outputSkelBytes: writeSkel(tangledDoc),
+      baseImages: dw.images,
+      outputImages: outImages,
+      baseAtlasText: dw.atlasText,
+      outputAtlasText: dw.atlasText,
+    });
+    assert.equal(tangledQa.ok, false);
+    assert.ok(tangledQa.warnings.some((w) => w.startsWith('mesh-topology:tou')), `Expected mesh-topology warning, got: ${JSON.stringify(tangledQa.warnings)}`);
   },
 });
 

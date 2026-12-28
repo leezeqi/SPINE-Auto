@@ -1,4 +1,5 @@
 import { reskinModelIssue } from '../../../domain/api-settings/dmxImageBindingManifest.ts';
+import { IDRAW_PROVIDER_PROFILE_ID } from '../../../domain/api-settings/idrawImageCatalog.ts';
 import { prepareImageInput } from '../../image-processing/browserImageInput';
 import { encodeBrowserRgbaPng } from '../../image-processing/browserPngCodec';
 import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
@@ -450,8 +451,14 @@ const CUSTOM_RESKIN_PROFILES = new Set([
 ]);
 
 export function isReskinModel(
-  choice: { remoteModelId?: string; bindingId?: string; operationProfileId?: string } | null | undefined,
+  choice: { remoteModelId?: string; bindingId?: string; operationProfileId?: string; providerProfileId?: string } | null | undefined,
 ): boolean {
+  if (
+    choice?.remoteModelId?.trim() &&
+    (choice.providerProfileId === IDRAW_PROVIDER_PROFILE_ID || choice.operationProfileId?.startsWith('idraw.'))
+  ) {
+    return true;
+  }
   if (reskinModelIssue(choice?.remoteModelId ?? '') === null) return true;
   return Boolean(
     choice?.remoteModelId?.trim() &&

@@ -34,10 +34,11 @@ import {
 
 export type BoneWorld = { a: number; b: number; c: number; d: number; worldX: number; worldY: number };
 
-const DEG_RAD = Math.PI / 180;
-const RAD_DEG = 180 / Math.PI;
-const PI = Math.PI;
-const PI2 = Math.PI * 2;
+// Match official Spine 3.8 / `@pixi-spine/base` `MathUtils.PI = 3.1415927` for bit-exact parity at 90° / singular-matrix boundaries.
+const PI = 3.1415927;
+const PI2 = PI * 2;
+const DEG_RAD = PI / 180;
+const RAD_DEG = 180 / PI;
 
 const TRANSFORM_NORMAL = 0;
 const TRANSFORM_ONLY_TRANSLATION = 1;
@@ -1532,6 +1533,11 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
 
   buildUpdateCache();
 
+  function resolveLiveAttachmentName(slotIndex: number, name: string | null): string | null {
+    if (!name) return null;
+    return getAttachment(slotIndex, name) ? name : null;
+  }
+
   function setToSetupPose(): void {
     for (const bone of bones) {
       bone.x = bone.data.x;
@@ -1543,7 +1549,7 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
       bone.shearY = bone.data.shearY;
     }
     for (const slot of slots) {
-      slot.attachmentName = slot.setupAttachment;
+      slot.attachmentName = resolveLiveAttachmentName(slot.index, slot.setupAttachment);
       slot.color = [...slot.setupColor];
       slot.darkColor = slot.setupDarkColor ? [...slot.setupDarkColor] : null;
     }
@@ -1670,12 +1676,12 @@ export function createSkeletonEvaluator(doc: SkelDoc, skinName?: string | null):
         if (!tl.frames.length) continue;
         if (tl.type === SLOT_ATTACHMENT) {
           if (time < (tl.frames[0].values[0] as number)) {
-            slot.attachmentName = slot.setupAttachment;
+            slot.attachmentName = resolveLiveAttachmentName(sEntry.slot, slot.setupAttachment);
           } else {
             const idx = time >= (tl.frames[tl.frames.length - 1].values[0] as number)
               ? tl.frames.length - 1
               : findNextSkelFrameIndex(tl.frames, time) - 1;
-            slot.attachmentName = refString(doc, tl.frames[idx].values[1] as number);
+            slot.attachmentName = resolveLiveAttachmentName(sEntry.slot, refString(doc, tl.frames[idx].values[1] as number));
           }
         } else if (tl.type === SLOT_COLOR) {
           if (!slot.bone.active) continue;

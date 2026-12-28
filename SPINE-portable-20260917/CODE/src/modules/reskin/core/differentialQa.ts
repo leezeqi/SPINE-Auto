@@ -34,6 +34,7 @@ import { resolveWeaponGroups } from './multiWeaponAssembly.ts';
 import { attachmentName, meshWorldPoints } from './poseGeometry.ts';
 import { buildTemplateRigProfile } from './rigProfiler.ts';
 import { attachmentPath, auditWeaponRigidity, isAnatomicalLimbFalseWeaponRegion } from './weaponSkeleton.ts';
+import { meshGeometryDiagnostics } from './widenSkeleton.ts';
 
 export type ContactAnchorType = 'grip' | 'saddle' | 'chain' | 'pivot' | 'ankle';
 export type ContactExpectedState = 'attached' | 'detached' | 'transition';
@@ -2352,7 +2353,51 @@ export function runDifferentialReskinQa(input: RunDifferentialReskinQaInput): Di
     warnings.push(`contact-${v.type}:${v.detail}`);
   }
 
-  const ok = criticalReasons.length === 0 && meshPrecision.ok && contactViolations.length === 0;
+  // Widened / modified mesh topology guard: flag any newly introduced hull self-intersections or flipped triangles.
+  const outDefaultSkin = outputDoc.skins[0];
+  const baseDefaultSkin = baseDoc.skins[0];
+  const baseMeshesBySlotKey = new Map<string, SkelMesh>();
+  if (baseDefaultSkin) {
+    for (const bg of baseDefaultSkin.slots) {
+      if (intentionallyHiddenBaseSlots.has(bg.slot)) continue;
+      for (const be of bg.entries) {
+        if (be.attachment.type !== 'mesh') continue;
+        const k = refString(baseDoc, be.key) ?? attachmentName(baseDoc, be.key, be.attachment);
+        const sName = baseDoc.slots[bg.slot]?.name ?? String(bg.slot);
+        if (k) baseMeshesBySlotKey.set(`${sName}\0${k}`, be.attachment);
+      }
+    }
+  }
+  let topologyIssues = 0;
+  if (outDefaultSkin) {
+    for (const og of outDefaultSkin.slots) {
+      const sName = outputDoc.slots[og.slot]?.name ?? String(og.slot);
+      for (const oe of og.entries) {
+        if (oe.attachment.type !== 'mesh') continue;
+        const reg = attachmentPath(outputDoc, oe.key, oe.attachment);
+        if (reg && hiddenRegions.has(reg)) continue;
+        const k = refString(outputDoc, oe.key) ?? attachmentName(outputDoc, oe.key, oe.attachment);
+        const baseMesh = k ? baseMeshesBySlotKey.get(`${sName}\0${k}`) : undefined;
+        const om = oe.attachment;
+        if (
+          baseMesh
+          && baseMesh.uvs.length === om.uvs.length
+          && baseMesh.hullLength === om.hullLength
+          && baseMesh.triangles.length === om.triangles.length
+        ) {
+          continue;
+        }
+        const outDiag = meshGeometryDiagnostics(om);
+        const baseDiag = baseMesh ? meshGeometryDiagnostics(baseMesh) : { hullSelfIntersections: 0, flippedTriangles: 0 };
+        if (outDiag.hullSelfIntersections > baseDiag.hullSelfIntersections || outDiag.flippedTriangles > baseDiag.flippedTriangles) {
+          topologyIssues += 1;
+          warnings.push(`mesh-topology:${reg ?? k ?? sName}（网格外轮廓自相交 ${outDiag.hullSelfIntersections} 处，翻转三角形 ${outDiag.flippedTriangles} 个）`);
+        }
+      }
+    }
+  }
+
+  const ok = criticalReasons.length === 0 && meshPrecision.ok && contactViolations.length === 0 && topologyIssues === 0;
   const detachedIntervals = constraints.filter((c) => c.expectedState === 'detached').length;
 
   return {

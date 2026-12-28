@@ -537,10 +537,52 @@ function compactLabelWords(text: string): string {
     .replace(/\bARM\/ARMOR\b/gu, 'ARMOR')
     .replace(/\bARM\/SHLDR\b/gu, 'SHLDR')
     .replace(/\bSHOULDER\b/gu, 'SHLDR')
+    .replace(/\bUP-ARM\b/gu, 'U-ARM')
     .replace(/\bFOREARM\b/gu, 'F-ARM')
     .replace(/\bFINGERS\b/gu, 'FNGR')
     .replace(/\bORNAMENT\b/gu, 'ORNMNT')
     .replace(/\bEARRING\b/gu, 'EAR');
+}
+
+function compactLabelWordsTight(text: string): string {
+  return compactLabelWords(text)
+    .replace(/\bBK-SKRT\b/gu, 'B-SKR')
+    .replace(/\bCH-ARM\b/gu, 'CHA')
+    .replace(/\bLG-ARM\b/gu, 'LGA')
+    .replace(/\bFR-HEM\b/gu, 'FHM')
+    .replace(/\bIN-HEM\b/gu, 'IHM')
+    .replace(/\bBK-HR\b/gu, 'BHR')
+    .replace(/\bHIP-GD\b/gu, 'HIP')
+    .replace(/\bORNMNT\b/gu, 'ORN')
+    .replace(/\bSLEEVE\b/gu, 'SLV')
+    .replace(/\bARMOR\b/gu, 'AMR')
+    .replace(/\bU-ARM\b/gu, 'UA')
+    .replace(/\bF-ARM\b/gu, 'FA')
+    .replace(/\bSHLDR\b/gu, 'SHL')
+    .replace(/\bTHIGH\b/gu, 'THG')
+    .replace(/\bRIBBON\b/gu, 'RBN')
+    .replace(/\bSKRT\b/gu, 'SKR')
+    .replace(/\bHELMET\b/gu, 'HLM')
+    .replace(/\bCOLLAR\b/gu, 'CLR')
+    .replace(/\bFNGR\b/gu, 'FNG')
+    .replace(/\bBRCR\b/gu, 'BRC')
+    .replace(/\bHAND\b/gu, 'HND')
+    .replace(/\bFOOT\b/gu, 'FT')
+    .replace(/\bSHIN\b/gu, 'SHN')
+    .replace(/\bHEAD\b/gu, 'HD')
+    .replace(/\bWAIST\b/gu, 'WST')
+    .replace(/\bTORSO\b/gu, 'TRS')
+    .replace(/\bPANTS\b/gu, 'PNT')
+    .replace(/\bBEARD\b/gu, 'BRD')
+    .replace(/\bLAPEL\b/gu, 'LPL')
+    .replace(/\bCAPE\b/gu, 'CPE')
+    .replace(/\bWING\b/gu, 'WNG')
+    .replace(/\bBELT\b/gu, 'BLT')
+    .replace(/\bHAIR\b/gu, 'HR')
+    .replace(/\bFACE\b/gu, 'FC')
+    .replace(/\bNECK\b/gu, 'NCK')
+    .replace(/\bTAIL\b/gu, 'TL')
+    .replace(/\bBOOT\b/gu, 'BT');
 }
 
 export function labelWithPrefix(base: string, prefix: string): string {
@@ -554,8 +596,10 @@ export function labelWithPrefix(base: string, prefix: string): string {
   if (compact.length <= 12) return compact;
   const wordCompact = `${shortPrefix} ${compactLabelWords(cleanBase)}`;
   if (wordCompact.length <= 12) return wordCompact;
+  const tightCompact = `${shortPrefix} ${compactLabelWordsTight(cleanBase)}`;
+  if (tightCompact.length <= 12) return tightCompact;
   const maxCore = Math.max(1, 12 - shortPrefix.length - 1);
-  return `${shortPrefix} ${compactLabelWords(cleanBase).slice(0, maxCore).trimEnd()}`;
+  return `${shortPrefix} ${compactLabelWordsTight(cleanBase).slice(0, maxCore).trimEnd()}`;
 }
 
 function labelWithSuffix(base: string, suffix: string): string {
@@ -569,8 +613,20 @@ function labelWithSuffix(base: string, suffix: string): string {
   if (compact.length <= 12) return compact;
   const wordCompact = `${compactLabelWords(compactBase)} ${cleanSuffix}`;
   if (wordCompact.length <= 12) return wordCompact;
+  if (/^ALT\s+/u.test(compactBase) && /^\d+$/u.test(cleanSuffix)) {
+    const altCore = compactBase.replace(/^ALT\s+/u, '').trim();
+    const altSfx = `A${cleanSuffix}`;
+    const altDirect = `${altCore} ${altSfx}`;
+    if (altDirect.length <= 12) return altDirect;
+    const altWord = `${compactLabelWords(altCore)} ${altSfx}`;
+    if (altWord.length <= 12) return altWord;
+    const altTight = `${compactLabelWordsTight(altCore)} ${altSfx}`;
+    if (altTight.length <= 12) return altTight;
+  }
+  const tightCompact = `${compactLabelWordsTight(compactBase)} ${cleanSuffix}`;
+  if (tightCompact.length <= 12) return tightCompact;
   const maxBase = Math.max(1, 12 - cleanSuffix.length - 1);
-  return `${compactLabelWords(compactBase).slice(0, maxBase).trimEnd()} ${cleanSuffix}`;
+  return `${compactLabelWordsTight(compactBase).slice(0, maxBase).trimEnd()} ${cleanSuffix}`;
 }
 
 function uniqueCandidate(base: string, preferred: string, used: Set<string>): string {
@@ -658,10 +714,13 @@ function disambiguateDuplicateLabels(
       const minNx = Math.min(...xs), maxNx = Math.max(...xs);
       const spanX = maxNx - minNx;
       const midX = (minNx + maxNx) / 2;
-      const stem = rawLabel.replace(SIDE_PREFIX_RE, '').trim() || rawLabel;
-      const hasExplicitSide = /^(?:L|R)\s+/u.test(rawLabel);
-      const isAnatomicalPairedLimb = /\b(?:HAND|FINGERS|FNGR|FOREARM|F-ARM|UP-ARM|THIGH|SHIN|FOOT|BOOT)\b/u.test(stem);
-      const isSidedPairedPart = isAnatomicalPairedLimb || /\b(?:SLEEVE|SHLDR|SHOULDER|BRACER|BRCR|EARRING|EAR|LEG)\b/u.test(stem);
+      const viewMatch = /^(BK|ALT)\s+/u.exec(rawLabel);
+      const viewPrefix = viewMatch ? viewMatch[1] : '';
+      const afterView = viewMatch ? rawLabel.slice(viewMatch[0].length).trim() : rawLabel;
+      const stem = afterView.replace(SIDE_PREFIX_RE, '').trim() || afterView;
+      const hasExplicitSide = /^(?:L|R)\s+/u.test(afterView);
+      const isAnatomicalPairedLimb = /\b(?:HAND|FINGERS|FNGR|FOREARM|F-ARM|UP-ARM|U-ARM|THIGH|SHIN|FOOT|BOOT)\b/u.test(stem);
+      const isSidedPairedPart = isAnatomicalPairedLimb || /\b(?:SLEEVE|SHLDR|SHOULDER|BRACER|BRCR|EARRING|EAR|LEG|ARMOR)\b/u.test(stem);
       const sideBuckets = new Map<string, string[]>();
       if (spanX >= 0.16 && !(isSidedPairedPart && hasExplicitSide && hasCalibratedRig)) {
         for (const r of active) {
@@ -678,7 +737,8 @@ function disambiguateDuplicateLabels(
           } else {
             prefix = nx < midX - 0.08 ? 'L' : nx > midX + 0.08 ? 'R' : 'CTR';
           }
-          const sideLabel = labelWithPrefix(stem, prefix);
+          const combinedPrefix = viewPrefix ? `${viewPrefix} ${prefix === 'CTR' ? 'C' : prefix}` : prefix;
+          const sideLabel = labelWithPrefix(stem, combinedPrefix);
           const bucket = sideBuckets.get(sideLabel);
           if (bucket) bucket.push(r);
           else sideBuckets.set(sideLabel, [r]);
@@ -1418,74 +1478,112 @@ export function chineseSlotLabelOf(label: string): string {
 
   const coreMap: Record<string, string> = {
     HEAD: '头部',
+    HD: '头部',
     'HEAD/TOP': '头部/上端',
     HAIR: '头发',
+    HR: '头发',
     'BACK HAIR': '后发',
     'BK-HAIR': '后发',
     'BK-HR': '后发',
+    BHR: '后发',
     'HAIR VEIL': '发纱',
     VEIL: '发纱',
     HELMET: '头盔/冠',
+    HLM: '头盔/冠',
     FACE: '面部',
+    FC: '面部',
     EARRING: '耳饰',
     EAR: '耳饰',
     BEARD: '胡须',
+    BRD: '胡须',
     COLLAR: '领口',
+    CLR: '领口',
     LAPEL: '衣襟',
+    LPL: '衣襟',
     OVERLAY: '外搭衣片',
     OVRLY: '外搭衣片',
     TORSO: '躯干',
+    TRS: '躯干',
     ARMOR: '护甲',
+    AMR: '护甲',
     'CHEST ARMOR': '胸甲',
     'CH-ARM': '胸甲',
+    CHA: '胸甲',
     'LEG ARMOR': '腿甲',
     'LG-ARM': '腿甲',
+    LGA: '腿甲',
     BRACER: '护腕',
     BRCR: '护腕',
+    BRC: '护腕',
     'ARM/ARMOR': '手臂/护甲',
     SHLDR: '肩部',
+    SHL: '肩部',
     SHOULDER: '肩部',
     'ARM/SHLDR': '手臂/肩部',
     CAPE: '披风',
+    CPE: '披风',
     WING: '羽翼',
+    WNG: '羽翼',
     BELT: '腰带',
+    BLT: '腰带',
     WAIST: '腰胯',
+    WST: '腰胯',
     'WAIST/HEM': '腰部/下摆',
     'HIP GUARD': '腰甲/胯饰',
     'HIP-GD': '腰甲/胯饰',
+    HIP: '腰甲/胯饰',
     'HIP/HEM': '胯部/下摆',
     'FRONT HEM': '前下摆',
     'FR-HEM': '前下摆',
+    FHM: '前下摆',
     'INNER HEM': '内下摆',
     'IN-HEM': '内下摆',
+    IHM: '内下摆',
     'BK SKIRT': '后裙摆',
     'BK-SKRT': '后裙摆',
+    'B-SKR': '后裙摆',
     'SASH/HEM': '飘带/下摆',
     'LEG/HEM': '腿部/下摆',
     SKIRT: '裙摆',
     SKRT: '裙摆',
+    SKR: '裙摆',
     'SKIRT/LEG': '裙摆/腿部',
     PANTS: '裤装',
+    PNT: '裤装',
     RIBBON: '飘带',
+    RBN: '飘带',
     SASH: '绶带/飘带',
     TAIL: '尾部',
+    TL: '尾部',
     ORNAMENT: '配饰',
     ORNMNT: '配饰',
+    ORN: '配饰',
     TOP: '上端饰件',
     NECK: '颈部',
+    NCK: '颈部',
     'UP-ARM': '大臂',
+    'U-ARM': '大臂',
+    UA: '大臂',
     FOREARM: '小臂',
     'F-ARM': '小臂',
+    FA: '小臂',
     SLEEVE: '衣袖',
+    SLV: '衣袖',
     HAND: '手部',
+    HND: '手部',
     FINGERS: '手指',
     FNGR: '手指',
+    FNG: '手指',
     PALM: '手掌',
     THIGH: '大腿',
+    THG: '大腿',
     SHIN: '小腿',
+    SHN: '小腿',
     LEG: '腿部',
     FOOT: '脚/鞋',
+    FT: '脚/鞋',
     BOOT: '靴/鞋',
+    BT: '靴/鞋',
     SADDLE: '马鞍',
     MANE: '鬃毛',
     REINS: '缰绳',

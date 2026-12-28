@@ -78,7 +78,8 @@ const PURE_CREATURE_NAME_RE = /^(?:\d+)?(?:[一二三四五六七八九十\d]+�
 const MULTIPLY_SHADOW_RE = /(?:^|[_/\d-])(?:yingzi|yinying|shadow|diying|foot[_-]?shadow|ground[_-]?shadow)(?:$|[_/\d-])/iu;
 const EFFECT_WORD_RE = /(?:^|[_/\d-])(?:texiao|tx\d*|eff\d*|fx\d*|guang\d*|fire\d*|huoyan\d*|huo|light\d*|glow\d*|smoke\d*|yanwu\d*|dilie\d*|di\d*|fulu\d*|bagua\d*|shandian\d*|baozha\d*|剑气|特效|光效|火焰|刀光)(?:$|[_/\d-])/iu;
 
-const HEAD_BONE_RE = /(?:^|[_/\d-])(?:head|tou|toutou|toubu|fatou|lian|face|cemian|頭|头)(?:$|[_/\d-])|^xqlian/iu;
+const HEAD_BONE_RE = /(?:^|[_/\d-]|zheng|zm|bm)(?:head|tou|toutou|toubu|fatou|lian|face|cemian|頭|头)(?:$|[_/\d-])|^[zbcas](?:tou|lian|face)\d*$|^xqlian/iu;
+const HEAD_EXCLUDE_COMPOUND_RE = /tou_long|long_?tou|jitou|futou|matou|shantou|quantou|shoutou|toufa|houfa|fahou|toukui|toushi|tuoshi|touguan|touding|toujing|touerhuan|toulh/iu;
 const NECK_BONE_RE = /(?:^|[_/\d-])(?:neck|bozi|jing|颈|脖子)(?:$|[_/\d-])/iu;
 const CHEST_BONE_RE = /(?:^|[_/\d-])(?:chest|xiong|upper[_-]?body|spine2|spine_02|spine_2|shangshen|shangsheng|胸)(?:$|[_/\d-])/iu;
 const TORSO_BONE_RE = /(?:^|[_/\d-])(?:torso|spine1?|spine_01|spine_1|shenti|shengti|shenzi|shangyi|st\d*$|body|qugan|shen|腰胸|躯干|身体)(?:$|[_/\d-])|^xqshenti/iu;
@@ -301,13 +302,123 @@ function isLikelyWeaponOrFxPart(part: TemplateOriginalPart, doc?: SkelDoc): bool
   return false;
 }
 
+export function buildDominantMeshBoneMap(doc: SkelDoc, liveIndex: LiveAttachmentIndex): Map<string, number> {
+  const out = new Map<string, number>();
+  const defaultSkin = doc.skins[0];
+  if (!defaultSkin) return out;
+  for (const group of defaultSkin.slots) {
+    const slotBone = doc.slots[group.slot]?.bone ?? 0;
+    for (const entry of group.entries) {
+      const att = entry.attachment;
+      if (att.type !== 'mesh' || !att.vertices.weighted) continue;
+      const rName = attachmentPath(doc, entry.key, att);
+      if (!rName) continue;
+      const pUse = liveIndex.primaryUseOf(rName);
+      if (pUse && pUse.slotIndex !== group.slot && out.has(rName)) continue;
+      let totalW = 0;
+      const byBone = new Map<number, number>();
+      for (const pv of att.vertices.perVertex) {
+        for (const [bIdx, , , w] of pv) {
+          if (w <= 1e-4 || bIdx < 0 || bIdx >= doc.bones.length) continue;
+          totalW += w;
+          byBone.set(bIdx, (byBone.get(bIdx) ?? 0) + w);
+        }
+      }
+      if (totalW <= 0) continue;
+      let bestBone = -1;
+      let bestW = -1;
+      for (const [bIdx, w] of byBone) {
+        if (bIdx > 0 && w > bestW) {
+          bestW = w;
+          bestBone = bIdx;
+        }
+      }
+      const slotW = byBone.get(slotBone) ?? 0;
+      // Override `slotBone` when the mesh is mounted on `root` (0), has 0% weight on `slotBone` (pure slot wrapper like `ALL`/`TU`),
+      // or has <15% weight on `slotBone` while a real anatomical bone holds >=35% of vertex weight!
+      if (bestBone > 0 && bestBone !== slotBone && (slotBone === 0 || slotW <= 1e-4 || (slotW / totalW < 0.15 && bestW / totalW >= 0.35))) {
+        out.set(rName, bestBone);
+      }
+    }
+  }
+  return out;
+}
+
+function isPureFxBlendPart(part: TemplateOriginalPart): boolean {
+  if (!part.attachmentUses.length) return true;
+  const hasNormalLike = part.attachmentUses.some((u) => u.blendMode === null || u.blendMode === 'normal');
+  const allMultiply = part.attachmentUses.every((u) => u.blendMode === 'multiply');
+  return !hasNormalLike || allMultiply;
+}
+
+function detectRiderRootsUnderMount(
+  doc: SkelDoc,
+  mountRoot: number | undefined,
+  children: readonly number[][],
+): Set<number> {
+  const riderRoots = new Set<number>();
+  if (mountRoot === undefined || mountRoot <= 0) return riderRoots;
+  const RIDER_SEED_RE = /(?:^|[_/\d-])(?:yaodai\d*|shenti\d*|shangshen\d*|banbiyan\d*|toukui\d*|tou\d*|lian\d*|ren|rider|role)(?:$|[_/\d-])/iu;
+  const stack = [...(children[mountRoot] ?? [])];
+  const visited = new Set<number>([mountRoot]);
+  while (stack.length) {
+    const b = stack.pop()!;
+    if (visited.has(b)) continue;
+    visited.add(b);
+    const name = doc.bones[b]?.name ?? '';
+    if (MOUNT_WORD_RE.test(name)) {
+      for (const c of children[b] ?? []) stack.push(c);
+      continue;
+    }
+    const subBones: number[] = [];
+    const subStack = [b];
+    while (subStack.length) {
+      const cur = subStack.pop()!;
+      subBones.push(cur);
+      for (const c of children[cur] ?? []) subStack.push(c);
+    }
+    const humanHits = subBones.filter((sb) => {
+      const sn = doc.bones[sb]?.name ?? '';
+      return !MOUNT_WORD_RE.test(sn) && RIDER_SEED_RE.test(sn);
+    }).length;
+    if (humanHits >= 3 && (RIDER_SEED_RE.test(name) || /^(?:f_|ren|rider)/iu.test(name))) {
+      riderRoots.add(b);
+      continue;
+    }
+    for (const c of children[b] ?? []) stack.push(c);
+  }
+  return riderRoots;
+}
+
+function isBoneInMountSubtree(
+  doc: SkelDoc,
+  bIdx: number,
+  mountRoot: number | undefined,
+  riderRoots: ReadonlySet<number>,
+): boolean {
+  if (bIdx <= 0) return false;
+  if (MOUNT_WORD_RE.test(doc.bones[bIdx]?.name ?? '')) return true;
+  if (mountRoot === undefined || !isDescendantOf(doc, bIdx, mountRoot)) return false;
+  for (const r of riderRoots) {
+    if (isDescendantOf(doc, bIdx, r)) {
+      // Inside a rider mounted on the horse: only count as mount if a bone strictly inside the rider matches `MOUNT_WORD_RE`.
+      for (let at = bIdx, g = 0; at >= 0 && at !== r && g <= doc.bones.length; at = doc.bones[at].parent, g += 1) {
+        if (MOUNT_WORD_RE.test(doc.bones[at]?.name ?? '')) return true;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
 function inferCoreBonesAndArchetype(
   template: StaticTemplate,
   doc: SkelDoc,
   world: readonly BoneWorld[],
   partBoundsByRegion: ReadonlyMap<string, AttachmentWorldBounds>,
   liveIndex: LiveAttachmentIndex,
-): { coreBones: TemplateCoreBones; archetype: TemplateRigArchetype } {
+  dominantMeshBoneByRegion: ReadonlyMap<string, number>,
+): { coreBones: TemplateCoreBones; archetype: TemplateRigArchetype; riderRoots: Set<number> } {
   const coreBones: TemplateCoreBones = {};
   if (doc.bones.length > 0) coreBones.root = 0;
   const saAnchors = detectSaAnchors(doc);
@@ -330,25 +441,35 @@ function inferCoreBonesAndArchetype(
       }
     }
   }
+  const riderRoots = detectRiderRootsUnderMount(doc, coreBones.mountRoot, children);
+  const effectiveBoneOf = (regionName: string, fallbackBone: number): number => (
+    dominantMeshBoneByRegion.get(regionName) ?? fallbackBone
+  );
+  const isMountSubtree = (bIdx: number) => isBoneInMountSubtree(doc, bIdx, coreBones.mountRoot, riderRoots);
 
-  // Compute vertical world Y span across non-weapon, non-effect, non-mount character body attachments (Spine Y-up)
-  // so tall weapons / flying arrows (e.g. `216火攻兵1` `gongjian` at Y=196) never distort head/foot normalized `ny`!
+  // Compute vertical world Y span strictly from ACTIVE IDLE non-weapon, non-FX, non-mount character body attachments first
+  // so hidden skill-only flying dragons / floating ultimates never distort the idle character's normalized `ny`!
   let minY = Infinity;
   let maxY = -Infinity;
   let minX = Infinity;
   let maxX = -Infinity;
-  for (const part of template.runtimeSets[0]?.parts ?? []) {
-    if (isLikelyWeaponOrFxPart(part, doc)) continue;
-    const slotBone = liveIndex.primaryUseOf(part.regionName)?.boneIndex
-      ?? (doc.slots[part.attachmentUses[0]?.slotIndex ?? -1]?.bone ?? 0);
-    if (coreBones.mountRoot !== undefined && isDescendantOf(doc, slotBone, coreBones.mountRoot)) continue;
-    const b = partBoundsByRegion.get(part.regionName);
-    if (!b) continue;
-    minY = Math.min(minY, b.minY);
-    maxY = Math.max(maxY, b.maxY);
-    minX = Math.min(minX, b.minX);
-    maxX = Math.max(maxX, b.maxX);
-  }
+  const accumulateBounds = (requireIdleActive: boolean) => {
+    for (const part of template.runtimeSets[0]?.parts ?? []) {
+      if (isLikelyWeaponOrFxPart(part, doc) || isPureFxBlendPart(part)) continue;
+      const pUse = liveIndex.primaryUseOf(part.regionName);
+      if (requireIdleActive && !pUse?.inIdle) continue;
+      const slotBone = effectiveBoneOf(part.regionName, pUse?.boneIndex ?? (doc.slots[part.attachmentUses[0]?.slotIndex ?? -1]?.bone ?? 0));
+      if (isMountSubtree(slotBone)) continue;
+      const b = partBoundsByRegion.get(part.regionName);
+      if (!b) continue;
+      minY = Math.min(minY, b.minY);
+      maxY = Math.max(maxY, b.maxY);
+      minX = Math.min(minX, b.minX);
+      maxX = Math.max(maxX, b.maxX);
+    }
+  };
+  accumulateBounds(true);
+  if (!Number.isFinite(minY)) accumulateBounds(false);
   if (!Number.isFinite(minY)) {
     for (const b of partBoundsByRegion.values()) {
       minY = Math.min(minY, b.minY);
@@ -367,7 +488,6 @@ function inferCoreBonesAndArchetype(
   const spanX = Math.max(20, maxX - minX);
   const normY = (wy: number) => 1 - (wy - minY) / spanY; // 0 = top (head), 1 = bottom (feet)
 
-  const isMountSubtree = (bIdx: number) => isDescendantOf(doc, bIdx, coreBones.mountRoot) || MOUNT_WORD_RE.test(doc.bones[bIdx]?.name ?? '');
   const isSummonSubtreeBone = (bIdx: number) => boneAncestors(doc, bIdx).some((a) => SKULL_OR_SUMMON_SUBTREE_RE.test(doc.bones[a]?.name ?? ''));
   const isHelperBone = (bIdx: number) => {
     const n = (doc.bones[bIdx]?.name ?? '').toLowerCase();
@@ -380,12 +500,28 @@ function inferCoreBonesAndArchetype(
   };
   const midWorldX = (minX + maxX) / 2;
 
-  // 1. Named bone matching on non-mount, non-helper bones.
-  for (let i = 1; i < doc.bones.length; i += 1) {
+  // Track which bones actually carry (or have a descendant carrying) an active idle non-FX character part.
+  const activeIdleCharBones = new Set<number>();
+  for (const part of template.runtimeSets[0]?.parts ?? []) {
+    if (isLikelyWeaponOrFxPart(part, doc) || isPureFxBlendPart(part)) continue;
+    const pUse = liveIndex.primaryUseOf(part.regionName);
+    if (!pUse?.inIdle) continue;
+    const eb = effectiveBoneOf(part.regionName, pUse.boneIndex);
+    if (eb > 0 && !isMountSubtree(eb) && !isHelperBone(eb)) {
+      for (const anc of boneAncestors(doc, eb)) activeIdleCharBones.add(anc);
+    }
+  }
+
+  // 1. Named bone matching on non-mount, non-helper bones (active-idle bones first so hidden skill clones never hijack `head`/`torso`).
+  const boneScanOrder = [
+    ...Array.from({ length: doc.bones.length - 1 }, (_, k) => k + 1).filter((i) => activeIdleCharBones.has(i)),
+    ...Array.from({ length: doc.bones.length - 1 }, (_, k) => k + 1).filter((i) => !activeIdleCharBones.has(i)),
+  ];
+  for (const i of boneScanOrder) {
     if (isMountSubtree(i) || isHelperBone(i)) continue;
     const name = doc.bones[i].name ?? '';
     const ny = normY(world[i]?.worldY ?? 0);
-    if (coreBones.head === undefined && HEAD_BONE_RE.test(name) && ny < 0.55) coreBones.head = i;
+    if (coreBones.head === undefined && HEAD_BONE_RE.test(name) && !HEAD_EXCLUDE_COMPOUND_RE.test(name) && ny < 0.55) coreBones.head = i;
     else if (coreBones.neck === undefined && NECK_BONE_RE.test(name) && ny < 0.55) coreBones.neck = i;
     else if (coreBones.chest === undefined && CHEST_BONE_RE.test(name) && ny > 0.15 && ny < 0.72) coreBones.chest = i;
     else if (coreBones.torso === undefined && TORSO_BONE_RE.test(name) && ny > 0.18 && ny < 0.78) coreBones.torso = i;
@@ -407,18 +543,19 @@ function inferCoreBonesAndArchetype(
   //    Pass 2b assigns remaining un-sided parts without overwriting or duplicating the opposite side's bone.
   const partEntriesWithPrimary = (template.runtimeSets[0]?.parts ?? [])
     .map((part) => {
-      if (!part.attachmentUses.length) return null;
+      if (!part.attachmentUses.length || isPureFxBlendPart(part)) return null;
       const primaryUse = liveIndex.primaryUseOf(part.regionName);
       const slotIdx = primaryUse?.slotIndex ?? part.attachmentUses[0].slotIndex;
       const slot = doc.slots[slotIdx];
-      if (!slot || slot.bone <= 0 || isMountSubtree(slot.bone) || isHelperBone(slot.bone)) return null;
+      const effBone = effectiveBoneOf(part.regionName, slot?.bone ?? 0);
+      if (!slot || effBone <= 0 || isMountSubtree(effBone) || isHelperBone(effBone)) return null;
       const base = part.regionName.split('/').at(-1) ?? part.regionName;
       if (SKULL_OR_SUMMON_SUBTREE_RE.test(base) || SKULL_OR_SUMMON_SUBTREE_RE.test(slot.name ?? '')) return null;
       const bBounds = partBoundsByRegion.get(part.regionName);
-      const ny = bBounds ? normY(bBounds.cy) : normY(world[slot.bone]?.worldY ?? 0);
-      const names = [slot.name, doc.bones[slot.bone]?.name, base];
+      const ny = bBounds ? normY(bBounds.cy) : normY(world[effBone]?.worldY ?? 0);
+      const names = [slot.name, doc.bones[effBone]?.name, base];
       const side = detectSideFromStrings(names);
-      return { part, slot, slotIdx, base, bBounds, ny, names, side, inIdle: Boolean(primaryUse?.inIdle) };
+      return { part, slot, bone: effBone, slotIdx, base, bBounds, ny, names, side, inIdle: Boolean(primaryUse?.inIdle) };
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
@@ -429,32 +566,33 @@ function inferCoreBonesAndArchetype(
     ...partEntriesWithPrimary.filter((e) => e.side === null && !e.inIdle),
   ];
 
-  for (const { slot, base, bBounds, ny, names, side } of passList) {
+  for (const { slot, bone, base, bBounds, ny, names, side } of passList) {
     if (
       coreBones.head === undefined
       && ny < 0.52
+      && !HEAD_EXCLUDE_COMPOUND_RE.test(base)
       && (
         HEAD_BONE_RE.test(base)
-        || HEAD_BONE_RE.test(slot.name ?? '')
-        || /^daiji\d*$/iu.test(base)
+        || (HEAD_BONE_RE.test(slot.name ?? '') && !HEAD_EXCLUDE_COMPOUND_RE.test(slot.name ?? ''))
+        || /^(?:daiji\d*|banbiyan\d*|f_banbiyan\d*)$/iu.test(base)
       )
     ) {
-      coreBones.head = slot.bone;
+      coreBones.head = bone;
     }
     const assignLimb = (lKey: keyof TemplateCoreBones, rKey: keyof TemplateCoreBones) => {
       if (side === 'left') {
-        if (coreBones[rKey] !== slot.bone) coreBones[lKey] ??= slot.bone;
+        if (coreBones[rKey] !== bone) coreBones[lKey] ??= bone;
       } else if (side === 'right') {
-        if (coreBones[lKey] !== slot.bone) coreBones[rKey] ??= slot.bone;
+        if (coreBones[lKey] !== bone) coreBones[rKey] ??= bone;
       } else {
-        const bx = bBounds ? bBounds.cx : (world[slot.bone]?.worldX ?? midWorldX);
-        if (coreBones[lKey] !== undefined && coreBones[lKey] !== slot.bone && coreBones[rKey] === undefined) {
-          coreBones[rKey] = slot.bone;
-        } else if (coreBones[rKey] !== undefined && coreBones[rKey] !== slot.bone && coreBones[lKey] === undefined) {
-          coreBones[lKey] = slot.bone;
-        } else if (coreBones[lKey] !== slot.bone && coreBones[rKey] !== slot.bone) {
+        const bx = bBounds ? bBounds.cx : (world[bone]?.worldX ?? midWorldX);
+        if (coreBones[lKey] !== undefined && coreBones[lKey] !== bone && coreBones[rKey] === undefined) {
+          coreBones[rKey] = bone;
+        } else if (coreBones[rKey] !== undefined && coreBones[rKey] !== bone && coreBones[lKey] === undefined) {
+          coreBones[lKey] = bone;
+        } else if (coreBones[lKey] !== bone && coreBones[rKey] !== bone) {
           // Right-facing default anatomical convention: screen-left (< midWorldX) = anatomical right, screen-right = anatomical left.
-          coreBones[bx < midWorldX ? rKey : lKey] ??= slot.bone;
+          coreBones[bx < midWorldX ? rKey : lKey] ??= bone;
         }
       }
     };
@@ -497,24 +635,32 @@ function inferCoreBonesAndArchetype(
     }
   }
 
-  // Final head-bone fallback: highest active character attachment near top of rig (`ny < 0.38`) when non-creature,
+  // Final head-bone fallback: highest active character attachment near top of rig (`ny < 0.45`) when non-creature,
   // promoted up from leaf hair/horn child bones (e.g. `210南蛮女卫` `42:znv5` -> `19:znv11` head hub carrying `l2`)
   // as long as the ancestor stays in the head zone and never encompasses chest/arm/shoulder/weapon branches.
   if (coreBones.head === undefined) {
     let bestBone: number | undefined;
     let bestNy = Infinity;
-    for (const part of template.runtimeSets[0]?.parts ?? []) {
-      if (!part.attachmentUses.length || part.regionName.includes('/') || isLikelyWeaponOrFxPart(part, doc)) continue;
-      const slot = doc.slots[part.attachmentUses[0].slotIndex];
-      if (!slot || slot.bone <= 0 || isMountSubtree(slot.bone) || isHelperBone(slot.bone)) continue;
-      const b = partBoundsByRegion.get(part.regionName);
-      if (!b) continue;
-      const ny = normY(b.cy);
-      if (ny < 0.38 && ny < bestNy) {
-        bestNy = ny;
-        bestBone = slot.bone;
+    const findBestTopBone = (requireIdle: boolean) => {
+      for (const part of template.runtimeSets[0]?.parts ?? []) {
+        if (!part.attachmentUses.length || part.regionName.includes('/') || isLikelyWeaponOrFxPart(part, doc) || isPureFxBlendPart(part)) continue;
+        const pUse = liveIndex.primaryUseOf(part.regionName);
+        if (requireIdle && !pUse?.inIdle) continue;
+        const sIdx = pUse?.slotIndex ?? part.attachmentUses[0].slotIndex;
+        const slot = doc.slots[sIdx];
+        const effBone = effectiveBoneOf(part.regionName, slot?.bone ?? 0);
+        if (!slot || effBone <= 0 || isMountSubtree(effBone) || isHelperBone(effBone)) continue;
+        const b = partBoundsByRegion.get(part.regionName);
+        if (!b) continue;
+        const ny = normY(b.cy);
+        if (ny < 0.45 && ny < bestNy) {
+          bestNy = ny;
+          bestBone = effBone;
+        }
       }
-    }
+    };
+    findBestTopBone(true);
+    if (bestBone === undefined) findBestTopBone(false);
     if (bestBone !== undefined) {
       const nonHeadSubtreeBones = new Set<number>();
       const markAncestorsNonHead = (bIdx: number | undefined) => {
@@ -577,20 +723,23 @@ function inferCoreBonesAndArchetype(
   }
 
   // Reconcile `coreBones.head` against bones directly hosting primary head attachments (excluding hair/helmet/earring/beard),
-  // promoting off child hair/helmet bones (e.g. `6019甄姬` `21:tou4` -> `6:bone4`, `6028吕布` `140:tou2` -> `44:tou`).
+  // promoting off child hair/helmet bones (e.g. `6019甄姬` `21:tou4` -> `6:bone4`, `6028吕布` `140:tou2` -> `44:tou`),
+  // and moving off detached/inactive bones onto the safe active idle head hub (`30303周瑜棒球皮肤` `37:lian6` -> `9:tou`, `555曹操奸臣` `112:bone161` -> `7:bone4`).
   if (coreBones.head !== undefined) {
-    const HEAD_ACCESSORY_RE = /toufa|houfa|fahou|binfa|liuhai|qianfa|mawei|bianzi|toukui|helmet|maozi|toushi|tuoshi|erhuan|erdai|erzhui|huzi|beard|chi\d*/iu;
+    const HEAD_ACCESSORY_RE = /toufa|houfa|fahou|binfa|liuhai|qianfa|mawei|bianzi|toukui|helmet|maozi|toushi|tuoshi|touguan|touding|erhuan|erdai|erzhui|huzi|beard|chi\d*/iu;
     const directHeadSlotBones = new Set<number>();
+    const activeHeadSlotBones = new Set<number>();
     const canonTplKey = template.custom
       ? `${template.custom.code ?? ''}${template.custom.name ?? ''}`.trim() || template.templateKey
       : template.templateId;
     for (const part of template.runtimeSets[0]?.parts ?? []) {
-      if (!part.attachmentUses.length || isLikelyWeaponOrFxPart(part, doc)) continue;
+      if (!part.attachmentUses.length || isLikelyWeaponOrFxPart(part, doc) || isPureFxBlendPart(part)) continue;
       const base = part.regionName.split('/').at(-1) ?? part.regionName;
       const pUse = liveIndex.primaryUseOf(part.regionName);
       const sIdx = pUse?.slotIndex ?? part.attachmentUses[0].slotIndex;
       const slot = doc.slots[sIdx];
-      if (!slot || slot.bone <= 0 || isMountSubtree(slot.bone) || isHelperBone(slot.bone)) continue;
+      const effBone = effectiveBoneOf(part.regionName, slot?.bone ?? 0);
+      if (!slot || effBone <= 0 || isMountSubtree(effBone) || isHelperBone(effBone)) continue;
       const sName = slot.name ?? '';
       const ov = !template.custom ? templateLabelOverrideOf(canonTplKey, part.regionName) : undefined;
       const isPrimaryHeadPart = (
@@ -598,19 +747,23 @@ function inferCoreBonesAndArchetype(
         || (
           !HEAD_ACCESSORY_RE.test(base)
           && !HEAD_ACCESSORY_RE.test(sName)
+          && !HEAD_EXCLUDE_COMPOUND_RE.test(base)
           && (
             HEAD_BONE_RE.test(base)
             || HEAD_BONE_RE.test(stripRigPrefix(base))
-            || HEAD_BONE_RE.test(sName)
-            || HEAD_BONE_RE.test(stripRigPrefix(sName))
-            || /^(?:daiji\d*|00bu_0\d*|bu_0\d*)$/iu.test(base)
+            || (HEAD_BONE_RE.test(sName) && !HEAD_EXCLUDE_COMPOUND_RE.test(sName))
+            || (HEAD_BONE_RE.test(stripRigPrefix(sName)) && !HEAD_EXCLUDE_COMPOUND_RE.test(sName))
+            || /^(?:daiji\d*|a_daiji\d*|00bu_0\d*|bu_0\d*)$/iu.test(base)
           )
         )
       );
       if (!isPrimaryHeadPart) continue;
       const pb = partBoundsByRegion.get(part.regionName);
-      const ny = pb ? normY(pb.cy) : normY(world[slot.bone]?.worldY ?? 0);
-      if (ny < 0.70) directHeadSlotBones.add(slot.bone);
+      const ny = pb ? normY(pb.cy) : normY(world[effBone]?.worldY ?? 0);
+      if (ny < 0.70) {
+        directHeadSlotBones.add(effBone);
+        if (pUse?.inIdle) activeHeadSlotBones.add(effBone);
+      }
     }
     const limbAnchorsForHead = [
       coreBones.lUpperArm, coreBones.lForearm, coreBones.lHand,
@@ -633,6 +786,15 @@ function inferCoreBonesAndArchetype(
       );
       if (ancestorCandidates.length > 0) {
         coreBones.head = ancestorCandidates[ancestorCandidates.length - 1];
+      } else if (activeHeadSlotBones.size > 0 && ![...activeHeadSlotBones].some((b) => isDescendantOf(doc, b, coreBones.head))) {
+        // Current `coreBones.head` does NOT own any active primary head part (e.g. hijacked by detached `lian6` or skill bone `bone161`):
+        // switch directly to the safest active head bone (preferring highest in world Y / shallowest ancestor).
+        const safeActive = [...activeHeadSlotBones].filter(isSafeHeadHub).sort((a, b) => (
+          (normY(world[a]?.worldY ?? 0) - normY(world[b]?.worldY ?? 0)) || (a - b)
+        ));
+        if (safeActive.length > 0) {
+          coreBones.head = safeActive[0];
+        }
       } else if (!directHeadSlotBones.has(coreBones.head)) {
         const hpParent = coreBones.saAnchors?.head !== undefined ? (doc.bones[coreBones.saAnchors.head]?.parent ?? -1) : -1;
         if (hpParent > 0 && directHeadSlotBones.has(hpParent) && isSafeHeadHub(hpParent)) {
@@ -756,6 +918,13 @@ function inferCoreBonesAndArchetype(
     && (tipBone === ik.target || isDescendantOf(doc, tipBone, ik.target))
   ));
 
+  const isSpineAncestor = (b: number): boolean => (
+    (coreBones.head !== undefined && isDescendantOf(doc, coreBones.head, b))
+    || (coreBones.pelvis !== undefined && isDescendantOf(doc, coreBones.pelvis, b))
+    || (coreBones.torso !== undefined && isDescendantOf(doc, coreBones.torso, b))
+    || (coreBones.chest !== undefined && isDescendantOf(doc, coreBones.chest, b))
+  );
+
   // Fill missing parent links in limb chains (`hand -> forearm -> upperArm`, `foot -> shin -> thigh`, IK-aware).
   const fillChainUp = (
     tipKey: keyof TemplateCoreBones,
@@ -770,18 +939,18 @@ function inferCoreBonesAndArchetype(
       const ik = ikDriverForTip(tip);
       if (ik) {
         const ikMid = ik.bones[ik.bones.length - 1];
-        if (ikMid > 0 && ikMid !== coreBones.pelvis && ikMid !== coreBones.torso && ikMid !== coreBones.chest && ikMid !== coreBones[otherMidKey]) {
+        if (ikMid > 0 && !isSpineAncestor(ikMid) && ikMid !== coreBones[otherMidKey]) {
           (coreBones[midKey] as number | undefined) = ikMid;
         }
         if (ik.bones.length >= 2 && coreBones[topKey] === undefined) {
           const ikTop = ik.bones[0];
-          if (ikTop > 0 && ikTop !== coreBones.pelvis && ikTop !== coreBones.torso && ikTop !== coreBones[otherTopKey]) {
+          if (ikTop > 0 && !isSpineAncestor(ikTop) && ikTop !== coreBones[otherTopKey]) {
             (coreBones[topKey] as number | undefined) = ikTop;
           }
         }
       } else {
         const p = doc.bones[tip]?.parent;
-        if (p > 0 && !ikTargetsSet.has(p) && p !== coreBones.pelvis && p !== coreBones.torso && p !== coreBones.chest && p !== coreBones[otherMidKey]) {
+        if (p > 0 && !ikTargetsSet.has(p) && !isSpineAncestor(p) && p !== coreBones[otherMidKey]) {
           (coreBones[midKey] as number | undefined) = p;
         }
       }
@@ -789,7 +958,7 @@ function inferCoreBonesAndArchetype(
     const resolvedMid = coreBones[midKey] as number | undefined;
     if (resolvedMid !== undefined && coreBones[topKey] === undefined) {
       const p = doc.bones[resolvedMid]?.parent;
-      if (p > 0 && !ikTargetsSet.has(p) && p !== coreBones.pelvis && p !== coreBones.torso && p !== coreBones[otherTopKey]) {
+      if (p > 0 && !ikTargetsSet.has(p) && !isSpineAncestor(p) && p !== coreBones[otherTopKey]) {
         (coreBones[topKey] as number | undefined) = p;
       }
     }
@@ -1105,15 +1274,15 @@ function inferCoreBonesAndArchetype(
   ) => {
     const hub = kind === 'arm' ? (coreBones.chest ?? coreBones.torso) : coreBones.pelvis;
     const isValidLimbBone = (b: number | undefined, role: 'upper' | 'mid' | 'tip'): b is number => {
-      if (b === undefined || b <= 0 || spineHubs.has(b) || isMountSubtree(b) || isHelperBone(b)) return false;
+      if (b === undefined || b <= 0 || spineHubs.has(b) || isSpineAncestor(b) || isMountSubtree(b) || isHelperBone(b)) return false;
       if ((role === 'upper' || role === 'mid') && ikTargetsSet.has(b)) return false;
       if (kind === 'arm' && hub !== undefined && role !== 'tip') {
         // Forearm/upperArm MUST descend from the upper-body hub (`chest ?? torso`) when other arm bones do,
         // blocking pelvis skirt bones like `6019甄姬` `70:zuoxiaobi6`!
-        const anyUpperOnHub = [coreBones[lUpperKey], coreBones[rUpperKey]].some((u) => u !== undefined && isDescendantOf(doc, u, hub));
+        const anyUpperOnHub = [coreBones[lUpperKey], coreBones[rUpperKey]].some((u) => u !== undefined && !isSpineAncestor(u) && isDescendantOf(doc, u, hub));
         if (anyUpperOnHub && !isDescendantOf(doc, b, hub)) return false;
       }
-      if (kind === 'leg' && coreBones.chest !== undefined && isDescendantOf(doc, b, coreBones.chest)) return false;
+      if (kind === 'leg' && coreBones.chest !== undefined && coreBones.chest !== coreBones.pelvis && isDescendantOf(doc, b, coreBones.chest)) return false;
       return true;
     };
 
@@ -1247,13 +1416,13 @@ function inferCoreBonesAndArchetype(
         if (ik && ik.bones.length >= 2) {
           const ikTop = ik.bones[0];
           const ikMid = ik.bones[ik.bones.length - 1];
-          if (ikTop > 0 && !spineHubs.has(ikTop)) br.upper = ikTop;
-          if (ikMid > 0 && ikMid !== ikTop && !spineHubs.has(ikMid)) br.mid = ikMid;
+          if (ikTop > 0 && !spineHubs.has(ikTop) && !isSpineAncestor(ikTop)) br.upper = ikTop;
+          if (ikMid > 0 && ikMid !== ikTop && !spineHubs.has(ikMid) && !isSpineAncestor(ikMid)) br.mid = ikMid;
         } else {
           const p = doc.bones[br.tip]?.parent ?? -1;
-          if (p > 0 && !ikTargetsSet.has(p) && !spineHubs.has(p)) {
+          if (p > 0 && !ikTargetsSet.has(p) && !spineHubs.has(p) && !isSpineAncestor(p)) {
             const gp = doc.bones[p]?.parent ?? -1;
-            if (gp > 0 && !ikTargetsSet.has(gp) && !spineHubs.has(gp)) {
+            if (gp > 0 && !ikTargetsSet.has(gp) && !spineHubs.has(gp) && !isSpineAncestor(gp)) {
               br.mid = p;
               br.upper = gp;
             } else {
@@ -1267,7 +1436,7 @@ function inferCoreBonesAndArchetype(
       // Fill missing `upper` above `mid` (`6018董卓` `21:bone35 -> 20:bone33`).
       if (br.mid !== undefined && br.upper === undefined) {
         const p = doc.bones[br.mid]?.parent ?? -1;
-        if (p > 0 && !ikTargetsSet.has(p) && !spineHubs.has(p) && !isMountSubtree(p) && !isHelperBone(p)) {
+        if (p > 0 && !ikTargetsSet.has(p) && !spineHubs.has(p) && !isSpineAncestor(p) && !isMountSubtree(p) && !isHelperBone(p)) {
           br.upper = p;
         }
       }
@@ -1293,7 +1462,15 @@ function inferCoreBonesAndArchetype(
       .sort((a, b) => b.strength - a.strength)
       .slice(0, 2);
 
-    if (scored.length === 0) return;
+    if (scored.length === 0) {
+      coreBones[lUpperKey] = undefined;
+      coreBones[lMidKey] = undefined;
+      coreBones[lTipKey] = undefined;
+      coreBones[rUpperKey] = undefined;
+      coreBones[rMidKey] = undefined;
+      coreBones[rTipKey] = undefined;
+      return;
+    }
 
     let leftBr: LimbBranch | undefined;
     let rightBr: LimbBranch | undefined;
@@ -1324,6 +1501,22 @@ function inferCoreBonesAndArchetype(
           rightBr = a.br;
           leftBr = b.br;
         }
+      }
+    }
+
+    // Never share a joint bone across left and right branches (e.g. a common hip/skirt parent above both feet on `35003周姬女仆皮肤`).
+    if (leftBr && rightBr) {
+      const shared = new Set<number>();
+      for (const b of [leftBr.upper, leftBr.mid, leftBr.tip]) {
+        if (b !== undefined && [rightBr.upper, rightBr.mid, rightBr.tip].includes(b)) shared.add(b);
+      }
+      if (shared.size > 0) {
+        if (leftBr.upper !== undefined && shared.has(leftBr.upper)) leftBr.upper = undefined;
+        if (leftBr.mid !== undefined && shared.has(leftBr.mid)) leftBr.mid = undefined;
+        if (leftBr.tip !== undefined && shared.has(leftBr.tip)) leftBr.tip = undefined;
+        if (rightBr.upper !== undefined && shared.has(rightBr.upper)) rightBr.upper = undefined;
+        if (rightBr.mid !== undefined && shared.has(rightBr.mid)) rightBr.mid = undefined;
+        if (rightBr.tip !== undefined && shared.has(rightBr.tip)) rightBr.tip = undefined;
       }
     }
 
@@ -1360,7 +1553,7 @@ function inferCoreBonesAndArchetype(
     archetype = 'quadruped_creature';
   }
 
-  return { coreBones, archetype };
+  return { coreBones, archetype, riderRoots };
 }
 
 /** Infers explicit character facing (`'right' | 'left' | 'front'`): respects non-auto overrides and defaults all SA rigs to `'right'`. */
@@ -1590,6 +1783,8 @@ function classifySinglePart(
   spanY: number,
   aliasMasterByRect: ReadonlyMap<string, string>,
   liveIndex: LiveAttachmentIndex,
+  dominantMeshBoneByRegion: ReadonlyMap<string, number>,
+  riderRoots: ReadonlySet<number>,
 ): TemplatePartRoleEntry {
   const { regionName, region, attachmentUses } = part;
   const rectKey = `${region.pageName}:${region.x},${region.y},${region.packedWidth},${region.packedHeight}`;
@@ -1625,7 +1820,8 @@ function classifySinglePart(
       ]
     : attachmentUses.map((u) => u.slotName);
   const primarySlot = doc.slots[slotIndices[0]];
-  const primaryBone = primarySlot?.bone ?? 0;
+  const slotBone = primarySlot?.bone ?? 0;
+  const primaryBone = dominantMeshBoneByRegion.get(regionName) ?? slotBone;
   const immediateBoneName = (doc.bones[primaryBone]?.name ?? '').toLowerCase();
   const boneChainNames = boneAncestors(doc, primaryBone).map((b) => doc.bones[b]?.name ?? '');
   const allNames = [base, ...slotNames, ...boneChainNames];
@@ -1649,7 +1845,7 @@ function classifySinglePart(
       : '';
   const withSwitch = (lbl: string): string => sanitizeSlotLabel(
     switchViewPrefix && !lbl.startsWith('BK ') && !lbl.startsWith('ALT ')
-      ? `${switchViewPrefix}${lbl}`
+      ? labelWithPrefix(lbl, switchViewPrefix.trim())
       : lbl,
   );
 
@@ -1707,12 +1903,15 @@ function classifySinglePart(
 
   // 3. Mount subtree / mount tokens (in `mounted_composite`, keep mount parts in `mount` lane;
   //    in `quadruped_creature`, allow body parts to be reskinned as character!).
-  const onMountSubtree = isDescendantOf(doc, primaryBone, coreBones.mountRoot);
+  //    Riders parented under `mountRoot` (`riderRoots`) are excluded from `mount` unless their own bone/name matches `MOUNT_WORD_RE`.
+  const onMountSubtree = isBoneInMountSubtree(doc, primaryBone, coreBones.mountRoot, riderRoots);
+  const insideRiderSubtree = [...riderRoots].some((r) => isDescendantOf(doc, primaryBone, r));
+  const ownOrImmediateMountName = [base, ...slotNames, ...(insideRiderSubtree ? [doc.bones[primaryBone]?.name ?? ''] : boneChainNames)].some((n) => MOUNT_WORD_RE.test(n));
   if (
     archetype !== 'quadruped_creature'
     && (
       onMountSubtree
-      || allNames.some((n) => MOUNT_WORD_RE.test(n))
+      || ownOrImmediateMountName
       || [base, ...slotNames].some((n) => /_m\d*$/iu.test(n))
     )
   ) {
@@ -2026,10 +2225,12 @@ function classifySinglePart(
   ) {
     const earSide = detectSideFromStrings([...slotNames, ...boneChainNames, base]);
     const earPrefix = earSide === 'left' ? 'L ' : earSide === 'right' ? 'R ' : '';
+    const isHairVeil = matchesOwn(/sansha/iu);
+    const isOnHeadZone = onHeadSubtree || ny <= 0.48;
     return {
       kind: 'ornament',
       anatomyRole: 'ornament',
-      label: matchesOwn(/sansha/iu) ? 'HAIR VEIL' : withSwitch(`${earPrefix}EARRING`),
+      label: isHairVeil ? 'HAIR VEIL' : withSwitch(isOnHeadZone ? `${earPrefix}EARRING` : `${earPrefix}ORNAMENT`),
       isCoreAnatomy: false,
       ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
@@ -2045,14 +2246,15 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
+  const isHeadBoneToushi = primaryBone === coreBones.head && /^toushi\d*$/iu.test(lower);
   if (
     (
-      HEAD_BONE_RE.test(lower)
-      || HEAD_BONE_RE.test(stripRigPrefix(lower))
-      || slotNames.some((s) => HEAD_BONE_RE.test(s) && !/huzi|beard|erhuan|erdai|erzhui|fa\d|toufa|binfa|fahou|toukui|tou_long/iu.test(lower))
-      || (primaryBone === coreBones.head && /^(?:daiji|00bu_0\d*|bu_0\d*)$/iu.test(lower))
+      (HEAD_BONE_RE.test(lower) && !HEAD_EXCLUDE_COMPOUND_RE.test(lower))
+      || (HEAD_BONE_RE.test(stripRigPrefix(lower)) && !HEAD_EXCLUDE_COMPOUND_RE.test(stripRigPrefix(lower)))
+      || slotNames.some((s) => HEAD_BONE_RE.test(s) && !HEAD_EXCLUDE_COMPOUND_RE.test(s) && !/huzi|beard|erhuan|erdai|erzhui|fa\d|toufa|binfa|fahou|toukui|tou_long|touguan|touding/iu.test(lower))
+      || (primaryBone === coreBones.head && /^(?:daiji\d*|a_daiji\d*|banbiyan\d*|f_banbiyan\d*|00bu_0\d*|bu_0\d*|toushi\d*)$/iu.test(lower))
     )
-    && !/tou_long|longtou/iu.test(lower)
+    && (!HEAD_EXCLUDE_COMPOUND_RE.test(lower) || isHeadBoneToushi)
     && ny < 0.62
   ) {
     return {
@@ -2124,9 +2326,9 @@ function classifySinglePart(
         for (const [bIdx, , , w] of pv) {
           if (w <= 1e-4) continue;
           totalW += w;
-          if (isDescendantOf(doc, bIdx, coreBones.lUpperArm) || isDescendantOf(doc, bIdx, coreBones.lForearm) || isDescendantOf(doc, bIdx, coreBones.lHand)) {
+          if (isDescendantOf(doc, bIdx, coreBones.lUpperArm) || isDescendantOf(doc, bIdx, coreBones.lForearm)) {
             meshLArmWeight += w;
-          } else if (isDescendantOf(doc, bIdx, coreBones.rUpperArm) || isDescendantOf(doc, bIdx, coreBones.rForearm) || isDescendantOf(doc, bIdx, coreBones.rHand)) {
+          } else if (isDescendantOf(doc, bIdx, coreBones.rUpperArm) || isDescendantOf(doc, bIdx, coreBones.rForearm)) {
             meshRArmWeight += w;
           }
         }
@@ -2153,7 +2355,7 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesOwn(/xiuzi|yixiu|xiu\d*$|sleeve/iu) && (!hasAnyCoreArm || onAnyArmTopology || ny < 0.56)) {
+  if (matchesOwn(/xiuzi|yixiu|xiu\d*$|sleeve/iu) && (!hasAnyCoreArm || onAnyArmTopology)) {
     const isL = resolveArmSide() === 'left';
     return {
       kind: 'body',
@@ -2164,7 +2366,7 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesOwn(FOREARM_RE) && !matchesOwn(HAND_RE) && (!hasAnyCoreArm || onAnyArmTopology || ny < 0.58)) {
+  if (matchesOwn(FOREARM_RE) && !matchesOwn(HAND_RE) && (!hasAnyCoreArm || onAnyArmTopology)) {
     const isL = resolveArmSide() === 'left';
     const isWideSleeve = isWideHangingSleeveGeometry(part, doc, world, coreBones, bounds, spanX, spanY, isL);
     return {
@@ -2179,12 +2381,10 @@ function classifySinglePart(
   if ((matchesOwn(HAND_RE) || primaryBone === coreBones.lHand || primaryBone === coreBones.rHand) && (!/jian|jia/iu.test(lower) || /shoukuijia/iu.test(lower)) && ny < 0.86) {
     const isL = primaryBone === coreBones.lHand
       || (primaryBone !== coreBones.rHand && resolveArmSide() === 'left');
-    const isR = primaryBone === coreBones.rHand
-      || (primaryBone !== coreBones.lHand && resolveArmSide() === 'right');
     return {
       kind: 'limb',
       anatomyRole: isL ? 'l_hand' : 'r_hand',
-      label: withSwitch(`${isL ? 'L ' : isR ? 'R ' : ''}HAND`),
+      label: withSwitch(`${isL ? 'L ' : 'R '}HAND`),
       isCoreAnatomy: true,
       ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
@@ -2291,7 +2491,6 @@ function classifySinglePart(
   }
   if (matchesOwn(FOOT_RE) || primaryBone === coreBones.lFoot || primaryBone === coreBones.rFoot) {
     const isL = primaryBone === coreBones.lFoot || (primaryBone !== coreBones.rFoot && resolveLegSide() === 'left');
-    const isR = primaryBone === coreBones.rFoot || (primaryBone !== coreBones.lFoot && resolveLegSide() === 'right');
     // Check if there is a child bone strictly below `primaryBone` carrying another foot/shoe attachment (e.g. `217双刀兵` `zuojiao` shin -> child `jiao1` shoe):
     const hasLowerChildFoot = doc.slots.some((s) => (
       s.bone !== primaryBone
@@ -2312,7 +2511,7 @@ function classifySinglePart(
     return {
       kind: 'limb',
       anatomyRole: isL ? 'l_foot' : 'r_foot',
-      label: withSwitch(`${isL ? 'L ' : isR ? 'R ' : ''}FOOT`),
+      label: withSwitch(`${isL ? 'L ' : 'R '}FOOT`),
       isCoreAnatomy: true,
       ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
@@ -2357,7 +2556,7 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesOwn(/yaozhui|yaoshi|zhuizi|qianshi|kuabao/iu)) {
+  if (matchesOwn(/yaozhui|yaoshi|zhuizi|qianshi|kuabao|lingdang/iu)) {
     return {
       kind: 'ornament',
       anatomyRole: 'ornament',
@@ -2415,7 +2614,7 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesAny(/shenti|shengti|shangsheng|shangshen|xiashen|shangyi|gaiyi|houyifu|shenzi|qugan|xiong|bozi|(?<![a-z])shen\d*$|yifu|^yi\d*$|torso|chest|body|robe|coat/iu)) {
+  if (matchesAny(/shenti|shengti|shangsheng|shangshen|xiashen|shangyi|gaiyi|houyifu|shenzi|qugan|xiong|bozi|(?:^|[_/\d-]|[zbc])shen\d*$|yifu|^yi\d*$|torso|chest|body|robe|coat/iu)) {
     if (/^yi\d+$/iu.test(stripRigPrefix(lower)) && ny >= 0.54) {
       return {
         kind: 'body',
@@ -2496,7 +2695,7 @@ function classifySinglePart(
   if (ny < 0.58) {
     return {
       kind: 'body',
-      anatomyRole: side ? (side === 'left' ? 'l_upper_arm' : 'r_upper_arm') : 'torso',
+      anatomyRole: side ? 'chest_armor' : 'torso',
       label: withSwitch(side ? `${sidePrefix}ARMOR` : 'TORSO'),
       isCoreAnatomy: !side,
       ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
@@ -2513,10 +2712,11 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
+  const footIsLeft = side === 'left' || (side !== 'right' && nx >= 0);
   return {
     kind: 'limb',
-    anatomyRole: side === 'left' ? 'l_foot' : 'r_foot',
-    label: withSwitch(`${sidePrefix}FOOT`),
+    anatomyRole: footIsLeft ? 'l_foot' : 'r_foot',
+    label: withSwitch(`${footIsLeft ? 'L ' : 'R '}FOOT`),
     isCoreAnatomy: true,
     ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
     ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
@@ -2755,6 +2955,7 @@ export function buildTemplateRigProfile(input: {
     : evaluateSetupWorldTransforms(doc);
 
   const liveIndex = buildLiveAttachmentIndex(doc, idleAnimation, idleReferenceTime);
+  const dominantMeshBoneByRegion = buildDominantMeshBoneMap(doc, liveIndex);
 
   // Evaluate world bounds of every referenced attachment at `idleReferenceTime` (preferring each part's primary live/idle slot).
   const partBoundsByRegion = new Map<string, AttachmentWorldBounds>();
@@ -2787,26 +2988,39 @@ export function buildTemplateRigProfile(input: {
     }
   }
 
-  const { coreBones, archetype: topoArchetype } = inferCoreBonesAndArchetype(template, doc, world, partBoundsByRegion, liveIndex);
+  const { coreBones, archetype: topoArchetype, riderRoots } = inferCoreBonesAndArchetype(
+    template,
+    doc,
+    world,
+    partBoundsByRegion,
+    liveIndex,
+    dominantMeshBoneByRegion,
+  );
   const archetype = input.vlmPatch?.archetype ?? topoArchetype;
 
-  // Compute character vertical & horizontal coordinate frame (excluding obvious FX/unused/mount parts).
+  // Compute character vertical & horizontal coordinate frame strictly from ACTIVE IDLE non-weapon/non-FX/non-mount parts first.
   let minY = Infinity;
   let maxY = -Infinity;
   let minX = Infinity;
   let maxX = -Infinity;
-  for (const part of runtime?.parts ?? []) {
-    if (isLikelyWeaponOrFxPart(part, doc)) continue;
-    const slotBone = liveIndex.primaryUseOf(part.regionName)?.boneIndex
-      ?? (doc.slots[part.attachmentUses[0].slotIndex]?.bone ?? 0);
-    if (archetype !== 'quadruped_creature' && isDescendantOf(doc, slotBone, coreBones.mountRoot)) continue;
-    const b = partBoundsByRegion.get(part.regionName);
-    if (!b) continue;
-    minY = Math.min(minY, b.minY);
-    maxY = Math.max(maxY, b.maxY);
-    minX = Math.min(minX, b.minX);
-    maxX = Math.max(maxX, b.maxX);
-  }
+  const accumulateFrameBounds = (requireIdleActive: boolean) => {
+    for (const part of runtime?.parts ?? []) {
+      if (isLikelyWeaponOrFxPart(part, doc) || isPureFxBlendPart(part)) continue;
+      const pUse = liveIndex.primaryUseOf(part.regionName);
+      if (requireIdleActive && !pUse?.inIdle) continue;
+      const rawBone = pUse?.boneIndex ?? (doc.slots[part.attachmentUses[0]?.slotIndex ?? -1]?.bone ?? 0);
+      const effBone = dominantMeshBoneByRegion.get(part.regionName) ?? rawBone;
+      if (archetype !== 'quadruped_creature' && isBoneInMountSubtree(doc, effBone, coreBones.mountRoot, riderRoots)) continue;
+      const b = partBoundsByRegion.get(part.regionName);
+      if (!b) continue;
+      minY = Math.min(minY, b.minY);
+      maxY = Math.max(maxY, b.maxY);
+      minX = Math.min(minX, b.minX);
+      maxX = Math.max(maxX, b.maxX);
+    }
+  };
+  accumulateFrameBounds(true);
+  if (!Number.isFinite(minY)) accumulateFrameBounds(false);
   if (!Number.isFinite(minY)) {
     for (const b of partBoundsByRegion.values()) {
       minY = Math.min(minY, b.minY);
@@ -2854,6 +3068,8 @@ export function buildTemplateRigProfile(input: {
       spanY,
       aliasMasterByRect,
       liveIndex,
+      dominantMeshBoneByRegion,
+      riderRoots,
     );
     // Reconcile built-in shipped templates with curated `TEMPLATE_LABEL_OVERRIDES` when no VLM override was passed.
     const vlmRole = input.vlmPatch?.partRoles?.[part.regionName];
@@ -2951,68 +3167,7 @@ export function buildTemplateRigProfile(input: {
     }
   }
 
-  // Zero-head rescue pass: when a rig uses opaque/abbreviated/compound head attachment names
-  // (`210南蛮女卫` `l2`, `233华佗` `h_98`, `234孟获` `bq_zidle`, `6003吕玲绮` `toushi`, `230蔡瑁` `nan7_2`, `6029周瑜` `z_fatou`),
-  // promote the primary head-slot attachment(s) mounted directly on `coreBones.head` so `heads` is never 0.
-  const hasAnyHead = Object.values(partRoles).some((r) => r.kind === 'head' && !r.isUnused);
-  if (!hasAnyHead && coreBones.head !== undefined && archetype !== 'quadruped_creature') {
-    const candidatesBySlot = new Map<number, { maxArea: number; regions: string[] }>();
-    for (const part of runtime?.parts ?? []) {
-      const role = partRoles[part.regionName];
-      if (!role || role.isUnused || role.multiplyShadow || role.kind !== 'body') continue;
-      if (input.vlmPatch?.partRoles?.[part.regionName]?.kind) continue;
-      if (['HELMET', 'COLLAR', 'CAPE', 'SHLDR', 'L SHLDR', 'R SHLDR', 'BELT'].includes(role.label)) continue;
-      const base = part.regionName.split('/').at(-1) ?? part.regionName;
-      if (/^(?:toufa|tuofa|binfa|qianfa|liuhai|fahou|houfa|mawei|bianzi|changfa|tf\d+|fa\d+|hair)$/iu.test(base)) continue;
-      const headUse = part.attachmentUses.find((u) => doc.slots[u.slotIndex]?.bone === coreBones.head);
-      if (!headUse) continue;
-      const area = Math.max(1, part.region.width * part.region.height);
-      const bucket = candidatesBySlot.get(headUse.slotIndex);
-      if (bucket) {
-        bucket.maxArea = Math.max(bucket.maxArea, area);
-        bucket.regions.push(part.regionName);
-      } else {
-        candidatesBySlot.set(headUse.slotIndex, { maxArea: area, regions: [part.regionName] });
-      }
-    }
-    let bestSlotRegions: string[] | null = null;
-    let bestArea = -1;
-    for (const bucket of candidatesBySlot.values()) {
-      if (bucket.maxArea > bestArea) {
-        bestArea = bucket.maxArea;
-        bestSlotRegions = bucket.regions;
-      }
-    }
-    if (bestSlotRegions) {
-      for (const rName of bestSlotRegions) {
-        partRoles[rName] = {
-          ...partRoles[rName],
-          kind: 'head',
-          anatomyRole: 'head',
-          label: 'HEAD',
-          isCoreAnatomy: true,
-        };
-      }
-    }
-  }
-
-  // Enforce `templateLibraryHost` invariant: two regions sharing the exact same packed atlas rectangle MUST share the same lane (`kind` compatible)!
-  for (const part of runtime?.parts ?? []) {
-    const entry = partRoles[part.regionName];
-    if (entry?.sharedAtlasAliasOf && partRoles[entry.sharedAtlasAliasOf]) {
-      const master = partRoles[entry.sharedAtlasAliasOf];
-      // If master was unused but alias is used, promote master to alias's kind so atlas-rect lane invariant holds!
-      if (master.isUnused && !entry.isUnused) {
-        master.kind = entry.kind;
-      } else if (!master.isUnused && entry.isUnused) {
-        entry.kind = master.kind;
-      } else if (master.kind !== entry.kind) {
-        entry.kind = master.kind;
-      }
-    }
-  }
-
-  // Cluster multi-attachment switch groups on the same slot (e.g. expressions, alternate hands, turn-around cloth).
+  // Cluster multi-attachment switch groups & compute `activeIdleRegions` BEFORE head/torso rescue passes!
   const activeIdleRegions = new Set<string>();
   if (defaultSkin) {
     const idleSnap = idleAnimation
@@ -3047,6 +3202,188 @@ export function buildTemplateRigProfile(input: {
         for (const rName of unique) {
           partRoles[rName].switchGroup ??= groupName;
         }
+      }
+    }
+  }
+
+  // Zero-active-head rescue pass: when a rig uses opaque/abbreviated/compound head attachment names OR only has inactive alt heads,
+  // promote the primary active idle head-slot attachment(s) on `coreBones.head` (or upper head zone) so `activeHeads >= 1`.
+  const hasActiveIdleHead = Object.entries(partRoles).some(([rn, r]) => r.kind === 'head' && !r.isUnused && activeIdleRegions.has(rn));
+  if (!hasActiveIdleHead && archetype !== 'quadruped_creature') {
+    const effectiveBoneOfPart = (part: TemplateOriginalPart): number => {
+      const pUse = liveIndex.primaryUseOf(part.regionName);
+      const fallback = pUse?.boneIndex ?? (doc.slots[part.attachmentUses[0]?.slotIndex ?? -1]?.bone ?? 0);
+      return dominantMeshBoneByRegion.get(part.regionName) ?? fallback;
+    };
+    const isHairOrHelmetPart = (part: TemplateOriginalPart, role: TemplatePartRoleEntry): boolean => {
+      if (['HELMET', 'COLLAR', 'CAPE', 'SHLDR', 'L SHLDR', 'R SHLDR', 'BELT'].includes(role.label)) return true;
+      const base = part.regionName.split('/').at(-1) ?? part.regionName;
+      return /^(?:toufa|tuofa|binfa|qianfa|liuhai|fahou|houfa|mawei|bianzi|changfa|tf\d+|fa\d+|hair|touguan|touding|toukui|toushi)$/iu.test(base)
+        || /toufa|houfa|liuhai|touguan|toukui|touding/iu.test(base);
+    };
+    const pickBestSlotRegions = (
+      candidates: Array<{ part: TemplateOriginalPart; slotIndex: number; score: number }>,
+    ): { slotIndex: number; regions: string[]; bone: number } | null => {
+      const bySlot = new Map<number, { bestScore: number; regions: string[]; bone: number }>();
+      for (const c of candidates) {
+        const prev = bySlot.get(c.slotIndex);
+        if (prev) {
+          prev.bestScore = Math.max(prev.bestScore, c.score);
+          prev.regions.push(c.part.regionName);
+        } else {
+          bySlot.set(c.slotIndex, { bestScore: c.score, regions: [c.part.regionName], bone: effectiveBoneOfPart(c.part) });
+        }
+      }
+      let best: { slotIndex: number; regions: string[]; bone: number; score: number } | null = null;
+      for (const [slotIndex, bucket] of bySlot) {
+        if (!best || bucket.bestScore > best.score) best = { slotIndex, regions: bucket.regions, bone: bucket.bone, score: bucket.bestScore };
+      }
+      return best;
+    };
+
+    const collectCandidates = (mode: 'onHeadBody' | 'onHeadFace' | 'upperZoneAny') => {
+      const out: Array<{ part: TemplateOriginalPart; slotIndex: number; score: number }> = [];
+      for (const part of runtime?.parts ?? []) {
+        const role = partRoles[part.regionName];
+        if (!role || role.isUnused || role.multiplyShadow) continue;
+        if (role.kind === 'effect' || role.kind === 'mount' || role.kind === 'weapon') continue;
+        if (!activeIdleRegions.has(part.regionName)) continue;
+        if (input.vlmPatch?.partRoles?.[part.regionName]?.kind) continue;
+        const pUse = liveIndex.primaryUseOf(part.regionName);
+        const sIdx = pUse?.slotIndex ?? part.attachmentUses[0]?.slotIndex ?? -1;
+        if (sIdx < 0) continue;
+        const effBone = effectiveBoneOfPart(part);
+        const pb = partBoundsByRegion.get(part.regionName);
+        const ny = pb ? normY(pb.cy) : normY(world[effBone]?.worldY ?? 0);
+        const absNx = Math.abs(pb ? normX(pb.cx) : normX(world[effBone]?.worldX ?? 0));
+        const area = Math.max(1, part.region.width * part.region.height);
+        const onHead = coreBones.head !== undefined && (effBone === coreBones.head || isDescendantOf(doc, effBone, coreBones.head));
+        if (mode === 'onHeadBody') {
+          if (!onHead || role.kind !== 'body' || isHairOrHelmetPart(part, role)) continue;
+          const directBonus = effBone === coreBones.head ? 3 : 1;
+          out.push({ part, slotIndex: sIdx, score: area * directBonus * (1 - Math.min(0.6, absNx)) });
+        } else if (mode === 'onHeadFace') {
+          if (!onHead || (role.anatomyRole !== 'face_swap' && role.kind !== 'body')) continue;
+          const directBonus = effBone === coreBones.head ? 3 : 1;
+          const faceBonus = role.anatomyRole === 'face_swap' ? 2 : 0.6;
+          out.push({ part, slotIndex: sIdx, score: area * directBonus * faceBonus });
+        } else {
+          if (ny > 0.56) continue;
+          if (role.kind === 'limb' && role.anatomyRole !== 'face_swap') continue;
+          const notHairMult = isHairOrHelmetPart(part, role) ? 0.25 : 1.0;
+          const faceBonus = role.anatomyRole === 'face_swap' ? 2.5 : 1.0;
+          const topBonus = Math.max(0.2, 1.2 - ny * 1.5);
+          out.push({ part, slotIndex: sIdx, score: area * notHairMult * faceBonus * topBonus * (1 - Math.min(0.6, absNx)) });
+        }
+      }
+      return out;
+    };
+
+    const chosen = pickBestSlotRegions(collectCandidates('onHeadBody'))
+      ?? pickBestSlotRegions(collectCandidates('onHeadFace'))
+      ?? pickBestSlotRegions(collectCandidates('upperZoneAny'));
+    if (chosen) {
+      // Also include sibling regions in the same slot if active, or promote the chosen active region(s).
+      for (const rName of chosen.regions) {
+        partRoles[rName] = {
+          ...partRoles[rName],
+          kind: 'head',
+          anatomyRole: 'head',
+          label: 'HEAD',
+          isCoreAnatomy: true,
+        };
+      }
+      if (coreBones.head === undefined && chosen.bone > 0) {
+        coreBones.head = chosen.bone;
+      }
+    }
+  }
+
+  // Ensure `coreBones.head` never collides with any limb joint bone (`590黄泉·伊邪那美` `6:z_11`).
+  if (coreBones.head !== undefined) {
+    for (const limbKey of [
+      'lUpperArm', 'lForearm', 'lHand',
+      'rUpperArm', 'rForearm', 'rHand',
+      'lThigh', 'lShin', 'lFoot',
+      'rThigh', 'rShin', 'rFoot',
+    ] as const) {
+      if (coreBones[limbKey] === coreBones.head) coreBones[limbKey] = undefined;
+    }
+  }
+
+  // Reconcile active idle HEAD parts vs `coreBones.head`:
+  // Ensure `coreBones.head` owns all active idle protagonist head parts (never leaving a stale/detached `coreBones.head`!).
+  if (archetype !== 'quadruped_creature') {
+    const activeHeadParts = Object.entries(partRoles)
+      .filter(([rn, r]) => r.kind === 'head' && !r.isUnused && activeIdleRegions.has(rn));
+    if (activeHeadParts.length > 0) {
+      const limbAnchors = [
+        coreBones.lUpperArm, coreBones.lForearm, coreBones.lHand,
+        coreBones.rUpperArm, coreBones.rForearm, coreBones.rHand,
+        coreBones.lThigh, coreBones.lShin, coreBones.lFoot,
+        coreBones.rThigh, coreBones.rShin, coreBones.rFoot,
+      ].filter((b): b is number => b !== undefined && b > 0);
+      const isSafeHeadBone = (b: number): boolean => (
+        b > 0
+        && !isBoneInMountSubtree(doc, b, coreBones.mountRoot, riderRoots)
+        && !limbAnchors.some((lb) => isDescendantOf(doc, lb, b))
+      );
+      const boneOfHeadPart = (rn: string): number => {
+        const pUse = liveIndex.primaryUseOf(rn);
+        return dominantMeshBoneByRegion.get(rn) ?? (pUse?.boneIndex ?? -1);
+      };
+      const headBones = [...new Set(activeHeadParts.map(([rn]) => boneOfHeadPart(rn)).filter((b) => b > 0))];
+      const allUnderCurrent = coreBones.head !== undefined && headBones.every((b) => b === coreBones.head || isDescendantOf(doc, b, coreBones.head));
+      if (!allUnderCurrent && headBones.length > 0) {
+        // Compute lowest common ancestor of `headBones`; adopt it if safe (doesn't capture any limbs).
+        const ancLists = headBones.map((b) => boneAncestors(doc, b));
+        const common = ancLists[0].find((anc) => ancLists.every((list) => list.includes(anc)));
+        if (common !== undefined && isSafeHeadBone(common)) {
+          coreBones.head = common;
+        } else {
+          // Separate detached branches (e.g. protagonist head + companion/alt head): pick the primary protagonist head bone
+          // (preferring the one already owning `coreBones.head`, or highest/largest active head part) and demote off-subtree secondary heads!
+          let primaryHeadBone = coreBones.head !== undefined && headBones.some((b) => b === coreBones.head || isDescendantOf(doc, b, coreBones.head))
+            ? coreBones.head
+            : undefined;
+          if (primaryHeadBone === undefined) {
+            const safeCands = headBones.filter(isSafeHeadBone);
+            if (safeCands.length > 0) {
+              safeCands.sort((a, b) => (normY(world[a]?.worldY ?? 0) - normY(world[b]?.worldY ?? 0)) || (a - b));
+              primaryHeadBone = safeCands[0];
+              coreBones.head = primaryHeadBone;
+            }
+          }
+          if (primaryHeadBone !== undefined) {
+            for (const [rn, r] of activeHeadParts) {
+              const b = boneOfHeadPart(rn);
+              if (b > 0 && b !== primaryHeadBone && !isDescendantOf(doc, b, primaryHeadBone)) {
+                if (!input.vlmPatch?.partRoles?.[rn]?.kind) {
+                  r.kind = 'body';
+                  r.anatomyRole = 'front_hair';
+                  r.label = 'HAIR';
+                  r.isCoreAnatomy = false;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Enforce `templateLibraryHost` invariant: two regions sharing the exact same packed atlas rectangle MUST share the same lane (`kind` compatible)!
+  for (const part of runtime?.parts ?? []) {
+    const entry = partRoles[part.regionName];
+    if (entry?.sharedAtlasAliasOf && partRoles[entry.sharedAtlasAliasOf]) {
+      const master = partRoles[entry.sharedAtlasAliasOf];
+      // If master was unused but alias is used, promote master to alias's kind so atlas-rect lane invariant holds!
+      if (master.isUnused && !entry.isUnused) {
+        master.kind = entry.kind;
+      } else if (!master.isUnused && entry.isUnused) {
+        entry.kind = master.kind;
+      } else if (master.kind !== entry.kind) {
+        entry.kind = master.kind;
       }
     }
   }
@@ -3095,7 +3432,8 @@ export function buildTemplateRigProfile(input: {
     ));
     const meshBoneStatsForTorso = (rn: string): { onProtagonist: boolean; weightedToTorsoOrChest: boolean; freeChainLen: number } => {
       const pUse = liveIndex.primaryUseOf(rn);
-      const pBone = pUse?.boneIndex ?? -1;
+      const rawBone = pUse?.boneIndex ?? -1;
+      const pBone = dominantMeshBoneByRegion.get(rn) ?? rawBone;
       const onPelvis = coreBones.pelvis === undefined || isDescendantOf(doc, pBone, coreBones.pelvis);
       let torsoOrChestW = 0;
       let totalW = 0;
@@ -3217,6 +3555,52 @@ export function buildTemplateRigProfile(input: {
           r.label = slotIdx < primarySlotIdx ? 'CAPE' : 'LAPEL';
           if (r.label === 'CAPE') r.anatomyRole = 'cape';
         }
+      }
+    }
+
+    // Zero-active-torso rescue pass: if NO active protagonist `TORSO` exists (e.g. chest named `xiongjia` on `514刘琮`,
+    // or all torso-bone parts fell into `chest_armor`/`skirt`/`BELT`), promote the best central active protagonist body part
+    // on `torso`/`chest`/`pelvis` so every humanoid rig has >= 1 active protagonist `TORSO`.
+    const hasActiveProtagTorsoNow = Object.entries(partRoles).some(([rn, r]) => (
+      !r.isUnused
+      && !r.multiplyShadow
+      && r.anatomyRole === 'torso'
+      && r.label === 'TORSO'
+      && r.idleHint?.active
+      && meshBoneStatsForTorso(rn).onProtagonist
+    ));
+    if (!hasActiveProtagTorsoNow) {
+      let bestRn: string | null = null;
+      let bestScore = -1;
+      for (const [rn, r] of Object.entries(partRoles)) {
+        if (r.isUnused || r.multiplyShadow || !r.idleHint?.active || r.kind !== 'body') continue;
+        if (input.vlmPatch?.partRoles?.[rn]?.label) continue;
+        if (['front_hair', 'back_hair', 'l_upper_arm', 'r_upper_arm', 'l_forearm', 'r_forearm', 'l_sleeve', 'r_sleeve', 'l_thigh', 'r_thigh', 'l_shin', 'r_shin', 'shoulder_armor', 'bracer'].includes(r.anatomyRole)) continue;
+        const st = meshBoneStatsForTorso(rn);
+        if (!st.onProtagonist) continue;
+        const ny = r.idleHint.ny;
+        const absNx = Math.abs(r.idleHint.nx);
+        if (ny < 0.22 || ny > 0.78) continue;
+        const b = partBoundsByRegion.get(rn);
+        const area = b ? b.width * b.height : 100;
+        let sc = area * (1 - Math.min(0.65, absNx));
+        if (st.weightedToTorsoOrChest) sc *= 3.0;
+        if (r.anatomyRole === 'chest_armor' || r.anatomyRole === 'torso') sc *= 2.5;
+        if (r.label === 'BELT' || r.label === 'WAIST') sc *= 0.45;
+        if (r.anatomyRole === 'cape' || r.anatomyRole === 'ribbon' || r.anatomyRole === 'wing') sc *= 0.25;
+        if (ny >= 0.32 && ny <= 0.62) sc *= 1.5;
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestRn = rn;
+        }
+      }
+      if (bestRn) {
+        partRoles[bestRn] = {
+          ...partRoles[bestRn],
+          anatomyRole: 'torso',
+          label: 'TORSO',
+          isCoreAnatomy: true,
+        };
       }
     }
 

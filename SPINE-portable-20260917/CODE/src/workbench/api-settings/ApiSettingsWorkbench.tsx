@@ -27,7 +27,7 @@ import {
   type ToolModelRecord,
 } from '../../domain/api-settings';
 import { IDRAW_PROVIDER_ID } from '../../domain/api-settings/idrawImageCatalog';
-import type { IdrawAccountStatus } from './idrawClient';
+import { saveIdrawEnabledModels, type IdrawAccountStatus } from './idrawClient';
 import { ProviderCard } from './ProviderCard';
 import { ApiImportPreviewDialog, ApiToastRegion, ProviderDialog } from './ProviderDialogs';
 import { CapabilityModelManagerDialog } from './ModelManagerDialogs';
@@ -734,11 +734,26 @@ export function ApiSettingsWorkbench({
   }, [state.models]);
 
   const idrawReadyModels = useMemo(
-    () => (idrawStatus?.loggedIn ? (idrawStatus.models ?? []).filter((m) => m.ready) : []),
+    () =>
+      idrawStatus?.loggedIn
+        ? (idrawStatus.models ?? []).filter((m) => m.ready && !m.disabledOnServer && m.enabled)
+        : [],
     [idrawStatus],
   );
 
-  // Unified image rows (iDraw built-in when logged in + external API enabled)
+  const disableIdrawModel = async (remoteModelId: string, displayName: string) => {
+    if (!idrawStatus) return;
+    const nextIds = idrawStatus.enabledModelIds.filter((id) => id !== remoteModelId);
+    const res = await saveIdrawEnabledModels(nextIds);
+    if (!res.ok) {
+      notify(res.message, 'error');
+      return;
+    }
+    notify(`已移出小绘模型「${displayName}」（可在上方「管理模型」重新启用）`, 'info');
+    onSettingsChanged();
+  };
+
+  // Unified image rows (iDraw enabled when logged in + external API enabled)
   const imageRows = useMemo(() => {
     const rows: Array<{
       rowKey: string;
@@ -755,6 +770,9 @@ export function ApiSettingsWorkbench({
     }> = [];
 
     for (const m of idrawReadyModels) {
+      const refNote = m.maxReferenceCount > 0 && m.maxReferenceCount < 4
+        ? `最多 ${m.maxReferenceCount} 图`
+        : undefined;
       rows.push({
         rowKey: `idraw::${m.remoteModelId}`,
         selectionKey: `${IDRAW_PROVIDER_ID}/${m.remoteModelId}`,
@@ -765,6 +783,7 @@ export function ApiSettingsWorkbench({
         sourceText: idrawStatus?.account ? `公司小绘 · ${idrawStatus.account}` : '公司小绘',
         builtin: true,
         selectable: true,
+        warnNote: refNote,
       });
     }
 
@@ -1107,7 +1126,18 @@ export function ApiSettingsWorkbench({
 
                     <div className="st-model-row-tail" onClick={(e) => e.stopPropagation()}>
                       {row.builtin ? (
-                        <span className="st-builtin-label">内置</span>
+                        <>
+                          <span className="st-builtin-label">小绘</span>
+                          <button
+                            type="button"
+                            className="st-mini-icon-btn is-danger-hover"
+                            title="移出启用列表"
+                            aria-label={`移出小绘模型${row.displayName}`}
+                            onClick={() => void disableIdrawModel(row.remoteModelId, row.displayName)}
+                          >
+                            <X size={13} />
+                          </button>
+                        </>
                       ) : row.record ? (
                         <button
                           type="button"

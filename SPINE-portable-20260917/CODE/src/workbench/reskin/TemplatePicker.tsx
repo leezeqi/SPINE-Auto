@@ -1,16 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check, Eye, RotateCcw, Search, Upload } from 'lucide-react';
-import { templateLabel, thumbUrl, type DeletedTemplate } from '../../modules/reskin/templateLibrary';
-import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
+import { templateLabel, thumbUrl, type DeletedTemplate, type TemplateSummary } from '../../modules/reskin/templateLibrary';
 
 type Props = {
-  templates: StaticTemplate[];
+  templates: TemplateSummary[];
   deleted: DeletedTemplate[];
   selectedId: string;
   busy: boolean;
   loaded: boolean;
   onPick: (templateId: string) => void;
-  onPreview: (template: StaticTemplate) => void;
+  onPreview: (template: TemplateSummary) => void;
   onUpload: () => void;
   onRestore: (entry: DeletedTemplate) => void;
 };
@@ -19,15 +18,20 @@ const dayText = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { mon
 
 export function TemplatePicker({ templates, deleted, selectedId, busy, loaded, onPick, onPreview, onUpload, onRestore }: Props) {
   const [wanted, setWanted] = useState('');
-  const words = wanted.trim().toLowerCase().split(/\s+/u).filter(Boolean);
-  const shown = templates.filter((template) => {
-    const { name, code } = templateLabel(template);
-    const text = `${code}${name} ${name} ${code}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  const shown = useMemo(() => {
+    const words = wanted.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+    if (!words.length) return templates;
+    return templates.filter((template) => {
+      const { name, code } = templateLabel(template);
+      const text = `${code}${name} ${name} ${code}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }, [templates, wanted]);
 
-  const selectedTpl = templates.find((t) => t.templateId === selectedId);
-  const selectedLabel = selectedTpl ? templateLabel(selectedTpl) : null;
+  const selectedLabel = useMemo(() => {
+    const selectedTpl = templates.find((t) => t.templateId === selectedId);
+    return selectedTpl ? templateLabel(selectedTpl) : null;
+  }, [templates, selectedId]);
 
   return (
     <section className="rs-templates" aria-label="选择 Spine 模板">

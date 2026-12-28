@@ -16,13 +16,14 @@ import { buildTemplateDna } from '../src/modules/reskin/core/templateDna.ts';
 import { channelDistance, createImage, parseHexColor } from '../src/modules/reskin/core/image.ts';
 import { KEY_NEAR } from '../src/modules/reskin/core/keying.ts';
 import { calibrateTemplateDraft } from '../src/modules/reskin/core/partKinds.ts';
-import { buildTemplateRigProfile } from '../src/modules/reskin/core/rigProfiler.ts';
+import { buildDominantMeshBoneMap, buildTemplateRigProfile } from '../src/modules/reskin/core/rigProfiler.ts';
 import { buildSlotLabels, chineseSlotLabelOf, slotLabelOf } from '../src/modules/reskin/core/slotLabels.ts';
+import { attachmentPath } from '../src/modules/reskin/core/weaponSkeleton.ts';
 import { readSkel } from '../src/modules/reskin/skel/codec.ts';
 import { createVlmAnalysisHost } from './host-modules/vlmAnalysisHost.mjs';
 import { codeRoot, loadDistTemplate, readDistCatalog, runTests } from './reskin-test-lib.mjs';
 
-function loadUploadedTemplates() {
+function listUploadedTemplateMeta() {
   const customRoot = path.resolve(codeRoot, '..', 'assets', 'templates');
   if (!fs.existsSync(customRoot)) return [];
   const out = [];
@@ -34,15 +35,36 @@ function loadUploadedTemplates() {
     const entry = JSON.parse(fs.readFileSync(entryPath, 'utf8'));
     const verPath = path.join(place, 'versions', `${entry.version}.json`);
     if (!fs.existsSync(verPath)) continue;
-    const template = JSON.parse(fs.readFileSync(verPath, 'utf8'));
-    template.templateKey = `${entry.code}${entry.name}`;
-    template.custom = { ...template.custom, name: entry.name, code: entry.code };
-    const skelPath = path.join(place, 'files', ...template.runtimeSets[0].skeletonPath.split('/'));
-    if (!fs.existsSync(skelPath)) continue;
-    const skelBytes = new Uint8Array(fs.readFileSync(skelPath));
-    out.push({ template, doc: readSkel(skelBytes), skelBytes, place, entry });
+    out.push({ dir, place, entry, verPath, templateKey: `${entry.code}${entry.name}` });
   }
   return out;
+}
+
+function loadOneUploadedTemplate(meta) {
+  const template = JSON.parse(fs.readFileSync(meta.verPath, 'utf8'));
+  template.templateKey = meta.templateKey;
+  template.custom = { ...template.custom, name: meta.entry.name, code: meta.entry.code };
+  const skelPath = path.join(meta.place, 'files', ...template.runtimeSets[0].skeletonPath.split('/'));
+  if (!fs.existsSync(skelPath)) return null;
+  const skelBytes = new Uint8Array(fs.readFileSync(skelPath));
+  return { template, doc: readSkel(skelBytes), skelBytes, place: meta.place, entry: meta.entry };
+}
+
+function* iterUploadedTemplates() {
+  for (const meta of listUploadedTemplateMeta()) {
+    const loaded = loadOneUploadedTemplate(meta);
+    if (loaded) yield loaded;
+  }
+}
+
+function loadUploadedTemplateById(templateId) {
+  const meta = listUploadedTemplateMeta().find((m) => m.dir === templateId);
+  return meta ? loadOneUploadedTemplate(meta) : null;
+}
+
+function loadUploadedTemplateByKey(templateKey) {
+  const meta = listUploadedTemplateMeta().find((m) => m.templateKey === templateKey);
+  return meta ? loadOneUploadedTemplate(meta) : null;
 }
 
 await runTests({
@@ -59,8 +81,7 @@ await runTests({
       assert.ok(profile.anchors.groundWorldY !== undefined && Number.isFinite(profile.anchors.groundWorldY));
     }
 
-    const uploaded = loadUploadedTemplates();
-    for (const { template, doc } of uploaded) {
+    for (const { template, doc } of iterUploadedTemplates()) {
       const calibrated = calibrateTemplateDraft(template, doc);
       const { rigProfile, kinds, labels } = calibrated;
       assert.equal(rigProfile.schemaVersion, 1, template.templateKey);
@@ -94,12 +115,8 @@ await runTests({
   },
 
   stressTestsRealWorldUploadedFailures() {
-    const uploaded = loadUploadedTemplates();
-    if (!uploaded.length) return;
-    const byId = new Map(uploaded.map((u) => [u.template.templateId, u]));
-
     // 1. `225于禁` (`custom-b78a865c4d47`): 56 unreferenced dead regions purged from character sheets, `sanjiaoku1` is WAIST not FOOT!
-    const yujin = byId.get('custom-b78a865c4d47');
+    const yujin = loadUploadedTemplateById('custom-b78a865c4d47');
     if (yujin) {
       const cal = calibrateTemplateDraft(yujin.template, yujin.doc);
       const unusedCount = Object.values(cal.rigProfile.partRoles).filter((r) => r.isUnused).length;
@@ -114,7 +131,7 @@ await runTests({
     //    - 34 `kl_*` summoned giant skeleton demon parts cleanly isolated as `effect` (`召唤物`, NOT character body/pants/hair!);
     //    - `eff/*` animated sequence parts kept as `effect`, while non-folder `normal + additive` shared core parts are rescued;
     //    - Fake 44 cloth chains drastically filtered down to only Sima Yi's true soft chains!
-    const simayi = byId.get('custom-a915980432d6');
+    const simayi = loadUploadedTemplateById('custom-a915980432d6');
     if (simayi) {
       const cal = calibrateTemplateDraft(simayi.template, simayi.doc);
       const klInChar = Object.entries(cal.rigProfile.partRoles)
@@ -123,7 +140,7 @@ await runTests({
       assert.equal(cal.rigProfile.archetype, 'humanoid', '502魔神司马懿-tx archetype');
       assert.equal(cal.rigProfile.partRoles.s_tou?.kind, 'head', '502司马懿 human head s_tou detected');
       assert.equal(cal.rigProfile.partRoles.z_shenti?.kind, 'body', '502司马懿 human torso z_shenti detected');
-      const simayiBase = byId.get('custom-c512e00e16e6');
+      const simayiBase = loadUploadedTemplateById('custom-c512e00e16e6');
       if (simayiBase) {
         const baseCal = calibrateTemplateDraft(simayiBase.template, simayiBase.doc);
         assert.equal(baseCal.rigProfile.archetype, 'humanoid', '502魔神司马懿 (surname 司马) must stay humanoid, not quadruped_creature');
@@ -147,7 +164,7 @@ await runTests({
     //    - Detected as `mounted_composite` (`J_Z_*` rooster mount + `mao1`/`mao2` rooster crest isolated as `mount`, NOT `weapon`!);
     //    - `Yniao_*` companion hawk isolated out of character body;
     //    - 33 fake limb/bird-leg cloth chains reduced cleanly!
-    const zhurong = byId.get('custom-06c8ea9a4e97');
+    const zhurong = loadUploadedTemplateById('custom-06c8ea9a4e97');
     if (zhurong) {
       const cal = calibrateTemplateDraft(zhurong.template, zhurong.doc);
       assert.equal(cal.rigProfile.archetype, 'mounted_composite', '211祝融 mounted_composite');
@@ -160,7 +177,7 @@ await runTests({
     }
 
     // 4. `6029周瑜` (`custom-d7980720749d`): `z_fatou`/`fatou1` detected as `head`, `z_toukui1` (helmet) != PANTS, `z_maomao` (fur collar) != WEAPON!
-    const zhouyu = byId.get('custom-d7980720749d');
+    const zhouyu = loadUploadedTemplateById('custom-d7980720749d');
     if (zhouyu) {
       const cal = calibrateTemplateDraft(zhouyu.template, zhouyu.doc);
       assert.equal(cal.rigProfile.partRoles.z_fatou?.kind, 'head', '6029周瑜 z_fatou detected as head');
@@ -169,7 +186,7 @@ await runTests({
     }
 
     // 5. `234孟获` (`custom-11f0f4dec4ca`): `bq_zidle*` detected as `head`, `wq*` detected as `weapon`, `bk_leftjian3` is shoulder armor (`SHLDR`), NOT `WEAPON`!
-    const menghuo = byId.get('custom-11f0f4dec4ca');
+    const menghuo = loadUploadedTemplateById('custom-11f0f4dec4ca');
     if (menghuo) {
       const cal = calibrateTemplateDraft(menghuo.template, menghuo.doc);
       const upgraded = { ...menghuo.template, custom: { ...menghuo.template.custom, ...cal } };
@@ -180,7 +197,7 @@ await runTests({
     }
 
     // 5b. `210南蛮女卫` (`custom-39fdd8f89ff9`): opaque numbered rig `znv*` + `l2` head + `wuqi1`/`wuqi2` bone weapon `znv40_1` + back hair `znv6`/`znv37` NOT mislabeled as arms!
-    const nanman = byId.get('custom-39fdd8f89ff9');
+    const nanman = loadUploadedTemplateById('custom-39fdd8f89ff9');
     if (nanman) {
       const cal = calibrateTemplateDraft(nanman.template, nanman.doc);
       assert.equal(cal.rigProfile.coreBones.head, 19, '210南蛮女卫 head hub bone 19 (znv11)');
@@ -195,7 +212,7 @@ await runTests({
 
     // 6. `一级马` (`custom-28568cd87887`) & `212肥鸡` (`custom-64e7cbcff701`): creature archetype!
     for (const creatureId of ['custom-28568cd87887', 'custom-64e7cbcff701']) {
-      const item = byId.get(creatureId);
+      const item = loadUploadedTemplateById(creatureId);
       if (item) {
         const cal = calibrateTemplateDraft(item.template, item.doc);
         assert.equal(cal.rigProfile.archetype, 'quadruped_creature', `${item.template.templateKey} archetype`);
@@ -335,7 +352,7 @@ await runTests({
         assert.ok(!/[A-Z]{2,}/u.test(cn), `${tpl.templateId} untranslated Chinese label: ${lbl} -> ${cn}`);
       }
     }
-    for (const { template, doc } of loadUploadedTemplates()) {
+    for (const { template, doc } of iterUploadedTemplates()) {
       const cal = calibrateTemplateDraft({ ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } }, doc);
       if (cal.rigProfile.coreBones.lHand !== undefined && cal.rigProfile.coreBones.rHand !== undefined) {
         assert.notEqual(
@@ -356,9 +373,8 @@ await runTests({
     }
 
     // Verify dead leftover attachments and swapped L/R hand labels are fixed across problem custom templates.
-    const customByKey = new Map(loadUploadedTemplates().map((u) => [u.template.templateKey, u]));
     const checkHandRole = (tplKey, regionName, expectedAnatomyRole, expectedLabelPrefix) => {
-      const item = customByKey.get(tplKey);
+      const item = loadUploadedTemplateByKey(tplKey);
       if (!item) return;
       const cal = calibrateTemplateDraft({ ...item.template, custom: { ...item.template.custom, rigProfile: undefined, labels: undefined } }, item.doc);
       const upgraded = { ...item.template, custom: { ...item.template.custom, kinds: cal.kinds, labels: undefined, rigProfile: cal.rigProfile } };
@@ -449,7 +465,7 @@ await runTests({
     check('500魔神张飞', [['z_datuijia1', /LEG ARMOR/u], ['z_sheng1', /RIBBON/u]]);
     check('506魔神张角', [['00z_36', /L SLEEVE/u], ['00z_44', /R SLEEVE/u]]);
 
-    const liru = loadUploadedTemplates().find((u) => u.template.templateId === 'custom-3242dab39074');
+    const liru = loadUploadedTemplateById('custom-3242dab39074');
     if (liru) {
       const profile = buildTemplateRigProfile({ template: liru.template, doc: liru.doc });
       const parts = classifyParts(liru.template);
@@ -463,7 +479,7 @@ await runTests({
       assert.equal(torsoCount, 1, 'exactly one canonical TORSO label on 232李儒');
     }
 
-    for (const { template, doc } of loadUploadedTemplates()) {
+    for (const { template, doc } of iterUploadedTemplates()) {
       const isAuto = !template.custom?.rigProfile || template.custom.rigProfile.calibratedBy === 'auto-topology';
       if (isAuto) {
         assert.equal(template.custom?.rigProfile?.facing ?? 'right', 'right', `${template.templateKey} saved auto-profile facing must be right`);
@@ -491,26 +507,9 @@ await runTests({
       ));
     };
 
-    const allEntries = [
-      ...readDistCatalog().templates.map((tpl) => {
-        const loaded = loadDistTemplate(tpl.templateId);
-        return {
-          key: tpl.templateId,
-          template: { ...tpl, custom: undefined },
-          doc: readSkel(loaded.readBytes(loaded.runtime.skeletonPath)),
-          savedProfile: null,
-        };
-      }),
-      ...loadUploadedTemplates().map(({ template, doc }) => ({
-        key: template.templateKey,
-        template: { ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } },
-        doc,
-        savedProfile: template.custom?.rigProfile ?? null,
-      })),
-    ];
-
     const verifyRigInvariants = (key, template, doc, prof) => {
       const live = buildLiveAttachmentIndex(doc, prof.idleAnimation, prof.idleReferenceTime);
+      const domMeshBone = buildDominantMeshBoneMap(doc, live);
       const withProf = {
         ...template,
         custom: {
@@ -554,8 +553,9 @@ await runTests({
 
         for (const [rn] of activeHeads) {
           const u = live.primaryUseOf(rn);
+          const eb = domMeshBone.get(rn) ?? u?.boneIndex ?? -1;
           if (u && cb.head !== undefined) {
-            assert.ok(u.boneIndex === cb.head || isDesc(doc, u.boneIndex, cb.head), `${key}: coreBones.head=${cb.head} must own active head ${rn} on bone ${u.boneIndex}`);
+            assert.ok(eb === cb.head || isDesc(doc, eb, cb.head), `${key}: coreBones.head=${cb.head} must own active head ${rn} on bone ${eb}`);
           }
         }
 
@@ -573,7 +573,7 @@ await runTests({
         const role = prof.partRoles[rn];
         if (!role || role.isUnused || compRegions.has(rn)) continue;
         const u = live.primaryUseOf(rn);
-        const b = u?.boneIndex ?? -1;
+        const b = domMeshBone.get(rn) ?? u?.boneIndex ?? -1;
         const ny = role.idleHint?.ny;
 
         if (prof.archetype !== 'quadruped_creature' && hasArms && ['l_sleeve', 'r_sleeve', 'l_forearm', 'r_forearm'].includes(role.anatomyRole)) {
@@ -583,7 +583,7 @@ await runTests({
           let totW = 0;
           if (!onArm && u && doc.skins[0]) {
             const grp = doc.skins[0].slots.find((g) => g.slot === u.slotIndex);
-            const ent = grp?.entries.find((e) => e.attachment.type === 'mesh' && e.attachment.vertices.weighted);
+            const ent = grp?.entries.find((e) => e.attachment.type === 'mesh' && e.attachment.vertices.weighted && attachmentPath(doc, e.key, e.attachment) === rn);
             if (ent && ent.attachment.type === 'mesh' && ent.attachment.vertices.weighted) {
               for (const pv of ent.attachment.vertices.perVertex) {
                 for (const [bi, , , w] of pv) {
@@ -611,12 +611,27 @@ await runTests({
       return { prof, labels, chains };
     };
 
+    const retainedKeys = new Set([
+      '6019甄姬', '6028吕布', '6018董卓', '6020貂蝉', '6013孙尚香', '501魔神诸葛亮',
+      '217双刀兵', '主角2', '233华佗', '230蔡瑁', '6011郭嘉', '6003吕玲绮', '6016贾诩',
+    ]);
     const results = new Map();
-    for (const entry of allEntries) {
-      const freshProf = buildTemplateRigProfile({ template: entry.template, doc: entry.doc });
-      results.set(entry.key, verifyRigInvariants(entry.key, entry.template, entry.doc, freshProf));
-      if (entry.savedProfile) {
-        verifyRigInvariants(`${entry.key}[saved]`, entry.template, entry.doc, entry.savedProfile);
+    for (const tpl of readDistCatalog().templates) {
+      const loaded = loadDistTemplate(tpl.templateId);
+      const cleanTpl = { ...tpl, custom: undefined };
+      const doc = readSkel(loaded.readBytes(loaded.runtime.skeletonPath));
+      const freshProf = buildTemplateRigProfile({ template: cleanTpl, doc });
+      const res = verifyRigInvariants(tpl.templateId, cleanTpl, doc, freshProf);
+      if (retainedKeys.has(tpl.templateId)) results.set(tpl.templateId, res);
+    }
+    for (const { template, doc } of iterUploadedTemplates()) {
+      const cleanTpl = { ...template, custom: { ...template.custom, rigProfile: undefined, labels: undefined } };
+      const savedProfile = template.custom?.rigProfile ?? null;
+      const freshProf = buildTemplateRigProfile({ template: cleanTpl, doc });
+      const res = verifyRigInvariants(template.templateKey, cleanTpl, doc, freshProf);
+      if (retainedKeys.has(template.templateKey)) results.set(template.templateKey, res);
+      if (savedProfile) {
+        verifyRigInvariants(`${template.templateKey}[saved]`, cleanTpl, doc, savedProfile);
       }
     }
 

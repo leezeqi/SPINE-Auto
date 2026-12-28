@@ -297,7 +297,11 @@ export type {
   SourceIdentityMeta,
 } from './sourceIdentity';
 export {
+  DEFAULT_IDRAW_ENABLED_MODEL_IDS,
   IDRAW_DEFAULT_MODEL_ID,
+  IDRAW_FAMILY_LABELS,
+  IDRAW_FAMILY_ORDER,
+  IDRAW_GPT_SIZES,
   IDRAW_IMAGE_MODELS,
   IDRAW_MANIFEST_REVISION,
   IDRAW_OU_OPTIONS,
@@ -306,6 +310,8 @@ export {
   IDRAW_PROVIDER_PROFILE_ID,
   IDRAW_REQUEST_CODEC_ID,
   IDRAW_RESULT_CODEC_ID,
+  IDRAW_SPINE_SIZES,
+  canonicalIdrawRemoteModelId,
   findIdrawImageModel,
   idrawBindingIdFor,
   idrawLocalModelIdFor,
@@ -315,10 +321,12 @@ export {
   readyIdrawImageModels,
 } from './idrawImageCatalog';
 export type {
+  IdrawBackgroundValues,
   IdrawImageModelSpec,
   IdrawModelFamily,
   IdrawOuValue,
   IdrawProductOperation,
+  IdrawSchemaFieldHints,
 } from './idrawImageCatalog';
 export type {
   DmxAuthStrategy,

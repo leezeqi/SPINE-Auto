@@ -152,7 +152,7 @@ function loadDistEntry(templateId) {
 }
 
 const customRoot = path.resolve(codeRoot, '..', 'assets', 'templates');
-const customEntries = [];
+const customMetaList = [];
 if (fs.existsSync(customRoot)) {
   for (const d of fs.readdirSync(customRoot, { withFileTypes: true })) {
     if (!d.isDirectory() || !d.name.startsWith('custom-')) continue;
@@ -162,33 +162,58 @@ if (fs.existsSync(customRoot)) {
     const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
     const verFile = path.join(folder, 'versions', `${meta.version}.json`);
     if (!fs.existsSync(verFile)) continue;
-    const template = JSON.parse(fs.readFileSync(verFile, 'utf8'));
-    const skelRel = template.runtimeSets?.[0]?.skeletonPath?.split('/');
-    if (!skelRel) continue;
-    const skelBytes = new Uint8Array(fs.readFileSync(path.join(folder, 'files', ...skelRel)));
-    customEntries.push({
+    customMetaList.push({
       id: d.name,
       code: meta.code ?? '',
       name: meta.name ?? '',
       fullName: `${meta.code ?? ''}${meta.name ?? ''}`.trim(),
-      template,
-      doc: readSkel(skelBytes),
+      folder,
+      verFile,
     });
   }
 }
 
+function loadCustomMeta(item) {
+  const template = JSON.parse(fs.readFileSync(item.verFile, 'utf8'));
+  const skelRel = template.runtimeSets?.[0]?.skeletonPath?.split('/');
+  if (!skelRel) return null;
+  const skelBytes = new Uint8Array(fs.readFileSync(path.join(item.folder, 'files', ...skelRel)));
+  return {
+    id: item.id,
+    code: item.code,
+    name: item.name,
+    fullName: item.fullName,
+    template,
+    doc: readSkel(skelBytes),
+  };
+}
+
+function* iterCustomEntries() {
+  for (const item of customMetaList) {
+    const loaded = loadCustomMeta(item);
+    if (loaded) yield loaded;
+  }
+}
+
+const targetedCustomCache = new Map();
 function findCustom(idOrFullName) {
-  const hit = customEntries.find((e) => e.id === idOrFullName || e.fullName === idOrFullName || e.name === idOrFullName);
-  assert.ok(hit, `Expected custom template ${idOrFullName}`);
-  return hit;
+  const item = customMetaList.find((e) => e.id === idOrFullName || e.fullName === idOrFullName || e.name === idOrFullName);
+  assert.ok(item, `Expected custom template ${idOrFullName}`);
+  let cached = targetedCustomCache.get(item.id);
+  if (!cached) {
+    cached = loadCustomMeta(item);
+    assert.ok(cached, `Failed to load custom template ${idOrFullName}`);
+    targetedCustomCache.set(item.id, cached);
+  }
+  return cached;
 }
 
 const dnaCache = new Map();
-function getDna(entry) {
+function getDna(entry, cache = true) {
   let dna = dnaCache.get(entry.id);
   if (!dna) {
     dna = buildTemplateDna(entry.template, entry.doc);
-    dnaCache.set(entry.id, dna);
+    if (cache) dnaCache.set(entry.id, dna);
   }
   return dna;
 }
@@ -264,16 +289,12 @@ await runTests({
   allDistAndCustomTemplatesClassifyCleanlyWithDisjointEntities() {
     assert.equal(TEMPLATE_DNA_ALGORITHM_REVISION, 1);
     assert.equal(distTemplates.length, 17, '17 shipped dist templates');
-    const allEntries = [
-      ...distTemplates.map((t) => loadDistEntry(t.templateId)),
-      ...customEntries,
-    ];
-    if (customEntries.length > 0) {
-      assert.equal(customEntries.length, 43, '43 local custom-* templates');
+    if (customMetaList.length > 0) {
+      assert.ok(customMetaList.length >= 43, 'at least 43 local custom-* templates');
     }
 
-    for (const entry of allEntries) {
-      const dna = getDna(entry);
+    const verifyEntryDna = (entry, cacheDna) => {
+      const dna = getDna(entry, cacheDna);
       assert.equal(dna.schemaVersion, '2.3', `${entry.fullName}: schemaVersion`);
       assert.equal(dna.algorithmRevision, 1, `${entry.fullName}: algorithmRevision`);
       assert.equal(dna.visibility.totalRegions, entry.template.runtimeSets[0].parts.length, `${entry.fullName}: totalRegions`);
@@ -300,6 +321,13 @@ await runTests({
         claim(wg.groupId, wg.units.map((u) => u.regionName));
       }
       claim('effects', dna.effectRegions);
+    };
+
+    for (const t of distTemplates) {
+      verifyEntryDna(loadDistEntry(t.templateId), true);
+    }
+    for (const entry of iterCustomEntries()) {
+      verifyEntryDna(entry, false);
     }
 
     // Verify shipped dist highlights:
@@ -359,7 +387,7 @@ await runTests({
   },
 
   golden10AndMultiWeaponTemplatesMatchFrozenSpec() {
-    if (customEntries.length === 0) return;
+    if (customMetaList.length === 0) return;
 
     // 1. `502 魔神司马懿` (`custom-c512e00e16e6`)
     const simayi = getDna(findCustom('custom-c512e00e16e6'));
@@ -523,7 +551,7 @@ await runTests({
   },
 
   twoStageExecutionPlanUsesRealPlanSheetsAndValidatesAutoBudgetCap() {
-    if (customEntries.length > 0) {
+    if (customMetaList.length > 0) {
       const entry502 = findCustom('custom-c512e00e16e6');
       const dna502 = getDna(entry502);
       const phantom = dna502.companions[0];

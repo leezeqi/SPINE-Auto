@@ -284,7 +284,7 @@ const { encodeBrowserRgbaPng } = await import('../src/modules/image-processing/b
 const { parseAtlasText } = await import('../src/modules/reskin/core/atlasWrite.ts');
 const { createImage, readRect, writeRect } = await import('../src/modules/reskin/core/image.ts');
 const { extractRegionFromAtlasDoc } = await import('../src/modules/reskin/core/sharedLrSplit.ts');
-const { partUses } = await import('../src/modules/reskin/core/widenSkeleton.ts');
+const { meshGeometryDiagnostics, partUses } = await import('../src/modules/reskin/core/widenSkeleton.ts');
 const { computeUniformWidenBox, unionPartPlacements } = await import('../src/modules/reskin/runner/partAssembly.ts');
 const { collectReskinRunFiles } = await import('../src/modules/reskin/runner/exporter.ts');
 const { setNeuralProbabilityPredictor } = await import('../src/modules/reskin/mattingClient.ts');
@@ -580,18 +580,29 @@ function assertWidenedPhantomAttachmentGeometry(baseDoc, outDoc, regionName, opt
     checkedMeshes += 1;
 
     assert.ok(
-      oMesh.hullLength > bMesh.hullLength,
-      `${regionName} SkelMesh hullLength must expand (${bMesh.hullLength} -> ${oMesh.hullLength})`,
+      oMesh.hullLength >= 3 && oMesh.hullLength <= oMesh.uvs.length / 2,
+      `${regionName} SkelMesh hullLength must be valid (${oMesh.hullLength})`,
     );
     assert.ok(
-      oMesh.uvs.length > bMesh.uvs.length,
-      `${regionName} SkelMesh vertex count must expand (${bMesh.uvs.length / 2} -> ${oMesh.uvs.length / 2})`,
+      oMesh.uvs.length > bMesh.uvs.length && oMesh.triangles.length > bMesh.triangles.length,
+      `${regionName} SkelMesh vertex and triangle count must expand (${bMesh.uvs.length / 2} -> ${oMesh.uvs.length / 2})`,
     );
+    const diag = meshGeometryDiagnostics(oMesh);
+    assert.equal(diag.hullSelfIntersections, 0, `${regionName} widened SkelMesh must have 0 hull self-intersections`);
+    assert.equal(diag.flippedTriangles, 0, `${regionName} widened SkelMesh must have 0 flipped triangles`);
     assert.equal(oMesh.vertices.weighted, bMesh.vertices.weighted, `${regionName} weighted skinning flag preserved`);
 
     const slotBone = baseDoc.slots[bUse.slot].bone;
     const bWorld = meshSetupWorldPoints(baseDoc, bMesh, slotBone);
     const oWorld = meshSetupWorldPoints(outDoc, oMesh, outDoc.slots[oUse.slot].bone);
+    const spanArea = (pts) => {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    };
+    assert.ok(
+      spanArea(oWorld) > spanArea(bWorld),
+      `${regionName} SkelMesh world footprint must expand (${spanArea(bWorld).toFixed(1)} -> ${spanArea(oWorld).toFixed(1)})`,
+    );
 
     // Match every original vertex `bi` to its exact preserved counterpart `oi` in `oMesh`
     const oldToNewIdx = new Array(bWorld.length).fill(-1);

@@ -40,7 +40,7 @@ import type {
 } from './contracts.ts';
 import { extractBaselineContactConstraints, type ContactConstraint } from './differentialQa.ts';
 import { buildLiveAttachmentIndex, type LiveAttachmentIndex } from './handTopology.ts';
-import { buildTemplateRigProfile } from './rigProfiler.ts';
+import { buildDominantMeshBoneMap, buildTemplateRigProfile } from './rigProfiler.ts';
 import { sanitizeSlotLabel } from './slotLabels.ts';
 import {
   attachmentPath,
@@ -1210,6 +1210,7 @@ export function buildTemplateDna(
   const samplesPerAnimation = options.samplesPerAnimation ?? 7;
 
   const liveIndex = buildLiveAttachmentIndex(doc, idleName, idleTime);
+  const dominantMeshBoneByRegion = buildDominantMeshBoneMap(doc, liveIndex);
   const evaluator = createSkeletonEvaluator(doc);
 
   // 1. Sample all animations with unified six-state sampleTime semantics and reverse-DrawOrder transmittance.
@@ -1411,8 +1412,11 @@ export function buildTemplateDna(
         if (part.attachmentUses.length === 0 || companionClaimedRegions.has(part.regionName)) return false;
         if (isPureEffectOrSequencePart(part) || isWeaponRegionRaw(part)) return false;
         // Every normal-blend use of this part must reside inside `branchBone`'s subtree!
+        // For weighted meshes parked on a slot-wrapper container (`root`, `ALL`, `TU`, `bone8`, etc.),
+        // resolve via `dominantMeshBoneByRegion` so protagonist body meshes are never misclassified as companions.
         const normalUses = part.attachmentUses.filter((u) => u.blendMode === null || u.blendMode === 'normal');
-        return normalUses.length > 0 && normalUses.every((u) => isDescendantOf(doc, doc.slots[u.slotIndex]?.bone ?? -1, branchBone));
+        const domBone = dominantMeshBoneByRegion.get(part.regionName);
+        return normalUses.length > 0 && normalUses.every((u) => isDescendantOf(doc, domBone ?? (doc.slots[u.slotIndex]?.bone ?? -1), branchBone));
       });
 
       if (branchParts.length < 4) continue;

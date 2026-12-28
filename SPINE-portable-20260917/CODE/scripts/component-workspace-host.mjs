@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { ProcessSessionStore, parseCookie } from './host/session-store.mjs';
 import { ResourceRegistry } from './host/resource-registry.mjs';
 import { TemplateCatalogService } from './host/template-catalog-service.mjs';
@@ -108,7 +109,11 @@ let providerConfigProjectionState = providerConfigProjectionStore.load(parseSani
 const sessions = new ProcessSessionStore(bootstrapToken, providerConfigProjectionState.projection);
 const providerCanaries = new ProviderCanaryStore(path.join(jobRoot, 'provider-canary'));
 for (const profile of DMXAPI_OPERATION_PROFILES) providerCanaries.ensurePending(profile.profileId);
-const idrawClient = createIdrawClient({ projectRoot, log: (fields) => logSafe('info', fields) });
+const idrawClient = createIdrawClient({
+  projectRoot,
+  catalogPath: path.join(jobRoot, 'idraw-catalog', 'catalog.json'),
+  log: (fields) => logSafe('info', fields),
+});
 const idrawHost = createIdrawHost({ idrawClient, log: (fields) => logSafe('error', fields) });
 const {
   runtimeProviderProfile,
@@ -288,7 +293,7 @@ const server = http.createServer(async (request, response) => {
     if (templateLibrary.handles(url.pathname)) {
       if (!['GET', 'HEAD'].includes(method)) return json(response, 405, { error: { code: 'METHOD_NOT_ALLOWED', requestId } });
       const served = templateLibrary.serve(url.pathname);
-      if (served.json) return json(response, served.status, served.json);
+      if (served.json) return sendCachedJson(request, response, served);
       response.statusCode = served.status;
       response.setHeader('Content-Type', served.contentType);
       response.setHeader('Content-Length', String(served.bytes.length));
@@ -762,14 +767,90 @@ async function readJsonBody(request, maxBytes) {
   catch { throw safeError(400, 'JSON_INVALID'); }
 }
 
+const staticGzipCache = new Map();
+
+function etagMatches(headerValue, etag) {
+  if (!headerValue || !etag) return false;
+  const clean = (tag) => tag.trim().replace(/^W\//u, '');
+  const target = clean(etag);
+  return String(headerValue).split(',').some((candidate) => candidate.trim() === '*' || clean(candidate) === target);
+}
+
+function acceptsGzip(request) {
+  return /\bgzip\b/iu.test(String(request.headers['accept-encoding'] ?? ''));
+}
+
+function sendCachedJson(request, response, served) {
+  if (response.headersSent) return response.destroy();
+  const method = String(request.method ?? 'GET').toUpperCase();
+  if (served.etag) {
+    response.setHeader('ETag', served.etag);
+    response.setHeader('Cache-Control', 'no-cache');
+    response.setHeader('Vary', 'Accept-Encoding');
+    if (etagMatches(request.headers['if-none-match'], served.etag)) {
+      response.statusCode = 304;
+      return response.end();
+    }
+  } else {
+    response.setHeader('Cache-Control', 'no-store');
+  }
+  const rawBytes = typeof served.getJsonBytes === 'function'
+    ? served.getJsonBytes()
+    : Buffer.from(JSON.stringify(served.json), 'utf8');
+  const useGzip = acceptsGzip(request) && rawBytes.length >= 1024;
+  const body = useGzip
+    ? (typeof served.getGzipBytes === 'function' ? served.getGzipBytes() : zlib.gzipSync(rawBytes, { level: 1 }))
+    : rawBytes;
+  response.statusCode = served.status;
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (useGzip) {
+    response.setHeader('Content-Encoding', 'gzip');
+    response.setHeader('Vary', 'Accept-Encoding');
+  }
+  response.setHeader('Content-Length', String(body.length));
+  return response.end(method === 'HEAD' ? undefined : body);
+}
+
 function serveStatic(request, response, relativePath) {
   const filePath = safeStaticPath(relativePath);
-  if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return json(response, 404, { error: { code: 'STATIC_NOT_FOUND' } });
+  if (!filePath || !fs.existsSync(filePath)) return json(response, 404, { error: { code: 'STATIC_NOT_FOUND' } });
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) return json(response, 404, { error: { code: 'STATIC_NOT_FOUND' } });
   const extension = path.extname(filePath).toLowerCase();
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+  const isHashedAsset = /^assets\/[^/]+-[A-Za-z0-9_-]+\.(?:js|css)$/u.test(relativePath.replaceAll('\\', '/'));
+  const cacheControl = isHashedAsset ? 'public, max-age=31536000, immutable' : extension === '.html' ? 'no-store' : 'no-cache';
+  const etag = extension !== '.html' ? `"st-${Math.trunc(stat.mtimeMs)}-${stat.size}"` : null;
+  if (etag) {
+    response.setHeader('ETag', etag);
+    if (etagMatches(request.headers['if-none-match'], etag)) {
+      response.statusCode = 304;
+      response.setHeader('Cache-Control', cacheControl);
+      return response.end();
+    }
+  }
   response.statusCode = 200;
   response.setHeader('Content-Type', types[extension] || 'application/octet-stream');
-  response.setHeader('Cache-Control', /^assets\/[^/]+-[A-Za-z0-9_-]+\.(?:js|css)$/u.test(relativePath.replaceAll('\\', '/')) ? 'public, max-age=31536000, immutable' : extension === '.html' ? 'no-store' : 'no-cache');
+  response.setHeader('Cache-Control', cacheControl);
+  const compressible = ['.json', '.js', '.mjs', '.css', '.html'].includes(extension) && stat.size >= 4096;
+  if (compressible && acceptsGzip(request)) {
+    response.setHeader('Content-Encoding', 'gzip');
+    response.setHeader('Vary', 'Accept-Encoding');
+    if (request.method === 'HEAD') return response.end();
+    if (stat.size <= 8 * 1024 * 1024) {
+      const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+      let gz = staticGzipCache.get(cacheKey);
+      if (!gz) {
+        gz = zlib.gzipSync(fs.readFileSync(filePath), { level: 1 });
+        if (staticGzipCache.size > 32) staticGzipCache.clear();
+        staticGzipCache.set(cacheKey, gz);
+      }
+      response.setHeader('Content-Length', String(gz.length));
+      return response.end(gz);
+    }
+    return fs.createReadStream(filePath).pipe(zlib.createGzip({ level: 1 })).pipe(response);
+  }
+  response.setHeader('Content-Length', String(stat.size));
   if (request.method === 'HEAD') return response.end();
   return fs.createReadStream(filePath).pipe(response);
 }

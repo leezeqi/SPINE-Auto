@@ -289,6 +289,8 @@ async function parseRuntime(templateRoot, declaration, version, atlasPath, skele
     const attachmentUses = [];
     for (const skin of data.skins) for (let slotIndex = 0; slotIndex < skin.attachments.length; slotIndex += 1) {
       for (const [attachmentName, attachment] of Object.entries(skin.attachments[slotIndex] ?? {})) {
+        const kind = attachment.constructor?.name ?? String(attachment.type ?? 'unknown');
+        if (!attachment.region && kind !== 'RegionAttachment' && kind !== 'MeshAttachment') continue;
         const regionName = attachment.region?.name ?? attachment.path ?? attachmentName;
         attachmentUses.push({
           skinName: skin.name,
@@ -296,7 +298,7 @@ async function parseRuntime(templateRoot, declaration, version, atlasPath, skele
           slotName: data.slots[slotIndex]?.name ?? `slot-${slotIndex}`,
           attachmentName,
           attachmentPath: attachment.path ?? attachmentName,
-          kind: attachment.constructor?.name ?? String(attachment.type ?? 'unknown'),
+          kind,
           blendMode: blendMode(data.slots[slotIndex]?.blendMode),
           drawOrder: slotIndex,
           regionName,

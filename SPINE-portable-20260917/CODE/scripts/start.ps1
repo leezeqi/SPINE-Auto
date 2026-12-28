@@ -112,6 +112,37 @@ if (-not $PrivateNode.StartsWith($NodePrefix, [System.StringComparison]::Ordinal
     exit 10
 }
 
+$HostScript = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'component-workspace-host.mjs'))
+
+# Fast-path reuse: if an already-running, verified healthy SPINE host owns this port and the user
+# did not request -Reconnect, reuse it immediately without re-running the ~1.4s toolchain doctor.
+if (-not $Reconnect -and $Port -gt 0 -and (Test-Path -LiteralPath (Join-Path $ProjectRoot 'dist\index.html') -PathType Leaf)) {
+    try {
+        $FastOwners = @(Get-WorkspaceListenerOwnerProcessIds -ListenerPort $Port)
+        if (
+            $FastOwners.Count -eq 1 -and
+            (Test-WorkspaceHostProcessIdentity -OwnerProcessId $FastOwners[0] -ExpectedNode $PrivateNode -ExpectedHostScript $HostScript) -and
+            (Test-WorkspaceHealthContract -BaseUrl "http://127.0.0.1:$Port")
+        ) {
+            $FastPid = [int]$FastOwners[0]
+            $FastBaseUrl = "http://127.0.0.1:$Port"
+            if (-not $NoBrowser -and -not $SelfTest) {
+                try { Start-Process $FastBaseUrl | Out-Null }
+                catch {
+                    [Console]::Error.WriteLine('Existing workspace is ready, but the browser could not be opened; the existing host was left running.')
+                    Write-StartupHint "工作台已在运行，但打不开浏览器。请手动在浏览器里打开 $FastBaseUrl"
+                    exit 18
+                }
+            }
+            $FastResult = [ordered]@{ schemaVersion = 'workspace-start-report-2'; ok = $true; reused = $true; processId = $FastPid; host = '127.0.0.1'; port = $Port; baseUrl = $FastBaseUrl; logPath = $null; hidden = [bool]$Hidden; selfTestStopped = $false }
+            if ($Json) { [Console]::Out.WriteLine(($FastResult | ConvertTo-Json -Compress)) }
+            else { [Console]::Out.WriteLine("Workspace already ready at $FastBaseUrl (PID $FastPid, reused)") }
+            exit 0
+        }
+    }
+    catch { }
+}
+
 & $PrivateNode (Join-Path $PSScriptRoot 'toolchain-doctor.mjs') "--root=$ProjectRoot" '--json' | Out-Null
 if ($LASTEXITCODE -ne 0) {
     $DoctorExitCode = $LASTEXITCODE
@@ -130,7 +161,6 @@ if ($Port -eq 0) {
     $Listener.Stop()
 }
 $BaseUrl = "http://127.0.0.1:$Port"
-$HostScript = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'component-workspace-host.mjs'))
 $StartMutex = [System.Threading.Mutex]::new($false, "Local\SPINE-Workspace-Start-$Port")
 $StartLockTaken = $false
 try {

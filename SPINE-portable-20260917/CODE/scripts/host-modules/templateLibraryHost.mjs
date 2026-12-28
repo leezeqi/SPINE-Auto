@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { laneOfKind } from '../../src/modules/reskin/core/classify.ts';
 import { PART_KINDS } from '../../src/modules/reskin/core/partKinds.ts';
 import { sanitizeSlotLabel } from '../../src/modules/reskin/core/slotLabels.ts';
@@ -296,6 +297,29 @@ function sanitizeTemplateDnaOverrides(raw, runtime = null) {
   return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
+const WEAPON_REJECT_REASONS = new Set([
+  'no-weapon',
+  'multi-part',
+  'not-rigid-grip',
+  'deforming-mesh',
+  'linked-mesh',
+  'roundtrip-mismatch',
+]);
+
+function isCompleteWeaponResult(weapon) {
+  if (!weapon || typeof weapon !== 'object' || typeof weapon.ok !== 'boolean') return false;
+  if (weapon.ok) {
+    const target = weapon.target;
+    return Boolean(
+      target
+      && typeof target === 'object'
+      && typeof target.regionName === 'string'
+      && Array.isArray(target.uses),
+    );
+  }
+  return typeof weapon.reason === 'string' && WEAPON_REJECT_REASONS.has(weapon.reason);
+}
+
 function isCompleteTemplateDna(dna) {
   return Boolean(
     dna
@@ -352,11 +376,61 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     if (entry.schemaVersion !== 1 || !ID.test(entry.templateId) || entry.templateId !== path.basename(place) || !VERSION.test(entry.version) || typeof entry.name !== 'string' || typeof entry.code !== 'string') throw new Error('TEMPLATE_ENTRY_INVALID');
     return entry;
   }
+  const entryCache = new Map();
+  const loggedUnreadable = new Map();
+  function logUnreadableOnce(templateId, sig, code) {
+    if (loggedUnreadable.get(templateId) === sig) return;
+    loggedUnreadable.set(templateId, sig);
+    log({ event: 'template-unreadable', templateId, code });
+  }
+  function readEntryWithStat(place) {
+    const metaFile = path.join(place, 'template.json');
+    const stat = fs.lstatSync(metaFile);
+    if (!stat.isFile()) throw new Error('TEMPLATE_ENTRY_INVALID');
+    const cached = entryCache.get(place);
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+      return { entry: cached.entry, mtimeMs: stat.mtimeMs, size: stat.size };
+    }
+    const entry = readEntry(place);
+    entryCache.set(place, { mtimeMs: stat.mtimeMs, size: stat.size, entry });
+    return { entry, mtimeMs: stat.mtimeMs, size: stat.size };
+  }
+
   const weaponCache = new Map();
   const dnaCache = new Map();
+  const versionCache = new Map();
+  const VERSION_CACHE_LIMIT = 512;
+  let indexCache = null;
+  let catalogCache = null;
+
+  function makeJsonPayload(jsonValue, etag) {
+    let jsonBytes = null;
+    let gzipBytes = null;
+    const getJsonBytes = () => {
+      if (!jsonBytes) jsonBytes = Buffer.from(JSON.stringify(jsonValue), 'utf8');
+      return jsonBytes;
+    };
+    const getGzipBytes = () => {
+      if (!gzipBytes) gzipBytes = zlib.gzipSync(getJsonBytes(), { level: 1 });
+      return gzipBytes;
+    };
+    return { status: 200, json: jsonValue, etag, getJsonBytes, getGzipBytes };
+  }
+
   /** One version as the page reads it, under the template's present name, with synchronized 4-gate `custom.weapon` and `custom.templateDna`. */
-  function readVersion(place, entry, version) {
-    const template = readJson(path.join(place, 'versions', `${version}.json`));
+  function readVersionPayload(place, entry, version) {
+    const versionFile = path.join(place, 'versions', `${version}.json`);
+    const verStat = fs.lstatSync(versionFile);
+    if (!verStat.isFile()) throw new Error('TEMPLATE_VERSION_MISSING');
+    const vKey = `${entry.templateId}:${version}:${entry.name}:${entry.code}:${entry.createdAt}:${entry.updatedAt}:${verStat.mtimeMs}:${verStat.size}`;
+    const cached = versionCache.get(vKey);
+    if (cached) {
+      versionCache.delete(vKey);
+      versionCache.set(vKey, cached);
+      return cached;
+    }
+
+    const template = readJson(versionFile);
     const cleanOverrides = template.custom?.templateDnaOverrides !== undefined
       ? sanitizeTemplateDnaOverrides(template.custom.templateDnaOverrides)
       : undefined;
@@ -374,10 +448,14 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     const cacheKey = `${entry.templateId}:${version}`;
     let weapon = weaponCache.get(cacheKey);
     if (!weapon) {
-      const bytes = loadSkelBytes();
-      weapon = bytes
-        ? analyzeWeaponTarget(template, bytes)
-        : template.custom?.weapon;
+      if (isCompleteWeaponResult(template.custom?.weapon)) {
+        weapon = template.custom.weapon;
+      } else {
+        const bytes = loadSkelBytes();
+        weapon = bytes
+          ? analyzeWeaponTarget(template, bytes)
+          : template.custom?.weapon;
+      }
       if (weapon) weaponCache.set(cacheKey, weapon);
     }
 
@@ -417,7 +495,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
         : { ...baseDna, templateId: entry.templateId, templateKey, templateVersion: version })
       : undefined;
 
-    return {
+    const result = {
       ...template,
       templateKey,
       custom: {
@@ -431,22 +509,99 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
         updatedAt: entry.updatedAt,
       },
     };
+    const etag = `"tlv-${crypto.createHash('sha256').update(vKey).digest('hex').slice(0, 16)}"`;
+    const payload = makeJsonPayload(result, etag);
+    versionCache.set(vKey, payload);
+    if (versionCache.size > VERSION_CACHE_LIMIT) {
+      const oldestKey = versionCache.keys().next().value;
+      if (oldestKey !== undefined) versionCache.delete(oldestKey);
+    }
+    return payload;
+  }
+  function readVersion(place, entry, version) {
+    return readVersionPayload(place, entry, version).json;
   }
   /** Every readable entry of a folder; a broken one is left out and reported, never the reason the others are gone. */
   function entriesIn(folder) {
-    return foldersIn(folder).flatMap((name) => {
+    return foldersIn(folder).sort().flatMap((name) => {
       const place = path.join(folder, name);
-      try { return [{ place, entry: readEntry(place) }]; }
-      catch (error) { log({ event: 'template-unreadable', templateId: name, code: error?.message }); return []; }
+      try {
+        const { entry, mtimeMs, size } = readEntryWithStat(place);
+        loggedUnreadable.delete(name);
+        return [{ place, entry, mtimeMs, size }];
+      } catch (error) {
+        logUnreadableOnce(name, `entry:${error?.code ?? error?.message}`, error?.message);
+        return [];
+      }
     });
   }
-  function catalog() {
-    const templates = entriesIn(base).flatMap(({ place, entry }) => {
+  function scanLibraryState() {
+    const activeRaw = entriesIn(base);
+    const active = [];
+    const fpParts = ['A'];
+    for (const item of activeRaw) {
+      const verFile = path.join(item.place, 'versions', `${item.entry.version}.json`);
+      const verStat = fs.lstatSync(verFile, { throwIfNoEntry: false });
+      if (!verStat?.isFile()) {
+        logUnreadableOnce(item.entry.templateId, `ver-missing:${item.entry.version}`, 'TEMPLATE_VERSION_MISSING');
+        continue;
+      }
+      active.push({ ...item, verMtimeMs: verStat.mtimeMs, verSize: verStat.size });
+      fpParts.push(`${item.entry.templateId}:${item.mtimeMs}:${item.size}:${verStat.mtimeMs}:${verStat.size}`);
+    }
+    const trash = entriesIn(path.join(base, TRASH));
+    fpParts.push('T');
+    for (const item of trash) {
+      fpParts.push(`${item.entry.templateId}:${item.mtimeMs}:${item.size}`);
+    }
+    const fingerprint = crypto.createHash('sha256').update(fpParts.join('|')).digest('hex').slice(0, 20);
+    return { active, trash, fingerprint };
+  }
+  function invalidateCaches() {
+    indexCache = null;
+    catalogCache = null;
+  }
+  function indexPayload() {
+    const state = scanLibraryState();
+    if (indexCache && indexCache.fingerprint === state.fingerprint) return indexCache.payload;
+    const templates = state.active.map(({ entry }) => ({
+      templateId: entry.templateId,
+      templateKey: `${entry.code}${entry.name}`,
+      version: entry.version,
+      name: entry.name,
+      code: entry.code,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    })).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const deleted = state.trash.map(({ entry }) => ({
+      templateId: entry.templateId,
+      name: entry.name,
+      code: entry.code,
+      deletedAt: entry.deletedAt ?? entry.updatedAt,
+    })).sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1));
+    const payload = makeJsonPayload({ schemaVersion: 1, templates, deleted }, `"tli-${state.fingerprint}"`);
+    indexCache = { fingerprint: state.fingerprint, payload };
+    return payload;
+  }
+  function catalogPayload() {
+    const state = scanLibraryState();
+    if (catalogCache && catalogCache.fingerprint === state.fingerprint) return catalogCache.payload;
+    const templates = state.active.flatMap(({ place, entry }) => {
       try { return [readVersion(place, entry, entry.version)]; }
-      catch (error) { log({ event: 'template-unreadable', templateId: entry.templateId, code: error?.message }); return []; }
+      catch (error) {
+        logUnreadableOnce(entry.templateId, `ver-read:${entry.version}:${error?.message}`, error?.message);
+        return [];
+      }
     }).sort((a, b) => (a.custom.createdAt < b.custom.createdAt ? 1 : -1));
-    const deleted = entriesIn(path.join(base, TRASH)).map(({ entry }) => ({ templateId: entry.templateId, name: entry.name, code: entry.code, deletedAt: entry.deletedAt ?? entry.updatedAt })).sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1));
-    return { schemaVersion: 1, templates, deleted };
+    const deleted = state.trash.map(({ entry }) => ({
+      templateId: entry.templateId,
+      name: entry.name,
+      code: entry.code,
+      deletedAt: entry.deletedAt ?? entry.updatedAt,
+    })).sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : -1));
+    const payload = makeJsonPayload({ schemaVersion: 1, templates, deleted }, `"tlc-${state.fingerprint}"`);
+    catalogCache = { fingerprint: state.fingerprint, payload };
+    return payload;
   }
 
   function checkLabel(body) {
@@ -608,6 +763,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     writeJson(path.join(place, 'template.json'), { schemaVersion: 1, templateId, ...label, version, createdAt: stamp, updatedAt: stamp });
     // Until it is moved it stays a draft: when Windows will not move it now, saving again goes on from here.
     await moveFolder(place, homeOf(templateId));
+    invalidateCaches();
     for (const name of ['incoming.json', 'inspected.json', 'draft.json']) try { fs.rmSync(path.join(homeOf(templateId), name), { force: true }); } catch { /* nobody looks at them */ }
     return readVersion(homeOf(templateId), readEntry(homeOf(templateId)), version);
   }
@@ -629,6 +785,8 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     const version = await addVersion(place, templateId, current, current.custom.selfCheck, rules);
     const next = { ...entry, ...label, version, updatedAt: stampAfter(entry.updatedAt) };
     writeJson(path.join(place, 'template.json'), next);
+    entryCache.delete(place);
+    invalidateCaches();
     return readVersion(place, next, version);
   }
 
@@ -637,6 +795,9 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     fs.mkdirSync(path.join(base, TRASH), { recursive: true });
     await moveFolder(place, trashOf(templateId));
     writeJson(path.join(trashOf(templateId), 'template.json'), { ...entry, deletedAt: stampAfter(entry.updatedAt) });
+    entryCache.delete(place);
+    entryCache.delete(trashOf(templateId));
+    invalidateCaches();
     return { templateId };
   }
 
@@ -647,6 +808,9 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     checkUnique(entry);
     await moveFolder(place, homeOf(templateId));
     writeJson(path.join(homeOf(templateId), 'template.json'), { ...entry, updatedAt: stampAfter(deletedAt ?? entry.updatedAt) });
+    entryCache.delete(place);
+    entryCache.delete(homeOf(templateId));
+    invalidateCaches();
     return readVersion(homeOf(templateId), readEntry(homeOf(templateId)), entry.version);
   }
 
@@ -678,10 +842,20 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
       try {
         const parts = pathname.slice(1).split('/').map(decodeURIComponent);
         if (parts.some((part) => !part || part === '.' || part === '..' || /[\\/\0]/u.test(part))) return missing;
-        if (pathname === '/template-library/catalog.json') return { status: 200, json: catalog() };
-        if (parts[0] === 'template-library' && parts[1] === 'versions' && parts.length === 4) {
-          const [, , templateId, file] = parts, version = file.replace(/\.json$/u, ''), place = ID.test(templateId) && VERSION.test(version) ? placeOf(templateId) : null;
-          return place ? { status: 200, json: readVersion(place, readEntry(place), version) } : missing;
+        if (pathname === '/template-library/index.json') return indexPayload();
+        if (pathname === '/template-library/catalog.json') return catalogPayload();
+        if (parts[0] === 'template-library' && parts[1] === 'current' && parts.length === 3 && parts[2].endsWith('.json')) {
+          const templateId = parts[2].slice(0, -5);
+          const place = ID.test(templateId) && isFolder(homeOf(templateId)) ? homeOf(templateId) : null;
+          if (!place) return missing;
+          const { entry } = readEntryWithStat(place);
+          return readVersionPayload(place, entry, entry.version);
+        }
+        if (parts[0] === 'template-library' && parts[1] === 'versions' && parts.length === 4 && parts[3].endsWith('.json')) {
+          const [, , templateId, file] = parts, version = file.slice(0, -5), place = ID.test(templateId) && VERSION.test(version) ? placeOf(templateId) : null;
+          if (!place) return missing;
+          const { entry } = readEntryWithStat(place);
+          return readVersionPayload(place, entry, version);
         }
         if (parts[0] !== 'template-assets' || !ID.test(parts[1] ?? '') || parts.length < 4) return missing;
         const relativePath = parts.slice(3).join('/'), filename = assetFile(parts[1], parts[2], relativePath), stat = filename && fs.lstatSync(filename, { throwIfNoEntry: false });

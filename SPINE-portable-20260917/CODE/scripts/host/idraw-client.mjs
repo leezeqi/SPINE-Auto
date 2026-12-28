@@ -7,18 +7,19 @@ import {
   IDRAW_OU_OPTIONS,
 } from '../../src/domain/api-settings/idrawImageCatalog.ts';
 import { canonicalJson } from '../../src/modules/contracts/canonical.ts';
+import { createIdrawCatalogStore, discoverIdrawModels } from './idraw-catalog-store.mjs';
 import { createIdrawCredentialStore } from './idraw-credentials.mjs';
 
 export const IDRAW_BASE_URL = 'https://idrawweb.dobest.com';
 
 const VALID_OU_VALUES = new Set(IDRAW_OU_OPTIONS.map((item) => item.value));
-const QUALITY_MAP = {
+const FALLBACK_QUALITY_MAP = {
   auto: 'low',
   low: 'low',
   medium: 'medium',
   high: 'high',
-  xhigh: 'ultra',
-  max: 'extreme',
+  xhigh: 'xhigh',
+  max: 'max',
 };
 const TLS_CERT_ERROR_CODES = new Set([
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
@@ -44,6 +45,7 @@ export class IdrawClientError extends Error {
 export function createIdrawClient(options = {}) {
   const baseUrl = String(options.baseUrl ?? IDRAW_BASE_URL).replace(/\/+$/u, '');
   const credentials = options.credentials ?? createIdrawCredentialStore({ projectRoot: options.projectRoot, configPath: options.configPath });
+  const catalog = options.catalog ?? createIdrawCatalogStore({ catalogPath: options.catalogPath ?? null });
   const requestRaw = options.requestRaw ?? defaultRawRequest;
   const pollIntervalMs = Number(options.pollIntervalMs ?? 5_000);
   const pollTimeoutMs = Number(options.pollTimeoutMs ?? 540_000);
@@ -53,7 +55,38 @@ export function createIdrawClient(options = {}) {
 
   let pendingRelogin = null;
 
-  async function apiJson(apiPath, { method = 'GET', body = null, form = null, token = null, timeoutMs = 60_000, signal } = {}) {
+  async function fetchFollowing(url, { headers = {}, timeoutMs = 30_000, signal, maxBytes = 8 * 1024 * 1024, maxRedirects = 5 } = {}) {
+    let currentUrl = url;
+    let currentHeaders = { ...headers };
+    let remaining = maxRedirects;
+    while (true) {
+      const response = await requestWithTlsFallback(requestRaw, {
+        url: currentUrl,
+        method: 'GET',
+        headers: currentHeaders,
+        body: null,
+        timeoutMs,
+        signal,
+        log,
+        maxBytes,
+      });
+      const location = response.headers?.location || response.headers?.Location;
+      if (response.statusCode >= 300 && response.statusCode < 400 && location && remaining > 0) {
+        const prevOrigin = safeOrigin(currentUrl);
+        const nextUrl = new URL(String(location), currentUrl).toString();
+        const nextOrigin = safeOrigin(nextUrl);
+        if (nextOrigin !== prevOrigin) {
+          delete currentHeaders.Authorization;
+        }
+        currentUrl = nextUrl;
+        remaining -= 1;
+        continue;
+      }
+      return { ...response, finalUrl: currentUrl };
+    }
+  }
+
+  async function apiJson(apiPath, { method = 'GET', body = null, form = null, token = null, timeoutMs = 60_000, signal, followRedirects = false } = {}) {
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = token; // iDraw contract: bare token without "Bearer " prefix.
     let payload = null;
@@ -65,7 +98,9 @@ export function createIdrawClient(options = {}) {
       headers['Content-Type'] = 'application/json';
     }
     const url = `${baseUrl}${apiPath.startsWith('/') ? apiPath : `/${apiPath}`}`;
-    const response = await requestWithTlsFallback(requestRaw, { url, method, headers, body: payload, timeoutMs, signal, log });
+    const response = followRedirects && method === 'GET'
+      ? await fetchFollowing(url, { headers, timeoutMs, signal })
+      : await requestWithTlsFallback(requestRaw, { url, method, headers, body: payload, timeoutMs, signal, log });
     let parsed;
     try {
       parsed = JSON.parse(response.body.toString('utf8'));
@@ -182,14 +217,20 @@ export function createIdrawClient(options = {}) {
     return /^https?:\/\//iu.test(rawUrl) ? rawUrl : `${baseUrl}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`;
   }
 
-  async function submitTask(modelSpec, action, fields, { signal, markProviderIssued } = {}) {
-    const body = {
-      image_group_id: 0,
-      space_id: 0,
-      skip_prompt_check: false,
-      action,
-      Payload: { [modelSpec.payloadKey]: fields },
-    };
+  async function submitTask(modelSpec, built, { signal, markProviderIssued } = {}) {
+    const body = built.flatBody
+      ? {
+          image_group_id: 0,
+          space_id: 0,
+          ...built.flatBody,
+        }
+      : {
+          image_group_id: 0,
+          space_id: 0,
+          skip_prompt_check: false,
+          action: built.action,
+          Payload: { [modelSpec.payloadKey]: built.fields },
+        };
     markProviderIssued?.();
     const { payload } = await callWithAuthRetry(
       (token) => apiJson(modelSpec.endpointPath, { method: 'POST', body, token, timeoutMs: 60_000, signal }),
@@ -244,14 +285,9 @@ export function createIdrawClient(options = {}) {
     if (!['https:', 'http:'].includes(parsed.protocol)) {
       throw new IdrawClientError('PROVIDER_IDRAW_DOWNLOAD_FAILED', '小绘成图协议不支持。', { statusCode: 502, outcomeKnown: true });
     }
-    const response = await requestWithTlsFallback(requestRaw, {
-      url: parsed.toString(),
-      method: 'GET',
-      headers: {},
-      body: null,
+    const response = await fetchFollowing(parsed.toString(), {
       timeoutMs: 120_000,
       signal,
-      log,
       maxBytes: 48 * 1024 * 1024,
     });
     if (response.statusCode < 200 || response.statusCode >= 300 || !response.body.length) {
@@ -260,12 +296,13 @@ export function createIdrawClient(options = {}) {
     return response.body;
   }
 
-  /** Diagnostic helper so a colleague with an iDraw account can inspect unverified family schemas (e.g. qwen). */
+  /** Fetches live dynamic parameter schema for a given model family and action (follows HTTP 302 redirect). */
   async function fetchModelDesc({ family, action }, { signal } = {}) {
     const endpointByFamily = {
       gpt: '/front/api/schedule/v1/gpt/photo/desc',
       gemini: '/front/api/schedule/v2/gemini/photo/desc',
       qwen: '/front/api/schedule/v1/qwen/photo/desc',
+      jimeng: '/front/api/schedule/v2/jimeng/photo/desc',
     };
     const endpoint = endpointByFamily[String(family ?? '').trim().toLowerCase()];
     if (!endpoint) {
@@ -275,10 +312,51 @@ export function createIdrawClient(options = {}) {
       ? `?action=${encodeURIComponent(String(action).trim())}`
       : '';
     const { payload } = await callWithAuthRetry(
-      (token) => apiJson(`${endpoint}${query}`, { method: 'GET', token, timeoutMs: 30_000, signal }),
+      (token) => apiJson(`${endpoint}${query}`, { method: 'GET', token, timeoutMs: 30_000, signal, followRedirects: true }),
       { signal },
     );
     return payload;
+  }
+
+  /** Pulls the live painting model catalog directly from idrawweb.dobest.com and updates the local cache. */
+  async function pullModels({ signal } = {}) {
+    const pulled = await discoverIdrawModels({
+      baseUrl,
+      fetchFollowing: (url, headers = {}) => fetchFollowing(url, { headers, timeoutMs: 30_000, signal, maxBytes: 12 * 1024 * 1024 }),
+      log,
+    });
+    const snapshot = catalog.applyPulledModels(pulled);
+    return {
+      snapshot,
+      pulledCount: snapshot.models.length,
+      readyCount: snapshot.models.filter((m) => m.ready && !m.disabledOnServer).length,
+      newCount: snapshot.newlyDiscoveredIds.length,
+      removedCount: snapshot.removedModelIds.length,
+    };
+  }
+
+  function getCatalogSnapshot() {
+    return catalog.getSnapshot();
+  }
+
+  function listModels() {
+    return catalog.listModels();
+  }
+
+  function findModel(remoteModelId) {
+    return catalog.findModel(remoteModelId) ?? findIdrawImageModel(remoteModelId);
+  }
+
+  function isModelEnabled(remoteModelId) {
+    return catalog.isEnabled(remoteModelId);
+  }
+
+  function listEnabledReadyModels(operation) {
+    return catalog.listEnabledReadyModels(operation);
+  }
+
+  function setEnabledModelIds(ids) {
+    return catalog.setEnabledModelIds(ids);
   }
 
   function createHostImageAdapter({
@@ -288,8 +366,8 @@ export function createIdrawClient(options = {}) {
     detail = { quality: 'auto' },
     markProviderIssued,
   }) {
-    const modelSpec = findIdrawImageModel(remoteModelId);
-    if (!modelSpec || !modelSpec.ready) {
+    const modelSpec = findModel(remoteModelId);
+    if (!modelSpec || !modelSpec.ready || modelSpec.disabledOnServer) {
       throw new IdrawClientError('PROVIDER_IDRAW_MODEL_UNSUPPORTED', `小绘暂不支持该型号：${remoteModelId}`, { statusCode: 400, outcomeKnown: true });
     }
     return {
@@ -310,7 +388,7 @@ export function createIdrawClient(options = {}) {
         if (signal?.aborted) {
           throw new IdrawClientError('PROVIDER_IDRAW_CANCELLED', '小绘生成任务已取消。', { statusCode: 499, outcomeKnown: true });
         }
-        const { action, fields } = buildIdrawTaskPayload(modelSpec, {
+        const built = buildIdrawTaskPayload(modelSpec, {
           prompt: request.prompt,
           refUrls,
           size: request.size,
@@ -318,7 +396,7 @@ export function createIdrawClient(options = {}) {
           quality: detail?.quality ?? 'auto',
           background: request.background,
         });
-        const taskId = await submitTask(modelSpec, action, fields, { signal, markProviderIssued });
+        const taskId = await submitTask(modelSpec, built, { signal, markProviderIssued });
         const resultUrl = await pollTask(taskId, { signal });
         const rawBytes = await downloadImage(resultUrl, { signal });
         const pngBytes = normalizePng ? Buffer.from(normalizePng(rawBytes)) : Buffer.from(rawBytes);
@@ -347,6 +425,7 @@ export function createIdrawClient(options = {}) {
   return {
     baseUrl,
     credentials,
+    catalog,
     login,
     logout,
     getStatus,
@@ -356,6 +435,13 @@ export function createIdrawClient(options = {}) {
     pollTask,
     downloadImage,
     fetchModelDesc,
+    pullModels,
+    getCatalogSnapshot,
+    listModels,
+    findModel,
+    isModelEnabled,
+    listEnabledReadyModels,
+    setEnabledModelIds,
     createHostImageAdapter,
   };
 }
@@ -378,39 +464,152 @@ export function isTokenExpired(cfg, nowMs) {
 
 export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolution, quality, background }) {
   const ratio = ratioOfSize(size);
+  const hints = modelSpec.schemaFieldHints ?? {};
+  const modelDefault = hints.modelDefault || modelSpec.upstreamModelId || '';
+
+  if (modelSpec.family === 'youchuan') {
+    const [rw, rh] = ratio.split(':').map((n) => Number(n) || 1);
+    const key = String(modelSpec.payloadKey || 'v8.2').trim();
+    const isNiji = /^niji/iu.test(key);
+    const verNum = isNiji ? key.replace(/^niji/iu, '') : key.replace(/^v/iu, '');
+    const flatBody = {
+      prompt,
+      ratio_w: rw,
+      ratio_h: rh,
+      ...(isNiji ? { niji: verNum } : { version: verNum }),
+      ...(refUrls.length > 0 ? { init_images: refUrls, image_weight: '1' } : {}),
+      ...(modelSpec.supportsEditMode && refUrls.length > 0 ? { edit_mode: true } : {}),
+      ...(modelSpec.supportsHd && String(resolution || '').toUpperCase() === '2K' ? { hd: true } : {}),
+    };
+    return { action: 0, flatBody };
+  }
+
   if (modelSpec.family === 'gpt') {
     const fields = {
       prompt,
       images: refUrls,
-      adaptive: adaptiveOf(resolution, size),
-      quality: QUALITY_MAP[String(quality ?? 'auto').toLowerCase()] ?? 'low',
+      adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
+      quality: pickQualityWire(quality, modelSpec.qualityWireValues),
       ratio,
     };
-    if (modelSpec.supportsAlpha === true && (background === 'transparent' || background === 'opaque')) {
-      fields.background = background;
-    }
+    if (hints.hasModelField && modelDefault) fields.model = modelDefault;
+    const bgWire = mapBackgroundWire(modelSpec, background);
+    if (bgWire !== undefined) fields.background = bgWire;
     return { action: modelSpec.action, fields };
   }
-  if (modelSpec.family === 'gemini') {
-    const action = refUrls.length > 0 ? modelSpec.action : (modelSpec.textOnlyAction ?? 0);
+
+  if (modelSpec.family === 'gemini' || hints.sizeMode === 'resolution-aspect') {
+    const action = refUrls.length > 0 || modelSpec.textOnlyAction === undefined
+      ? modelSpec.action
+      : modelSpec.textOnlyAction;
     return {
       action,
       fields: {
         prompt,
         images: refUrls,
-        resolution: String(resolution || '1K').toUpperCase(),
+        resolution: pickResolutionUpper(resolution, modelSpec.resolutions),
         aspect_ratio: ratio,
       },
     };
   }
+
+  if (modelSpec.family === 'jimeng') {
+    const fields = {
+      prompt,
+      images: refUrls,
+      adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
+      ratio,
+    };
+    if (modelDefault) fields.model = modelDefault;
+    const bgWire = mapBackgroundWire(modelSpec, background);
+    if (bgWire !== undefined) fields.background = bgWire;
+    if (modelSpec.supportsLayerDecomposition) fields.layer_decomposition = false;
+    return { action: modelSpec.action, fields };
+  }
+
+  if (modelSpec.family === 'qwen') {
+    const fields = {
+      prompt,
+      images: refUrls,
+      adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
+      ratio,
+      n: 1,
+      watermark: false,
+    };
+    if (modelDefault) fields.model = modelDefault;
+    return { action: modelSpec.action, fields };
+  }
+
   return {
     action: modelSpec.action,
     fields: {
       prompt,
       images: refUrls,
+      adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
       ratio,
+      ...(hints.hasModelField && modelDefault ? { model: modelDefault } : {}),
     },
   };
+}
+
+function mapBackgroundWire(modelSpec, background) {
+  if (modelSpec.supportsAlpha !== true) return undefined;
+  if (background !== 'transparent' && background !== 'opaque') return undefined;
+  const bv = modelSpec.backgroundValues;
+  if (bv) {
+    return background === 'transparent' ? bv.transparent : bv.opaque;
+  }
+  return background;
+}
+
+function pickQualityWire(quality, wireValues) {
+  const clean = String(quality ?? 'auto').trim().toLowerCase();
+  const desired = FALLBACK_QUALITY_MAP[clean] ?? 'low';
+  if (Array.isArray(wireValues) && wireValues.length) {
+    if (wireValues.includes(desired)) return desired;
+    if (desired === 'max' && wireValues.includes('xhigh')) return 'xhigh';
+    if ((desired === 'max' || desired === 'xhigh') && wireValues.includes('high')) return 'high';
+    return wireValues[0];
+  }
+  return desired;
+}
+
+function pickResolutionUpper(resolution, allowed) {
+  const desired = String(resolution || '1K').trim().toUpperCase();
+  if (Array.isArray(allowed) && allowed.length) {
+    if (allowed.includes(desired)) return desired;
+    return allowed[allowed.length - 1];
+  }
+  return desired;
+}
+
+function pickAdaptiveWire(resolution, size, wireValues) {
+  const res = String(resolution ?? '').trim().toUpperCase();
+  let desired;
+  if (res === '4K') desired = '4k';
+  else if (res === '2K') desired = '2k';
+  else if (res === '1K') desired = '1k';
+  else {
+    const match = /^(\d+)x(\d+)$/iu.exec(String(size ?? '').trim());
+    if (!match) desired = 'auto';
+    else {
+      const pixels = Number(match[1]) * Number(match[2]);
+      desired = pixels >= 7_000_000 ? '4k' : pixels >= 2_500_000 ? '2k' : '1k';
+    }
+  }
+  if (Array.isArray(wireValues) && wireValues.length) {
+    if (wireValues.includes(desired)) return desired;
+    // Clamp down gracefully (e.g. 4k requested on a 2k-max model -> 2k)
+    const fallbackOrder = desired === '4k' ? ['2k', '1.5k', '1k', 'auto']
+      : desired === '2k' ? ['1.5k', '1k', 'auto']
+        : desired === '1k' ? ['auto', '1.5k', '2k']
+          : ['2k', '1k'];
+    for (const candidate of fallbackOrder) {
+      if (wireValues.includes(candidate)) return candidate;
+    }
+    return wireValues[0];
+  }
+  return desired;
 }
 
 function ratioOfSize(size) {
@@ -425,17 +624,8 @@ function ratioOfSize(size) {
   return '1:1';
 }
 
-function adaptiveOf(resolution, size) {
-  const res = String(resolution ?? '').trim().toUpperCase();
-  if (res === '4K') return '4k';
-  if (res === '2K') return '2k';
-  if (res === '1K') return '1k';
-  const match = /^(\d+)x(\d+)$/iu.exec(String(size ?? '').trim());
-  if (!match) return 'auto';
-  const pixels = Number(match[1]) * Number(match[2]);
-  if (pixels >= 7_000_000) return '4k';
-  if (pixels >= 2_500_000) return '2k';
-  return '1k';
+function safeOrigin(url) {
+  try { return new URL(url).origin; } catch { return ''; }
 }
 
 function isAuthFailure(result) {

@@ -1,6 +1,6 @@
 // The templates a reskin can use: the shipped ones and those the team uploaded. Uploaded ones have versions, and
 // a run always goes on with the version it was begun on, also when the template was changed or deleted since.
-import type { CustomTemplateInfo, StaticTemplate } from '../template-index/staticTemplateContracts';
+import type { CustomTemplateInfo, StaticTemplate, StaticTemplateCatalog } from '../template-index/staticTemplateContracts';
 import { loadStaticTemplateCatalog, parseStaticTemplate, readTemplateAsset, StaticTemplateError } from '../template-index/staticTemplateRepository';
 import { extractOriginalPart } from './core/atlasPage.ts';
 import { isTemplateReskinReady } from './core/classify.ts';
@@ -9,6 +9,17 @@ import { analyzeWeaponTarget } from './core/weaponSkeleton.ts';
 import { decodePng, loadTemplateSpineFiles } from './templateFiles';
 
 export type DeletedTemplate = { templateId: string; name: string; code: string; deletedAt: string };
+/** Lightweight summary for the template gallery & dropdowns — avoids shipping 54 MB of `runtimeSets`/`templateDna`/`rigProfile` upfront. */
+export type TemplateSummary = {
+  templateId: string;
+  templateKey: string;
+  version: string;
+  name: string;
+  code: string;
+  createdAt?: string;
+  updatedAt?: string;
+  isCustom: boolean;
+};
 /** What the uploader decides about a template. */
 export type TemplateRules = Pick<CustomTemplateInfo, 'name' | 'code' | 'kinds' | 'idleAnimation' | 'idleReferenceTime' | 'faces' | 'labels' | 'rigProfile'>;
 
@@ -28,9 +39,55 @@ function uploadedTemplate(value: unknown): StaticTemplate {
 
 /** 'none': the workbench runs a version from before the library (it answers unknown addresses with the page), until it is restarted. 'unreachable': it did not answer just now. */
 export type LibraryState = 'ready' | 'none' | 'unreachable';
+
+let shippedCatalogCache: Promise<StaticTemplateCatalog> | null = null;
+function readShippedCatalog(): Promise<StaticTemplateCatalog> {
+  if (!shippedCatalogCache) {
+    shippedCatalogCache = loadStaticTemplateCatalog().catch((error) => {
+      shippedCatalogCache = null;
+      throw error;
+    });
+  }
+  return shippedCatalogCache;
+}
+
+export function summaryOfTemplate(template: StaticTemplate): TemplateSummary {
+  const { name, code } = templateLabel(template);
+  return {
+    templateId: template.templateId,
+    templateKey: template.templateKey,
+    version: template.version,
+    name,
+    code,
+    ...(template.custom?.createdAt ? { createdAt: template.custom.createdAt } : {}),
+    ...(template.custom?.updatedAt ? { updatedAt: template.custom.updatedAt } : {}),
+    isCustom: Boolean(template.custom || isUploaded(template.templateId)),
+  };
+}
+
+function parseIndexEntry(value: unknown): TemplateSummary | null {
+  if (!isRecord(value)) return null;
+  const templateId = typeof value.templateId === 'string' ? value.templateId : '';
+  const templateKey = typeof value.templateKey === 'string' ? value.templateKey : '';
+  const version = typeof value.version === 'string' ? value.version : '';
+  const name = typeof value.name === 'string' ? value.name : '';
+  const code = typeof value.code === 'string' ? value.code : '';
+  if (!isUploaded(templateId) || !templateKey || !version || !name) return null;
+  return {
+    templateId,
+    templateKey,
+    version,
+    name,
+    code,
+    ...(typeof value.createdAt === 'string' ? { createdAt: value.createdAt } : {}),
+    ...(typeof value.updatedAt === 'string' ? { updatedAt: value.updatedAt } : {}),
+    isCustom: true,
+  };
+}
+
 async function readLibrary(): Promise<{ templates: StaticTemplate[]; deleted: DeletedTemplate[] } | Exclude<LibraryState, 'ready'>> {
   try {
-    const response = await fetch('/template-library/catalog.json', { cache: 'no-store', redirect: 'error' });
+    const response = await fetch('/template-library/catalog.json', { cache: 'no-cache', redirect: 'error' });
     if (!response.ok) return 'unreachable';
     if (!response.headers.get('content-type')?.includes('application/json')) return 'none';
     const value = await response.json() as { templates?: unknown; deleted?: unknown };
@@ -41,21 +98,68 @@ async function readLibrary(): Promise<{ templates: StaticTemplate[]; deleted: De
   } catch { return 'unreachable'; }
 }
 
+async function readLibraryIndex(): Promise<{ templates: TemplateSummary[]; deleted: DeletedTemplate[] } | Exclude<LibraryState, 'ready'>> {
+  try {
+    const response = await fetch('/template-library/index.json', { cache: 'no-cache', redirect: 'error' });
+    if (response.status === 404) {
+      // Fallback for an older running host that only serves `/template-library/catalog.json`.
+      const full = await readLibrary();
+      if (typeof full === 'string') return full;
+      for (const tpl of full.templates) primeTemplateCache(tpl);
+      return { templates: full.templates.filter(isTemplateReskinReady).map(summaryOfTemplate), deleted: full.deleted };
+    }
+    if (!response.ok) return 'unreachable';
+    if (!response.headers.get('content-type')?.includes('application/json')) return 'none';
+    const value = await response.json() as { templates?: unknown; deleted?: unknown };
+    if (!Array.isArray(value.templates) || !Array.isArray(value.deleted)) return 'unreachable';
+    const templates = value.templates.flatMap((entry) => {
+      const parsed = parseIndexEntry(entry);
+      return parsed ? [parsed] : [];
+    });
+    return { templates, deleted: value.deleted as DeletedTemplate[] };
+  } catch { return 'unreachable'; }
+}
+
+/** Fast gallery loader: fetches lightweight ~97 KB custom index + cached 17 shipped templates; full custom details load on-demand. */
+export async function loadReskinTemplateIndex(): Promise<{
+  templates: TemplateSummary[];
+  shippedTemplates: StaticTemplate[];
+  deleted: DeletedTemplate[];
+  library: LibraryState;
+}> {
+  const [shipped, found] = await Promise.all([readShippedCatalog(), readLibraryIndex()]);
+  const shippedReady = shipped.templates.filter(isTemplateReskinReady);
+  const library = typeof found === 'string' ? { templates: [], deleted: [] } : found;
+  return {
+    templates: [...library.templates, ...shippedReady.map(summaryOfTemplate)],
+    shippedTemplates: shippedReady,
+    deleted: library.deleted,
+    library: typeof found === 'string' ? found : 'ready',
+  };
+}
+
 /** The uploaded ones first, newest first. */
 export async function loadReskinTemplates(): Promise<{ templates: StaticTemplate[]; deleted: DeletedTemplate[]; library: LibraryState }> {
-  const [shipped, found] = await Promise.all([loadStaticTemplateCatalog(), readLibrary()]), library = typeof found === 'string' ? { templates: [], deleted: [] } : found;
+  const [shipped, found] = await Promise.all([readShippedCatalog(), readLibrary()]), library = typeof found === 'string' ? { templates: [], deleted: [] } : found;
   return { templates: [...library.templates, ...shipped.templates].filter(isTemplateReskinReady), deleted: library.deleted, library: typeof found === 'string' ? found : 'ready' };
 }
 
 const versions = new Map<string, Promise<StaticTemplate | null>>();
+
+/** Seeds the per-version cache when a full `StaticTemplate` was just saved, updated, or restored. */
+export function primeTemplateCache(template: StaticTemplate): void {
+  if (!isUploaded(template.templateId)) return;
+  versions.set(`${template.templateId}:${template.version}`, Promise.resolve(template));
+}
+
 /** The template a run was begun on. A shipped one is returned in its present version: the caller compares. */
 export async function findRunTemplate(templateId: string, version: string): Promise<StaticTemplate | null> {
-  if (!isUploaded(templateId)) return (await loadStaticTemplateCatalog()).templates.find((entry) => entry.templateId === templateId) ?? null;
+  if (!isUploaded(templateId)) return (await readShippedCatalog()).templates.find((entry) => entry.templateId === templateId) ?? null;
   const key = `${templateId}:${version}`;
   let found = versions.get(key);
   if (!found) {
     found = (async () => {
-      const response = await fetch(`/template-library/versions/${encodeURIComponent(templateId)}/${encodeURIComponent(version)}.json`, { redirect: 'error' });
+      const response = await fetch(`/template-library/versions/${encodeURIComponent(templateId)}/${encodeURIComponent(version)}.json`, { cache: 'no-cache', redirect: 'error' });
       if (response.status === 404) return null;
       if (!response.ok) throw new StaticTemplateError('catalog-unavailable', '模板读取失败，请重新加载。');
       return uploadedTemplate(await response.json());
@@ -67,8 +171,26 @@ export async function findRunTemplate(templateId: string, version: string): Prom
   return found;
 }
 
+/** Loads the full `StaticTemplate` for any lightweight `TemplateSummary` on demand, reusing the per-version cache. */
+export async function loadTemplateDetail(entry: Pick<TemplateSummary, 'templateId' | 'version'>): Promise<StaticTemplate | null> {
+  return findRunTemplate(entry.templateId, entry.version);
+}
+
 export async function findCurrentTemplate(templateId: string): Promise<StaticTemplate | null> {
   if (!isUploaded(templateId)) return findRunTemplate(templateId, '');
+  try {
+    const response = await fetch(`/template-library/current/${encodeURIComponent(templateId)}.json`, { cache: 'no-cache', redirect: 'error' });
+    const isJson = response.headers.get('content-type')?.includes('application/json');
+    if (response.status === 404 && isJson) {
+      const payload = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+      if (payload?.error?.code === 'TEMPLATE_NOT_FOUND') return null;
+    }
+    if (response.ok && isJson) {
+      const parsed = uploadedTemplate(await response.json());
+      primeTemplateCache(parsed);
+      return parsed;
+    }
+  } catch { /* fall through to legacy catalog fallback */ }
   const library = await readLibrary();
   return typeof library === 'string' ? null : library.templates.find((entry) => entry.templateId === templateId) ?? null;
 }
@@ -109,16 +231,32 @@ export async function inspectTemplateFiles(files: UploadFile[]): Promise<StaticT
   return uploadedTemplate(await call('drafts', { files: await Promise.all(wanted.map(async ({ path, file }) => ({ path, base64: await base64Of(file) }))) }));
 }
 
-export const saveTemplate = async (draft: StaticTemplate, rules: TemplateRules) => uploadedTemplate(await call('save', { templateId: draft.templateId, ...rules }));
-export const updateTemplate = async (template: StaticTemplate, rules: TemplateRules) => uploadedTemplate(await call('update', { templateId: template.templateId, expectedUpdatedAt: template.custom!.updatedAt, ...rules }));
+export const saveTemplate = async (draft: StaticTemplate, rules: TemplateRules) => {
+  const saved = uploadedTemplate(await call('save', { templateId: draft.templateId, ...rules }));
+  primeTemplateCache(saved);
+  return saved;
+};
+export const updateTemplate = async (template: StaticTemplate, rules: TemplateRules) => {
+  const updated = uploadedTemplate(await call('update', { templateId: template.templateId, expectedUpdatedAt: template.custom!.updatedAt, ...rules }));
+  primeTemplateCache(updated);
+  return updated;
+};
 export const deleteTemplate = async (template: StaticTemplate) => { await call('delete', { templateId: template.templateId, expectedUpdatedAt: template.custom!.updatedAt }); };
-export const restoreTemplate = async (templateId: string) => uploadedTemplate(await call('restore', { templateId }));
+export const restoreTemplate = async (templateId: string) => {
+  const restored = uploadedTemplate(await call('restore', { templateId }));
+  primeTemplateCache(restored);
+  return restored;
+};
 export const discardDraft = async (draft: StaticTemplate) => { await call('discard', { templateId: draft.templateId }); };
 
 /** "205张让" → code 205, name 张让; names without a number keep the whole key. */
 export const splitKey = (key: string) => { const match = /^(\d+)(.+)$/u.exec(key); return match ? { code: match[1], name: match[2] } : { code: '', name: key }; };
-export const templateLabel = (template: StaticTemplate): { code: string; name: string } => (template.custom ? { code: template.custom.code, name: template.custom.name } : splitKey(template.templateKey));
-export const thumbUrl = (template: StaticTemplate) => `/template-assets/${encodeURIComponent(template.templateId)}/${template.version}/thumb.png`;
+export const templateLabel = (template: StaticTemplate | TemplateSummary): { code: string; name: string } => (
+  'isCustom' in template
+    ? { code: template.code, name: template.name }
+    : (template.custom ? { code: template.custom.code, name: template.custom.name } : splitKey(template.templateKey))
+);
+export const thumbUrl = (template: Pick<StaticTemplate, 'templateId' | 'version'>) => `/template-assets/${encodeURIComponent(template.templateId)}/${template.version}/thumb.png`;
 
 /** Every part as the atlas has it, straight alpha. */
 export async function partPictures(template: StaticTemplate, signal?: AbortSignal): Promise<Map<string, RgbaImage>> {

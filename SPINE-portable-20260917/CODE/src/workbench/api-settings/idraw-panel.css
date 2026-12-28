@@ -1,4 +1,4 @@
-/* Sleek single-row Company iDraw account banner & login dialog. */
+/* Sleek single-row Company iDraw account banner, login dialog & model manager dialog. */
 .st-idraw-banner {
   margin: 0;
   padding: 13px 16px;
@@ -88,6 +88,22 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.st-idraw-actions .st-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.idraw-card-notice {
+  margin: 4px 0 0;
+  padding: 5px 9px;
+  border-radius: var(--spine-radius-sm);
+  background: color-mix(in srgb, var(--spine-primary) 12%, transparent);
+  color: var(--spine-text);
+  font-size: 12px;
 }
 
 .idraw-card-error {
@@ -99,7 +115,15 @@
   font-size: 12px;
 }
 
-/* Modal login dialog */
+@keyframes idraw-spin-kf {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.idraw-spin {
+  animation: idraw-spin-kf 0.9s linear infinite;
+}
+
+/* Modal dialog */
 .idraw-dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -120,6 +144,11 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.idraw-dialog.idraw-manager-dialog {
+  width: min(780px, 94vw);
+  max-height: 86vh;
+  overflow: hidden;
 }
 .idraw-dialog-head {
   display: flex;
@@ -223,4 +252,303 @@
 }
 .idraw-btn.is-primary:hover:not(:disabled) {
   background: var(--spine-primary-hover);
+}
+
+/* Model Manager Dialog */
+.idraw-manager-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.idraw-manager-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.idraw-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  color: var(--spine-text-secondary);
+}
+.idraw-pill.is-accent {
+  border-color: color-mix(in srgb, var(--spine-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--spine-primary) 14%, transparent);
+  color: var(--spine-primary);
+}
+.idraw-new-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--spine-radius-md);
+  border: 1px solid color-mix(in srgb, var(--spine-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--spine-primary) 10%, transparent);
+  color: var(--spine-text);
+  font-size: 12.5px;
+}
+.idraw-manager-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.idraw-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--spine-border);
+  border-radius: var(--spine-radius-md);
+  background: var(--spine-surface-2);
+  color: var(--spine-text-muted);
+}
+.idraw-search-box input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--spine-text);
+  font-size: 12.5px;
+  outline: none;
+}
+.idraw-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.idraw-link-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--spine-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.idraw-link-btn:hover {
+  text-decoration: underline;
+}
+
+.idraw-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.idraw-family-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.idraw-tab {
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  color: var(--spine-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.idraw-tab:hover {
+  border-color: var(--spine-border-strong);
+  color: var(--spine-text);
+}
+.idraw-tab.is-active {
+  border-color: transparent;
+  background: var(--spine-primary);
+  color: var(--spine-primary-ink);
+  font-weight: 600;
+}
+.idraw-filter-toggles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.idraw-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--spine-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.idraw-model-list {
+  flex: 1 1 auto;
+  min-height: 180px;
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 2px;
+}
+.idraw-model-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--spine-radius-md);
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-2);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.idraw-model-item:hover:not(.is-unavailable) {
+  border-color: var(--spine-border-strong);
+  background: var(--spine-surface-hover);
+}
+.idraw-model-item.is-enabled {
+  border-color: color-mix(in srgb, var(--spine-primary) 55%, var(--spine-border));
+  background: color-mix(in srgb, var(--spine-primary) 8%, var(--spine-surface-2));
+}
+.idraw-model-item.is-unavailable {
+  opacity: 0.65;
+  cursor: default;
+}
+.idraw-model-item-main {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.idraw-model-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.idraw-model-item-title strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--spine-text);
+}
+.idraw-model-item-desc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--spine-text-muted);
+  line-height: 1.4;
+}
+.idraw-model-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--spine-surface-1);
+  border: 1px solid var(--spine-border);
+  color: var(--spine-text-secondary);
+}
+.idraw-pending-note {
+  color: var(--spine-warning);
+}
+
+.idraw-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  min-height: 19px;
+  border-radius: 4px;
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-1);
+  color: var(--spine-text-secondary);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.idraw-tag.is-family {
+  color: var(--spine-text);
+  font-weight: 500;
+}
+.idraw-tag.is-new {
+  border-color: transparent;
+  background: var(--spine-primary);
+  color: var(--spine-primary-ink);
+  font-weight: 600;
+}
+.idraw-tag.is-warn {
+  border-color: color-mix(in srgb, var(--spine-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--spine-warning) 14%, transparent);
+  color: var(--spine-warning);
+}
+.idraw-tag.is-off {
+  border-color: var(--spine-border);
+  color: var(--spine-text-muted);
+}
+
+.idraw-model-item-action {
+  flex-shrink: 0;
+}
+.idraw-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--spine-radius-md);
+  border: 1px solid var(--spine-border);
+  background: var(--spine-surface-1);
+  color: var(--spine-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.idraw-toggle-btn:hover {
+  border-color: var(--spine-border-strong);
+  color: var(--spine-text);
+}
+.idraw-toggle-btn.is-on {
+  border-color: transparent;
+  background: var(--spine-primary);
+  color: var(--spine-primary-ink);
+  font-weight: 600;
+}
+.idraw-disabled-label {
+  font-size: 12px;
+  color: var(--spine-text-muted);
+  padding: 0 8px;
+}
+
+.idraw-model-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--spine-text-muted);
+}
+
+.idraw-manager-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--spine-border);
+}
+.idraw-manager-foot-status {
+  font-size: 12px;
+  color: var(--spine-text-muted);
+}
+.idraw-foot-error {
+  color: var(--spine-danger-text);
 }

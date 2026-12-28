@@ -9,8 +9,6 @@ import {
   resolveDmxImageBinding,
 } from '../../src/domain/api-settings/dmxImageBindingManifest.ts';
 import {
-  findIdrawImageModel,
-  IDRAW_IMAGE_MODELS,
   IDRAW_MANIFEST_REVISION,
   IDRAW_PROVIDER_ID,
   IDRAW_PROVIDER_NAME,
@@ -20,7 +18,6 @@ import {
   idrawBindingIdFor,
   idrawLocalModelIdFor,
   idrawOperationProfileIdFor,
-  readyIdrawImageModels,
 } from '../../src/domain/api-settings/idrawImageCatalog.ts';
 import { imageDetailOptions } from '../../src/domain/api-settings/imageDetail.ts';
 import { dmxapiProfileForBinding } from '../../src/modules/provider/profiles.ts';
@@ -156,8 +153,10 @@ export function createProviderConfigProjectionHost({
       if (!idrawClient) throw safeError(409, 'PROVIDER_MODEL_UNAVAILABLE');
       if (selection.providerId.trim() !== IDRAW_PROVIDER_ID || selection.providerConfigRevision !== 1) throw safeError(409, 'PROVIDER_CONFIG_STALE');
       if (selection.manifestRevision.trim() !== IDRAW_MANIFEST_REVISION) throw safeError(409, 'PROVIDER_MANIFEST_STALE');
-      const idrawModel = findIdrawImageModel(selection.remoteModelId.trim());
-      if (!idrawModel || !idrawModel.ready || !idrawModel.operations.includes(operation)) throw safeError(400, 'PROVIDER_MODEL_BINDING_UNAVAILABLE');
+      const idrawModel = idrawClient.findModel(selection.remoteModelId.trim());
+      if (!idrawModel || !idrawModel.ready || idrawModel.disabledOnServer || !idrawClient.isModelEnabled(idrawModel.remoteModelId) || !idrawModel.operations.includes(operation)) {
+        throw safeError(400, 'PROVIDER_MODEL_BINDING_UNAVAILABLE');
+      }
       if (
         selection.localModelId.trim() !== idrawLocalModelIdFor(idrawModel.remoteModelId)
         || selection.bindingId.trim() !== idrawBindingIdFor(idrawModel.remoteModelId, operation)
@@ -296,14 +295,22 @@ export function createProviderConfigProjectionHost({
       }];
     }));
     const idrawUnavailable = idrawClient?.getStatus().loggedIn
-      ? IDRAW_IMAGE_MODELS.filter((model) => !model.ready).map((model) => ({
-          providerId: IDRAW_PROVIDER_ID,
-          providerName: IDRAW_PROVIDER_NAME,
-          localModelId: idrawLocalModelIdFor(model.remoteModelId),
-          remoteModelId: model.remoteModelId,
-          modelName: model.displayName,
-          reason: model.pendingNote ?? '小绘该型号尚未完成参数实测',
-        }))
+      ? idrawClient.listModels()
+          .filter((model) => !model.ready || model.disabledOnServer || !model.enabled || !model.operations.includes(operation))
+          .map((model) => ({
+            providerId: IDRAW_PROVIDER_ID,
+            providerName: IDRAW_PROVIDER_NAME,
+            localModelId: idrawLocalModelIdFor(model.remoteModelId),
+            remoteModelId: model.remoteModelId,
+            modelName: model.displayName,
+            reason: model.disabledOnServer
+              ? '小绘已下架该模型'
+              : !model.ready
+                ? (model.pendingNote ?? '小绘该型号尚未完成协议适配')
+                : !model.operations.includes(operation)
+                  ? '不支持当前生成方式'
+                  : '未在公司小绘模型管理中启用',
+          }))
       : [];
     return {
       schemaVersion: 'provider-model-choices-1',
@@ -318,7 +325,7 @@ export function createProviderConfigProjectionHost({
   function configuredIdrawCandidates(operation) {
     if (!idrawClient) return [];
     const loggedIn = Boolean(idrawClient.getStatus().loggedIn);
-    return readyIdrawImageModels(operation).map((model) => {
+    return idrawClient.listEnabledReadyModels(operation).map((model) => {
       const localModelId = idrawLocalModelIdFor(model.remoteModelId);
       const bindingId = idrawBindingIdFor(model.remoteModelId, operation);
       const operationProfileId = idrawOperationProfileIdFor(model.family);

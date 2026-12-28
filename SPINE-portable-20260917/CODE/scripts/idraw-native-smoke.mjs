@@ -177,6 +177,43 @@ await runTests({
           body: Buffer.from(JSON.stringify({ code: 0, data: { task_id: 'task-banana-202' } })),
         };
       }
+      if (parsed.pathname === '/front/api/schedule/v2/jimeng/photo/add') {
+        const req = JSON.parse(body.toString('utf8'));
+        assert.equal(req.action, 6);
+        assert.equal(req.Payload.ark55_gen_img.background, '透明');
+        assert.equal(req.Payload.ark55_gen_img.layer_decomposition, false);
+        assert.equal(req.Payload.ark55_gen_img.model, 'doubao-seedream-5-5-261028');
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({ code: 0, data: { task_id: 'task-jimeng-303' } })),
+        };
+      }
+      if (parsed.pathname === '/front/api/schedule/v1/qwen/photo/add') {
+        const req = JSON.parse(body.toString('utf8'));
+        assert.equal(req.action, 0);
+        assert.equal(req.Payload.qwen_image3.n, 1);
+        assert.equal(req.Payload.qwen_image3.watermark, false);
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({ code: 0, data: { task_id: 'task-qwen-404' } })),
+        };
+      }
+      if (parsed.pathname === '/front/api/schedule/v1/yc/diffusion') {
+        const req = JSON.parse(body.toString('utf8'));
+        assert.equal(req.version, '8.2');
+        assert.equal(req.edit_mode, true);
+        assert.equal(req.hd, true);
+        assert.equal(req.ratio_w, 3);
+        assert.equal(req.ratio_h, 2);
+        assert.equal(req.init_images.length, 1);
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({ code: 0, data: { task_id: 'task-yc-505' } })),
+        };
+      }
       if (parsed.pathname === '/front/api/schedule/v1/task/list') {
         pollCount += 1;
         if (pollCount === 1) {
@@ -195,6 +232,9 @@ await runTests({
               list: [
                 { task_id: 'task-gpt-101', status: 2, images: [{ url: '/static/out-gpt.png' }] },
                 { task_id: 'task-banana-202', status: 2, images: [{ url: '/static/out-banana.png' }] },
+                { task_id: 'task-jimeng-303', status: 2, images: [{ url: '/static/out-jimeng.png' }] },
+                { task_id: 'task-qwen-404', status: 2, images: [{ url: '/static/out-qwen.png' }] },
+                { task_id: 'task-yc-505', status: 2, images: [{ url: '/static/out-yc.png' }] },
               ],
             },
           })),
@@ -234,7 +274,10 @@ await runTests({
     // 2. Model catalog and reskin eligibility
     assert.equal(reskinModelIssue(IDRAW_DEFAULT_MODEL_ID), null);
     assert.equal(reskinModelIssue('idraw-banana-pro'), null);
-    assert.match(idrawReskinModelIssue('idraw-qwen-image-3.0') ?? '', /desc/u);
+    assert.equal(reskinModelIssue('idraw-banana-2'), null);
+    assert.equal(reskinModelIssue('idraw-jimeng-5.5'), null);
+    assert.equal(reskinModelIssue('idraw-youchuan-v8.2'), null);
+    assert.match(idrawReskinModelIssue('idraw-qwen-image-3.0') ?? '', /3 张参考图/u);
 
     // 3. Advance clock past expiry -> auto re-login transparently refreshes token
     nowMs += 260_000;
@@ -413,6 +456,68 @@ await runTests({
     assert.equal(bananaOut.remoteRequestId, 'task-banana-202');
     assert.equal(bananaOut.bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), true);
 
+    // 6b. Jimeng 5.5 (transparent background), Qwen 3.0, and Youchuan V8.2 adapters
+    const jimengOut = await idrawClient.createHostImageAdapter({
+      remoteModelId: 'idraw-jimeng-5.5',
+      resolveArtifact: () => ({ bytes: samplePng(32, 32, [20, 40, 60]), mediaType: 'image/png' }),
+      normalizePng: (bytes) => normalizeProviderImage(codeRoot, bytes),
+      detail: { resolution: '2K', quality: 'auto' },
+    }).execute({
+      request: {
+        schemaVersion: 'image-execution-request-1',
+        requestId: 'jm-req-1',
+        draftId: projectId,
+        source: 'provider',
+        operation: 'image-edit',
+        prompt: 'test jimeng',
+        promptHash: sha(Buffer.from('test jimeng')),
+        size: '1024x1024',
+        background: 'transparent',
+        referenceArtifactRefs: ['ref-a'],
+      },
+    });
+    assert.equal(jimengOut.remoteRequestId, 'task-jimeng-303');
+
+    const qwenOut = await idrawClient.createHostImageAdapter({
+      remoteModelId: 'idraw-qwen-image-3.0',
+      resolveArtifact: () => ({ bytes: samplePng(32, 32, [20, 40, 60]), mediaType: 'image/png' }),
+      normalizePng: (bytes) => normalizeProviderImage(codeRoot, bytes),
+      detail: { resolution: '2K', quality: 'auto' },
+    }).execute({
+      request: {
+        schemaVersion: 'image-execution-request-1',
+        requestId: 'qwen-req-1',
+        draftId: projectId,
+        source: 'provider',
+        operation: 'image-edit',
+        prompt: 'test qwen',
+        promptHash: sha(Buffer.from('test qwen')),
+        size: '1024x1024',
+        referenceArtifactRefs: ['ref-a'],
+      },
+    });
+    assert.equal(qwenOut.remoteRequestId, 'task-qwen-404');
+
+    const ycOut = await idrawClient.createHostImageAdapter({
+      remoteModelId: 'idraw-youchuan-v8.2',
+      resolveArtifact: () => ({ bytes: samplePng(32, 32, [20, 40, 60]), mediaType: 'image/png' }),
+      normalizePng: (bytes) => normalizeProviderImage(codeRoot, bytes),
+      detail: { resolution: '2K', quality: 'auto' },
+    }).execute({
+      request: {
+        schemaVersion: 'image-execution-request-1',
+        requestId: 'yc-req-1',
+        draftId: projectId,
+        source: 'provider',
+        operation: 'image-edit',
+        prompt: 'test youchuan',
+        promptHash: sha(Buffer.from('test youchuan')),
+        size: '1536x1024',
+        referenceArtifactRefs: ['ref-a'],
+      },
+    });
+    assert.equal(ycOut.remoteRequestId, 'task-yc-505');
+
     // 7. Logout clears credentials and flips choices credentialConfigured to false
     const logoutRes = await idrawHost.dispatch({ method: 'POST', pathname: '/api/idraw/logout', body: {} });
     assert.equal(logoutRes.status, 200);
@@ -520,5 +625,146 @@ await runTests({
       }),
       (err) => err?.code === 'PROVIDER_IDRAW_CANCELLED',
     );
+  },
+
+  'iDraw dynamic model pull discovers brand-new models, follows 302 desc, persists user toggles, and updates host projection': async () => {
+    const { dir, configPath } = makeTempConfigPath();
+    const catalogPath = path.join(dir, 'catalog.json');
+    const credentials = createIdrawCredentialStore({ projectRoot: codeRoot, configPath });
+    credentials.save({ token: 'tok-live', expire_in: 1_999_999_999, account: 'tester', password: 'pw', ou: '', name: '测试员' });
+
+    const fakeHtml = '<html><head><script type="module" src="/js/index-TEST.js"></script><link rel="modulepreload" href="/js/component-common-TEST.js"></head></html>';
+    const fakeIndexJs = 'console.log({release:"3.14.0-deadbeef"})';
+    const fakeCommonJs = [
+      'const m=It("menu",()=>({key:"gDraw",children:[{key:"drawGpt",label:"GPT"},{key:"drawGemini",label:"Gemini"},{key:"drawJimeng",label:"即梦"},{key:"drawQwen",label:"Qwen"},{key:"drawYouchuan",label:"悠船"},{key:"drawFlux",label:"Flux"}]}));',
+      'var Sl=(e=>(e[e.gpt_image_3=3]="gpt_image_3",e[e.gpt_image_25_sunburst=2]="gpt_image_25_sunburst",e))(Sl||{});',
+      'const Qo=[{id:3,subType:704,name:"GPT Image 3",desc:"全新下一代模型",note:"by: gpt-image-3"},{id:2,subType:703,name:"GPT Image 2.5 Sunburst",desc:"质量优先",note:"by: gpt-image-2.5-sunburst"}];',
+      'It("drawGptFlow",()=>{const e=I([...Qo]);return{e}});',
+      'var $l=(e=>(e[e.banana_pro=1]="banana_pro",e))($l||{});',
+      'const qo=[{id:1,subType:502,name:"Nano Banana Pro",desc:"专业",note:"by: gemini-3-pro-image-preview"}];',
+      'It("drawGeminiFlow",()=>{const e=I([...qo]);return{e}});',
+      'var Dl=(e=>(e[e.ark55_gen_img=6]="ark55_gen_img",e[e.ark5_gen_img=4]="ark5_gen_img",e))(Dl||{});',
+      'const Zo=[{id:6,subType:307,name:"图片5.5",desc:"透明分层",note:"by: doubao-seedream-5-5-261028"},{id:4,subType:305,name:"图片5.0",desc:"旧版",disabled:!0}];',
+      'It("imageJiMengFlow",()=>{const e=I([...Zo]);return{e}});',
+      'var Ml=(e=>(e[e.qwen_image3=0]="qwen_image3",e))(Ml||{});',
+      'const Yo=[{id:0,subType:901,name:"Qwen-Image-3.0",desc:"通义图像",note:"by: qwen-image-3.0"}];',
+      'It("useDrawQwenFlowStore",()=>{const e=I([...Yo]);return{e}});',
+      'const qd=[{id:"v8.2",subType:13,name:"Model V8.2",desc:"原生2K",poster:"/static/youchuan/IMAGEYC-v8-2.png"}];',
+      'const chunk="./view-drawyouchuan-TEST.js";',
+    ].join('\n');
+    const fakeYcJs = 'const Te={version:1,hd:L,edit_mode:j,init_images:r},Ce={[o.V8_2]:Te};';
+
+    const requestRaw = async ({ url }) => {
+      const parsed = new URL(url);
+      if (parsed.pathname === '/') return { statusCode: 200, headers: {}, body: Buffer.from(fakeHtml) };
+      if (parsed.pathname === '/js/index-TEST.js') return { statusCode: 200, headers: {}, body: Buffer.from(fakeIndexJs) };
+      if (parsed.pathname === '/js/component-common-TEST.js') return { statusCode: 200, headers: {}, body: Buffer.from(fakeCommonJs) };
+      if (parsed.pathname === '/js/view-drawyouchuan-TEST.js') return { statusCode: 200, headers: {}, body: Buffer.from(fakeYcJs) };
+      if (parsed.pathname === '/front/api/schedule/v1/gpt/photo/desc') {
+        const a = parsed.searchParams.get('action');
+        if (a === '3') return { statusCode: 302, headers: { location: '/assets/dynamic/gpt-args.dynamic.GptImage3GenImgReq.json' }, body: Buffer.from('{}') };
+        if (a === '2') return { statusCode: 302, headers: { location: '/assets/dynamic/gpt-args.dynamic.GptImage25SunburstGenImgReq.json' }, body: Buffer.from('{}') };
+        return { statusCode: 200, headers: {}, body: Buffer.from(JSON.stringify({ code: 0, message: '', data: {} })) };
+      }
+      if (parsed.pathname === '/assets/dynamic/gpt-args.dynamic.GptImage3GenImgReq.json') {
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({
+            model: { default: 'gpt-image-3' },
+            adaptive: { options: [{ name: '1k' }, { name: '2k' }, { name: '4k' }] },
+            quality: { options: [{ value: 'low' }, { value: 'high' }, { value: 'max' }] },
+            images: { max_len: 16 },
+            background: { options: [{ value: 'opaque' }, { value: 'transparent' }] },
+          })),
+        };
+      }
+      if (parsed.pathname === '/assets/dynamic/gpt-args.dynamic.GptImage25SunburstGenImgReq.json') {
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({
+            model: { default: 'gpt-image-2.5-sunburst' },
+            adaptive: { options: [{ name: '1k' }, { name: '2k' }, { name: '4k' }] },
+            quality: { options: [{ value: 'low' }, { value: 'high' }] },
+            images: { max_len: 14 },
+            background: { options: [{ value: 'opaque' }, { value: 'transparent' }] },
+          })),
+        };
+      }
+      if (parsed.pathname === '/front/api/schedule/v2/jimeng/photo/desc' && parsed.searchParams.get('action') === '6') {
+        return {
+          statusCode: 302,
+          headers: { location: '/assets/dynamic/jm-args.dynamic.JmPhotoArk55GenImgReq.json' },
+          body: Buffer.from('{}'),
+        };
+      }
+      if (parsed.pathname === '/assets/dynamic/jm-args.dynamic.JmPhotoArk55GenImgReq.json') {
+        return {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from(JSON.stringify({
+            model: { default: 'doubao-seedream-5-5-261028' },
+            adaptive: { options: [{ name: '1k' }, { name: '2k' }] },
+            images: { max_len: 10 },
+            background: { options: ['自动', '透明', '不透明'] },
+            layer_decomposition: { default: false },
+          })),
+        };
+      }
+      return { statusCode: 200, headers: {}, body: Buffer.from(JSON.stringify({ code: 0, message: '', data: {} })) };
+    };
+
+    const idrawClient = createIdrawClient({ credentials, catalogPath, requestRaw });
+    const idrawHost = createIdrawHost({ idrawClient });
+
+    const pullRes = await idrawHost.dispatch({ method: 'POST', pathname: '/api/idraw/models/pull', body: {} });
+    assert.equal(pullRes.status, 200, JSON.stringify(pullRes.body));
+    assert.equal(pullRes.body.appRelease, '3.14.0-deadbeef');
+    const gpt3 = pullRes.body.models.find((m) => m.remoteModelId === 'idraw-gpt-gpt_image_3');
+    assert.ok(gpt3, 'brand-new GPT Image 3 should be discovered dynamically');
+    assert.equal(gpt3.ready, true);
+    assert.equal(gpt3.isNew, true);
+    assert.equal(gpt3.maxReferenceCount, 16);
+    assert.equal(gpt3.supportsAlpha, true);
+
+    const fluxTab = pullRes.body.models.find((m) => m.family === 'unknown' && m.payloadKey === 'drawFlux');
+    assert.ok(fluxTab, 'brand-new unknown draw tab Flux should be surfaced');
+    assert.equal(fluxTab.ready, false);
+
+    const offModel = pullRes.body.models.find((m) => m.payloadKey === 'ark5_gen_img');
+    assert.equal(offModel?.disabledOnServer, true);
+    assert.equal(offModel?.ready, false);
+
+    // Enable the brand-new GPT Image 3 + Jimeng 5.5 + Youchuan V8.2
+    const enableRes = await idrawHost.dispatch({
+      method: 'POST',
+      pathname: '/api/idraw/models/enabled',
+      body: { enabledModelIds: ['idraw-gpt-gpt_image_3', 'idraw-jimeng-5.5', 'idraw-youchuan-v8.2'] },
+    });
+    assert.equal(enableRes.status, 200);
+    assert.deepEqual(enableRes.body.enabledModelIds, ['idraw-gpt-gpt_image_3', 'idraw-jimeng-5.5', 'idraw-youchuan-v8.2']);
+
+    // Reload from disk in a fresh client instance -> pulled catalog and user toggles persist!
+    const reloadedClient = createIdrawClient({ credentials, catalogPath, requestRaw });
+    const token = crypto.randomBytes(32).toString('base64url');
+    const sessions = new ProcessSessionStore(token);
+    const { cookieValue } = sessions.redeemBootstrapToken(token);
+    const sessionHash = sessions.resolveSession(cookieValue);
+    const projectionHost = createProviderConfigProjectionHost({
+      sessions,
+      providerCanaries: { ensurePending: () => ({ state: 'pending', updatedAt: new Date().toISOString() }) },
+      getProjectionState: () => ({ status: 'empty', revision: 0 }),
+      guardedProviderFetch: async () => { throw new Error('unexpected'); },
+      allowLocalProviderFixture: false,
+      normalizeProviderPng: (bytes) => bytes,
+      idrawClient: reloadedClient,
+    });
+    const catalog = projectionHost.projectProviderModelChoices(sessionHash, 'image-edit');
+    const projectedIds = catalog.choices.map((c) => c.remoteModelId).sort();
+    assert.deepEqual(projectedIds, ['idraw-gpt-gpt_image_3', 'idraw-jimeng-5.5', 'idraw-youchuan-v8.2']);
+    const gpt3Choice = catalog.choices.find((c) => c.remoteModelId === 'idraw-gpt-gpt_image_3');
+    assert.equal(gpt3Choice?.capabilities.maxReferenceCount, 16);
+    assert.equal(gpt3Choice?.capabilities.supportsAlpha, true);
   },
 });

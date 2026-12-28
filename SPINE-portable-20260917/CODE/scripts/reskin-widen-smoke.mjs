@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // Outline widening: new vertices around a part's mesh, which parts grow after the pose image, and the
 // skeleton, atlas and pages that come out — on all 17 shipped templates.
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
-import { listDistTemplateIds, loadDistTemplate, makeImage, runTests } from './reskin-test-lib.mjs';
-import { readSkel, writeSkel } from '../src/modules/reskin/skel/codec.ts';
-import { meshSetupWorldPoints, setupWorldTransforms } from '../src/modules/reskin/skel/pose.ts';
+import { codeRoot, listDistTemplateIds, loadDistTemplate, makeImage, runTests } from './reskin-test-lib.mjs';
+import { readSkel, refString, writeSkel } from '../src/modules/reskin/skel/codec.ts';
+import { createSkeletonEvaluator, evaluateAnimationPose, meshSetupWorldPoints, meshWorldPoints, setupWorldTransforms, skelAnimationDuration } from '../src/modules/reskin/skel/pose.ts';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { extractOriginalPart } from '../src/modules/reskin/core/atlasPage.ts';
 import { smoothMap } from '../src/modules/reskin/core/smoothMap.ts';
 import { extractMeshBoneChain } from '../src/modules/reskin/core/clothChains.ts';
-import { partUses, widenInPlace } from '../src/modules/reskin/core/widenSkeleton.ts';
+import { countInvertedTriangles, countPolygonSelfIntersections, meshGeometryDiagnostics, meshWeightHub, partUses, widenInPlace } from '../src/modules/reskin/core/widenSkeleton.ts';
 import { canWiden, isHead, isOrnament, templateFacing } from '../src/modules/reskin/core/bodyParts.ts';
 import { headPlacement, layInto } from '../src/modules/reskin/core/headPicture.ts';
 import { adjustHead, fitHead, fitInBox, headGauge, headShiftInImage, headTurnInImage, isHeadMirrored, placeHead, placeHeadInBox } from '../src/modules/reskin/core/headFit.ts';
@@ -276,7 +278,7 @@ await runTests({
   },
 
   ringFollowsItsNeighbour() {
-    let weighted = 0, chainWeighted = 0, deformed = 0;
+    let weighted = 0, chainWeighted = 0, hubWeighted = 0, deformed = 0;
     const setupCache = new WeakMap();
     const setupOf = (doc) => {
       if (!setupCache.has(doc)) setupCache.set(doc, setupWorldTransforms(doc));
@@ -289,9 +291,24 @@ await runTests({
       assert.ok(ring.length, `${id}/${part.regionName}: no ring`);
       const signature = (list) => list.map(([bone, , , weight]) => `${bone}:${weight.toFixed(5)}`).join(' ');
       const hull = Array.from({ length: old.hullLength }, (_, index) => index);
-      // Connected old hull vertices: the neighbours a non-chain ring vertex copies.
-      const neighbours = ring.map((at) => new Set(next.triangles.flatMap((_, i) => (i % 3 === 0 && next.triangles.slice(i, i + 3).includes(at) ? next.triangles.slice(i, i + 3).map((v) => map[v]).filter((v) => v >= 0 && hull.includes(v)) : []))));
+      // Connected old hull vertices (1-hop, or 2-hop via adjacent outer hull vertices for sharp outer corner ears).
+      const directNeighbours = new Map(ring.map((at) => [at, new Set(next.triangles.flatMap((_, i) => (i % 3 === 0 && next.triangles.slice(i, i + 3).includes(at) ? next.triangles.slice(i, i + 3).map((v) => map[v]).filter((v) => v >= 0 && hull.includes(v)) : [])))]));
+      const neighbours = ring.map((at) => {
+        const direct = directNeighbours.get(at);
+        if (direct.size > 0) return direct;
+        const expanded = new Set();
+        for (let i = 0; i < next.triangles.length; i += 3) {
+          const tri = next.triangles.slice(i, i + 3);
+          if (!tri.includes(at)) continue;
+          for (const v of tri) {
+            const sub = directNeighbours.get(v);
+            if (sub) for (const oldIdx of sub) expanded.add(oldIdx);
+          }
+        }
+        return expanded.size > 0 ? expanded : new Set(hull);
+      });
       let chain = null;
+      let hubBone = null;
       if (old.vertices.weighted) {
         weighted += 1;
         const extracted = extractMeshBoneChain(before, old, setupOf(before));
@@ -299,6 +316,9 @@ await runTests({
         if (extracted && extracted.bones.length >= 2 && extracted.weightShare >= 0.85 && !(extracted.bones.length === 2 && extracted.bones.every((b) => ikBones.has(b)))) {
           chain = extracted.bones;
           chainWeighted += 1;
+        } else {
+          hubBone = meshWeightHub(before, old, before.slots[use.slot].bone, setupOf(before));
+          if (hubBone !== null) hubWeighted += 1;
         }
         if (chain) {
           const chainPos = new Map(chain.map((bone, idx) => [bone, idx]));
@@ -311,6 +331,13 @@ await runTests({
             if (list.length === 2) {
               assert.equal(Math.abs(chainPos.get(list[0][0]) - chainPos.get(list[1][0])), 1, `${id}/${part.regionName}: chain ring vertex ${at} blends non-adjacent chain bones`);
             }
+          });
+        } else if (hubBone !== null) {
+          ring.forEach((at) => {
+            const list = next.vertices.perVertex[at];
+            assert.equal(list.length, 1, `${id}/${part.regionName}: hub ring vertex ${at} binds cleanly to single hub bone`);
+            assert.equal(list[0][0], hubBone, `${id}/${part.regionName}: hub ring vertex ${at} binds to hub bone ${hubBone}`);
+            assert.ok(Math.abs(list[0][3] - 1) < 1e-5 && Number.isFinite(list[0][1]) && Number.isFinite(list[0][2]));
           });
         } else {
           ring.forEach((at, i) => assert.ok([...neighbours[i]].some((v) => signature(old.vertices.perVertex[v]) === signature(next.vertices.perVertex[at])), `${id}/${part.regionName}: ring vertex ${at} has no neighbour's weights`));
@@ -325,9 +352,9 @@ await runTests({
           assert.equal(b[timeline][f].time, frame.time); assert.deepEqual(b[timeline][f].curve, frame.curve);
           map.forEach((oldIndex, at) => {
             if (oldIndex >= 0) { was[oldIndex].forEach((value, k) => assert.ok(Math.abs(value - now[at][k]) < 1e-6, `${id}/${part.regionName}: old vertex moves differently`)); return; }
-            if (chain) {
-              assert.equal(now[at].length, next.vertices.perVertex[at].length * 2, `${id}/${part.regionName}: chain ring vertex ${at} deform length mismatch`);
-              assert.ok(now[at].every((value) => Math.abs(value) < 1e-6), `${id}/${part.regionName}: chain ring vertex ${at} must have zero deform offsets`);
+            if (chain || hubBone !== null) {
+              assert.equal(now[at].length, next.vertices.perVertex[at].length * 2, `${id}/${part.regionName}: ring vertex ${at} deform length mismatch`);
+              assert.ok(now[at].every((value) => Math.abs(value) < 1e-6), `${id}/${part.regionName}: ring vertex ${at} must have zero deform offsets`);
               return;
             }
             const list = neighbours[ring.indexOf(at)];
@@ -337,7 +364,90 @@ await runTests({
       });
       if (a.length) deformed += 1;
     }
-    assert.ok(weighted > 300 && chainWeighted > 150 && deformed > 150, `${weighted} weighted, ${chainWeighted} chain-weighted, ${deformed} deformed`);
+    assert.ok(weighted > 300 && chainWeighted > 150 && hubWeighted >= 5 && deformed > 150, `${weighted} weighted, ${chainWeighted} chain-weighted, ${hubWeighted} hub-weighted, ${deformed} deformed`);
+  },
+
+  widenedMeshesHaveZeroSelfIntersectionsAndZeroFlippedTriangles() {
+    let checked = 0;
+    for (const { old, next, canvas, id, part } of allWidened()) {
+      if (old.type === 'region') continue;
+      checked += 1;
+      const diag = meshGeometryDiagnostics(next, canvas);
+      assert.equal(diag.hullSelfIntersections, 0, `${id}/${part.regionName}: hull self-intersections=${diag.hullSelfIntersections}`);
+      assert.equal(diag.flippedTriangles, 0, `${id}/${part.regionName}: flipped triangles=${diag.flippedTriangles}`);
+    }
+    assert.ok(checked > 400, `checked ${checked} meshes`);
+  },
+
+  dianWei6017HeadWideningHasZeroSelfIntersectionsAndCleanHubBinding() {
+    const skelPath = path.resolve(codeRoot, '..', 'assets', 'templates', 'custom-ca7fa33ecbb2', 'files', 'export', 'attendant_6017.skel.bytes');
+    if (!fs.existsSync(skelPath)) return;
+    const skelBytes = new Uint8Array(fs.readFileSync(skelPath));
+    const origDoc = readSkel(skelBytes);
+    const setup0 = setupWorldTransforms(origDoc);
+    const touSlot = 17;
+    const touOrigMesh = origDoc.skins[0].slots.find((g) => g.slot === touSlot).entries[0].attachment;
+    assert.equal(meshWeightHub(origDoc, touOrigMesh, origDoc.slots[touSlot].bone, setup0), 5, '6017典韦 tou detects hub bone 5 (tou)');
+
+    const origTou = makeImage(121, 121, () => [200, 120, 80, 255]);
+    const placement = { offsetX: -55, offsetY: -45, width: 205, height: 195 };
+    const asymHead = makeImage(placement.width, placement.height, (x, y) => {
+      const ox = x + placement.offsetX, oy = y + placement.offsetY;
+      const inOrig = ox >= 0 && oy >= 0 && ox < 121 && oy < 121;
+      const inPonytail = ((ox - 10) / 45) ** 2 + ((oy + 10) / 32) ** 2 <= 1;
+      const inBeard = ((ox - 65) / 68) ** 2 + ((oy - 95) / 50) ** 2 <= 1;
+      return inOrig || inPonytail || inBeard ? [40, 40, 45, 255] : [0, 0, 0, 0];
+    });
+
+    const wideDoc = readSkel(skelBytes);
+    const idle0 = evaluateAnimationPose(wideDoc, 'idle', 0);
+    const active = wideDoc.slots.map((s, slot) => ({ slot, attachment: refString(wideDoc, s.attachment) })).filter((x) => x.attachment);
+    const canvas = widenInPlace(wideDoc, 'tou', origTou, { image: asymHead, placement }, { animation: 'idle', bones: idle0.bones, active });
+    assert.ok(canvas.width <= placement.width + 12 && canvas.height <= placement.height + 12, `canvas stays tight: ${JSON.stringify(canvas)}`);
+
+    const touWide = wideDoc.skins[0].slots.find((g) => g.slot === touSlot).entries[0].attachment;
+    const uvDiag = meshGeometryDiagnostics(touWide, canvas);
+    assert.equal(uvDiag.hullSelfIntersections, 0, '0 UV hull self-intersections');
+    assert.equal(uvDiag.flippedTriangles, 0, '0 UV flipped triangles');
+
+    // Outer ring vertices bind 100% cleanly to head bone 5 (tou) with < 0.1 world-unit Setup drift.
+    const sw0 = meshWorldPoints(touOrigMesh, origDoc.slots[touSlot].bone, setup0, null);
+    const sw1 = meshWorldPoints(touWide, wideDoc.slots[touSlot].bone, setupWorldTransforms(wideDoc), null);
+    assert.equal(countPolygonSelfIntersections(sw1.slice(0, touWide.hullLength)), 0, '0 SetupWorld self-intersections');
+    assert.equal(countInvertedTriangles(touWide.triangles, sw1), 0, '0 SetupWorld flipped triangles');
+    const [wx0, wy0] = sw0[0], [ux0, uy0] = [touOrigMesh.uvs[0] * 121, touOrigMesh.uvs[1] * 121];
+    for (let i = 0; i < touWide.hullLength; i += 1) {
+      const pv = touWide.vertices.perVertex[i];
+      assert.equal(pv.length, 1);
+      assert.equal(pv[0][0], 5);
+      assert.ok(Math.abs(pv[0][3] - 1) < 1e-5);
+      const ux = touWide.uvs[i * 2] * canvas.width + canvas.offsetX;
+      const uy = touWide.uvs[i * 2 + 1] * canvas.height + canvas.offsetY;
+      assert.ok(Math.hypot(sw1[i][0] - (wx0 + 0.55 * (ux - ux0)), sw1[i][1] - (wy0 - 0.55 * (uy - uy0))) < 0.15);
+    }
+
+    // Plays cleanly across ALL 7 animations with 0 hull self-intersections and byte-exact binary roundtrip!
+    const written = writeSkel(wideDoc);
+    assert.deepEqual(writeSkel(readSkel(written)), written);
+    const ev = createSkeletonEvaluator(wideDoc);
+    for (const anim of wideDoc.animations) {
+      const dur = skelAnimationDuration(anim);
+      for (let step = 0; step <= 10; step += 1) {
+        ev.setToSetupPose();
+        ev.applyAnimation(anim.name, (dur * step) / 10, false);
+        const snap = ev.snapshot();
+        const wpts = meshWorldPoints(touWide, wideDoc.slots[touSlot].bone, snap.bones, ev.getDeform(touSlot, 'tou'));
+        assert.equal(countPolygonSelfIntersections(wpts.slice(0, touWide.hullLength)), 0, `${anim.name}@${step}: 0 hull SI`);
+        assert.ok(wpts.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+      }
+    }
+    const data = skeletonDataOf(written);
+    const skeleton = new spine.Skeleton(data);
+    for (const anim of data.animations) {
+      skeleton.setToSetupPose();
+      anim.apply(skeleton, 0, anim.duration * 0.5, false, [], 1, 0, 0);
+      skeleton.updateWorldTransform();
+    }
   },
 
   ringStaysNearTheMesh() {

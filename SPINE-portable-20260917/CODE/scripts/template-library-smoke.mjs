@@ -287,7 +287,7 @@ await runTests({
     const library = libraryAt('paths'), template = await addTemplate(library), assets = `/template-assets/${template.templateId}/${template.version}`;
     fs.writeFileSync(path.join(library.root, 'secret.txt'), 'secret');
     for (const address of [`${assets}/template.json`, `${assets}/..%2f..%2ftemplate.json`, `${assets}/../../secret.txt`, `${assets}/export/..%5c..%5ctemplate.json`, `${assets}/export`, `${assets}/`, `/template-assets/custom-..%2f/${template.version}/secret.txt`,
-      `/template-assets/${template.templateId}/draft/export/hero.skel`, `/template-library/versions/${template.templateId}/template.json`, `/template-library/versions/..%2f..%2f/x.json`, '/template-library/', '/template-library/versions/%', `${assets}/versions/${template.version}.json`]) assert.equal(library.serve(address).status, 404, address);
+      `/template-assets/${template.templateId}/draft/export/hero.skel`, `/template-library/versions/${template.templateId}/template.json`, `/template-library/versions/..%2f..%2f/x.json`, `/template-library/current/..%2f..%2f.json`, `/template-library/current/not-an-id.json`, `/template-library/current/${template.templateId}`, '/template-library/', '/template-library/versions/%', `${assets}/versions/${template.version}.json`]) assert.equal(library.serve(address).status, 404, address);
     for (const action of ['discard', 'restore', 'delete', 'update', 'save']) assert.equal((await post(library, action, { templateId: '../custom-aaaaaaaaaaaa' })).status, 404, action);
     assert.equal((await library.dispatch({ method: 'GET', pathname: '/api/template-library/save', body: null })).status, 404);
     assert.equal((await post(library, 'constructor', {})).status, 404);
@@ -296,6 +296,62 @@ await runTests({
     const before = fs.readdirSync(workRoot).sort();
     ok(await post(library, 'drafts', upload([['../../../up.skel', zhang.skel], ['C:\\x\\up.atlas', zhang.atlas], [`/etc/${zhang.pageName}`, zhang.page]])));
     assert.deepEqual(fs.readdirSync(workRoot).sort(), before); assert.equal(fs.existsSync(path.join(codeRoot, 'up.skel')), false);
+  },
+  async lightweightIndexCurrentEndpointAndCacheInvalidation() {
+    const library = libraryAt('index-cache');
+    const first = await addTemplate(library, { name: '快载甲', code: '801' });
+    clock += 1000;
+    const second = await addTemplate(library, { name: '快载乙', code: '802' });
+
+    const idx1 = library.serve('/template-library/index.json');
+    assert.equal(idx1.status, 200);
+    assert.ok(idx1.etag && idx1.etag.startsWith('"tli-'));
+    assert.equal(idx1.json.templates.length, 2);
+    assert.deepEqual(
+      idx1.json.templates.map((t) => ({ id: t.templateId, key: t.templateKey, version: t.version, name: t.name, code: t.code })),
+      [
+        { id: second.templateId, key: '802快载乙', version: second.version, name: '快载乙', code: '802' },
+        { id: first.templateId, key: '801快载甲', version: first.version, name: '快载甲', code: '801' },
+      ],
+    );
+    // Lightweight index omits heavy runtimeSets / templateDna / rigProfile payloads.
+    for (const item of idx1.json.templates) {
+      assert.equal('runtimeSets' in item, false);
+      assert.equal('custom' in item, false);
+    }
+    // Cached repeat call keeps identical ETag and precomputed gzip buffer.
+    const idx2 = library.serve('/template-library/index.json');
+    assert.equal(idx2.etag, idx1.etag);
+    assert.ok(idx2.getGzipBytes().length > 0 && idx2.getGzipBytes().length <= idx2.getJsonBytes().length);
+
+    // Single current-template endpoint serves full StaticTemplate and excludes deleted templates.
+    const cur1 = library.serve(`/template-library/current/${first.templateId}.json`);
+    assert.equal(cur1.status, 200);
+    assert.deepEqual(cur1.json, first);
+    assert.ok(cur1.etag && cur1.etag.startsWith('"tlv-'));
+
+    // Renaming updates ETag and invalidates index, catalog, and current caches cleanly.
+    const renamed = ok(await post(library, 'update', {
+      ...rules(first),
+      name: '快载甲改',
+      code: '801',
+      kinds: first.custom.kinds,
+      expectedUpdatedAt: first.custom.updatedAt,
+    }));
+    const idx3 = library.serve('/template-library/index.json');
+    assert.notEqual(idx3.etag, idx1.etag);
+    assert.equal(idx3.json.templates.find((t) => t.templateId === first.templateId)?.name, '快载甲改');
+    const cur2 = library.serve(`/template-library/current/${first.templateId}.json`);
+    assert.notEqual(cur2.etag, cur1.etag);
+    assert.equal(cur2.json.custom.name, '快载甲改');
+
+    // Deleting removes from index and returns 404 on /current/, while keeping /versions/ intact for runs.
+    ok(await post(library, 'delete', { templateId: first.templateId, expectedUpdatedAt: renamed.custom.updatedAt }));
+    const idx4 = library.serve('/template-library/index.json');
+    assert.deepEqual(idx4.json.templates.map((t) => t.templateId), [second.templateId]);
+    assert.deepEqual(idx4.json.deleted.map((d) => d.templateId), [first.templateId]);
+    assert.equal(library.serve(`/template-library/current/${first.templateId}.json`).status, 404);
+    assert.equal(library.serve(`/template-library/versions/${first.templateId}/${first.version}.json`).status, 200);
   },
 });
 fs.rmSync(workRoot, { recursive: true, force: true });

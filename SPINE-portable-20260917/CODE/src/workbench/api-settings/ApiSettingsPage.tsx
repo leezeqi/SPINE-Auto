@@ -190,11 +190,12 @@ function ApiSettingsBody({
     }
   }, []);
 
+  const idrawEnabledKey = idrawStatus?.enabledModelIds?.join(',') ?? '';
   useEffect(() => {
     if (hostSync.state === 'synced') {
       void reloadLiveChoices();
     }
-  }, [hostSync.state, idrawStatus?.loggedIn, reloadLiveChoices]);
+  }, [hostSync.state, idrawStatus?.loggedIn, idrawEnabledKey, reloadLiveChoices]);
 
   const activeImageChoice =
     imageChoices.find((entry) => modelKeyOf(entry) === preferredImageKey) ??

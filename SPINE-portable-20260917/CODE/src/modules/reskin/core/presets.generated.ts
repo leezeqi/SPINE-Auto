@@ -16273,7 +16273,7 @@ export const RESKIN_PRESETS: Record<string, ReskinPreset & { templateDna?: Templ
                 "deformKeyframeCount": 24,
                 "nonZeroDeformKeyframeCount": 18,
                 "maxDeformOffset": 14.969,
-                "maxWorldResidual": 48.609,
+                "maxWorldResidual": 48.608,
                 "worstAnimation": "skill1"
               },
               "strategy": "mesh_preserving_repaint"

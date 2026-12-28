@@ -11,7 +11,7 @@ import type {
 import type { ReskinStylePresetId } from '../../modules/reskin/core/stylePresets.ts';
 import type { CompanionAsset, CompanionKind, TemplateDnaV23 } from '../../modules/reskin/core/templateDna.ts';
 import type { ReskinPromptPreviewItem } from '../../modules/reskin/promptPreview';
-import type { DeletedTemplate, LibraryState } from '../../modules/reskin/templateLibrary';
+import type { DeletedTemplate, LibraryState, TemplateSummary } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import { VlmReviewingInlineStatus, type VlmReviewLiveProgress } from './GeneratingFeedback';
 import { GenerationModelSourceSelect } from './ModelSourceSelect';
@@ -162,7 +162,7 @@ export function SingleComposerPanel({
   onOpenSettings,
   onSubmitSingle,
 }: {
-  templates: StaticTemplate[];
+  templates: TemplateSummary[];
   deletedTemplates: DeletedTemplate[];
   template: StaticTemplate | null;
   templateDna: TemplateDnaV23 | null;
@@ -232,7 +232,7 @@ export function SingleComposerPanel({
   onChooseOwn: (kind: OwnKind, file: Blob | null) => void;
   onRemoveOwn: (kind: OwnKind) => void;
   onPickTemplate: (id: string) => void;
-  onPreviewTemplate: (entry: StaticTemplate) => void;
+  onPreviewTemplate: (entry: TemplateSummary) => void;
   onOpenUpload: () => void;
   onRestoreTemplate: (entry: DeletedTemplate) => void;
   onPickModel: (id: string) => void;

@@ -69,7 +69,19 @@ import { requestConcurrencyPool } from '../../modules/reskin/scheduler';
 import { blobKey, getBlob, getRun, getRunThumbnails, listRuns, type ReskinRunRecord } from '../../modules/reskin/storage';
 import { reskinTaskManager, switchRunCompanionsToHarmonize, type LocalWorkingHint, type SubmitReskinInput } from '../../modules/reskin/taskManager';
 import { decodePng, loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
-import { findCurrentTemplate, loadReskinTemplates, restoreTemplate, templateErrorText, templateLabel, type DeletedTemplate, type LibraryState } from '../../modules/reskin/templateLibrary';
+import {
+  findCurrentTemplate,
+  loadReskinTemplateIndex,
+  loadTemplateDetail,
+  primeTemplateCache,
+  restoreTemplate,
+  summaryOfTemplate,
+  templateErrorText,
+  templateLabel,
+  type DeletedTemplate,
+  type LibraryState,
+  type TemplateSummary,
+} from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import type { FixedImagePlace, SlotLocalTransform } from '../../modules/template-index/staticTemplateRepository';
 import { workflowBlobHash } from '../../modules/workflow-generation';
@@ -132,7 +144,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     useCallback(() => requestConcurrencyPool.getSnapshot(), []),
   );
 
-  const [templates, setTemplates] = useState<StaticTemplate[]>([]);
+  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  const [templateDetails, setTemplateDetails] = useState<Record<string, StaticTemplate>>({});
+  const templateDetailsRef = useRef<Record<string, StaticTemplate>>({});
+  templateDetailsRef.current = templateDetails;
   const [deletedTemplates, setDeletedTemplates] = useState<DeletedTemplate[]>([]);
   const [library, setLibrary] = useState<LibraryState | 'loading'>('loading');
   const [templateWindow, setTemplateWindow] = useState<{ preview: StaticTemplate } | { edit: StaticTemplate | null } | null>(null);
@@ -389,7 +404,28 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     document.title = base;
   }, [tm.activeGenCount, tm.queuedCount, tm.alerts.length, currentActiveGen, currentProgress, currentOutcome]);
 
-  const template = templates.find((entry) => entry.templateId === templateId) ?? null;
+  const selectedSummary = useMemo(
+    () => templates.find((entry) => entry.templateId === templateId) ?? null,
+    [templates, templateId],
+  );
+  const template = selectedSummary
+    ? (templateDetails[`${selectedSummary.templateId}:${selectedSummary.version}`] ?? null)
+    : null;
+  const ensureTemplateDetail = useCallback(async (summary: Pick<TemplateSummary, 'templateId' | 'version'>): Promise<StaticTemplate | null> => {
+    const key = `${summary.templateId}:${summary.version}`;
+    const existing = templateDetailsRef.current[key];
+    if (existing) return existing;
+    const loaded = await loadTemplateDetail(summary);
+    if (loaded) {
+      setTemplateDetails((prev) => (prev[key] === loaded ? prev : { ...prev, [key]: loaded }));
+    }
+    return loaded;
+  }, []);
+  useEffect(() => {
+    if (!selectedSummary) return;
+    if (templateDetailsRef.current[`${selectedSummary.templateId}:${selectedSummary.version}`]) return;
+    void ensureTemplateDetail(selectedSummary).catch(() => undefined);
+  }, [selectedSummary, ensureTemplateDetail]);
   const model = models.find((entry) => entry.id === modelId) ?? null;
   const syncTemplateDna = useMemo(() => (template ? resolveTemplateDnaForPlan(template) : null), [template]);
   const templateDnaCacheKey = template ? `${template.templateId}:${template.version}` : '';
@@ -580,11 +616,39 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     try { window.localStorage.setItem(LAST_AUTO_KEY, checked ? '1' : '0'); } catch { /* ignore */ }
   };
 
+  const lastTemplatesSigRef = useRef('');
+  const lastDeletedSigRef = useRef('');
   const refreshTemplates = useCallback(async () => {
-    const { templates: ready, deleted, library: found } = await loadReskinTemplates();
+    const { templates: ready, shippedTemplates, deleted, library: found } = await loadReskinTemplateIndex();
     setLibrary(found);
-    if (found === 'unreachable') setTemplates((now) => [...now.filter((entry) => entry.custom), ...ready]);
-    else { setTemplates(ready); setDeletedTemplates(deleted); }
+    if (shippedTemplates.length > 0) {
+      setTemplateDetails((prev) => {
+        let changed = false;
+        let next = prev;
+        for (const tpl of shippedTemplates) {
+          const key = `${tpl.templateId}:${tpl.version}`;
+          if (!prev[key]) {
+            if (!changed) { next = { ...prev }; changed = true; }
+            next[key] = tpl;
+          }
+        }
+        return next;
+      });
+    }
+    if (found === 'unreachable') {
+      setTemplates((now) => [...now.filter((entry) => entry.isCustom), ...ready]);
+    } else {
+      const nextSig = ready.map((entry) => `${entry.templateId}:${entry.version}:${entry.name}:${entry.code}:${entry.updatedAt ?? ''}`).join('|');
+      if (nextSig !== lastTemplatesSigRef.current) {
+        lastTemplatesSigRef.current = nextSig;
+        setTemplates(ready);
+      }
+      const nextDelSig = deleted.map((entry) => `${entry.templateId}:${entry.deletedAt}:${entry.name}:${entry.code}`).join('|');
+      if (nextDelSig !== lastDeletedSigRef.current) {
+        lastDeletedSigRef.current = nextDelSig;
+        setDeletedTemplates(deleted);
+      }
+    }
     const last = readLastTemplate();
     if (ready.some((entry) => entry.templateId === last)) setTemplateId((current) => current || last);
     else if (ready.length > 0) setTemplateId((current) => current || ready[0].templateId);
@@ -809,7 +873,12 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   async function templateSaved(saved: StaticTemplate, isNew: boolean) {
     setTemplateWindow(null); setPageProblem(null); pickTemplate(saved.templateId);
     setPageNotice(isNew ? `「${templateLabel(saved).name}」已保存并自动选中。` : `「${templateLabel(saved).name}」的修改已保存。`);
-    setTemplates((now) => [saved, ...now.filter((entry) => entry.templateId !== saved.templateId)]);
+    primeTemplateCache(saved);
+    const savedKey = `${saved.templateId}:${saved.version}`;
+    setTemplateDetails((prev) => ({ ...prev, [savedKey]: saved }));
+    const savedSummary = summaryOfTemplate(saved);
+    lastTemplatesSigRef.current = '';
+    setTemplates((now) => [savedSummary, ...now.filter((entry) => entry.templateId !== saved.templateId)]);
     await refreshTemplates().catch(() => undefined);
   }
 
@@ -1544,9 +1613,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       const rec = activeView?.record ?? await getRun(selectedRunId).catch(() => undefined);
       if (rec) {
         const picture = await getBlob(blobKey.reference(rec.runId)).catch(() => undefined);
+        const summaryFallback = templates.find((entry) => entry.templateId === rec.templateId) ?? null;
         const tpl = activeView?.template
           ?? await findCurrentTemplate(rec.templateId).catch(() => null)
-          ?? templates.find((entry) => entry.templateId === rec.templateId)
+          ?? (summaryFallback ? await ensureTemplateDetail(summaryFallback).catch(() => null) : null)
           ?? null;
         if (picture && tpl) {
           const weaponPictureOfRun = rec.hasWeaponReference ? (await getBlob(blobKey.weaponReference(rec.runId)).catch(() => undefined)) ?? null : null;
@@ -2317,7 +2387,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     if (!isCurrentGenBusy || !promptRecord) return [];
     const inFlight = allRunSentPrompts.filter((entry) => entry.status === 'sending');
     if (inFlight.length) return inFlight;
-    const tpl = activeView?.template ?? templates.find((t) => t.templateId === promptRecord.templateId) ?? null;
+    const promptSummary = templates.find((t) => t.templateId === promptRecord.templateId) ?? null;
+    const tpl = activeView?.template
+      ?? (promptSummary ? (templateDetails[`${promptSummary.templateId}:${promptSummary.version}`] ?? null) : null);
     if (currentActiveGen?.kind === 'design') {
       const lastDesign = promptRecord.requests.filter((r) => r.kind === 'design').at(-1);
       return [buildDesignStepPromptPreview({ record: promptRecord, note: lastDesign?.note ?? '', hasExtraReference: false })];
@@ -2343,7 +2415,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       if (upcomingSheets.length) return upcomingSheets;
     }
     return allRunSentPrompts.slice(-2);
-  }, [isCurrentGenBusy, promptRecord, allRunSentPrompts, activeView?.template, templates, currentActiveGen?.kind]);
+  }, [isCurrentGenBusy, promptRecord, allRunSentPrompts, activeView?.template, templates, templateDetails, currentActiveGen?.kind]);
 
   const runPartMode: ReskinPartMode = record?.partMode ?? 'template';
 
@@ -3222,6 +3294,8 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
               {composerMode === 'batch' ? (
                 <BatchComposer
                   templates={templates}
+                  templateDetails={templateDetails}
+                  onEnsureTemplateDetail={ensureTemplateDetail}
                   defaultTemplateId={templateId}
                   onDefaultTemplateChange={pickTemplate}
                   models={models}
@@ -3325,7 +3399,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onChooseOwn={chooseOwn}
                   onRemoveOwn={removeOwn}
                   onPickTemplate={pickTemplate}
-                  onPreviewTemplate={(entry) => setTemplateWindow({ preview: entry })}
+                  onPreviewTemplate={(entry) => {
+                    void ensureTemplateDetail(entry)
+                      .then((full) => { if (full) setTemplateWindow({ preview: full }); })
+                      .catch((reason) => setPageProblem({ text: templateErrorText(reason) }));
+                  }}
                   onOpenUpload={openUpload}
                   onRestoreTemplate={(entry) => void bringBack(entry)}
                   onPickModel={pickModel}

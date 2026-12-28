@@ -28,7 +28,7 @@ import {
 } from '../../modules/reskin/requestPlan';
 import { readSkel } from '../../modules/reskin/skel/codec.ts';
 import { loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
-import { templateLabel } from '../../modules/reskin/templateLibrary';
+import { templateLabel, type TemplateSummary } from '../../modules/reskin/templateLibrary';
 import type { StaticTemplate } from '../../modules/template-index/staticTemplateContracts';
 import { GenerationModelSourceSelect } from './ModelSourceSelect';
 import { PromptPreviewBox, type VlmPromptActionGate } from './PromptPreviewBox';
@@ -53,7 +53,9 @@ export type BatchDraftItem = {
 type DetailOptions = { resolutions: ImageResolution[]; qualities: ImageQuality[] } | null;
 
 type Props = {
-  templates: StaticTemplate[];
+  templates: TemplateSummary[];
+  templateDetails: Readonly<Record<string, StaticTemplate>>;
+  onEnsureTemplateDetail: (summary: TemplateSummary) => Promise<StaticTemplate | null>;
   defaultTemplateId: string;
   onDefaultTemplateChange: (templateId: string) => void;
   models: HostGenerationModelChoice[];
@@ -111,7 +113,7 @@ function makeId(): string {
 }
 
 export function BatchComposer({
-  templates, defaultTemplateId, onDefaultTemplateChange,
+  templates, templateDetails, onEnsureTemplateDetail, defaultTemplateId, onDefaultTemplateChange,
   models, model, modelId, fake, needsSetup, detailOptions, detail,
   withDesign, partMode, stylePresetId, customStylePrompt, autoAdvance, maxConcurrency, submitting,
   onPickModel, onPickDetail, onWithDesignChange, onPartModeChange,
@@ -141,16 +143,36 @@ export function BatchComposer({
     }
   }, []);
 
-  const templateMap = useMemo(() => new Map(templates.map((tpl) => [tpl.templateId, tpl])), [templates]);
+  const summaryMap = useMemo(() => new Map(templates.map((tpl) => [tpl.templateId, tpl])), [templates]);
+  const templateMap = useMemo(() => {
+    const map = new Map<string, StaticTemplate>();
+    for (const summary of templates) {
+      const full = templateDetails[`${summary.templateId}:${summary.version}`];
+      if (full) map.set(summary.templateId, full);
+    }
+    return map;
+  }, [templates, templateDetails]);
   const fallbackTemplateId = defaultTemplateId || templates[0]?.templateId || '';
 
   const syncDnaMap = useMemo(() => {
     const map = new Map<string, TemplateDnaV23 | null>();
-    for (const tpl of templates) {
-      map.set(tpl.templateId, resolveTemplateDnaForPlan(tpl));
+    for (const [id, tpl] of templateMap) {
+      map.set(id, resolveTemplateDnaForPlan(tpl));
     }
     return map;
-  }, [templates]);
+  }, [templateMap]);
+
+  useEffect(() => {
+    const wantedIds = new Set<string>();
+    if (fallbackTemplateId) wantedIds.add(fallbackTemplateId);
+    for (const item of items) if (item.templateId) wantedIds.add(item.templateId);
+    for (const id of wantedIds) {
+      const summary = summaryMap.get(id);
+      if (summary && !templateDetails[`${summary.templateId}:${summary.version}`]) {
+        void onEnsureTemplateDetail(summary);
+      }
+    }
+  }, [items, fallbackTemplateId, summaryMap, templateDetails, onEnsureTemplateDetail]);
 
   useEffect(() => {
     const wantedIds = new Set<string>();
@@ -867,7 +889,7 @@ export function BatchComposer({
               onChange={(event) => setPreviewItemId(event.target.value)}
             >
               {items.map((entry, idx) => {
-                const tpl = templateMap.get(entry.templateId);
+                const tpl = templateMap.get(entry.templateId) ?? summaryMap.get(entry.templateId);
                 return (
                   <option key={entry.id} value={entry.id}>
                     第 {idx + 1} 条 · {entry.skinName || (tpl ? templateLabel(tpl).name : '未选模板')}
