@@ -1,0 +1,4170 @@
+{
+ "templateId": "custom-e506084d42f7",
+ "templateKey": "custom-e506084d42f7",
+ "version": "sha256-fe305ea298ab74001d7c3f175eda08f9d18d2b2b44c01551dcda3cdff013c212",
+ "originalDirectory": "images",
+ "files": [
+  {
+   "relativePath": "export/505.atlas",
+   "url": "/template-assets/custom-e506084d42f7/sha256-fe305ea298ab74001d7c3f175eda08f9d18d2b2b44c01551dcda3cdff013c212/export/505.atlas",
+   "sha256": "sha256-e00b8f42919128afff123a052d8c57751243635a2a19f7baaf71235839697e07",
+   "byteLength": 4291,
+   "kind": "atlas",
+   "width": null,
+   "height": null
+  },
+  {
+   "relativePath": "export/505.png",
+   "url": "/template-assets/custom-e506084d42f7/sha256-fe305ea298ab74001d7c3f175eda08f9d18d2b2b44c01551dcda3cdff013c212/export/505.png",
+   "sha256": "sha256-c985a7e78a2b42ad54b4fa2b9beaa7e5c0f11c81d31ab970e4ca3eb29369774e",
+   "byteLength": 420535,
+   "kind": "texture",
+   "width": 1742,
+   "height": 213
+  },
+  {
+   "relativePath": "export/505.skel",
+   "url": "/template-assets/custom-e506084d42f7/sha256-fe305ea298ab74001d7c3f175eda08f9d18d2b2b44c01551dcda3cdff013c212/export/505.skel",
+   "sha256": "sha256-71714aa1fe97d0201009e54e7c97cb4eed67610c594ad7bf664584ac1d31beff",
+   "byteLength": 371386,
+   "kind": "skeleton",
+   "width": null,
+   "height": null
+  }
+ ],
+ "runtimeSets": [
+  {
+   "runtimeSetId": "runtime-set-6d3bfe3c757216485eb7de7c",
+   "skeletonPath": "export/505.skel",
+   "atlasPath": "export/505.atlas",
+   "pages": [
+    {
+     "pageName": "505.png",
+     "relativePath": "export/505.png"
+    }
+   ],
+   "parts": [
+    {
+     "originalPartId": "original-part-b6422cabff2970d6986d0aa0",
+     "regionName": "atk",
+     "originalRelativePath": null,
+     "region": {
+      "name": "atk",
+      "pageName": "505.png",
+      "x": 900,
+      "y": 78,
+      "packedWidth": 127,
+      "packedHeight": 133,
+      "width": 133,
+      "height": 127,
+      "originalWidth": 135,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-d213f909f535a5ae7f0b7245",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "atk",
+       "attachmentPath": "atk",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f235e47ef798549e389ce0c4",
+     "regionName": "banbi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "banbi",
+      "pageName": "505.png",
+      "x": 384,
+      "y": 77,
+      "packedWidth": 127,
+      "packedHeight": 134,
+      "width": 134,
+      "height": 127,
+      "originalWidth": 136,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-fa55b7734a444476ebb5d892",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "banbi",
+       "attachmentPath": "banbi",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-0b3dd7172cb902d9d6f491f2",
+     "regionName": "biyan",
+     "originalRelativePath": null,
+     "region": {
+      "name": "biyan",
+      "pageName": "505.png",
+      "x": 513,
+      "y": 77,
+      "packedWidth": 127,
+      "packedHeight": 134,
+      "width": 134,
+      "height": 127,
+      "originalWidth": 136,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-15eee89bef95276d14cddb23",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "biyan",
+       "attachmentPath": "biyan",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e76489edd39fd86e848d40d3",
+     "regionName": "die",
+     "originalRelativePath": null,
+     "region": {
+      "name": "die",
+      "pageName": "505.png",
+      "x": 642,
+      "y": 77,
+      "packedWidth": 127,
+      "packedHeight": 134,
+      "width": 134,
+      "height": 127,
+      "originalWidth": 136,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0a39ae1a0d268b6a0e495a67",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "die",
+       "attachmentPath": "die",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-def7d1d74fe2ce168f2cc5f3",
+     "regionName": "guangyun",
+     "originalRelativePath": null,
+     "region": {
+      "name": "guangyun",
+      "pageName": "505.png",
+      "x": 1670,
+      "y": 95,
+      "packedWidth": 46,
+      "packedHeight": 46,
+      "width": 46,
+      "height": 46,
+      "originalWidth": 46,
+      "originalHeight": 46,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-03fde6484b6f80865a50f439",
+       "skinName": "default",
+       "slotIndex": 33,
+       "slotName": "guangyun2",
+       "attachmentName": "guangyun",
+       "attachmentPath": "guangyun",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 33
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-0ffe989d072d34b58e889fdb",
+     "regionName": "hujian1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "hujian1",
+      "pageName": "505.png",
+      "x": 1231,
+      "y": 12,
+      "packedWidth": 86,
+      "packedHeight": 64,
+      "width": 64,
+      "height": 86,
+      "originalWidth": 64,
+      "originalHeight": 86,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-50ee1b5bfd2d9418f29cb9e5",
+       "skinName": "default",
+       "slotIndex": 21,
+       "slotName": "hujian1",
+       "attachmentName": "hujian1",
+       "attachmentPath": "hujian1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 21
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-4072241c26250f4f06cf44ec",
+     "regionName": "hujian2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "hujian2",
+      "pageName": "505.png",
+      "x": 1480,
+      "y": 10,
+      "packedWidth": 40,
+      "packedHeight": 83,
+      "width": 40,
+      "height": 83,
+      "originalWidth": 40,
+      "originalHeight": 83,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-26d72839ea94799d92dc4fc1",
+       "skinName": "default",
+       "slotIndex": 17,
+       "slotName": "hujian2",
+       "attachmentName": "hujian2",
+       "attachmentPath": "hujian2",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 17
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ec461d3017f5cbc0e5259e16",
+     "regionName": "hurt",
+     "originalRelativePath": null,
+     "region": {
+      "name": "hurt",
+      "pageName": "505.png",
+      "x": 771,
+      "y": 77,
+      "packedWidth": 127,
+      "packedHeight": 134,
+      "width": 134,
+      "height": 127,
+      "originalWidth": 136,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e025c6bd362fdc0244e62a32",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "hurt",
+       "attachmentPath": "hurt",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-dacf60e04ccd40cbc9d5dd9d",
+     "regionName": "huzi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "huzi",
+      "pageName": "505.png",
+      "x": 1662,
+      "y": 171,
+      "packedWidth": 56,
+      "packedHeight": 40,
+      "width": 56,
+      "height": 40,
+      "originalWidth": 56,
+      "originalHeight": 45,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-bf44a9c063c57a40e6777c84",
+       "skinName": "default",
+       "slotIndex": 24,
+       "slotName": "huzi",
+       "attachmentName": "huzi",
+       "attachmentPath": "huzi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 24
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-caac5745a72ad881c6716514",
+     "regionName": "ju2-01",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-01",
+      "pageName": "505.png",
+      "x": 664,
+      "y": 5,
+      "packedWidth": 68,
+      "packedHeight": 70,
+      "width": 70,
+      "height": 68,
+      "originalWidth": 75,
+      "originalHeight": 70,
+      "offsetX": 3,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-930359dea12f328ad857873d",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-01",
+       "attachmentPath": "ju2-01",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-99ee9aac620db0b62b0b6b5d",
+     "regionName": "ju2-02",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-02",
+      "pageName": "505.png",
+      "x": 804,
+      "y": 7,
+      "packedWidth": 77,
+      "packedHeight": 68,
+      "width": 77,
+      "height": 68,
+      "originalWidth": 84,
+      "originalHeight": 70,
+      "offsetX": 4,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-f218634d3b20b78d60bd288c",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-02",
+       "attachmentPath": "ju2-02",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-045949656948ee6224dae040",
+     "regionName": "ju2-03",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-03",
+      "pageName": "505.png",
+      "x": 883,
+      "y": 7,
+      "packedWidth": 74,
+      "packedHeight": 68,
+      "width": 74,
+      "height": 68,
+      "originalWidth": 84,
+      "originalHeight": 70,
+      "offsetX": 6,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-8e8ba6700c9475c4293f6551",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-03",
+       "attachmentPath": "ju2-03",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-d3ec291f615543c43c44d0f0",
+     "regionName": "ju2-04",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-04",
+      "pageName": "505.png",
+      "x": 591,
+      "y": 4,
+      "packedWidth": 71,
+      "packedHeight": 71,
+      "width": 71,
+      "height": 71,
+      "originalWidth": 82,
+      "originalHeight": 74,
+      "offsetX": 4,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-58451d952284a2cd57c7ca45",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-04",
+       "attachmentPath": "ju2-04",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-a63ee96fa21cdd912ff2d29b",
+     "regionName": "ju2-05",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-05",
+      "pageName": "505.png",
+      "x": 734,
+      "y": 5,
+      "packedWidth": 68,
+      "packedHeight": 70,
+      "width": 68,
+      "height": 70,
+      "originalWidth": 70,
+      "originalHeight": 75,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a3ec24aae0784c3872e8cfa4",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-05",
+       "attachmentPath": "ju2-05",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-11bf525145b556df65724af8",
+     "regionName": "ju2-06",
+     "originalRelativePath": null,
+     "region": {
+      "name": "ju2-06",
+      "pageName": "505.png",
+      "x": 959,
+      "y": 8,
+      "packedWidth": 68,
+      "packedHeight": 68,
+      "width": 68,
+      "height": 68,
+      "originalWidth": 70,
+      "originalHeight": 75,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-366c900975d29a73f5dc2d8e",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "ju2",
+       "attachmentName": "ju2-06",
+       "attachmentPath": "ju2-06",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 30
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-52008ea46b33d029afd1c841",
+     "regionName": "piaodai",
+     "originalRelativePath": null,
+     "region": {
+      "name": "piaodai",
+      "pageName": "505.png",
+      "x": 574,
+      "y": 2,
+      "packedWidth": 15,
+      "packedHeight": 73,
+      "width": 15,
+      "height": 73,
+      "originalWidth": 15,
+      "originalHeight": 73,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a4aef4a20e6e73aa31bc8dce",
+       "skinName": "default",
+       "slotIndex": 18,
+       "slotName": "piaodai",
+       "attachmentName": "piaodai",
+       "attachmentPath": "piaodai",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 18
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-a749399df1330945b9e08387",
+     "regionName": "qunbai4",
+     "originalRelativePath": null,
+     "region": {
+      "name": "qunbai4",
+      "pageName": "505.png",
+      "x": 1029,
+      "y": 78,
+      "packedWidth": 127,
+      "packedHeight": 133,
+      "width": 133,
+      "height": 127,
+      "originalWidth": 133,
+      "originalHeight": 133,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-622e478029bdded5d2699842",
+       "skinName": "default",
+       "slotIndex": 13,
+       "slotName": "qunbai4",
+       "attachmentName": "qunbai4",
+       "attachmentPath": "qunbai4",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 13
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-37fffe7ed14404469a06e0db",
+     "regionName": "shenti",
+     "originalRelativePath": null,
+     "region": {
+      "name": "shenti",
+      "pageName": "505.png",
+      "x": 1585,
+      "y": 6,
+      "packedWidth": 75,
+      "packedHeight": 96,
+      "width": 75,
+      "height": 96,
+      "originalWidth": 75,
+      "originalHeight": 96,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e73f6d65a7b98f280dbec515",
+       "skinName": "default",
+       "slotIndex": 14,
+       "slotName": "shenti",
+       "attachmentName": "shenti",
+       "attachmentPath": "shenti",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 14
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-86b922960032184cd7cd75e3",
+     "regionName": "shitou",
+     "originalRelativePath": null,
+     "region": {
+      "name": "shitou",
+      "pageName": "505.png",
+      "x": 1287,
+      "y": 82,
+      "packedWidth": 129,
+      "packedHeight": 129,
+      "width": 129,
+      "height": 129,
+      "originalWidth": 132,
+      "originalHeight": 129,
+      "offsetX": 2,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-7e1d67d7a7a7caccabaa9fbb",
+       "skinName": "default",
+       "slotIndex": 29,
+       "slotName": "shitou2",
+       "attachmentName": "shitou",
+       "attachmentPath": "shitou",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 29
+      },
+      {
+       "attachmentUseId": "attachment-use-a6ae0d08249aaee66eb1beea",
+       "skinName": "default",
+       "slotIndex": 28,
+       "slotName": "shitou3",
+       "attachmentName": "shitou",
+       "attachmentPath": "shitou",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 28
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-d7eab154709e2982412ad979",
+     "regionName": "suduxian",
+     "originalRelativePath": null,
+     "region": {
+      "name": "suduxian",
+      "pageName": "505.png",
+      "x": 164,
+      "y": 18,
+      "packedWidth": 173,
+      "packedHeight": 193,
+      "width": 193,
+      "height": 173,
+      "originalWidth": 193,
+      "originalHeight": 173,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-3f42c1ce4f00652372423596",
+       "skinName": "default",
+       "slotIndex": 31,
+       "slotName": "suduxian2",
+       "attachmentName": "suduxian",
+       "attachmentPath": "suduxian",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 31
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-3b60e11d01807266df31018a",
+     "regionName": "tou",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tou",
+      "pageName": "505.png",
+      "x": 1158,
+      "y": 78,
+      "packedWidth": 127,
+      "packedHeight": 133,
+      "width": 133,
+      "height": 127,
+      "originalWidth": 135,
+      "originalHeight": 129,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-d3a62192937a302b8a8d2422",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tou",
+       "attachmentName": "tou",
+       "attachmentPath": "tou",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-92e00dd2c9e8a9007821ac2f",
+     "regionName": "toufa1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "toufa1",
+      "pageName": "505.png",
+      "x": 1029,
+      "y": 9,
+      "packedWidth": 103,
+      "packedHeight": 67,
+      "width": 103,
+      "height": 67,
+      "originalWidth": 103,
+      "originalHeight": 67,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-cae612493a21ad2d6c42b2d4",
+       "skinName": "default",
+       "slotIndex": 27,
+       "slotName": "toufa1",
+       "attachmentName": "toufa1",
+       "attachmentPath": "toufa1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 27
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-1953ce7cf184f4a52c181200",
+     "regionName": "toufa2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "toufa2",
+      "pageName": "505.png",
+      "x": 1522,
+      "y": 3,
+      "packedWidth": 21,
+      "packedHeight": 94,
+      "width": 21,
+      "height": 94,
+      "originalWidth": 21,
+      "originalHeight": 94,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-9b883988d4b1a642e76a1ebd",
+       "skinName": "default",
+       "slotIndex": 26,
+       "slotName": "toufa2",
+       "attachmentName": "toufa2",
+       "attachmentPath": "toufa2",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 26
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-027325b4a9c2f79941ce4d7b",
+     "regionName": "toufa3",
+     "originalRelativePath": null,
+     "region": {
+      "name": "toufa3",
+      "pageName": "505.png",
+      "x": 339,
+      "y": 5,
+      "packedWidth": 87,
+      "packedHeight": 56,
+      "width": 56,
+      "height": 87,
+      "originalWidth": 56,
+      "originalHeight": 87,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-2f250c3dfd3d2ceaf0299d3e",
+       "skinName": "default",
+       "slotIndex": 25,
+       "slotName": "toufa3",
+       "attachmentName": "toufa3",
+       "attachmentPath": "toufa3",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 25
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-7bcadece2d7225f2c5a60af2",
+     "regionName": "toufa4",
+     "originalRelativePath": null,
+     "region": {
+      "name": "toufa4",
+      "pageName": "505.png",
+      "x": 1214,
+      "y": 11,
+      "packedWidth": 15,
+      "packedHeight": 65,
+      "width": 15,
+      "height": 65,
+      "originalWidth": 15,
+      "originalHeight": 65,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-aa7355345c4253a848585f21",
+       "skinName": "default",
+       "slotIndex": 22,
+       "slotName": "toufa4",
+       "attachmentName": "toufa4",
+       "attachmentPath": "toufa4",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 22
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-80d759e0daf5e7ca20f598cf",
+     "regionName": "toufa5",
+     "originalRelativePath": null,
+     "region": {
+      "name": "toufa5",
+      "pageName": "505.png",
+      "x": 2,
+      "y": 2,
+      "packedWidth": 160,
+      "packedHeight": 209,
+      "width": 160,
+      "height": 209,
+      "originalWidth": 160,
+      "originalHeight": 209,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-3ed05f4cabc1d761395cf451",
+       "skinName": "default",
+       "slotIndex": 1,
+       "slotName": "toufa5",
+       "attachmentName": "toufa5",
+       "attachmentPath": "toufa5",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 1
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-5bf2ec9afd30f64430bf95f3",
+     "regionName": "touguang",
+     "originalRelativePath": null,
+     "region": {
+      "name": "touguang",
+      "pageName": "505.png",
+      "x": 1134,
+      "y": 9,
+      "packedWidth": 78,
+      "packedHeight": 67,
+      "width": 78,
+      "height": 67,
+      "originalWidth": 80,
+      "originalHeight": 69,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-c5f76be862fdf7267b9a3579",
+       "skinName": "default",
+       "slotIndex": 20,
+       "slotName": "touguang",
+       "attachmentName": "touguang",
+       "attachmentPath": "touguang",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 20
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-c018b63559b01514756e6159",
+     "regionName": "wuqi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "wuqi",
+      "pageName": "505.png",
+      "x": 1418,
+      "y": 86,
+      "packedWidth": 52,
+      "packedHeight": 125,
+      "width": 52,
+      "height": 125,
+      "originalWidth": 55,
+      "originalHeight": 125,
+      "offsetX": 3,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-afd18b688ebf13ab51192a23",
+       "skinName": "default",
+       "slotIndex": 9,
+       "slotName": "wuqi",
+       "attachmentName": "wuqi",
+       "attachmentPath": "wuqi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 9
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-2ab1f849c77c01081bee7ab8",
+     "regionName": "yixiu",
+     "originalRelativePath": null,
+     "region": {
+      "name": "yixiu",
+      "pageName": "505.png",
+      "x": 1567,
+      "y": 104,
+      "packedWidth": 51,
+      "packedHeight": 107,
+      "width": 51,
+      "height": 107,
+      "originalWidth": 51,
+      "originalHeight": 107,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-41340e1d703bb744dd8d52bb",
+       "skinName": "default",
+       "slotIndex": 2,
+       "slotName": "yixiu",
+       "attachmentName": "yixiu",
+       "attachmentPath": "yixiu",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 2
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-c8cdc6f2c501f18fa9b13743",
+     "regionName": "youjiao",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youjiao",
+      "pageName": "505.png",
+      "x": 1435,
+      "y": 2,
+      "packedWidth": 43,
+      "packedHeight": 82,
+      "width": 43,
+      "height": 82,
+      "originalWidth": 43,
+      "originalHeight": 82,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-534c7f0544c0283edf4022a7",
+       "skinName": "default",
+       "slotIndex": 11,
+       "slotName": "youjiao",
+       "attachmentName": "youjiao",
+       "attachmentPath": "youjiao",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 11
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-770334b0a80f0d7266b9c917",
+     "regionName": "youshangbi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youshangbi",
+      "pageName": "505.png",
+      "x": 1620,
+      "y": 117,
+      "packedWidth": 48,
+      "packedHeight": 49,
+      "width": 48,
+      "height": 49,
+      "originalWidth": 50,
+      "originalHeight": 51,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a60b77261c693b2f392955f9",
+       "skinName": "default",
+       "slotIndex": 5,
+       "slotName": "youshangbi",
+       "attachmentName": "youshangbi",
+       "attachmentPath": "youshangbi",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 5
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-a4635ca4897929a27dacf298",
+     "regionName": "youshou",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youshou",
+      "pageName": "505.png",
+      "x": 1620,
+      "y": 168,
+      "packedWidth": 40,
+      "packedHeight": 43,
+      "width": 40,
+      "height": 43,
+      "originalWidth": 40,
+      "originalHeight": 43,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e951d8649163ff10a5f65d88",
+       "skinName": "default",
+       "slotIndex": 0,
+       "slotName": "youshou",
+       "attachmentName": "youshou",
+       "attachmentPath": "youshou",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 0
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-c9382ddf4bff83074ab41190",
+     "regionName": "youshouce2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youshouce2",
+      "pageName": "505.png",
+      "x": 1662,
+      "y": 56,
+      "packedWidth": 42,
+      "packedHeight": 37,
+      "width": 37,
+      "height": 42,
+      "originalWidth": 37,
+      "originalHeight": 42,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a3d0ae9c167a0a6c0bf374a7",
+       "skinName": "default",
+       "slotIndex": 0,
+       "slotName": "youshou",
+       "attachmentName": "youshouce2",
+       "attachmentPath": "youshouce2",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 0
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-a4d92de9a74af0b5d0e7fe2d",
+     "regionName": "youxiaobi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youxiaobi",
+      "pageName": "505.png",
+      "x": 1319,
+      "y": 4,
+      "packedWidth": 114,
+      "packedHeight": 76,
+      "width": 76,
+      "height": 114,
+      "originalWidth": 76,
+      "originalHeight": 114,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-709e3bfa2ef1a1e2a26e4e7b",
+       "skinName": "default",
+       "slotIndex": 3,
+       "slotName": "youxiaobi",
+       "attachmentName": "youxiaobi",
+       "attachmentPath": "youxiaobi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 3
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-5d5dfcff50145bbb7e0f452c",
+     "regionName": "youyi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "youyi",
+      "pageName": "505.png",
+      "x": 1472,
+      "y": 95,
+      "packedWidth": 40,
+      "packedHeight": 116,
+      "width": 40,
+      "height": 116,
+      "originalWidth": 40,
+      "originalHeight": 116,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-5934ee1656fe355dd98b02e3",
+       "skinName": "default",
+       "slotIndex": 15,
+       "slotName": "youyi",
+       "attachmentName": "youyi",
+       "attachmentPath": "youyi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 15
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-088dc2689e616dc07478d864",
+     "regionName": "zhangguang",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zhangguang",
+      "pageName": "505.png",
+      "x": 339,
+      "y": 63,
+      "packedWidth": 43,
+      "packedHeight": 148,
+      "width": 43,
+      "height": 148,
+      "originalWidth": 43,
+      "originalHeight": 148,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-5d908320987eb599e7a9b6bc",
+       "skinName": "default",
+       "slotIndex": 32,
+       "slotName": "zhangguang2",
+       "attachmentName": "zhangguang",
+       "attachmentPath": "zhangguang",
+       "kind": "_RegionAttachment",
+       "blendMode": "additive",
+       "drawOrder": 32
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-8802430a7aba84435cd2201f",
+     "regionName": "zouyi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zouyi",
+      "pageName": "505.png",
+      "x": 428,
+      "y": 2,
+      "packedWidth": 123,
+      "packedHeight": 73,
+      "width": 73,
+      "height": 123,
+      "originalWidth": 73,
+      "originalHeight": 123,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-187819f0d6d166c965c4c685",
+       "skinName": "default",
+       "slotIndex": 19,
+       "slotName": "zouyi",
+       "attachmentName": "zouyi",
+       "attachmentPath": "zouyi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 19
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-515340609418909b61648a85",
+     "regionName": "zpiaodai",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zpiaodai",
+      "pageName": "505.png",
+      "x": 553,
+      "y": 2,
+      "packedWidth": 19,
+      "packedHeight": 73,
+      "width": 19,
+      "height": 73,
+      "originalWidth": 19,
+      "originalHeight": 74,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e30f9a4575c8b93b5d1c3ada",
+       "skinName": "default",
+       "slotIndex": 16,
+       "slotName": "zpiaodai",
+       "attachmentName": "zpiaodai",
+       "attachmentPath": "zpiaodai",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 16
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-2ccd1ec497416c9e52cfd8b5",
+     "regionName": "zuojiao",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuojiao",
+      "pageName": "505.png",
+      "x": 1545,
+      "y": 17,
+      "packedWidth": 38,
+      "packedHeight": 80,
+      "width": 38,
+      "height": 80,
+      "originalWidth": 38,
+      "originalHeight": 80,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-24bd037cce8021038a51e154",
+       "skinName": "default",
+       "slotIndex": 12,
+       "slotName": "zuojiao",
+       "attachmentName": "zuojiao",
+       "attachmentPath": "zuojiao",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 12
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e8bd9acd7fb482fc5f6856bd",
+     "regionName": "zuoshangbi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuoshangbi",
+      "pageName": "505.png",
+      "x": 1670,
+      "y": 143,
+      "packedWidth": 48,
+      "packedHeight": 26,
+      "width": 26,
+      "height": 48,
+      "originalWidth": 28,
+      "originalHeight": 50,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-bcdda10ba0ac3d51a9a22539",
+       "skinName": "default",
+       "slotIndex": 4,
+       "slotName": "zuoshangbi",
+       "attachmentName": "zuoshangbi",
+       "attachmentPath": "zuoshangbi",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 4
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f32117bc0bf179b3f25f1ea6",
+     "regionName": "zuoshou1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuoshou1",
+      "pageName": "505.png",
+      "x": 1662,
+      "y": 31,
+      "packedWidth": 28,
+      "packedHeight": 23,
+      "width": 23,
+      "height": 28,
+      "originalWidth": 25,
+      "originalHeight": 30,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-2b957a6ef23a2de0c65f20c8",
+       "skinName": "default",
+       "slotIndex": 10,
+       "slotName": "zuoshou1",
+       "attachmentName": "zuoshou1",
+       "attachmentPath": "zuoshou1",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 10
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-1410064443cb9441ed742640",
+     "regionName": "zuoshou2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuoshou2",
+      "pageName": "505.png",
+      "x": 1718,
+      "y": 113,
+      "packedWidth": 21,
+      "packedHeight": 28,
+      "width": 21,
+      "height": 28,
+      "originalWidth": 23,
+      "originalHeight": 30,
+      "offsetX": 1,
+      "offsetY": 1,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-f9ce5114b04d30926be84193",
+       "skinName": "default",
+       "slotIndex": 8,
+       "slotName": "zuoshou2",
+       "attachmentName": "zuoshou2",
+       "attachmentPath": "zuoshou2",
+       "kind": "_RegionAttachment",
+       "blendMode": "normal",
+       "drawOrder": 8
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-3041bc7572890d1118fa637a",
+     "regionName": "zuoxiaobi",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuoxiaobi",
+      "pageName": "505.png",
+      "x": 1706,
+      "y": 53,
+      "packedWidth": 34,
+      "packedHeight": 40,
+      "width": 40,
+      "height": 34,
+      "originalWidth": 40,
+      "originalHeight": 34,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a8aa620a9090414c30460c41",
+       "skinName": "default",
+       "slotIndex": 6,
+       "slotName": "zuoxiaobi",
+       "attachmentName": "zuoxiaobi",
+       "attachmentPath": "zuoxiaobi",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 6
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-bac43b0ff46d2baf3ca30c6b",
+     "regionName": "zuoxiaobibai",
+     "originalRelativePath": null,
+     "region": {
+      "name": "zuoxiaobibai",
+      "pageName": "505.png",
+      "x": 1514,
+      "y": 99,
+      "packedWidth": 51,
+      "packedHeight": 112,
+      "width": 51,
+      "height": 112,
+      "originalWidth": 51,
+      "originalHeight": 112,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0fc03a064234c55157bb3d34",
+       "skinName": "default",
+       "slotIndex": 7,
+       "slotName": "zuoxiaobi2",
+       "attachmentName": "zuoxiaobibai",
+       "attachmentPath": "zuoxiaobibai",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 7
+      }
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "dizzy",
+     "durationMicros": 866667
+    },
+    {
+     "name": "hit",
+     "durationMicros": 866667
+    },
+    {
+     "name": "hit2",
+     "durationMicros": 0
+    },
+    {
+     "name": "hitair",
+     "durationMicros": 66667
+    },
+    {
+     "name": "hitair2",
+     "durationMicros": 66667
+    },
+    {
+     "name": "hitfall",
+     "durationMicros": 0
+    },
+    {
+     "name": "hitfall2",
+     "durationMicros": 0
+    },
+    {
+     "name": "hitfly",
+     "durationMicros": 0
+    },
+    {
+     "name": "hitfly2",
+     "durationMicros": 0
+    },
+    {
+     "name": "hitlie",
+     "durationMicros": 800000
+    },
+    {
+     "name": "hitlie2",
+     "durationMicros": 766667
+    },
+    {
+     "name": "idle",
+     "durationMicros": 3200000
+    },
+    {
+     "name": "moveahead",
+     "durationMicros": 0
+    },
+    {
+     "name": "moveback",
+     "durationMicros": 0
+    },
+    {
+     "name": "run",
+     "durationMicros": 733333
+    },
+    {
+     "name": "skill1",
+     "durationMicros": 1466667
+    },
+    {
+     "name": "skill2",
+     "durationMicros": 2833333
+    },
+    {
+     "name": "win",
+     "durationMicros": 3200000
+    }
+   ],
+   "skins": [
+    "default"
+   ],
+   "status": "ready",
+   "issues": []
+  }
+ ],
+ "status": "ready",
+ "issues": [],
+ "custom": {
+  "name": "",
+  "code": "",
+  "createdAt": "",
+  "updatedAt": "",
+  "kinds": {
+   "atk": "head",
+   "banbi": "head",
+   "biyan": "head",
+   "die": "head",
+   "guangyun": "effect",
+   "hujian1": "body",
+   "hujian2": "body",
+   "hurt": "head",
+   "huzi": "limb",
+   "ju2-01": "effect",
+   "ju2-02": "effect",
+   "ju2-03": "effect",
+   "ju2-04": "effect",
+   "ju2-05": "effect",
+   "ju2-06": "effect",
+   "piaodai": "body",
+   "qunbai4": "body",
+   "shenti": "body",
+   "shitou": "body",
+   "suduxian": "body",
+   "tou": "head",
+   "toufa1": "body",
+   "toufa2": "body",
+   "toufa3": "body",
+   "toufa4": "body",
+   "toufa5": "body",
+   "touguang": "body",
+   "wuqi": "weapon",
+   "yixiu": "body",
+   "youjiao": "limb",
+   "youshangbi": "body",
+   "youshou": "limb",
+   "youshouce2": "limb",
+   "youxiaobi": "body",
+   "youyi": "body",
+   "zhangguang": "effect",
+   "zouyi": "body",
+   "zpiaodai": "body",
+   "zuojiao": "limb",
+   "zuoshangbi": "body",
+   "zuoshou1": "limb",
+   "zuoshou2": "limb",
+   "zuoxiaobi": "body",
+   "zuoxiaobibai": "body"
+  },
+  "idleAnimation": "idle",
+  "faces": "right",
+  "rigProfile": {
+   "schemaVersion": 1,
+   "archetype": "humanoid",
+   "facing": "right",
+   "idleAnimation": "idle",
+   "idleReferenceTime": 0,
+   "coreBones": {
+    "root": 0,
+    "torso": 2,
+    "head": 4,
+    "rUpperArm": 17,
+    "rForearm": 18,
+    "lUpperArm": 21,
+    "lForearm": 22,
+    "lHand": 23,
+    "rFoot": 39,
+    "lFoot": 41,
+    "rHand": 54,
+    "pelvis": 1,
+    "chest": 3,
+    "lShin": 40,
+    "rShin": 38
+   },
+   "anchors": {
+    "groundWorldY": -7.37,
+    "weaponGroups": [
+     {
+      "id": "weapon_group_1",
+      "name": "主武器",
+      "slots": [
+       9
+      ],
+      "regions": [
+       "wuqi"
+      ],
+      "gripBone": 24,
+      "gripWorld": [
+       87.56,
+       125.3
+      ],
+      "axisAngleDeg": 85.2
+     }
+    ],
+    "neckChinWorld": [
+     6.86,
+     166.11
+    ],
+    "headRadiusWorld": 54.18
+   },
+   "softChains": [
+    {
+     "id": "chain_1_toufa5",
+     "kind": "hair",
+     "side": "right",
+     "bones": [
+      4,
+      42,
+      65,
+      66,
+      67,
+      68
+     ],
+     "slotIndex": 1,
+     "regions": [
+      "toufa5"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_2_yixiu",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      22,
+      31,
+      32,
+      33,
+      81,
+      82
+     ],
+     "slotIndex": 2,
+     "regions": [
+      "yixiu"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_3_youxiaobi",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      18,
+      19,
+      20,
+      83,
+      84,
+      85
+     ],
+     "slotIndex": 3,
+     "regions": [
+      "youxiaobi"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_7_zuoxiaobibai",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      22,
+      31,
+      32,
+      33,
+      81,
+      82
+     ],
+     "slotIndex": 7,
+     "regions": [
+      "zuoxiaobibai"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_15_youyi",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      78,
+      79,
+      80
+     ],
+     "slotIndex": 15,
+     "regions": [
+      "youyi"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_16_zpiaodai",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      55,
+      56,
+      57,
+      58
+     ],
+     "slotIndex": 16,
+     "regions": [
+      "zpiaodai"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_18_piaodai",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      34,
+      35,
+      36,
+      37
+     ],
+     "slotIndex": 18,
+     "regions": [
+      "piaodai"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_19_zouyi",
+     "kind": "cloth",
+     "side": "right",
+     "bones": [
+      75,
+      76,
+      77
+     ],
+     "slotIndex": 19,
+     "regions": [
+      "zouyi"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_22_toufa4",
+     "kind": "hair",
+     "side": "right",
+     "bones": [
+      14,
+      15,
+      16
+     ],
+     "slotIndex": 22,
+     "regions": [
+      "toufa4"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_25_toufa3",
+     "kind": "hair",
+     "side": "right",
+     "bones": [
+      4,
+      5,
+      6,
+      62,
+      63
+     ],
+     "slotIndex": 25,
+     "regions": [
+      "toufa3"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_26_toufa2",
+     "kind": "hair",
+     "side": "right",
+     "bones": [
+      11,
+      12,
+      13,
+      64
+     ],
+     "slotIndex": 26,
+     "regions": [
+      "toufa2"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_27_toufa1",
+     "kind": "hair",
+     "side": "right",
+     "bones": [
+      7,
+      8,
+      9,
+      10,
+      60,
+      61
+     ],
+     "slotIndex": 27,
+     "regions": [
+      "toufa1"
+     ],
+     "enabled": true
+    }
+   ],
+   "partRoles": {
+    "atk": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "ALT HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.358,
+      "active": false
+     }
+    },
+    "banbi": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "ALT HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.357,
+      "active": false
+     }
+    },
+    "biyan": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "ALT HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.358,
+      "active": false
+     }
+    },
+    "die": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "ALT HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.358,
+      "active": false
+     }
+    },
+    "guangyun": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.457,
+      "ny": 0.418,
+      "active": false
+     }
+    },
+    "hujian1": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "R HIP GUARD",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.298,
+      "ny": 0.581,
+      "active": true
+     }
+    },
+    "hujian2": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "R HIP GUARD",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.395,
+      "ny": 0.589,
+      "active": true
+     }
+    },
+    "hurt": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "ALT HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.358,
+      "active": false
+     }
+    },
+    "huzi": {
+     "kind": "limb",
+     "anatomyRole": "ornament",
+     "label": "BEARD",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.357,
+      "ny": 0.545,
+      "active": true
+     }
+    },
+    "ju2-01": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "ju2-02": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "ju2-03": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "ju2-04": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "ju2-05": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "ju2-06": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.447,
+      "ny": 0.462,
+      "active": false
+     }
+    },
+    "piaodai": {
+     "kind": "body",
+     "anatomyRole": "ribbon",
+     "label": "R RIBBON",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.372,
+      "ny": 0.774,
+      "active": true
+     }
+    },
+    "qunbai4": {
+     "kind": "body",
+     "anatomyRole": "r_shin",
+     "label": "R SHIN",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.334,
+      "ny": 0.8,
+      "active": true
+     }
+    },
+    "shenti": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.343,
+      "ny": 0.627,
+      "active": true
+     }
+    },
+    "shitou": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARMOR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.262,
+      "ny": 0.486,
+      "active": false
+     }
+    },
+    "suduxian": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L ARMOR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.256,
+      "ny": 0.512,
+      "active": false
+     }
+    },
+    "tou": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "HEAD",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_23_tou",
+     "idleHint": {
+      "nx": 0.332,
+      "ny": 0.357,
+      "active": true
+     }
+    },
+    "toufa1": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.302,
+      "ny": 0.326,
+      "active": true
+     }
+    },
+    "toufa2": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.286,
+      "ny": 0.476,
+      "active": true
+     }
+    },
+    "toufa3": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.392,
+      "ny": 0.349,
+      "active": true
+     }
+    },
+    "toufa4": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.392,
+      "ny": 0.494,
+      "active": true
+     }
+    },
+    "toufa5": {
+     "kind": "body",
+     "anatomyRole": "back_hair",
+     "label": "BACK HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.316,
+      "ny": 0.547,
+      "active": true
+     }
+    },
+    "touguang": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.326,
+      "ny": 0.135,
+      "active": true
+     }
+    },
+    "wuqi": {
+     "kind": "weapon",
+     "anatomyRole": "weapon",
+     "label": "WEAPON",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.454,
+      "ny": 0.537,
+      "active": true
+     }
+    },
+    "yixiu": {
+     "kind": "body",
+     "anatomyRole": "l_sleeve",
+     "label": "L SLEEVE",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.418,
+      "ny": 0.744,
+      "active": true
+     }
+    },
+    "youjiao": {
+     "kind": "limb",
+     "anatomyRole": "r_foot",
+     "label": "R FOOT",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.309,
+      "ny": 0.873,
+      "active": true
+     }
+    },
+    "youshangbi": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.281,
+      "ny": 0.646,
+      "active": true
+     }
+    },
+    "youshou": {
+     "kind": "limb",
+     "anatomyRole": "r_hand",
+     "label": "ALT R HAND",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_0_youshou",
+     "idleHint": {
+      "nx": 0.33,
+      "ny": 0.71,
+      "active": false
+     },
+     "handGripRole": "free_hand"
+    },
+    "youshouce2": {
+     "kind": "limb",
+     "anatomyRole": "r_hand",
+     "label": "R HAND",
+     "isCoreAnatomy": true,
+     "switchGroup": "slot_0_youshou",
+     "idleHint": {
+      "nx": 0.336,
+      "ny": 0.708,
+      "active": true
+     },
+     "handGripRole": "free_hand"
+    },
+    "youxiaobi": {
+     "kind": "body",
+     "anatomyRole": "r_sleeve",
+     "label": "R SLEEVE",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.3,
+      "ny": 0.777,
+      "active": true
+     }
+    },
+    "youyi": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "R SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.397,
+      "ny": 0.774,
+      "active": true
+     }
+    },
+    "zhangguang": {
+     "kind": "effect",
+     "anatomyRole": "effect",
+     "label": "EFFECT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.446,
+      "ny": 0.581,
+      "active": false
+     }
+    },
+    "zouyi": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "L SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.291,
+      "ny": 0.761,
+      "active": true
+     }
+    },
+    "zpiaodai": {
+     "kind": "body",
+     "anatomyRole": "ribbon",
+     "label": "L RIBBON",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.328,
+      "ny": 0.774,
+      "active": true
+     }
+    },
+    "zuojiao": {
+     "kind": "limb",
+     "anatomyRole": "l_foot",
+     "label": "L FOOT",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.369,
+      "ny": 0.876,
+      "active": true
+     }
+    },
+    "zuoshangbi": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.379,
+      "ny": 0.644,
+      "active": true
+     }
+    },
+    "zuoshou1": {
+     "kind": "limb",
+     "anatomyRole": "l_hand",
+     "label": "L HAND",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.444,
+      "ny": 0.611,
+      "active": true
+     },
+     "handGripRole": "free_hand"
+    },
+    "zuoshou2": {
+     "kind": "limb",
+     "anatomyRole": "l_hand",
+     "label": "L HAND",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.441,
+      "ny": 0.619,
+      "active": true
+     },
+     "handGripRole": "free_hand"
+    },
+    "zuoxiaobi": {
+     "kind": "body",
+     "anatomyRole": "l_forearm",
+     "label": "L FOREARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.419,
+      "ny": 0.649,
+      "active": true
+     }
+    },
+    "zuoxiaobibai": {
+     "kind": "body",
+     "anatomyRole": "l_sleeve",
+     "label": "L SLEEVE",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.406,
+      "ny": 0.746,
+      "active": true
+     }
+    }
+   },
+   "calibratedBy": "auto-topology"
+  },
+  "selfCheck": {
+   "ok": true,
+   "maxAlphaDelta": 0,
+   "maxRgbDelta": 0,
+   "failedRegions": []
+  },
+  "weapon": {
+   "ok": false,
+   "reason": "not-rigid-grip"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-e506084d42f7",
+   "templateKey": "505刘表",
+   "templateVersion": "sha256-fe305ea298ab74001d7c3f175eda08f9d18d2b2b44c01551dcda3cdff013c212",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "shenti",
+    "regions": [
+     "atk",
+     "banbi",
+     "biyan",
+     "die",
+     "hujian1",
+     "hujian2",
+     "hurt",
+     "huzi",
+     "piaodai",
+     "qunbai4",
+     "shenti",
+     "shitou",
+     "suduxian",
+     "tou",
+     "toufa1",
+     "toufa2",
+     "toufa3",
+     "toufa4",
+     "toufa5",
+     "touguang",
+     "yixiu",
+     "youjiao",
+     "youshangbi",
+     "youshouce2",
+     "youxiaobi",
+     "youyi",
+     "zouyi",
+     "zpiaodai",
+     "zuojiao",
+     "zuoshangbi",
+     "zuoshou1",
+     "zuoshou2",
+     "zuoxiaobi",
+     "zuoxiaobibai"
+    ],
+    "slotIndices": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     31
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "dizzy",
+      "hit",
+      "hit2",
+      "hitair",
+      "hitair2",
+      "hitfall",
+      "hitfall2",
+      "hitfly",
+      "hitfly2",
+      "hitlie",
+      "hitlie2",
+      "idle",
+      "moveahead",
+      "moveback",
+      "run",
+      "skill1",
+      "skill2",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 3.200000047683716,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.442,
+      "mountedRegionCount": 27
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "skill1",
+        "sourceTimeSeconds": 0.800000011920929,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.800001,
+        "effectiveTimeMicros": 800001,
+        "durationSeconds": 1.4666666984558105,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill1:at_key:0.800001"
+       },
+       "foregroundVisibility": 0.435,
+       "mountedRegionCount": 28
+      },
+      {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0.5666666626930237,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.566667,
+        "effectiveTimeMicros": 566667,
+        "durationSeconds": 3.200000047683716,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:at_key:0.566667"
+       },
+       "foregroundVisibility": 0.433,
+       "mountedRegionCount": 27
+      },
+      {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0.5,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.5,
+        "effectiveTimeMicros": 500000,
+        "durationSeconds": 3.200000047683716,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:at_key:0.5"
+       },
+       "foregroundVisibility": 0.431,
+       "mountedRegionCount": 27
+      },
+      {
+       "sampleTime": {
+        "animation": "dizzy",
+        "sourceTimeSeconds": 0.6190476247242519,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.6190476247242519,
+        "effectiveTimeMicros": 619048,
+        "durationSeconds": 0.8666666746139526,
+        "boundaryState": "ok",
+        "cacheKeyToken": "dizzy:continuous:0.6190476247242519"
+       },
+       "foregroundVisibility": 0.358,
+       "mountedRegionCount": 27
+      },
+      {
+       "sampleTime": {
+        "animation": "hitair",
+        "sourceTimeSeconds": 0,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0,
+        "effectiveTimeMicros": 0,
+        "durationSeconds": 0.06666667014360428,
+        "boundaryState": "ok",
+        "cacheKeyToken": "hitair:at_key:0"
+       },
+       "foregroundVisibility": 0.375,
+       "mountedRegionCount": 27
+      },
+      {
+       "sampleTime": {
+        "animation": "skill2",
+        "sourceTimeSeconds": 2.0238094670431956,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 2.0238094670431956,
+        "effectiveTimeMicros": 2023809,
+        "durationSeconds": 2.8333332538604736,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill2:continuous:2.0238094670431956"
+       },
+       "foregroundVisibility": 0.394,
+       "mountedRegionCount": 29
+      },
+      {
+       "sampleTime": {
+        "animation": "skill2",
+        "sourceTimeSeconds": 1.6666666269302368,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 1.666667,
+        "effectiveTimeMicros": 1666667,
+        "durationSeconds": 2.8333332538604736,
+        "boundaryState": "ok",
+        "cacheKeyToken": "skill2:at_key:1.666667"
+       },
+       "foregroundVisibility": 0.389,
+       "mountedRegionCount": 29
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [
+    {
+     "groupId": "weapon_group_1",
+     "label": "主武器组（wuqi）",
+     "relation": "single",
+     "enforceSharedGeometry": false,
+     "constraints": {
+      "hasStateSwap": false,
+      "hasSharedTexture": false,
+      "hasPivotCoupling": false,
+      "hasSlotTransfer": false,
+      "hasRigidAssembly": false
+     },
+     "gripBone": 24,
+     "gripBoneName": "wuqi",
+     "slotIndices": [
+      9
+     ],
+     "activation": {
+      "presenceMode": "resident",
+      "activeAnimations": [
+       "dizzy",
+       "hit",
+       "hit2",
+       "hitair",
+       "hitair2",
+       "hitfall",
+       "hitfall2",
+       "hitfly",
+       "hitfly2",
+       "hitlie",
+       "hitlie2",
+       "idle",
+       "moveahead",
+       "moveback",
+       "run",
+       "skill1",
+       "skill2",
+       "win"
+      ],
+      "referenceFrame": {
+       "sampleTime": {
+        "animation": "idle",
+        "sourceTimeSeconds": 0,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0,
+        "effectiveTimeMicros": 0,
+        "durationSeconds": 3.200000047683716,
+        "boundaryState": "ok",
+        "cacheKeyToken": "idle:continuous:0"
+       },
+       "foregroundVisibility": 1,
+       "mountedRegionCount": 1
+      },
+      "supplementaryRevealFrames": []
+     },
+     "units": [
+      {
+       "unitId": "weapon_unit_wuqi",
+       "regionName": "wuqi",
+       "label": "WEAPON",
+       "originalSize": {
+        "width": 55,
+        "height": 125
+       },
+       "primaryBone": 24,
+       "primaryBoneName": "wuqi",
+       "slotIndices": [
+        9
+       ],
+       "activeSlotIndices": [
+        9
+       ],
+       "uses": [
+        {
+         "skin": 0,
+         "slot": 9,
+         "attachment": "wuqi",
+         "kind": "mesh"
+        }
+       ],
+       "isRepeatingChainLink": false,
+       "isPivotRivet": false,
+       "visibilityTier": "visible_resident",
+       "gateMetrics": {
+        "passesAllGates": false,
+        "failureReason": "not-rigid-grip",
+        "minDominantBoneShare": 0.2581,
+        "minFullControlBoneShare": 0.2258,
+        "maxSetupFitErrorPx": 0.006,
+        "deformKeyframeCount": 19,
+        "nonZeroDeformKeyframeCount": 0,
+        "maxDeformOffset": 0,
+        "maxWorldResidual": 73.676,
+        "worstAnimation": "skill2"
+       },
+       "strategy": "mesh_preserving_repaint"
+      }
+     ]
+    }
+   ],
+   "sharedLrPairs": [],
+   "effectRegions": [
+    "guangyun",
+    "ju2-01",
+    "ju2-02",
+    "ju2-03",
+    "ju2-04",
+    "ju2-05",
+    "ju2-06",
+    "zhangguang"
+   ],
+   "visibility": {
+    "totalRegions": 44,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [
+     "youshou"
+    ],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [
+     "atk",
+     "banbi",
+     "biyan",
+     "die",
+     "guangyun",
+     "hurt",
+     "ju2-01",
+     "ju2-02",
+     "ju2-03",
+     "ju2-04",
+     "ju2-05",
+     "ju2-06",
+     "shitou",
+     "suduxian",
+     "youshouce2",
+     "zhangguang"
+    ],
+    "visibleResidentRegions": [
+     "hujian1",
+     "hujian2",
+     "huzi",
+     "piaodai",
+     "qunbai4",
+     "shenti",
+     "tou",
+     "toufa1",
+     "toufa2",
+     "toufa3",
+     "toufa4",
+     "toufa5",
+     "touguang",
+     "wuqi",
+     "yixiu",
+     "youjiao",
+     "youshangbi",
+     "youxiaobi",
+     "youyi",
+     "zouyi",
+     "zpiaodai",
+     "zuojiao",
+     "zuoshangbi",
+     "zuoshou1",
+     "zuoshou2",
+     "zuoxiaobi",
+     "zuoxiaobibai"
+    ],
+    "byRegion": {
+     "atk": {
+      "regionName": "atk",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.467,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.800001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "banbi": {
+      "regionName": "banbi",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.459,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "biyan": {
+      "regionName": "biyan",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.429,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.5,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "die": {
+      "regionName": "die",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.672,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0.619048,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "guangyun": {
+      "regionName": "guangyun",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.619048,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "hujian1": {
+      "regionName": "hujian1",
+      "tier": "visible_resident",
+      "idleVisibility": 0.557,
+      "maxVisibility": 0.615,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 1.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "hujian2": {
+      "regionName": "hujian2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.618,
+      "maxVisibility": 0.638,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.619048,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "hurt": {
+      "regionName": "hurt",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.645,
+      "bestAnimation": "hitair",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "huzi": {
+      "regionName": "huzi",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "ju2-01": {
+      "regionName": "ju2-01",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.63,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.100001,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "ju2-02": {
+      "regionName": "ju2-02",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.801,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.214286,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "ju2-03": {
+      "regionName": "ju2-03",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.819,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.233334,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "ju2-04": {
+      "regionName": "ju2-04",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.756,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.3,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "ju2-05": {
+      "regionName": "ju2-05",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.677,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.366667,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "ju2-06": {
+      "regionName": "ju2-06",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.98,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.9,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "piaodai": {
+      "regionName": "piaodai",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "qunbai4": {
+      "regionName": "qunbai4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.306,
+      "maxVisibility": 0.411,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "shenti": {
+      "regionName": "shenti",
+      "tier": "visible_resident",
+      "idleVisibility": 0.221,
+      "maxVisibility": 0.239,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.914286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "shitou": {
+      "regionName": "shitou",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.733334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "suduxian": {
+      "regionName": "suduxian",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.973,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 2.023809,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tou": {
+      "regionName": "tou",
+      "tier": "visible_resident",
+      "idleVisibility": 0.412,
+      "maxVisibility": 0.554,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.466667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "toufa1": {
+      "regionName": "toufa1",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "dizzy",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "toufa2": {
+      "regionName": "toufa2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.766,
+      "maxVisibility": 0.913,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.114286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "toufa3": {
+      "regionName": "toufa3",
+      "tier": "visible_resident",
+      "idleVisibility": 0.935,
+      "maxVisibility": 0.94,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "toufa4": {
+      "regionName": "toufa4",
+      "tier": "visible_resident",
+      "idleVisibility": 0.232,
+      "maxVisibility": 0.467,
+      "bestAnimation": "moveback",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "toufa5": {
+      "regionName": "toufa5",
+      "tier": "visible_resident",
+      "idleVisibility": 0.162,
+      "maxVisibility": 0.396,
+      "bestAnimation": "hitlie2",
+      "bestTimeSeconds": 0.109524,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "touguang": {
+      "regionName": "touguang",
+      "tier": "visible_resident",
+      "idleVisibility": 0.728,
+      "maxVisibility": 0.792,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "wuqi": {
+      "regionName": "wuqi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.862,
+      "maxVisibility": 0.901,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "yixiu": {
+      "regionName": "yixiu",
+      "tier": "visible_resident",
+      "idleVisibility": 0.177,
+      "maxVisibility": 0.248,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youjiao": {
+      "regionName": "youjiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.129,
+      "maxVisibility": 0.293,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.666667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshangbi": {
+      "regionName": "youshangbi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.057,
+      "maxVisibility": 0.415,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.838095,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshou": {
+      "regionName": "youshou",
+      "tier": "static_unmounted",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youshouce2": {
+      "regionName": "youshouce2",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.002,
+      "maxVisibility": 0.404,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youxiaobi": {
+      "regionName": "youxiaobi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.027,
+      "maxVisibility": 1,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.114286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "youyi": {
+      "regionName": "youyi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.677,
+      "maxVisibility": 0.863,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.5,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zhangguang": {
+      "regionName": "zhangguang",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.899,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.966667,
+      "isAdditiveOrMultiplyOnly": true
+     },
+     "zouyi": {
+      "regionName": "zouyi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.759,
+      "maxVisibility": 0.887,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0.033334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zpiaodai": {
+      "regionName": "zpiaodai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.373,
+      "maxVisibility": 1,
+      "bestAnimation": "moveahead",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuojiao": {
+      "regionName": "zuojiao",
+      "tier": "visible_resident",
+      "idleVisibility": 0.186,
+      "maxVisibility": 0.316,
+      "bestAnimation": "hitlie",
+      "bestTimeSeconds": 0.342857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshangbi": {
+      "regionName": "zuoshangbi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.023,
+      "maxVisibility": 0.109,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshou1": {
+      "regionName": "zuoshou1",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "hit",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoshou2": {
+      "regionName": "zuoshou2",
+      "tier": "visible_resident",
+      "idleVisibility": 0.073,
+      "maxVisibility": 0.091,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 1.619048,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoxiaobi": {
+      "regionName": "zuoxiaobi",
+      "tier": "visible_resident",
+      "idleVisibility": 0.026,
+      "maxVisibility": 0.151,
+      "bestAnimation": "skill1",
+      "bestTimeSeconds": 0.566667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "zuoxiaobibai": {
+      "regionName": "zuoxiaobibai",
+      "tier": "visible_resident",
+      "idleVisibility": 0.2,
+      "maxVisibility": 0.594,
+      "bestAnimation": "skill2",
+      "bestTimeSeconds": 0.633334,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "grip",
+     "animation": "dizzy",
+     "startTime": 0,
+     "endTime": 0.866667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 1.79,
+     "baselineMaxAnchorGap": 15.746
+    },
+    {
+     "type": "ankle",
+     "animation": "dizzy",
+     "startTime": 0,
+     "endTime": 0.866667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 5.793,
+     "baselineMaxAnchorGap": 40.25
+    },
+    {
+     "type": "grip",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.866667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.866667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 4.754,
+     "baselineMaxAnchorGap": 38.866
+    },
+    {
+     "type": "grip",
+     "animation": "hit2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.258,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hit2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 3.52,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitair",
+     "startTime": 0,
+     "endTime": 0.066667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 1.601,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitair",
+     "startTime": 0,
+     "endTime": 0.066667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 5.461,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitair2",
+     "startTime": 0,
+     "endTime": 0.066667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 1.548,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitair2",
+     "startTime": 0,
+     "endTime": 0.066667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.808,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitfall",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.247,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitfall",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.041,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitfall2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitfall2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 2.136,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitfly",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 1.601,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitfly",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 5.461,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitfly2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 1.548,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitfly2",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.808,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "hitlie",
+     "startTime": 0,
+     "endTime": 0.8,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.189,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitlie",
+     "startTime": 0,
+     "endTime": 0.8,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 7.146,
+     "baselineMaxAnchorGap": 51.15
+    },
+    {
+     "type": "grip",
+     "animation": "hitlie2",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 3.209,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "hitlie2",
+     "startTime": 0,
+     "endTime": 0.766667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 4.261,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 3.2,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.498,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 3.2,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 4.513,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "moveahead",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "moveahead",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 10.849,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "moveback",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "moveback",
+     "startTime": 0,
+     "endTime": 0,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.331,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.733333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.733333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 5.532,
+     "baselineMaxAnchorGap": 58.492
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 1.466667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.583,
+     "baselineMaxAnchorGap": 18.79
+    },
+    {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 1.466667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 4.836,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 2.833333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.716,
+     "baselineMaxAnchorGap": 17.746
+    },
+    {
+     "type": "ankle",
+     "animation": "skill2",
+     "startTime": 0,
+     "endTime": 2.833333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 6.171,
+     "baselineMaxAnchorGap": 38.569
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 3.2,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（wuqi）",
+     "primaryBone": 23,
+     "secondaryBone": 24,
+     "primaryRegions": [
+      "yixiu",
+      "zuoshangbi",
+      "zuoxiaobi",
+      "zuoxiaobibai",
+      "zuoshou2",
+      "zuoshou1",
+      "youshou",
+      "youshouce2",
+      "youxiaobi",
+      "youshangbi"
+     ],
+     "secondaryRegions": [
+      "wuqi"
+     ],
+     "slots": [
+      9
+     ],
+     "baselineMaxOpaqueGap": 2.498,
+     "baselineMaxAnchorGap": 16.504
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 3.2,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（youjiao）",
+     "primaryBone": 38,
+     "secondaryBone": 39,
+     "primaryRegions": [
+      "qunbai4"
+     ],
+     "secondaryRegions": [
+      "youjiao"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 4.513,
+     "baselineMaxAnchorGap": 38.569
+    }
+   ]
+  }
+ }
+}
