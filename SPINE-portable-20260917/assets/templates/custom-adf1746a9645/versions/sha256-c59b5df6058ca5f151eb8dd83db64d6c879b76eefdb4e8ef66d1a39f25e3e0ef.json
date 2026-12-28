@@ -1873,53 +1873,72 @@
      "startTime": 0,
      "endTime": 0.9,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.886,
      "baselineMaxAnchorGap": 10.128
     },
     {
+     "type": "grip",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 0.9,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 2.144,
+     "baselineMaxAnchorGap": 8.36
+    },
+    {
      "type": "ankle",
      "animation": "attack",
      "startTime": 0,
      "endTime": 0.9,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
+     "label": "左脚踝靴口接缝（nan27_2）",
+     "primaryBone": 25,
+     "secondaryBone": 26,
      "primaryRegions": [
       "nan26_2",
-      "nan22_2"
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
-      7,
+      5,
       11
      ],
-     "baselineMaxOpaqueGap": 1.403,
-     "baselineMaxAnchorGap": 49.176
+     "baselineMaxOpaqueGap": 0.916,
+     "baselineMaxAnchorGap": 14.612
     },
     {
      "type": "ankle",
@@ -1929,10 +1948,9 @@
      "expectedState": "attached",
      "anchorId": "ankle:right",
      "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
-     "primaryBone": 25,
-     "secondaryBone": 26,
+     "primaryBone": 20,
+     "secondaryBone": 27,
      "primaryRegions": [
-      "nan25_2",
       "nan24_2",
       "nan22_2"
      ],
@@ -1941,11 +1959,10 @@
       "nan28_2"
      ],
      "slots": [
-      5,
       11
      ],
-     "baselineMaxOpaqueGap": 0.907,
-     "baselineMaxAnchorGap": 14.612
+     "baselineMaxOpaqueGap": 1.403,
+     "baselineMaxAnchorGap": 18.518
     },
     {
      "type": "grip",
@@ -1953,53 +1970,72 @@
      "startTime": 0,
      "endTime": 0.833333,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 12.925
     },
     {
+     "type": "grip",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.833333,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 3.094,
+     "baselineMaxAnchorGap": 12.369
+    },
+    {
      "type": "ankle",
      "animation": "die",
      "startTime": 0,
      "endTime": 0.833333,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
+     "label": "左脚踝靴口接缝（nan27_2）",
+     "primaryBone": 25,
+     "secondaryBone": 26,
      "primaryRegions": [
       "nan26_2",
-      "nan22_2"
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
-      7,
+      5,
       11
      ],
-     "baselineMaxOpaqueGap": 1.059,
-     "baselineMaxAnchorGap": 45.487
+     "baselineMaxOpaqueGap": 0.954,
+     "baselineMaxAnchorGap": 14.612
     },
     {
      "type": "ankle",
@@ -2009,10 +2045,9 @@
      "expectedState": "attached",
      "anchorId": "ankle:right",
      "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
-     "primaryBone": 25,
-     "secondaryBone": 26,
+     "primaryBone": 20,
+     "secondaryBone": 27,
      "primaryRegions": [
-      "nan25_2",
       "nan24_2",
       "nan22_2"
      ],
@@ -2021,11 +2056,10 @@
       "nan28_2"
      ],
      "slots": [
-      5,
       11
      ],
-     "baselineMaxOpaqueGap": 0.848,
-     "baselineMaxAnchorGap": 14.612
+     "baselineMaxOpaqueGap": 1.369,
+     "baselineMaxAnchorGap": 18.346
     },
     {
      "type": "grip",
@@ -2033,27 +2067,48 @@
      "startTime": 0,
      "endTime": 0.5,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 10.128
+    },
+    {
+     "type": "grip",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.5,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 0.816,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2062,24 +2117,22 @@
      "endTime": 0.5,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
+     "label": "左脚踝靴口接缝（nan27_2）",
+     "primaryBone": 25,
+     "secondaryBone": 26,
      "primaryRegions": [
       "nan26_2",
-      "nan22_2"
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
-      7,
+      5,
       11
      ],
-     "baselineMaxOpaqueGap": 1.272,
-     "baselineMaxAnchorGap": 45.487
+     "baselineMaxOpaqueGap": 0.62,
+     "baselineMaxAnchorGap": 14.612
     },
     {
      "type": "ankle",
@@ -2089,10 +2142,9 @@
      "expectedState": "attached",
      "anchorId": "ankle:right",
      "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
-     "primaryBone": 25,
-     "secondaryBone": 26,
+     "primaryBone": 20,
+     "secondaryBone": 27,
      "primaryRegions": [
-      "nan25_2",
       "nan24_2",
       "nan22_2"
      ],
@@ -2101,11 +2153,10 @@
       "nan28_2"
      ],
      "slots": [
-      5,
       11
      ],
-     "baselineMaxOpaqueGap": 0.479,
-     "baselineMaxAnchorGap": 14.612
+     "baselineMaxOpaqueGap": 1.369,
+     "baselineMaxAnchorGap": 18.346
     },
     {
      "type": "grip",
@@ -2113,27 +2164,48 @@
      "startTime": 0,
      "endTime": 1.333333,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 10.128
+    },
+    {
+     "type": "grip",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 0.816,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2142,43 +2214,15 @@
      "endTime": 1.333333,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
-     "primaryRegions": [
-      "nan26_2",
-      "nan22_2"
-     ],
-     "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
-     ],
-     "slots": [
-      7,
-      11
-     ],
-     "baselineMaxOpaqueGap": 1.155,
-     "baselineMaxAnchorGap": 46.304
-    },
-    {
-     "type": "ankle",
-     "animation": "idle",
-     "startTime": 0,
-     "endTime": 1.333333,
-     "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "label": "左脚踝靴口接缝（nan27_2）",
      "primaryBone": 25,
      "secondaryBone": 26,
      "primaryRegions": [
-      "nan25_2",
-      "nan24_2",
-      "nan22_2"
+      "nan26_2",
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
       5,
@@ -2188,32 +2232,77 @@
      "baselineMaxAnchorGap": 14.612
     },
     {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "primaryBone": 20,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "nan24_2",
+      "nan22_2"
+     ],
+     "secondaryRegions": [
+      "nan27_2",
+      "nan28_2"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.176,
+     "baselineMaxAnchorGap": 18.346
+    },
+    {
      "type": "grip",
      "animation": "run",
      "startTime": 0,
      "endTime": 0.6,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 10.128
+    },
+    {
+     "type": "grip",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 0.816,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2222,43 +2311,15 @@
      "endTime": 0.6,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
-     "primaryRegions": [
-      "nan26_2",
-      "nan22_2"
-     ],
-     "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
-     ],
-     "slots": [
-      7,
-      11
-     ],
-     "baselineMaxOpaqueGap": 1.418,
-     "baselineMaxAnchorGap": 43.832
-    },
-    {
-     "type": "ankle",
-     "animation": "run",
-     "startTime": 0,
-     "endTime": 0.6,
-     "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "label": "左脚踝靴口接缝（nan27_2）",
      "primaryBone": 25,
      "secondaryBone": 26,
      "primaryRegions": [
-      "nan25_2",
-      "nan24_2",
-      "nan22_2"
+      "nan26_2",
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
       5,
@@ -2268,32 +2329,77 @@
      "baselineMaxAnchorGap": 16.215
     },
     {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "primaryBone": 20,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "nan24_2",
+      "nan22_2"
+     ],
+     "secondaryRegions": [
+      "nan27_2",
+      "nan28_2"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.63,
+     "baselineMaxAnchorGap": 18.868
+    },
+    {
      "type": "grip",
      "animation": "skill1",
      "startTime": 0,
      "endTime": 2,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 2.377,
      "baselineMaxAnchorGap": 11.077
+    },
+    {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 2.133,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2302,43 +2408,15 @@
      "endTime": 2,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
-     "primaryRegions": [
-      "nan26_2",
-      "nan22_2"
-     ],
-     "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
-     ],
-     "slots": [
-      7,
-      11
-     ],
-     "baselineMaxOpaqueGap": 1.194,
-     "baselineMaxAnchorGap": 53.269
-    },
-    {
-     "type": "ankle",
-     "animation": "skill1",
-     "startTime": 0,
-     "endTime": 2,
-     "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "label": "左脚踝靴口接缝（nan27_2）",
      "primaryBone": 25,
      "secondaryBone": 26,
      "primaryRegions": [
-      "nan25_2",
-      "nan24_2",
-      "nan22_2"
+      "nan26_2",
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
       5,
@@ -2348,32 +2426,77 @@
      "baselineMaxAnchorGap": 15.615
     },
     {
+     "type": "ankle",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "primaryBone": 20,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "nan24_2",
+      "nan22_2"
+     ],
+     "secondaryRegions": [
+      "nan27_2",
+      "nan28_2"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.524,
+     "baselineMaxAnchorGap": 18.346
+    },
+    {
      "type": "grip",
      "animation": "stun",
      "startTime": 0,
      "endTime": 1.333333,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 10.128
+    },
+    {
+     "type": "grip",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 0.816,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2382,43 +2505,15 @@
      "endTime": 1.333333,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
-     "primaryRegions": [
-      "nan26_2",
-      "nan22_2"
-     ],
-     "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
-     ],
-     "slots": [
-      7,
-      11
-     ],
-     "baselineMaxOpaqueGap": 1.188,
-     "baselineMaxAnchorGap": 47.837
-    },
-    {
-     "type": "ankle",
-     "animation": "stun",
-     "startTime": 0,
-     "endTime": 1.333333,
-     "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "label": "左脚踝靴口接缝（nan27_2）",
      "primaryBone": 25,
      "secondaryBone": 26,
      "primaryRegions": [
-      "nan25_2",
-      "nan24_2",
-      "nan22_2"
+      "nan26_2",
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
       5,
@@ -2428,32 +2523,77 @@
      "baselineMaxAnchorGap": 14.612
     },
     {
+     "type": "ankle",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
+     "primaryBone": 20,
+     "secondaryBone": 27,
+     "primaryRegions": [
+      "nan24_2",
+      "nan22_2"
+     ],
+     "secondaryRegions": [
+      "nan27_2",
+      "nan28_2"
+     ],
+     "slots": [
+      11
+     ],
+     "baselineMaxOpaqueGap": 1.199,
+     "baselineMaxAnchorGap": 18.346
+    },
+    {
      "type": "grip",
      "animation": "win",
      "startTime": 0,
      "endTime": 4,
      "expectedState": "attached",
-     "anchorId": "grip:primary",
-     "label": "武器握持点（nan34_2/nan3_2）",
+     "anchorId": "grip:left",
+     "label": "左手握持点（nan34_2）",
      "primaryBone": 6,
      "secondaryBone": 7,
      "primaryRegions": [
       "nan6_1",
       "nan32_2",
       "nan31_2",
-      "sho",
-      "nan1_2"
+      "sho"
      ],
      "secondaryRegions": [
-      "nan34_2",
-      "nan3_2"
+      "nan34_2"
      ],
      "slots": [
-      1,
-      22
+      1
      ],
      "baselineMaxOpaqueGap": 1.933,
      "baselineMaxAnchorGap": 10.128
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 4,
+     "expectedState": "attached",
+     "anchorId": "grip:right",
+     "label": "右手握持点（nan3_2）",
+     "primaryBone": 28,
+     "secondaryBone": 29,
+     "primaryRegions": [
+      "nan6_1",
+      "nan32_2",
+      "nan1_2"
+     ],
+     "secondaryRegions": [
+      "nan3_2"
+     ],
+     "slots": [
+      22
+     ],
+     "baselineMaxOpaqueGap": 0.816,
+     "baselineMaxAnchorGap": 6.652
     },
     {
      "type": "ankle",
@@ -2462,24 +2602,22 @@
      "endTime": 4,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（nan25_2/nan27_2）",
-     "primaryBone": 20,
-     "secondaryBone": 25,
+     "label": "左脚踝靴口接缝（nan27_2）",
+     "primaryBone": 25,
+     "secondaryBone": 26,
      "primaryRegions": [
       "nan26_2",
-      "nan22_2"
+      "nan25_2"
      ],
      "secondaryRegions": [
-      "nan25_2",
-      "nan27_2",
-      "nan28_2"
+      "nan27_2"
      ],
      "slots": [
-      7,
+      5,
       11
      ],
-     "baselineMaxOpaqueGap": 0.735,
-     "baselineMaxAnchorGap": 45.487
+     "baselineMaxOpaqueGap": 0.502,
+     "baselineMaxAnchorGap": 14.612
     },
     {
      "type": "ankle",
@@ -2489,10 +2627,9 @@
      "expectedState": "attached",
      "anchorId": "ankle:right",
      "label": "右脚踝靴口接缝（nan27_2/nan28_2）",
-     "primaryBone": 25,
-     "secondaryBone": 26,
+     "primaryBone": 20,
+     "secondaryBone": 27,
      "primaryRegions": [
-      "nan25_2",
       "nan24_2",
       "nan22_2"
      ],
@@ -2501,11 +2638,10 @@
       "nan28_2"
      ],
      "slots": [
-      5,
       11
      ],
-     "baselineMaxOpaqueGap": 0.502,
-     "baselineMaxAnchorGap": 14.612
+     "baselineMaxOpaqueGap": 1.171,
+     "baselineMaxAnchorGap": 18.346
     }
    ]
   }

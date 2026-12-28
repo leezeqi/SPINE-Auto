@@ -1892,6 +1892,35 @@
    },
    "contactConstraints": [
     {
+     "type": "grip",
+     "animation": "attack",
+     "startTime": 0,
+     "endTime": 1.066667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
+    },
+    {
      "type": "ankle",
      "animation": "attack",
      "startTime": 0,
@@ -1938,6 +1967,64 @@
      ],
      "baselineMaxOpaqueGap": 0.696,
      "baselineMaxAnchorGap": 21.634
+    },
+    {
+     "type": "grip",
+     "animation": "coming",
+     "startTime": 0,
+     "endTime": 0.05,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "coming",
+     "startTime": 0.05,
+     "endTime": 1.633333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
     },
     {
      "type": "ankle",
@@ -2036,6 +2123,35 @@
      "baselineMaxAnchorGap": 123.936
     },
     {
+     "type": "grip",
+     "animation": "die",
+     "startTime": 0,
+     "endTime": 0.866667,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 29.363
+    },
+    {
      "type": "ankle",
      "animation": "die",
      "startTime": 0,
@@ -2082,6 +2198,35 @@
      ],
      "baselineMaxOpaqueGap": 1.445,
      "baselineMaxAnchorGap": 21.634
+    },
+    {
+     "type": "grip",
+     "animation": "hit",
+     "startTime": 0,
+     "endTime": 0.433333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
     },
     {
      "type": "ankle",
@@ -2132,6 +2277,35 @@
      "baselineMaxAnchorGap": 21.634
     },
     {
+     "type": "grip",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
+    },
+    {
      "type": "ankle",
      "animation": "idle",
      "startTime": 0,
@@ -2178,6 +2352,35 @@
      ],
      "baselineMaxOpaqueGap": 0.502,
      "baselineMaxAnchorGap": 21.634
+    },
+    {
+     "type": "grip",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.733333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
     },
     {
      "type": "ankle",
@@ -2228,6 +2431,35 @@
      "baselineMaxAnchorGap": 23.131
     },
     {
+     "type": "grip",
+     "animation": "skill1",
+     "startTime": 0,
+     "endTime": 2,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
+    },
+    {
      "type": "ankle",
      "animation": "skill1",
      "startTime": 0,
@@ -2274,6 +2506,35 @@
      ],
      "baselineMaxOpaqueGap": 1.041,
      "baselineMaxAnchorGap": 21.84
+    },
+    {
+     "type": "grip",
+     "animation": "stun",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 6.945
     },
     {
      "type": "ankle",
@@ -2324,6 +2585,93 @@
      "baselineMaxAnchorGap": 21.634
     },
     {
+     "type": "grip",
+     "animation": "style",
+     "startTime": 0,
+     "endTime": 0.4,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 18.064,
+     "baselineMaxAnchorGap": 37.278
+    },
+    {
+     "type": "grip",
+     "animation": "style",
+     "startTime": 0.4,
+     "endTime": 2.033333,
+     "expectedState": "detached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": -1,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 0,
+     "baselineMaxAnchorGap": 0
+    },
+    {
+     "type": "grip",
+     "animation": "style",
+     "startTime": 2.033333,
+     "endTime": 2.4,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 19.295,
+     "baselineMaxAnchorGap": 41.491
+    },
+    {
      "type": "ankle",
      "animation": "style",
      "startTime": 0,
@@ -2370,6 +2718,35 @@
      ],
      "baselineMaxOpaqueGap": 0.502,
      "baselineMaxAnchorGap": 21.634
+    },
+    {
+     "type": "grip",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 2.133333,
+     "expectedState": "attached",
+     "anchorId": "grip:primary",
+     "label": "武器握持点（h_139/h_138）",
+     "primaryBone": 39,
+     "secondaryBone": 44,
+     "primaryRegions": [
+      "h_144",
+      "h_14",
+      "h_136",
+      "h_112",
+      "youshou1",
+      "h_114"
+     ],
+     "secondaryRegions": [
+      "h_139",
+      "h_138"
+     ],
+     "slots": [
+      21,
+      22
+     ],
+     "baselineMaxOpaqueGap": 19.68,
+     "baselineMaxAnchorGap": 26.719
     },
     {
      "type": "ankle",

@@ -2439,8 +2439,8 @@
     },
     {
      "regionName": "zuojiao",
-     "anatomyRole": "l_foot",
-     "label": "L FOOT",
+     "anatomyRole": "r_foot",
+     "label": "R FOOT",
      "leftSlots": [
       7
      ],
@@ -3340,22 +3340,22 @@
      "endTime": 1.333333,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
      "primaryBone": 29,
-     "secondaryBone": 34,
+     "secondaryBone": 30,
      "primaryRegions": [
       "zuodatui1",
       "zuoxia0tui1"
      ],
      "secondaryRegions": [
+      "youjiao",
       "zuojiao"
      ],
      "slots": [
-      7,
       11
      ],
      "baselineMaxOpaqueGap": 0.442,
-     "baselineMaxAnchorGap": 32.987
+     "baselineMaxAnchorGap": 13.174
     },
     {
      "type": "ankle",
@@ -3364,22 +3364,22 @@
      "endTime": 1.333333,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
      ],
      "secondaryRegions": [
-      "youjiao",
       "zuojiao"
      ],
      "slots": [
+      7,
       11
      ],
-     "baselineMaxOpaqueGap": 30.324,
-     "baselineMaxAnchorGap": 50.323
+     "baselineMaxOpaqueGap": 0.652,
+     "baselineMaxAnchorGap": 16.313
     },
     {
      "type": "ankle",
@@ -3388,22 +3388,22 @@
      "endTime": 0.6,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
      "primaryBone": 29,
-     "secondaryBone": 34,
+     "secondaryBone": 30,
      "primaryRegions": [
       "zuodatui1",
       "zuoxia0tui1"
      ],
      "secondaryRegions": [
+      "youjiao",
       "zuojiao"
      ],
      "slots": [
-      7,
       11
      ],
      "baselineMaxOpaqueGap": 0.927,
-     "baselineMaxAnchorGap": 40.96
+     "baselineMaxAnchorGap": 13.174
     },
     {
      "type": "ankle",
@@ -3412,36 +3412,12 @@
      "endTime": 0.6,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
-     ],
-     "secondaryRegions": [
-      "youjiao",
-      "zuojiao"
-     ],
-     "slots": [
-      11
-     ],
-     "baselineMaxOpaqueGap": 29.883,
-     "baselineMaxAnchorGap": 47.954
-    },
-    {
-     "type": "ankle",
-     "animation": "hitlie",
-     "startTime": 0,
-     "endTime": 0.666667,
-     "expectedState": "attached",
-     "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
-     "primaryBone": 29,
-     "secondaryBone": 34,
-     "primaryRegions": [
-      "zuodatui1",
-      "zuoxia0tui1"
      ],
      "secondaryRegions": [
       "zuojiao"
@@ -3450,8 +3426,32 @@
       7,
       11
      ],
+     "baselineMaxOpaqueGap": 1.214,
+     "baselineMaxAnchorGap": 16.313
+    },
+    {
+     "type": "ankle",
+     "animation": "hitlie",
+     "startTime": 0,
+     "endTime": 0.666667,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 29,
+     "secondaryBone": 30,
+     "primaryRegions": [
+      "zuodatui1",
+      "zuoxia0tui1"
+     ],
+     "secondaryRegions": [
+      "youjiao",
+      "zuojiao"
+     ],
+     "slots": [
+      11
+     ],
      "baselineMaxOpaqueGap": 0.927,
-     "baselineMaxAnchorGap": 38.306
+     "baselineMaxAnchorGap": 15.312
     },
     {
      "type": "ankle",
@@ -3460,36 +3460,12 @@
      "endTime": 0.666667,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
-     ],
-     "secondaryRegions": [
-      "youjiao",
-      "zuojiao"
-     ],
-     "slots": [
-      11
-     ],
-     "baselineMaxOpaqueGap": 29.883,
-     "baselineMaxAnchorGap": 47.954
-    },
-    {
-     "type": "ankle",
-     "animation": "idle",
-     "startTime": 0,
-     "endTime": 1.6,
-     "expectedState": "attached",
-     "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
-     "primaryBone": 29,
-     "secondaryBone": 34,
-     "primaryRegions": [
-      "zuodatui1",
-      "zuoxia0tui1"
      ],
      "secondaryRegions": [
       "zuojiao"
@@ -3498,8 +3474,8 @@
       7,
       11
      ],
-     "baselineMaxOpaqueGap": 0.927,
-     "baselineMaxAnchorGap": 38.306
+     "baselineMaxOpaqueGap": 1.169,
+     "baselineMaxAnchorGap": 16.313
     },
     {
      "type": "ankle",
@@ -3507,13 +3483,13 @@
      "startTime": 0,
      "endTime": 1.6,
      "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
-     "primaryBone": 33,
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 29,
      "secondaryBone": 30,
      "primaryRegions": [
-      "youdatui1",
-      "youxiaotui1"
+      "zuodatui1",
+      "zuoxia0tui1"
      ],
      "secondaryRegions": [
       "youjiao",
@@ -3522,8 +3498,32 @@
      "slots": [
       11
      ],
-     "baselineMaxOpaqueGap": 29.883,
-     "baselineMaxAnchorGap": 48.229
+     "baselineMaxOpaqueGap": 0.927,
+     "baselineMaxAnchorGap": 13.174
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "zuojiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.887,
+     "baselineMaxAnchorGap": 16.92
     },
     {
      "type": "ankle",
@@ -3532,22 +3532,22 @@
      "endTime": 0.533333,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
      "primaryBone": 29,
-     "secondaryBone": 34,
+     "secondaryBone": 30,
      "primaryRegions": [
       "zuodatui1",
       "zuoxia0tui1"
      ],
      "secondaryRegions": [
+      "youjiao",
       "zuojiao"
      ],
      "slots": [
-      7,
       11
      ],
      "baselineMaxOpaqueGap": 1.166,
-     "baselineMaxAnchorGap": 57.775
+     "baselineMaxAnchorGap": 13.489
     },
     {
      "type": "ankle",
@@ -3556,22 +3556,22 @@
      "endTime": 0.533333,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
      ],
      "secondaryRegions": [
-      "youjiao",
       "zuojiao"
      ],
      "slots": [
+      7,
       11
      ],
-     "baselineMaxOpaqueGap": 35.961,
-     "baselineMaxAnchorGap": 60.603
+     "baselineMaxOpaqueGap": 1.211,
+     "baselineMaxAnchorGap": 19.209
     },
     {
      "type": "ankle",
@@ -3580,22 +3580,22 @@
      "endTime": 1,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
      "primaryBone": 29,
-     "secondaryBone": 34,
+     "secondaryBone": 30,
      "primaryRegions": [
       "zuodatui1",
       "zuoxia0tui1"
      ],
      "secondaryRegions": [
+      "youjiao",
       "zuojiao"
      ],
      "slots": [
-      7,
       11
      ],
      "baselineMaxOpaqueGap": 1.167,
-     "baselineMaxAnchorGap": 46.229
+     "baselineMaxAnchorGap": 14.233
     },
     {
      "type": "ankle",
@@ -3604,22 +3604,22 @@
      "endTime": 1,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
      ],
      "secondaryRegions": [
-      "youjiao",
       "zuojiao"
      ],
      "slots": [
+      7,
       11
      ],
-     "baselineMaxOpaqueGap": 37.074,
-     "baselineMaxAnchorGap": 62.589
+     "baselineMaxOpaqueGap": 1.377,
+     "baselineMaxAnchorGap": 16.313
     },
     {
      "type": "ankle",
@@ -3628,22 +3628,22 @@
      "endTime": 1,
      "expectedState": "attached",
      "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
      "primaryBone": 29,
-     "secondaryBone": 34,
+     "secondaryBone": 30,
      "primaryRegions": [
       "zuodatui1",
       "zuoxia0tui1"
      ],
      "secondaryRegions": [
+      "youjiao",
       "zuojiao"
      ],
      "slots": [
-      7,
       11
      ],
      "baselineMaxOpaqueGap": 1.006,
-     "baselineMaxAnchorGap": 38.725
+     "baselineMaxAnchorGap": 14.783
     },
     {
      "type": "ankle",
@@ -3652,36 +3652,12 @@
      "endTime": 1,
      "expectedState": "attached",
      "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
+     "label": "右脚踝靴口接缝（zuojiao）",
      "primaryBone": 33,
-     "secondaryBone": 30,
+     "secondaryBone": 34,
      "primaryRegions": [
       "youdatui1",
       "youxiaotui1"
-     ],
-     "secondaryRegions": [
-      "youjiao",
-      "zuojiao"
-     ],
-     "slots": [
-      11
-     ],
-     "baselineMaxOpaqueGap": 31.135,
-     "baselineMaxAnchorGap": 50.403
-    },
-    {
-     "type": "ankle",
-     "animation": "win",
-     "startTime": 0,
-     "endTime": 1.6,
-     "expectedState": "attached",
-     "anchorId": "ankle:left",
-     "label": "左脚踝靴口接缝（zuojiao）",
-     "primaryBone": 29,
-     "secondaryBone": 34,
-     "primaryRegions": [
-      "zuodatui1",
-      "zuoxia0tui1"
      ],
      "secondaryRegions": [
       "zuojiao"
@@ -3690,8 +3666,8 @@
       7,
       11
      ],
-     "baselineMaxOpaqueGap": 1.042,
-     "baselineMaxAnchorGap": 41.928
+     "baselineMaxOpaqueGap": 1.337,
+     "baselineMaxAnchorGap": 16.313
     },
     {
      "type": "ankle",
@@ -3699,13 +3675,13 @@
      "startTime": 0,
      "endTime": 1.6,
      "expectedState": "attached",
-     "anchorId": "ankle:right",
-     "label": "右脚踝靴口接缝（youjiao/zuojiao）",
-     "primaryBone": 33,
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（youjiao/zuojiao）",
+     "primaryBone": 29,
      "secondaryBone": 30,
      "primaryRegions": [
-      "youdatui1",
-      "youxiaotui1"
+      "zuodatui1",
+      "zuoxia0tui1"
      ],
      "secondaryRegions": [
       "youjiao",
@@ -3714,8 +3690,32 @@
      "slots": [
       11
      ],
-     "baselineMaxOpaqueGap": 31.011,
-     "baselineMaxAnchorGap": 49.473
+     "baselineMaxOpaqueGap": 1.042,
+     "baselineMaxAnchorGap": 15.143
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（zuojiao）",
+     "primaryBone": 33,
+     "secondaryBone": 34,
+     "primaryRegions": [
+      "youdatui1",
+      "youxiaotui1"
+     ],
+     "secondaryRegions": [
+      "zuojiao"
+     ],
+     "slots": [
+      7,
+      11
+     ],
+     "baselineMaxOpaqueGap": 0.959,
+     "baselineMaxAnchorGap": 19.128
     }
    ]
   }
