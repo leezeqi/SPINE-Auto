@@ -527,9 +527,13 @@ await runTests({
       const compRegions = new Set(dna.companions.flatMap((c) => c.regions));
       const cb = prof.coreBones;
 
-      // Active idle head must exist on every template.
+      // Active idle head must exist and stay unique on every template (single primary HEAD slot).
       const activeHeads = Object.entries(prof.partRoles).filter(([, r]) => r.kind === 'head' && !r.isUnused && r.idleHint?.active);
       assert.ok(activeHeads.length >= 1, `${key}: must have >= 1 active idle head`);
+      if (prof.archetype !== 'quadruped_creature') {
+        const activeHeadSlots = new Set(activeHeads.map(([rn]) => live.primaryUseOf(rn)?.slotIndex).filter((s) => s !== undefined));
+        assert.equal(activeHeadSlots.size, 1, `${key}: must have exactly 1 active idle head slot (got ${activeHeads.map(([rn]) => rn).join(', ')})`);
+      }
 
       if (prof.archetype !== 'quadruped_creature') {
         const checkChain = (name, u, m, t) => {
@@ -687,6 +691,42 @@ await runTests({
     if (results.has('6016贾诩')) {
       assert.equal(results.get('6016贾诩').labels.get('zuojiao'), 'L FOOT');
       assert.equal(results.get('6016贾诩').labels.get('youjiao'), 'R FOOT');
+    }
+
+    // Batch-imported high-part-count template regressions (`570玉藻前天狩`, `312孙茹`, `25003水镜管家皮肤`, `511何进`).
+    const tamamo = loadUploadedTemplateByKey('570玉藻前天狩');
+    if (tamamo) {
+      const cal = calibrateTemplateDraft({ ...tamamo.template, custom: { ...tamamo.template.custom, rigProfile: undefined, labels: undefined } }, tamamo.doc);
+      assert.equal(cal.rigProfile.partRoles.z_tou?.kind, 'head', '570 z_tou is primary HEAD');
+      assert.equal(cal.rigProfile.partRoles.z_shenti?.label, 'TORSO', '570 z_shenti is canonical TORSO');
+      for (const expr of ['z_wuguang', 'kaixing', 'shouji', 'siwang', 'c_biaoqing']) {
+        assert.equal(cal.rigProfile.partRoles[expr]?.anatomyRole, 'face_swap', `570 ${expr} is face_swap, not TORSO`);
+      }
+      assert.equal(cal.rigProfile.partRoles.b_zuohoubai1?.anatomyRole, 'skirt', '570 b_zuohoubai1 back skirt is skirt, not FOOT');
+      assert.notEqual(cal.rigProfile.partRoles.z_zuolingjian?.anatomyRole, 'r_foot', '570 z_zuolingjian is not FOOT');
+      assert.notEqual(cal.rigProfile.partRoles.z_youlingjian?.anatomyRole, 'r_foot', '570 z_youlingjian is not FOOT');
+    }
+    const sunru = loadUploadedTemplateByKey('312孙茹');
+    if (sunru) {
+      const cal = calibrateTemplateDraft({ ...sunru.template, custom: { ...sunru.template.custom, rigProfile: undefined, labels: undefined } }, sunru.doc);
+      assert.equal(cal.rigProfile.partRoles.zm_tou?.kind, 'head');
+      for (const expr of ['zm_moren', 'zm_kaixing', 'zm_shouji', 'zm_siwang', 'zm_biyan', 'zm_banbiyan', 'zm_fennu']) {
+        assert.equal(cal.rigProfile.partRoles[expr]?.anatomyRole, 'face_swap', `312 ${expr} is face_swap, not TORSO`);
+      }
+      assert.notEqual(cal.rigProfile.partRoles.ding22?.anatomyRole, 'r_foot', '312 oversized ding22 prop is not FOOT');
+    }
+    const shuijing = loadUploadedTemplateByKey('25003水镜管家皮肤');
+    if (shuijing) {
+      const cal = calibrateTemplateDraft({ ...shuijing.template, custom: { ...shuijing.template.custom, rigProfile: undefined, labels: undefined } }, shuijing.doc);
+      const actHeads = Object.entries(cal.rigProfile.partRoles).filter(([, r]) => r.kind === 'head' && !r.isUnused && r.idleHint?.active);
+      assert.equal(actHeads.length, 1, '25003 水镜管家 has 1 active HEAD, not 15');
+      assert.equal(cal.rigProfile.partRoles.bq_daiji?.anatomyRole, 'face_swap', '25003 bq_daiji is face_swap');
+    }
+    const hejin = loadUploadedTemplateByKey('511何进');
+    if (hejin) {
+      const cal = calibrateTemplateDraft({ ...hejin.template, custom: { ...hejin.template.custom, rigProfile: undefined, labels: undefined } }, hejin.doc);
+      assert.equal(cal.rigProfile.partRoles.tou?.kind, 'head');
+      assert.equal(cal.rigProfile.partRoles.lian?.anatomyRole, 'face_swap', '511 lian overlay is face_swap, not second HEAD');
     }
   },
 });

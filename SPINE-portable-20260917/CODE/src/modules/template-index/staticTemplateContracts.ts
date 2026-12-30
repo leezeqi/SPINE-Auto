@@ -71,6 +71,33 @@ export type TemplateRigArchetype = 'humanoid' | 'mounted_composite' | 'quadruped
 
 export type TemplateFacing = 'right' | 'left' | 'front';
 
+export type TemplatePartView = 'front' | 'side_right' | 'side_left' | 'back' | 'local_variant';
+
+export interface TemplateViewGroup {
+  /** Stable identifier inside this template (e.g. 'front', 'back', 'side_right', 'side_left', 'view_2'). */
+  id: string;
+  /** Semantic camera view for this pose group. */
+  view: TemplatePartView;
+  /** Human-readable Chinese label (e.g. '正面 3/4', '右侧面', '纯背面'). */
+  label: string;
+  /** Character facing in this representative keyframe. */
+  facing: TemplateFacing | 'back';
+  /** Representative Spine animation name where this view's parts appear cleanly upright. */
+  animation: string;
+  /** Representative timestamp in seconds inside `animation`. */
+  timeSeconds: number;
+  /** 'primary' = idle/main front view; 'secondary_view' = full alternate view (side/back) needing its own reference; 'local_variant' = sparse expression/hand swaps. */
+  role: 'primary' | 'secondary_view' | 'local_variant';
+  /** Original atlas `regionName`s owned by this view group for decomposition and sheet partitioning. */
+  coveredRegions: string[];
+  /** Number of newly covered active parts when selected during co-occurrence clustering. */
+  newlyCoveredCount?: number;
+  /** Average visible ratio (`0..1`) across `coveredRegions` at `(animation, timeSeconds)`. */
+  avgVisibility?: number;
+  /** Provenance of this view group assignment. */
+  source?: 'auto-cooccurrence' | 'vlm-assisted' | 'user-calibrated';
+}
+
 export type TemplateAnatomyRole =
   | 'head'
   | 'face_swap'
@@ -179,6 +206,12 @@ export interface TemplatePartRoleEntry {
   sharedAtlasAliasOf?: string;
   switchGroup?: string;
   handGripRole?: 'free_hand' | 'single_grip' | 'dual_grip_back' | 'dual_grip_front';
+  /** Semantic camera view of this original part ('front' | 'side_right' | 'side_left' | 'back' | 'local_variant'). */
+  view?: TemplatePartView;
+  /** ID of the `TemplateViewGroup` that drives this part's pose decomposition & sheet grouping. */
+  viewGroupId?: string;
+  /** Cross-view physical structure family ID (e.g. 'slot:z_youerduo' or 'fox_ears') so omit/trim/absorption cascades cleanly across front/side/back views. */
+  structureFamily?: string;
   /** Normalized idle-pose coordinates and visibility at `idleReferenceTime` for deterministic label disambiguation. */
   idleHint?: {
     nx: number;
@@ -198,6 +231,8 @@ export interface TemplateRigProfile {
   anchors: TemplateRigAnchors;
   softChains: TemplateSoftChain[];
   partRoles: Record<string, TemplatePartRoleEntry>;
+  /** Deterministic + VLM-verified template view/pose groups derived from original parts & animation co-occurrence. */
+  viewGroups?: TemplateViewGroup[];
   /** Source of the calibration ('auto-topology' | 'vlm-assisted' | 'user-calibrated'). */
   calibratedBy?: 'auto-topology' | 'vlm-assisted' | 'user-calibrated';
 }
@@ -208,6 +243,8 @@ export interface CustomTemplateInfo {
   code: string;
   createdAt: string;
   updatedAt: string;
+  /** When true, excluded from the template picker/catalog while remaining loadable by existing runs. */
+  hidden?: boolean;
   kinds: Record<string, TemplatePartKind>;
   /** Optional reviewed uppercase ASCII slot labels keyed by regionName (used by free-shape mode). */
   labels?: Record<string, string>;

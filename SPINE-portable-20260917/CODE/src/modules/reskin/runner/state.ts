@@ -19,6 +19,7 @@ import type { PoseAuditReport, PoseReferenceContext } from '../core/poseConsiste
 import type { PoseFrame } from '../core/poseGeometry.ts';
 import type { ReskinQaReport } from '../core/qaGate.ts';
 import { resizeRgba } from '../core/resample.ts';
+import { sliceMultiViewPoseResult } from '../core/viewGroups.ts';
 import {
   isLegacyRun, latestCompletedSheetGroup, latestSheetGroup, producedRegionsOf,
 } from '../core/revisions.ts';
@@ -237,8 +238,12 @@ export const mannequinGuideBlobKey = (runId: string) => `${runId}:mannequin-guid
 export const poseAiGuideBlobKey = (runId: string) => `${runId}:pose-ai-guide:v3`;
 /** Run-scoped blob key for the 1:1 `pixiWorldToImage`-aligned transparent Anatomical Rig Mannequin Guide (`reskin-pose-master` in `free` mode). */
 export const freeMannequinGuideBlobKey = (runId: string) => `${runId}:pose-mannequin-guide:v2`;
-/** Run-scoped blob key for the ONNX-matted 2K Pose Master (`pipelineVersion === 2`). */
-export const poseMasterMattedBlobKey = (runId: string, poseIndex: number) => `${runId}:pose-master-matted:${poseIndex}`;
+/** Run-scoped blob key for a sliced per-view panel extracted from a multi-view composite pose image. */
+export const viewPosePanelBlobKey = (runId: string, poseIndex: number, viewGroupId: string) => `${runId}:view-pose-panel:v3:${poseIndex}:${viewGroupId}`;
+/** Run-scoped blob key for the cached multi-view composite pose guide (`1536x1024`). */
+export const multiViewPoseGuideBlobKey = (runId: string, signature: string) => `${runId}:multi-view-pose-guide:v4:${signature}`;
+/** Run-scoped blob key for a single secondary view's grayscale pose guide (`1024x1024` or composite panel). */
+export const viewPoseGuideBlobKey = (runId: string, viewGroupId: string) => `${runId}:view-pose-guide:v4:${viewGroupId}`;
 
 /** Lists run-scoped back-accessory blob keys (composite + per-strand) not in `keepKeys` for clean deletion. */
 export async function staleBackAccessoryBlobs(runId: string, keepKeys?: ReadonlySet<string>): Promise<Array<[string, null]>> {
@@ -394,10 +399,76 @@ export async function templateOf(record: ReskinRunRecord): Promise<StaticTemplat
   return template;
 }
 
+/** Run-scoped blob key for the ONNX-matted 2K Pose Master (`pipelineVersion === 2`). */
+export const poseMasterMattedBlobKey = (runId: string, poseIndex: number) => `${runId}:pose-master-matted:${poseIndex}`;
+
+/** Slices a received multi-view composite pose request (`multiViewPanels`) into individual per-view square blobs cached in storage. */
+export async function ensureMultiViewPanelsSliced(record: ReskinRunRecord, index: number): Promise<Map<string, Blob>> {
+  const req = record.requests[index];
+  const out = new Map<string, Blob>();
+  if (!req?.multiViewPanels?.length) return out;
+  const missing: typeof req.multiViewPanels = [];
+  for (const panel of req.multiViewPanels) {
+    const existing = await getBlob(viewPosePanelBlobKey(record.runId, index, panel.viewGroupId));
+    if (existing) out.set(panel.viewGroupId, existing);
+    else missing.push(panel);
+  }
+  if (!missing.length) return out;
+  const raw = await getBlob(blobKey.result(record.runId, index));
+  if (!raw) return out;
+  const decoded = await decodeResult(raw);
+  const sliced = sliceMultiViewPoseResult(decoded, req.multiViewPanels, req.plan.width, req.plan.height);
+  for (const [viewGroupId, img] of sliced) {
+    const blob = pngBlob(img);
+    await persistBlob(viewPosePanelBlobKey(record.runId, index, viewGroupId), blob);
+    out.set(viewGroupId, blob);
+  }
+  return out;
+}
+
 /** A pose image as it is used: with its head put right where that was needed. */
 export async function poseBlob(record: ReskinRunRecord, index: number): Promise<Blob | undefined> {
   const changed = record.requests[index].head?.changed ? await getBlob(blobKey.poseHead(record.runId, index)) : undefined;
   return changed ?? getBlob(blobKey.result(record.runId, index));
+}
+
+/** Returns the single-view front/primary protagonist pose blob: slices out the primary panel when `index` is a multi-view composite pose, else returns `poseBlob`. */
+export async function protagonistPrimaryPoseBlob(record: ReskinRunRecord, index: number): Promise<Blob | undefined> {
+  const req = record.requests[index];
+  if (req?.multiViewPanels?.length) {
+    const primaryPanel = req.multiViewPanels.find((p) => p.view === 'front' || p.viewGroupId === 'front') ?? req.multiViewPanels[0];
+    const panels = await ensureMultiViewPanelsSliced(record, index);
+    const panelBlob = panels.get(primaryPanel.viewGroupId);
+    if (panelBlob) return panelBlob;
+  }
+  return poseBlob(record, index);
+}
+
+/** Resolves the approved pose image for a specific template `viewGroupId` (dedicated per-view pose or sliced panel from a multi-view composite pose; falls back to `record.pose` ONLY for `'front'`). */
+export async function viewPoseBlob(record: ReskinRunRecord, viewGroupId: string): Promise<Blob | undefined> {
+  const mappedIdx = record.viewPoses?.[viewGroupId];
+  if (mappedIdx != null && record.requests[mappedIdx]?.status === 'received') {
+    const req = record.requests[mappedIdx];
+    if (req.multiViewPanels?.some((p) => p.viewGroupId === viewGroupId)) {
+      const panels = await ensureMultiViewPanelsSliced(record, mappedIdx);
+      const panelBlob = panels.get(viewGroupId);
+      if (panelBlob) return panelBlob;
+    }
+    return poseBlob(record, mappedIdx);
+  }
+  // Check if `record.pose` itself is a multi-view composite containing `viewGroupId`
+  if (record.pose != null && record.requests[record.pose]?.status === 'received') {
+    const poseReq = record.requests[record.pose];
+    if (poseReq.multiViewPanels?.some((p) => p.viewGroupId === viewGroupId)) {
+      const panels = await ensureMultiViewPanelsSliced(record, record.pose);
+      const panelBlob = panels.get(viewGroupId);
+      if (panelBlob) return panelBlob;
+    }
+    if (viewGroupId === 'front') {
+      return protagonistPrimaryPoseBlob(record, record.pose);
+    }
+  }
+  return undefined;
 }
 
 export const projectIdOf = (runId: string) => `reskin-${runId}`;

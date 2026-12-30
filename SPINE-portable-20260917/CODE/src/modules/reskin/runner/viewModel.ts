@@ -40,8 +40,8 @@ import { blobKey, getBlob, getRun } from '../storage';
 import { findRunTemplate } from '../templateLibrary';
 import {
   cachedPoseFrame, companionAiPoseGuideOf, companionTemplateGuideOf, freeMannequinGuideOf,
-  getSharedOffscreenRenderer, guideNoWeaponOf, mannequinGuideOf, poseAiGuideOf,
-  protagonistPoseAiGuideOf, protagonistTemplateGuideOf,
+  getSharedOffscreenRenderer, guideNoWeaponOf, mannequinGuideOf, multiViewPoseGuideOf, poseAiGuideOf,
+  protagonistPoseAiGuideOf, protagonistTemplateGuideOf, selectCompositePoseViewGroups, viewGroupAiPoseGuideOf,
 } from './capture.ts';
 import { layOutSheets } from './generation.ts';
 import { rebuildPage, runtimeOf } from './outputBuilder.ts';
@@ -52,18 +52,21 @@ import {
 import {
   clothChainsOf, colourPictures, decomposePoseForRecord, handTopologyOfDoc, headExtraRegionsOfDoc,
   parseVirtualLrRegionName, phantomUvBlobKey, preparedForRecord, protagonistPoseFramingOf,
-  resolveRunUserConfig, rigidWeaponUnitsOf, templateDnaOfDoc, weaponTargetOf,
+  resolveRunUserConfig, rigProfileWithViewGroupsOfDoc, rigidWeaponUnitsOf, templateDnaOfDoc,
+  viewGroupsOfDoc, weaponTargetOf,
 } from './rigPrep.ts';
 import {
-  active, activeCompletedGroup, boxOfImage, configuredRibbonMode, currentSheetBlobCache, decodeResult, errorCode,
+  active, activeCompletedGroup, boxOfImage, configuredRibbonMode, currentSheetBlobCache, decodeResult,
+  ensureMultiViewPanelsSliced, errorCode,
   getEmptyThumb32Blob, imageCache, isDeleted, isDualDomainWaveActive, isRedrawn, notReady, originalPngCache,
   outlinesKey, outputRevision, partThumbBlobCache, persistBlob, persistRun, pngBlob, poseAuditCache, poseBlob,
   qaReportCache, refreshing, releaseRun, requireRun, resolveRibbonMode, runExclusiveMutation, sharpCuts,
-  sheetPoseBlobKey, sheetTemplateBlobKey, spineFilesOf, templateCanBeSharp,
+  sheetPoseBlobKey, sheetTemplateBlobKey, spineFilesOf, templateCanBeSharp, viewPoseBlob,
 } from './state.ts';
 import {
-  OUTPUT_RULES, SHEET_LAYOUT_RULES, type ActiveRibbonStrategy, type ReskinExplodedView, type ReskinPartView,
-  type ReskinPoseTrackView, type ReskinRunView,
+  OUTPUT_RULES, SHEET_LAYOUT_RULES, type ActiveRibbonStrategy, type ReskinExplodedView,
+  type ReskinMultiViewPosePanelView, type ReskinPartView,
+  type ReskinPoseTrackView, type ReskinRunView, type ReskinTemplateViewGroupSummary,
 } from './types.ts';
 import { straightenPoses, widenAgain } from './widen.ts';
 
@@ -71,7 +74,8 @@ function latestProtagonistPoseInView(requests: readonly ReskinRequest[], design:
   const target = design ?? null;
   for (let index = requests.length - 1; index >= 0; index -= 1) {
     const req = requests[index];
-    if (req.kind === 'pose' && req.trackRole !== 'companion-pose' && req.status === 'received' && (req.design ?? null) === target) {
+    const isStandaloneSecondaryView = Boolean(req.viewKind && req.viewKind !== 'front' && !req.multiViewPanels?.length);
+    if (req.kind === 'pose' && req.trackRole !== 'companion-pose' && !isStandaloneSecondaryView && req.status === 'received' && (req.design ?? null) === target) {
       return index;
     }
   }
@@ -366,6 +370,21 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
   const runtime = await runtimeOf(runId, template, page);
   const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
   const dna = templateDnaOfDoc(template, doc);
+  const vgAnalysis = viewGroupsOfDoc(template, doc);
+  const rigProfileWithVg = rigProfileWithViewGroupsOfDoc(template, doc);
+  const calibratedTemplate: StaticTemplate = {
+    ...template,
+    custom: {
+      ...(template.custom ?? {}),
+      rigProfile: rigProfileWithVg,
+    } as StaticTemplate['custom'],
+  };
+  const majorViewGroups: ReskinTemplateViewGroupSummary[] = vgAnalysis.majorViewGroups.map((g) => ({
+    id: g.id,
+    view: g.view,
+    label: g.label,
+    partCount: g.coveredRegions.length,
+  }));
   const runConfig = resolveRunUserConfig(record, dna);
   const hasCompanionEntities = dna.companions.length > 0 && dna.primaryEntity.entityKind === 'humanoid_protagonist';
   const redesignCompanions = dna.companions.filter((c) => runConfig.companionPolicies[c.assetId] === 'redesign');
@@ -411,7 +430,8 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
     for (const [index, request] of record.requests.entries()) {
       if (request.kind !== 'pose' || request.status !== 'received' || (request.design ?? null) !== (record.design ?? null)) continue;
       if (companionAssetId === null) {
-        if (request.trackRole === 'companion-pose') continue;
+        const isStandaloneSecondaryView = Boolean(request.viewKind && request.viewKind !== 'front' && !request.multiViewPanels?.length);
+        if (request.trackRole === 'companion-pose' || isStandaloneSecondaryView) continue;
       } else {
         if (request.trackRole !== 'companion-pose' || request.trackEntityId !== companionAssetId) continue;
       }
@@ -444,21 +464,63 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
     || record.checkpoint === 'pose'
     || Boolean(record.companionPoses && Object.keys(record.companionPoses).length > 0)
     || record.requests.some((r) => r.kind === 'pose');
+  const useCompositeMultiViewGuide = Boolean(
+    hasPoseStage
+    && record.multiViewPoseMode === 'composite'
+    && record.pipelineVersion !== 2
+    && !usesMannequinPoseGuide(record)
+    && dna.primaryEntity.entityKind !== 'pure_creature'
+    && vgAnalysis.majorViewGroups.length >= 2,
+  );
   const [poseTemplate, poseAiGuide] = hasPoseStage
-    ? (record.pipelineVersion === 2
-      ? [await mannequinGuideOf(runId, template).catch(() => null), null]
-      : hasCompanionEntities
-        ? await Promise.all([
-          protagonistTemplateGuideOf(runId, template).catch(() => null),
-          (usesMannequinPoseGuide(record)
-            ? freeMannequinGuideOf(runId, template, { framing: 'visible-slots' })
-            : protagonistPoseAiGuideOf(runId, template)).catch(() => null),
-        ])
-        : await Promise.all([
-          guideNoWeaponOf(runId, template).catch(() => null),
-          (usesMannequinPoseGuide(record) ? freeMannequinGuideOf(runId, template) : poseAiGuideOf(runId, template)).catch(() => null),
-        ]))
+    ? (useCompositeMultiViewGuide
+      ? await multiViewPoseGuideOf(
+        runId,
+        template,
+        doc,
+        rigProfileWithVg,
+        selectCompositePoseViewGroups(vgAnalysis.majorViewGroups),
+        vgAnalysis.protagonistSlotIndices,
+      ).then(({ blob }) => [blob, blob] as [Blob | null, Blob | null]).catch(() => [null, null] as [Blob | null, Blob | null])
+      : record.pipelineVersion === 2
+        ? [await mannequinGuideOf(runId, template).catch(() => null), null]
+        : hasCompanionEntities
+          ? await Promise.all([
+            protagonistTemplateGuideOf(runId, template).catch(() => null),
+            (usesMannequinPoseGuide(record)
+              ? freeMannequinGuideOf(runId, template, { framing: 'visible-slots' })
+              : protagonistPoseAiGuideOf(runId, template)).catch(() => null),
+          ])
+          : await Promise.all([
+            guideNoWeaponOf(runId, template).catch(() => null),
+            (usesMannequinPoseGuide(record) ? freeMannequinGuideOf(runId, template) : poseAiGuideOf(runId, template)).catch(() => null),
+          ]))
     : [null, null];
+
+  let multiViewPosePanels: ReskinMultiViewPosePanelView[] | undefined;
+  if (hasPoseStage && vgAnalysis.majorViewGroups.length >= 2 && record.pipelineVersion !== 2 && dna.primaryEntity.entityKind !== 'pure_creature') {
+    const selectedGroups = selectCompositePoseViewGroups(vgAnalysis.majorViewGroups);
+    if (shownPose !== null && record.requests[shownPose]?.multiViewPanels?.length) {
+      await ensureMultiViewPanelsSliced(record, shownPose).catch(() => undefined);
+    }
+    multiViewPosePanels = await Promise.all(selectedGroups.map(async (g): Promise<ReskinMultiViewPosePanelView> => {
+      const reqIdx = record.viewPoses?.[g.id] ?? null;
+      const reqObj = reqIdx !== null ? record.requests[reqIdx] : undefined;
+      const [guideBlob, slicedOrOwnPose] = await Promise.all([
+        viewGroupAiPoseGuideOf(runId, template, doc, rigProfileWithVg, g, vgAnalysis.protagonistSlotIndices).catch(() => null),
+        viewPoseBlob(record, g.id).then((b) => b ?? null).catch(() => null),
+      ]);
+      return {
+        viewGroupId: g.id,
+        view: g.view,
+        label: g.label,
+        guideBlob,
+        poseBlob: slicedOrOwnPose,
+        requestIndex: reqIdx,
+        isStandalone: Boolean(reqObj && reqObj.viewGroupId === g.id && !reqObj.multiViewPanels?.length),
+      };
+    }));
+  }
 
   let poseTracks: ReskinPoseTrackView[] | undefined;
   if (hasPoseStage) {
@@ -623,15 +685,15 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
     ? new Map(chains.map((c) => [c.regionName, c]))
     : undefined;
   const defaultSlotLabelsMap = buildSlotLabels(
-    template,
-    classifyParts(template),
+    calibratedTemplate,
+    classifyParts(calibratedTemplate),
     undefined,
     activeChainsForLabels,
     viewHandTopology,
   );
   const slotLabelsMap = buildSlotLabels(
-    template,
-    classifyParts(template),
+    calibratedTemplate,
+    classifyParts(calibratedTemplate),
     undefined,
     activeChainsForLabels,
     viewHandTopology,
@@ -693,8 +755,9 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
   const slotLabels = Object.fromEntries(slotLabelsMap);
   const defaultSlotLabels = Object.fromEntries(defaultSlotLabelsMap);
   const alignmentSlots = describeTemplateAlignmentSlots({
-    template,
+    template: calibratedTemplate,
     doc,
+    rigProfile: rigProfileWithVg,
     labels: slotLabelsMap,
     hasWeaponReference: Boolean(record.hasWeaponReference),
   });
@@ -726,6 +789,8 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
       ...(req.trackRole ? { trackRole: req.trackRole } : {}),
       ...(req.trackEntityId ? { trackEntityId: req.trackEntityId } : {}),
       ...(uvDirectCount !== undefined ? { uvDirectCount } : {}),
+      ...(req.viewGroupId ? { viewGroupId: req.viewGroupId } : {}),
+      ...(req.viewKind ? { viewKind: req.viewKind } : {}),
     };
   };
   const plainSheets = () => sheetIndexes.flatMap((reqIdx, pos) => (
@@ -741,13 +806,13 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
       : []
   ));
   const editable = !legacy && record.checkpoint !== 'design' && record.checkpoint !== 'pose' && record.checkpoint !== 'sheets' && Object.keys(record.picks).length > 0;
-  if (!editable) return { record, template, legacy, readOnly: legacy, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, defaultSlotLabels, alignmentSlots };
+  if (!editable) return { record, template: calibratedTemplate, legacy, readOnly: legacy, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), majorViewGroups, ...(multiViewPosePanels ? { multiViewPosePanels } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, defaultSlotLabels, alignmentSlots };
   let prepared: PreparedReskin;
   try { prepared = augmentPreparedForViewSheets(preloadedPrepared ?? (await preparedForRecord(record)).prepared); }
   catch (error) {
     // The template was updated since this run: its parts may have moved, so it can be opened and downloaded, not edited.
     if (errorCode(error) !== 'RESKIN_TEMPLATE_CHANGED') throw error;
-    return { record, template, legacy, readOnly: true, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, defaultSlotLabels, alignmentSlots };
+    return { record, template: calibratedTemplate, legacy, readOnly: true, page, canBeSharp: false, sheets: plainSheets(), parts: [], runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), majorViewGroups, ...(multiViewPosePanels ? { multiViewPosePanels } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit: null, qaReport: null, slotLabels, defaultSlotLabels, alignmentSlots };
   }
   const fresh = new Set(recentlyRepainted(record));
   const singleReshapable = (await weaponTargetOf(template))?.regionName ?? null;
@@ -1107,5 +1172,5 @@ export async function loadReskinRunView(runId: string): Promise<ReskinRunView> {
   }));
   const poseAudit = await cachedPoseAudit(record, prepared, template, doc, runtime, poseCtx, activeRibbonStrategy);
   const qaReport = await cachedQaReport(record, template, runtime, activeRibbonStrategy);
-  return { record, template, legacy, readOnly: false, page, canBeSharp: templateCanBeSharp(template), sheets, parts, runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit, qaReport, slotLabels, defaultSlotLabels, alignmentSlots };
+  return { record, template: calibratedTemplate, legacy, readOnly: false, page, canBeSharp: templateCanBeSharp(template), sheets, parts, runtime, designSheet, poseImage, designs, poses, exploded, poseTemplate, poseAiGuide, ...(poseTracks ? { poseTracks } : {}), majorViewGroups, ...(multiViewPosePanels ? { multiViewPosePanels } : {}), weaponSlots: weaponSlotsList, ...ribbonSummary, poseAudit, qaReport, slotLabels, defaultSlotLabels, alignmentSlots };
 }

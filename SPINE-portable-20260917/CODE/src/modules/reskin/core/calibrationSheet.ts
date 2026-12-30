@@ -9,6 +9,7 @@ import type {
   TemplateFacing,
   TemplateOriginalPart,
   TemplatePartKind,
+  TemplatePartView,
   TemplateRigArchetype,
   TemplateRigProfile,
 } from '../../template-index/staticTemplateContracts.ts';
@@ -47,6 +48,8 @@ const CELL_BORDER_RGBA: [number, number, number, number] = [88, 92, 100, 255];
 
 const VALID_ARCHETYPES = new Set<TemplateRigArchetype>(['humanoid', 'mounted_composite', 'quadruped_creature']);
 const VALID_FACINGS = new Set<TemplateFacing>(['right', 'left', 'front']);
+const VALID_VIEW_FACINGS = new Set<TemplateFacing | 'back'>(['right', 'left', 'front', 'back']);
+const VALID_PART_VIEWS = new Set<TemplatePartView>(['front', 'side_right', 'side_left', 'back', 'local_variant']);
 const VALID_KINDS = new Set<TemplatePartKind>(PART_KINDS);
 const VALID_ANATOMY_ROLES = new Set<TemplateAnatomyRole>([
   'head',
@@ -311,6 +314,7 @@ export function normalizeVlmCalibrationPatch(
   rawPatch: unknown,
   items: readonly Pick<CalibrationContactPartItem, 'tag' | 'regionName'>[] = [],
   validRegionNames?: Iterable<string>,
+  viewGroupTags: readonly { tag: string; viewGroupId: string }[] = [],
 ): VlmRigCalibrationPatch {
   if (!rawPatch || typeof rawPatch !== 'object' || Array.isArray(rawPatch)) return {};
   const obj = rawPatch as Record<string, unknown>;
@@ -347,7 +351,14 @@ export function normalizeVlmCalibrationPatch(
       const regionName = resolve(rawKey);
       if (!regionName) continue;
       const entry = rawVal as Record<string, unknown>;
-      const next: { kind?: TemplatePartKind; anatomyRole?: TemplateAnatomyRole; label?: string } = {};
+      const next: {
+        kind?: TemplatePartKind;
+        anatomyRole?: TemplateAnatomyRole;
+        label?: string;
+        view?: TemplatePartView;
+        viewGroupId?: string;
+        structureFamily?: string;
+      } = {};
       if (typeof entry.kind === 'string' && VALID_KINDS.has(entry.kind as TemplatePartKind)) {
         next.kind = entry.kind as TemplatePartKind;
       }
@@ -361,13 +372,59 @@ export function normalizeVlmCalibrationPatch(
           next.label = cleaned;
         }
       }
-      if (next.kind || next.anatomyRole || next.label) {
+      if (typeof entry.view === 'string' && VALID_PART_VIEWS.has(entry.view as TemplatePartView)) {
+        next.view = entry.view as TemplatePartView;
+      }
+      if (typeof entry.viewGroupId === 'string' && entry.viewGroupId.trim()) {
+        const rawVg = entry.viewGroupId.trim();
+        const tagMatch = viewGroupTags.find((vt) => vt.tag.toUpperCase() === rawVg.toUpperCase() || vt.viewGroupId === rawVg);
+        next.viewGroupId = tagMatch ? tagMatch.viewGroupId : rawVg.slice(0, 32);
+      }
+      if (typeof entry.structureFamily === 'string' && entry.structureFamily.trim()) {
+        next.structureFamily = entry.structureFamily.trim().slice(0, 48);
+      }
+      if (next.kind || next.anatomyRole || next.label || next.view || next.viewGroupId || next.structureFamily) {
         partRoles[regionName] = { ...partRoles[regionName], ...next };
       }
     }
     if (Object.keys(partRoles).length > 0) {
       out.partRoles = partRoles;
     }
+  }
+
+  if (Array.isArray(obj.viewGroups)) {
+    const vgMap = new Map<string, string>();
+    for (const vt of viewGroupTags) {
+      vgMap.set(vt.tag.toUpperCase(), vt.viewGroupId);
+      vgMap.set(vt.viewGroupId.toUpperCase(), vt.viewGroupId);
+    }
+    const normalizedVgs: NonNullable<VlmRigCalibrationPatch['viewGroups']> = [];
+    for (const rawVg of obj.viewGroups) {
+      if (!rawVg || typeof rawVg !== 'object' || Array.isArray(rawVg)) continue;
+      const vg = rawVg as Record<string, unknown>;
+      const rawId = typeof vg.id === 'string' ? vg.id.trim() : (typeof vg.tag === 'string' ? vg.tag.trim() : '');
+      if (!rawId) continue;
+      const resolvedId = vgMap.get(rawId.toUpperCase()) ?? rawId;
+      const view = typeof vg.view === 'string' && VALID_PART_VIEWS.has(vg.view as TemplatePartView)
+        ? (vg.view as TemplatePartView)
+        : null;
+      if (!view) continue;
+      const facing = typeof vg.facing === 'string' && VALID_VIEW_FACINGS.has(vg.facing as TemplateFacing | 'back')
+        ? (vg.facing as TemplateFacing | 'back')
+        : undefined;
+      const label = typeof vg.label === 'string' && vg.label.trim() ? vg.label.trim().slice(0, 24) : undefined;
+      const role = vg.role === 'primary' || vg.role === 'secondary_view' || vg.role === 'local_variant' ? vg.role : undefined;
+      const dropAsCompanion = vg.dropAsCompanion === true ? true : undefined;
+      normalizedVgs.push({
+        id: resolvedId,
+        view,
+        ...(facing ? { facing } : {}),
+        ...(label ? { label } : {}),
+        ...(role ? { role } : {}),
+        ...(dropAsCompanion ? { dropAsCompanion } : {}),
+      });
+    }
+    if (normalizedVgs.length) out.viewGroups = normalizedVgs;
   }
 
   if (Array.isArray(obj.weaponRegions)) {

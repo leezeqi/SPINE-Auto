@@ -607,7 +607,8 @@ export function computeRigViewport(
   const torsoW = bonePosWorld(bones, cb.torso ?? cb.pelvis, [pelvisW[0], pelvisW[1] + charHeightWorld * 0.12]);
   const chestW = bonePosWorld(bones, cb.chest ?? cb.torso, [torsoW[0], torsoW[1] + charHeightWorld * 0.12]);
   const headW = bonePosWorld(bones, cb.head, [chestW[0], effectiveLowerRefY + charHeightWorld * 0.80]);
-  const neckW = profile.anchors.neckChinWorld
+  const isDefaultIdlePose = targetAnim === profile.idleAnimation && Math.abs(targetTime - profile.idleReferenceTime) < 1e-3;
+  const neckW = (isDefaultIdlePose ? profile.anchors.neckChinWorld : undefined)
     ?? bonePosWorld(bones, cb.neck, [(chestW[0] + headW[0]) / 2, (chestW[1] + headW[1]) / 2]);
 
   const headTopW: [number, number] = boneTipWorld(doc, bones, cb.head, charHeightWorld * 0.18)
@@ -1970,6 +1971,7 @@ type CalibratedChibiHeadFrame = {
   rightVec: [number, number];
   hr: number;
   faceDir: -1 | 0 | 1;
+  profileMode?: 'three_quarter' | 'side_profile';
 };
 
 function resolveCalibratedChibiHeadFrame(input: {
@@ -1979,6 +1981,10 @@ function resolveCalibratedChibiHeadFrame(input: {
   viewport: RigViewport;
   canvasSize: number;
   originals?: ReadonlyMap<string, RgbaImage>;
+  animationName?: string;
+  referenceTime?: number;
+  samplingMode?: AnimationSamplingMode;
+  visibleSlotIndices?: ReadonlySet<number> | readonly number[];
 }): CalibratedChibiHeadFrame {
   const { template, doc, profile, viewport, canvasSize } = input;
   const j = viewport.joints;
@@ -1989,24 +1995,31 @@ function resolveCalibratedChibiHeadFrame(input: {
   let hr = j.headRadiusPx;
 
   if (input.originals && input.originals.size > 0) {
-    const idlePose = doc.animations.some((a) => a.name === profile.idleAnimation)
-      ? evaluateAnimationPose(doc, profile.idleAnimation, profile.idleReferenceTime)
+    const targetAnim = input.animationName ?? profile.idleAnimation;
+    const targetTime = input.referenceTime ?? profile.idleReferenceTime;
+    const targetMode = input.samplingMode ?? 'continuous';
+    const evalPose = doc.animations.some((a) => a.name === targetAnim)
+      ? (input.samplingMode
+        ? evaluateSampledPose(doc, { animation: targetAnim, sourceTimeSeconds: targetTime, samplingMode: targetMode }).pose
+        : evaluateAnimationPose(doc, targetAnim, targetTime))
       : null;
-    const active = idlePose
-      ? idlePose.activeSlots
+    const visSet = input.visibleSlotIndices ? new Set<number>(input.visibleSlotIndices) : null;
+    const rawActive = evalPose
+      ? evalPose.activeSlots
       : doc.slots.flatMap((slot, idx) => {
         const name = refString(doc, slot.attachment);
         return name ? [{ slot: idx, attachment: name }] : [];
       });
+    const active = visSet ? rawActive.filter((s) => visSet.has(s.slot)) : rawActive;
     const dummyFrame: PoseFrame = {
       guide: createImage(1, 1),
       slotAt: new Uint16Array(0),
       active,
       bones: [...viewport.bones],
       worldToImage: viewport.worldToImage,
-      animation: profile.idleAnimation,
-      timeSeconds: profile.idleReferenceTime,
-      ...(idlePose ? { deforms: idlePose.deforms } : {}),
+      animation: targetAnim,
+      timeSeconds: targetTime,
+      ...(evalPose ? { deforms: evalPose.deforms } : {}),
     };
     for (const [regionName, headOrig] of input.originals) {
       if (!isHead(template, regionName)) continue;
@@ -2085,11 +2098,93 @@ function drawChibiFacelessDummyHeadGeometry(
     ) => void;
   },
 ): void {
-  const { chinPt, upVec, rightVec, hr, faceDir } = frame;
+  const { chinPt, upVec, rightVec, hr, faceDir, profileMode = 'three_quarter' } = frame;
   const pt = (alongRight: number, alongUp: number, origin: [number, number] = chinPt): [number, number] => [
     origin[0] + rightVec[0] * alongRight + upVec[0] * alongUp,
     origin[1] + rightVec[1] * alongRight + upVec[1] * alongUp,
   ];
+
+  // Unmistakable 90° side-profile chibi mannequin head for `side_right` / `side_left` panels so Gemini never confuses
+  // a side-facing pose guide with a front 3/4 circle or copies an opposite-facing side view from the 3-view design sheet!
+  if (profileMode === 'side_profile' && faceDir !== 0) {
+    const headCenter = pt(-faceDir * hr * 0.14, hr * 0.96);
+    const lineRadius = Math.max(2.0, hr * 0.042);
+    const eyeAxisUp = -hr * 0.16;
+    // Rounded back cranium
+    palette.drawCap(
+      pt(-faceDir * hr * 0.08, hr * 0.06, headCenter),
+      pt(faceDir * hr * 0.06, -hr * 0.04, headCenter),
+      hr * 0.92,
+      hr * 0.88,
+      palette.fill,
+      palette.rim,
+    );
+    // Flat vertical front facial plane + protruding forward chin tip on the `+faceDir` silhouette edge
+    palette.drawCap(
+      pt(faceDir * hr * 0.44, hr * 0.24, headCenter),
+      pt(faceDir * hr * 0.50, -hr * 0.44, headCenter),
+      hr * 0.46,
+      hr * 0.42,
+      palette.fill,
+      palette.rim,
+    );
+    // Rounded chin/jaw underside sloping clearly forward toward `+faceDir`
+    palette.drawCap(
+      pt(-faceDir * hr * 0.06, -hr * 0.42, headCenter),
+      pt(faceDir * hr * 0.56, -hr * 0.62, headCenter),
+      hr * 0.36,
+      hr * 0.28,
+      palette.fill,
+      palette.rim,
+    );
+    // Prominent 90° side-profile nose jutting cleanly outside the front silhouette edge toward `+faceDir`
+    palette.drawCap(
+      pt(faceDir * hr * 0.72, eyeAxisUp + hr * 0.02, headCenter),
+      pt(faceDir * hr * 1.14, eyeAxisUp - hr * 0.10, headCenter),
+      Math.max(3.0, hr * 0.16),
+      Math.max(2.0, hr * 0.08),
+      palette.wedge,
+      palette.rim,
+    );
+    // Side-profile vertical brow-to-chin edge line + horizontal eye level line pointing clearly to `+faceDir`
+    palette.drawCap(
+      pt(faceDir * hr * 0.78, hr * 0.56, headCenter),
+      pt(faceDir * hr * 0.78, -hr * 0.68, headCenter),
+      lineRadius,
+      lineRadius,
+      palette.crossInk,
+      palette.crossInk,
+      0.92,
+    );
+    palette.drawCap(
+      pt(-faceDir * hr * 0.18, eyeAxisUp, headCenter),
+      pt(faceDir * hr * 0.94, eyeAxisUp, headCenter),
+      lineRadius,
+      lineRadius,
+      palette.crossInk,
+      palette.crossInk,
+      0.92,
+    );
+    // Centered side-plane ear & vertical temple axis (classic 90° side profile marker)
+    palette.drawCap(
+      pt(-faceDir * hr * 0.14, hr * 0.54, headCenter),
+      pt(-faceDir * hr * 0.14, -hr * 0.54, headCenter),
+      lineRadius * 0.85,
+      lineRadius * 0.85,
+      palette.crossInk,
+      palette.crossInk,
+      0.78,
+    );
+    palette.drawCap(
+      pt(-faceDir * hr * 0.16, -hr * 0.06, headCenter),
+      pt(-faceDir * hr * 0.14, -hr * 0.26, headCenter),
+      Math.max(2.8, hr * 0.19),
+      Math.max(2.4, hr * 0.16),
+      palette.ear,
+      palette.rim,
+    );
+    return;
+  }
 
   // Q-Chibi ~1:1 rounded cranium + short full cheek/chin arc (eliminates adult Loomis cone-jaw stretching!).
   const headCenter = pt(-faceDir * hr * 0.06, hr * 0.96);
@@ -2291,6 +2386,7 @@ export function overlayFacelessPoseDummyHead(
     animationName?: string;
     referenceTime?: number;
     samplingMode?: AnimationSamplingMode;
+    profileMode?: 'three_quarter' | 'side_profile';
     padding?: number;
     neutralizeBody?: boolean;
     backgroundHex?: string;
@@ -2320,14 +2416,56 @@ export function overlayFacelessPoseDummyHead(
   );
   const out = cloneImage(headlessGuide);
   const j = viewport.joints;
-  const headFrame = resolveCalibratedChibiHeadFrame({
+  const rawHeadFrame = resolveCalibratedChibiHeadFrame({
     template,
     doc,
     profile,
     viewport,
     canvasSize,
     originals: input.originals,
+    animationName: input.animationName,
+    referenceTime: input.referenceTime,
+    samplingMode: input.samplingMode,
+    visibleSlotIndices: input.visibleSlotIndices,
   });
+  let headFrame: CalibratedChibiHeadFrame = input.profileMode
+    ? { ...rawHeadFrame, profileMode: input.profileMode }
+    : rawHeadFrame;
+  // Guard against detached floating dummy heads when a rig mis-assigned a companion/dragon bone as `coreBones.head`
+  // (e.g. `800 神将赵云` `F_long_tou`): if `chinPt` hovers in empty air far above the rendered torso silhouette,
+  // snap the chin gently onto the rendered body's top shoulder/neck band so the dummy head always sits on the body!
+  if (profile.archetype !== 'quadruped_creature') {
+    let bodyTopY = out.height;
+    let bodyBottomY = -1;
+    for (let y = 0; y < out.height; y += 1) {
+      const row = y * out.width;
+      for (let x = 0; x < out.width; x += 1) {
+        if (out.rgba[(row + x) * 4 + 3] >= 48) {
+          if (y < bodyTopY) bodyTopY = y;
+          if (y > bodyBottomY) bodyBottomY = y;
+        }
+      }
+    }
+    if (bodyTopY < out.height && bodyBottomY > bodyTopY + 32 && bodyTopY - headFrame.chinPt[1] > headFrame.hr * 0.65) {
+      const bandEnd = Math.min(out.height - 1, bodyTopY + Math.max(18, Math.round((bodyBottomY - bodyTopY) * 0.14)));
+      let sumX = 0;
+      let count = 0;
+      for (let y = bodyTopY; y <= bandEnd; y += 1) {
+        const row = y * out.width;
+        for (let x = 0; x < out.width; x += 1) {
+          if (out.rgba[(row + x) * 4 + 3] >= 48) {
+            sumX += x;
+            count += 1;
+          }
+        }
+      }
+      if (count > 0) {
+        const snappedX = sumX / count;
+        const snappedY = bodyTopY + Math.min(48, (bodyBottomY - bodyTopY) * 0.14);
+        headFrame = { ...headFrame, chinPt: [snappedX, snappedY] };
+      }
+    }
+  }
   const { chinPt, upVec, rightVec, hr } = headFrame;
 
   const compositeBackground = (target: RgbaImage): RgbaImage => {

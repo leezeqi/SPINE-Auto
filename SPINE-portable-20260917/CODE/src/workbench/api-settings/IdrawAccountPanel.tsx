@@ -492,6 +492,14 @@ export function IdrawModelManagerDialog({
                             : '仅文生图'}
                         </span>
                       ) : null}
+                      {selectable && model.maxPromptChars && model.maxPromptChars <= 1024 ? (
+                        <span
+                          className="idraw-tag"
+                          title={`小绘服务端该型号提示词上限为 ${model.maxPromptChars} 字，超出时会自动按优先级精简`}
+                        >
+                          提示词≤{model.maxPromptChars}字
+                        </span>
+                      ) : null}
                     </div>
                     <div className="idraw-model-item-desc">
                       {model.description ? <span>{model.description}</span> : null}

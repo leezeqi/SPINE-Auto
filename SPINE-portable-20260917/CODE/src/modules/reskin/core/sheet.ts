@@ -1,5 +1,6 @@
 // Parts sheets: the redrawn parts laid out at one uniform scale on a 1536×1024 or 1024×1536
 // solid background, so the model can repaint them in place and we can cut them back out.
+import type { TemplatePartView } from '../../template-index/staticTemplateContracts.ts';
 import type { RgbaImage, SheetPlan, SheetSlot } from './contracts.ts';
 import { renderFreePlaceholder } from './freePart.ts';
 import { channelDistance, createImage, parseHexColor } from './image.ts';
@@ -120,17 +121,41 @@ function scaledSize(part: SheetPartSize, scale: number) {
 function pack(parts: SheetPartSize[], scale: number, canvasWidth: number, canvasHeight: number, labelBand = 0, labels?: ReadonlyMap<string, string>): SheetSlot[] | null {
   const items = parts.map((part) => ({ part, ...scaledSize(part, scale) }))
     .sort((a, b) => b.height - a.height || b.width - a.width || compareText(a.part.regionName, b.part.regionName));
-  const slots: SheetSlot[] = [];
+  const rows: SheetSlot[][] = [];
+  let currentRow: SheetSlot[] = [];
   let x = SHEET_GUTTER, y = SHEET_GUTTER + labelBand, shelf = 0;
   for (const item of items) {
     if (item.width + 2 * SHEET_GUTTER > canvasWidth) return null;
-    if (x + item.width + SHEET_GUTTER > canvasWidth) { y += shelf + SHEET_GUTTER + labelBand; x = SHEET_GUTTER; shelf = 0; }
+    if (x + item.width + SHEET_GUTTER > canvasWidth) {
+      if (currentRow.length) rows.push(currentRow);
+      currentRow = [];
+      y += shelf + SHEET_GUTTER + labelBand;
+      x = SHEET_GUTTER;
+      shelf = 0;
+    }
     if (y + item.height + SHEET_GUTTER > canvasHeight) return null;
     const label = labelBand > 0 ? labels?.get(item.part.regionName) : undefined;
-    slots.push({ regionName: item.part.regionName, x, y, width: item.width, height: item.height, ...(label ? { label } : {}) });
-    x += item.width + SHEET_GUTTER; shelf = Math.max(shelf, item.height);
+    currentRow.push({ regionName: item.part.regionName, x, y, width: item.width, height: item.height, ...(label ? { label } : {}) });
+    x += item.width + SHEET_GUTTER;
+    shelf = Math.max(shelf, item.height);
   }
-  return slots;
+  if (currentRow.length) rows.push(currentRow);
+  // Distribute unused vertical canvas slack across inter-row gaps when label bands exist so
+  // neighboring rows' text labels sit well clear of the row above even under mild model drift,
+  // without shrinking part scale or changing slot fill ratios.
+  if (labelBand > 0 && rows.length >= 2) {
+    let usedBottom = 0;
+    for (const row of rows) for (const s of row) usedBottom = Math.max(usedBottom, s.y + s.height);
+    const slack = canvasHeight - SHEET_GUTTER - usedBottom;
+    const extraPerGap = Math.min(64, Math.floor(slack / (rows.length - 1)));
+    if (extraPerGap > 0) {
+      for (let r = 1; r < rows.length; r += 1) {
+        const shiftY = r * extraPerGap;
+        for (const s of rows[r]) s.y += shiftY;
+      }
+    }
+  }
+  return rows.flat();
 }
 
 function fitGroup(parts: SheetPartSize[], labelBand = 0, labels?: ReadonlyMap<string, string>): { width: 1536 | 1024; height: 1024 | 1536; scale: number; slots: SheetSlot[] } {
@@ -264,6 +289,76 @@ export function planSheets(parts: SheetPartSize[], backgroundColor: string, maxS
     if (plans.every((plan) => !plan.detailLossWarning)) return plans;
   }
   return plans;
+}
+
+export type PlannedViewSheet = {
+  plan: SheetPlan;
+  viewGroupId?: string;
+  viewKind?: TemplatePartView;
+};
+
+/**
+ * Packs parts into view-isolated sheets whenever a template has 2+ distinct active camera views (`front`, `back`, `side_right`, `side_left`),
+ * so back-view and side-view parts are NEVER mixed onto front-view sheets.
+ * Sparse `local_variant` parts (e.g. expressions) stay bundled with the primary `'front'` view bucket to avoid wasting extra sheets.
+ */
+export function planSheetsByViewGroup(
+  parts: SheetPartSize[],
+  backgroundColor: string,
+  maxSheetsTotal = SHEET_MAX_COUNT,
+  options?: PlanSheetsOptions,
+  regionViewMeta?: ReadonlyMap<string, { viewGroupId: string; view: TemplatePartView }>,
+): PlannedViewSheet[] {
+  if (!parts.length) return [];
+  if (!regionViewMeta || regionViewMeta.size === 0) {
+    return planSheets(parts, backgroundColor, maxSheetsTotal, options).map((plan) => ({ plan }));
+  }
+
+  const buckets = new Map<string, { viewGroupId: string; viewKind: TemplatePartView; parts: SheetPartSize[] }>();
+  const primaryId = [...regionViewMeta.values()].find((v) => v.view === 'front')?.viewGroupId ?? 'front';
+
+  for (const part of parts) {
+    const meta = regionViewMeta.get(part.regionName);
+    const effectiveView: TemplatePartView = !meta || meta.view === 'local_variant' ? 'front' : meta.view;
+    const effectiveId = !meta || meta.view === 'local_variant' ? primaryId : meta.viewGroupId;
+    const existing = buckets.get(effectiveId);
+    if (existing) {
+      existing.parts.push(part);
+    } else {
+      buckets.set(effectiveId, { viewGroupId: effectiveId, viewKind: effectiveView, parts: [part] });
+    }
+  }
+
+  // Only a single active view bucket -> keep identical single-pool packing with zero extra sheet overhead.
+  if (buckets.size <= 1) {
+    const only = [...buckets.values()][0];
+    return planSheets(parts, backgroundColor, maxSheetsTotal, options).map((plan) => ({
+      plan,
+      ...(only ? { viewGroupId: only.viewGroupId, viewKind: only.viewKind } : {}),
+    }));
+  }
+
+  // Deterministic view order: front first, then side_right, side_left, back, then others.
+  const viewRank = (v: TemplatePartView) => (v === 'front' ? 0 : v === 'side_right' ? 1 : v === 'side_left' ? 2 : v === 'back' ? 3 : 4);
+  const orderedBuckets = [...buckets.values()].sort(
+    (a, b) => viewRank(a.viewKind) - viewRank(b.viewKind) || compareText(a.viewGroupId, b.viewGroupId),
+  );
+
+  const out: PlannedViewSheet[] = [];
+  let nextSheetIndex = 0;
+  for (const bucket of orderedBuckets) {
+    const bucketMax = Math.max(1, Math.min(maxSheetsTotal, bucket.parts.length));
+    const bucketPlans = planSheets(bucket.parts, backgroundColor, bucketMax, options);
+    for (const plan of bucketPlans) {
+      out.push({
+        plan: { ...plan, sheetIndex: nextSheetIndex },
+        viewGroupId: bucket.viewGroupId,
+        viewKind: bucket.viewKind,
+      });
+      nextSheetIndex += 1;
+    }
+  }
+  return out;
 }
 
 export function renderSheet(plan: SheetPlan, originals: Map<string, RgbaImage>, placeholders?: Set<string>): RgbaImage {

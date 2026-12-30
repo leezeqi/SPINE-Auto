@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { captureSpineFrame, captureSpineFrameWithSnapshot } from '../../frame-capture/browserCapture';
 import type { FrameLocalBounds } from '../../frame-capture/contracts';
-import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
+import type { StaticTemplate, TemplateRigProfile, TemplateViewGroup } from '../../template-index/staticTemplateContracts';
 import { loadTemplateRuntime } from '../../template-index/staticTemplateRepository';
 import { extractOriginalPart } from '../core/atlasPage.ts';
 import { idleAnimationOf, idleReferenceTimeOf } from '../core/classify.ts';
@@ -28,10 +28,19 @@ import { buildTemplateRigProfile } from '../core/rigProfiler.ts';
 import {
   buildTrackCaptureSpec,
   computeVisibleSlotsViewport,
+  evaluatePoseFrameVisibility,
   viewportFromPixiCapture,
   type CanonicalTrackViewport,
   type FramingMode,
 } from '../core/trackViewport.ts';
+import {
+  composeMultiViewPoseGuide,
+  computeCompositePanelViewport,
+  computeCompositePanelViewports,
+  computeProtagonistFocusedViewport,
+  MULTI_VIEW_PANEL_H,
+  type MultiViewPanelRect,
+} from '../core/viewGroups.ts';
 import { attachmentPath, weaponSlots } from '../core/weaponSkeleton.ts';
 import { webglComputeMutex } from '../scheduler';
 import { readSkel, refString, type SkelDoc } from '../skel/codec.ts';
@@ -41,8 +50,8 @@ import { evaluateSampledPose, type AnimationSamplingMode } from '../skel/sampleT
 import { blobKey, getBlob } from '../storage';
 import { decodePng, loadTemplateForReskin } from '../templateFiles';
 import {
-  bytesOf, freeMannequinGuideBlobKey, mannequinGuideBlobKey, persistBlob, pngBlob, poseAiGuideBlobKey, poseFrameCache,
-  spineFilesOf,
+  bytesOf, freeMannequinGuideBlobKey, mannequinGuideBlobKey, multiViewPoseGuideBlobKey, persistBlob, pngBlob,
+  poseAiGuideBlobKey, poseFrameCache, spineFilesOf, viewPoseGuideBlobKey,
 } from './state.ts';
 import { GUIDE_SIZE } from './types.ts';
 
@@ -1230,4 +1239,207 @@ export async function companionAiPoseGuideOf(
     await persistBlob(key, guide);
   }
   return guide;
+}
+
+/** Desaturates a rendered RGBA pose image into a neutral cool-gray sculpting pose guide on `POSE_GUIDE_PAPER_HEX` so template colors never bleed into generated views. */
+function desaturatePoseGuideToPaper(src: RgbaImage, bgHex = POSE_GUIDE_PAPER_HEX): RgbaImage {
+  const bg = parseHexColor(bgHex);
+  const out: RgbaImage = { width: src.width, height: src.height, rgba: new Uint8Array(src.width * src.height * 4) };
+  for (let i = 0; i < src.width * src.height; i += 1) {
+    const idx = i * 4;
+    const a = src.rgba[idx + 3] / 255;
+    if (a <= 0.02) {
+      out.rgba[idx] = bg[0];
+      out.rgba[idx + 1] = bg[1];
+      out.rgba[idx + 2] = bg[2];
+      out.rgba[idx + 3] = 255;
+      continue;
+    }
+    const luma = 0.299 * src.rgba[idx] + 0.587 * src.rgba[idx + 1] + 0.114 * src.rgba[idx + 2];
+    const gray = Math.max(36, Math.min(228, Math.round(48 + (luma / 255) * 168)));
+    out.rgba[idx] = Math.round(gray * a + bg[0] * (1 - a));
+    out.rgba[idx + 1] = Math.round(gray * a + bg[1] * (1 - a));
+    out.rgba[idx + 2] = Math.round(Math.min(234, gray + 4) * a + bg[2] * (1 - a));
+    out.rgba[idx + 3] = 255;
+  }
+  return out;
+}
+
+/**
+ * Renders a single template view group's core-body-focused desaturated pose guide (`GUIDE_SIZE x GUIDE_SIZE`,
+ * or `MULTI_VIEW_PANEL_H x MULTI_VIEW_PANEL_H` centered for `compositePanelW` when composing Mode A multi-view sheets).
+ * - Companion entities (mounts, phantoms, floating lanterns) are strictly excluded via `protagonistSlotIndices`.
+ * - Both `'front'` AND `'side_right'`/`'side_left'` views hide old template head/face slots and overlay a crisp
+ *   faceless 3D Loomis dummy head pointing in the exact view direction so Gemini locks scale & facing with 0 face bleed.
+ * - `'back'` view renders a clean desaturated back-of-head silhouette (no frontal crosshairs!).
+ */
+export async function viewGroupAiPoseGuideOf(
+  runId: string,
+  template: StaticTemplate,
+  doc: SkelDoc,
+  rigProfile: TemplateRigProfile,
+  viewGroup: TemplateViewGroup,
+  protagonistSlotIndices: readonly number[],
+  originals?: ReadonlyMap<string, RgbaImage | null>,
+  options?: { compositePanelW?: number; uniformScale?: number; precomputed?: { viewport: CanonicalTrackViewport; focusedSlots: Set<number> } },
+): Promise<Blob> {
+  const compositePanelW = options?.compositePanelW;
+  const scaleTag = options?.uniformScale ? `:s${Math.round(options.uniformScale * 1000)}` : '';
+  const cacheId = compositePanelW ? `${viewGroup.id}:cw${compositePanelW}${scaleTag}` : viewGroup.id;
+  if (!compositePanelW && (viewGroup.role === 'primary' || viewGroup.view === 'front')) {
+    return protagonistPoseAiGuideOf(runId, template);
+  }
+  const key = viewPoseGuideBlobKey(runId, cacheId);
+  const existing = await getBlob(key);
+  if (existing) return existing;
+
+  let origMap = originals;
+  if (!origMap) {
+    const loaded = await loadTemplateForReskin(template);
+    const built = new Map<string, RgbaImage>();
+    for (const part of template.runtimeSets[0]?.parts ?? []) {
+      built.set(part.regionName, loaded.originals.get(part.regionName) ?? extractOriginalPart(loaded.pagePma, part.region));
+    }
+    origMap = built;
+  }
+  const nonNullOrigMap = new Map<string, RgbaImage>();
+  for (const [k, v] of origMap) if (v) nonNullOrigMap.set(k, v);
+
+  const sampled = evaluateSampledPose(doc, {
+    animation: viewGroup.animation,
+    sourceTimeSeconds: viewGroup.timeSeconds,
+    samplingMode: 'at_key',
+  });
+  const protagonistSet = new Set<number>(protagonistSlotIndices);
+  const rasterSize = compositePanelW ? MULTI_VIEW_PANEL_H : GUIDE_SIZE;
+  const { viewport, focusedSlots } = options?.precomputed
+    ?? (compositePanelW
+      ? computeCompositePanelViewport(doc, sampled.pose, protagonistSet, rigProfile, compositePanelW, rasterSize, origMap, options?.uniformScale)
+      : computeProtagonistFocusedViewport(doc, sampled.pose, protagonistSet, rigProfile, rasterSize, 48, origMap));
+
+  const wantsFacelessHead = rigProfile.archetype !== 'quadruped_creature'
+    && (viewGroup.view === 'front' || viewGroup.view === 'side_right' || viewGroup.view === 'side_left');
+  const headHiddenSet = wantsFacelessHead
+    ? new Set<number>(poseGuideHeadHiddenSlots(template, doc, rigProfile))
+    : new Set<number>();
+  const renderVisibleSlots = new Set<number>();
+  for (const sIdx of focusedSlots) {
+    if (!headHiddenSet.has(sIdx)) renderVisibleSlots.add(sIdx);
+  }
+
+  const rendered = evaluatePoseFrameVisibility(doc, sampled.pose, origMap, {
+    viewport,
+    visibleSlots: renderVisibleSlots,
+    compositeColor: true,
+  });
+  const colorImg = rendered.compositeImage ?? { width: rasterSize, height: rasterSize, rgba: new Uint8Array(rasterSize * rasterSize * 4) };
+  let finalGuide: RgbaImage;
+  if (wantsFacelessHead) {
+    const viewFacing: 'right' | 'left' | 'front' = viewGroup.view === 'side_left'
+      ? 'left'
+      : viewGroup.view === 'side_right'
+        ? 'right'
+        : rigProfile.facing;
+    const viewRigProfile: TemplateRigProfile = { ...rigProfile, facing: viewFacing };
+    const pixiWorldToImage: [number, number, number, number, number, number] = [
+      viewport.scale,
+      0,
+      0,
+      viewport.scale,
+      viewport.worldToImage[4],
+      viewport.worldToImage[5],
+    ];
+    finalGuide = overlayFacelessPoseDummyHead(colorImg, {
+      template,
+      doc,
+      originals: nonNullOrigMap,
+      rigProfile: viewRigProfile,
+      pixiWorldToImage,
+      trackViewport: viewport,
+      visibleSlotIndices: focusedSlots,
+      animationName: viewGroup.animation,
+      referenceTime: viewGroup.timeSeconds,
+      samplingMode: 'at_key',
+      profileMode: (viewGroup.view === 'side_right' || viewGroup.view === 'side_left') ? 'side_profile' : 'three_quarter',
+      backgroundHex: POSE_GUIDE_PAPER_HEX,
+    });
+  } else {
+    finalGuide = desaturatePoseGuideToPaper(colorImg, POSE_GUIDE_PAPER_HEX);
+  }
+  const blob = pngBlob(finalGuide);
+  await persistBlob(key, blob);
+  return blob;
+}
+
+/**
+ * Composes 2–3 template view groups (`front` + `back` + optional `side_*`) into one `1536x1024` horizontal multi-panel
+ * grayscale pose guide for Mode A 1-shot multi-view pose generation, with large (~76% height) uniform core-body framing.
+ */
+export async function multiViewPoseGuideOf(
+  runId: string,
+  template: StaticTemplate,
+  doc: SkelDoc,
+  rigProfile: TemplateRigProfile,
+  viewGroups: readonly TemplateViewGroup[],
+  protagonistSlotIndices: readonly number[],
+  originals?: ReadonlyMap<string, RgbaImage | null>,
+): Promise<{ blob: Blob; panels: MultiViewPanelRect[] }> {
+  const chosen = selectCompositePoseViewGroups(viewGroups);
+  let origMap = originals;
+  if (!origMap) {
+    const loaded = await loadTemplateForReskin(template);
+    const built = new Map<string, RgbaImage>();
+    for (const part of template.runtimeSets[0]?.parts ?? []) {
+      built.set(part.regionName, loaded.originals.get(part.regionName) ?? extractOriginalPart(loaded.pagePma, part.region));
+    }
+    origMap = built;
+  }
+  const protagonistSet = new Set<number>(protagonistSlotIndices);
+  const synced = computeCompositePanelViewports(doc, chosen, protagonistSet, rigProfile, origMap, MULTI_VIEW_PANEL_H);
+  const panelInputs: Array<{ viewGroupId: string; view: TemplateViewGroup['view']; label: string; guide: RgbaImage }> = [];
+  for (const g of chosen) {
+    const pre = synced.byGroupId.get(g.id);
+    const b = await viewGroupAiPoseGuideOf(
+      runId,
+      template,
+      doc,
+      rigProfile,
+      g,
+      protagonistSlotIndices,
+      origMap,
+      {
+        compositePanelW: synced.panelW,
+        uniformScale: synced.sharedScale,
+        ...(pre ? { precomputed: { viewport: pre.viewport, focusedSlots: pre.focusedSlots } } : {}),
+      },
+    );
+    panelInputs.push({
+      viewGroupId: g.id,
+      view: g.view,
+      label: g.label,
+      guide: decodePng(await bytesOf(b)),
+    });
+  }
+  const composed = composeMultiViewPoseGuide(panelInputs, POSE_GUIDE_PAPER_HEX);
+  const sig = chosen.map((g) => `${g.id}:${g.animation}@${g.timeSeconds}`).join('|');
+  const blob = pngBlob(composed.image);
+  await persistBlob(multiViewPoseGuideBlobKey(runId, sig), blob);
+  return { blob, panels: composed.panels };
+}
+
+/** Selects up to 3 most informative views (`primary` front + first `back` + first `side_*`, else top 3) for a crisp 1536x1024 composite pose guide. */
+export function selectCompositePoseViewGroups(viewGroups: readonly TemplateViewGroup[]): TemplateViewGroup[] {
+  const major = viewGroups.filter((g) => g.role !== 'local_variant');
+  if (major.length <= 3) return major.slice();
+  const primary = major.find((g) => g.role === 'primary') ?? major[0];
+  const back = major.find((g) => g !== primary && g.view === 'back');
+  const side = major.find((g) => g !== primary && g !== back && (g.view === 'side_right' || g.view === 'side_left'));
+  const picked: TemplateViewGroup[] = [primary];
+  if (side) picked.push(side);
+  if (back) picked.push(back);
+  for (const g of major) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(g)) picked.push(g);
+  }
+  return picked;
 }

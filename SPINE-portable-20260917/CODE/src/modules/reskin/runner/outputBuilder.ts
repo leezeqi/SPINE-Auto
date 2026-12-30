@@ -1422,7 +1422,14 @@ export async function sharpOutputOf(record: ReskinRunRecord, prepared: PreparedR
 /** A design sheet or pose image is shown and sent as it is: it only has to be a readable picture. */
 export async function applyPictureResult(record: ReskinRunRecord, index: number): Promise<void> {
   const request = record.requests[index];
-  try { await decodeResult((await getBlob(blobKey.result(record.runId, index)))!); request.status = 'received'; request.errorCode = null; }
+  try {
+    await decodeResult((await getBlob(blobKey.result(record.runId, index)))!);
+    request.status = 'received';
+    request.errorCode = null;
+    if (request.kind === 'pose' && request.trackRole === 'companion-pose' && request.trackEntityId) {
+      record.companionPoses = { ...(record.companionPoses ?? {}), [request.trackEntityId]: index };
+    }
+  }
   catch (error) { if (isDeleted(record.runId) || errorCode(error) === 'RESKIN_RUN_DELETED') throw error; request.status = 'failed'; request.errorCode = errorCode(error); }
 }
 

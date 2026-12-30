@@ -415,6 +415,15 @@ function buildScheduleModelSpec({ family, cfg, addPath, item, payloadKey, schema
     maxReferenceCount = 0;
   }
 
+  let maxPromptChars = builtinFallback?.maxPromptChars;
+  if (schema?.prompt) {
+    const rawPromptMax = Number(schema.prompt.max_len ?? schema.prompt.max);
+    if (Number.isFinite(rawPromptMax) && rawPromptMax > 0) maxPromptChars = Math.floor(rawPromptMax);
+  }
+  if (!maxPromptChars) {
+    maxPromptChars = family === 'jimeng' ? 1000 : family === 'gpt' ? 4000 : 2000;
+  }
+
   const backgroundInfo = extractBackgroundSupport(backgroundOpts, builtinFallback);
   const supportsLayerDecomposition = Boolean(schema?.layer_decomposition) || Boolean(builtinFallback?.supportsLayerDecomposition);
 
@@ -452,6 +461,7 @@ function buildScheduleModelSpec({ family, cfg, addPath, item, payloadKey, schema
     ...(item.desc ? { description: item.desc } : builtinFallback?.description ? { description: builtinFallback.description } : {}),
     operations,
     maxReferenceCount,
+    ...(maxPromptChars ? { maxPromptChars } : {}),
     supportedSizes: [...cfg.defaultSizes],
     supportsAlpha: backgroundInfo.supportsAlpha,
     ...(backgroundInfo.backgroundValues ? { backgroundValues: backgroundInfo.backgroundValues } : {}),
@@ -537,6 +547,7 @@ function extractYouchuanModelsFromBundle(commonJs, ycJs) {
       const maxReferenceCount = cap
         ? cap.maxReferenceCount
         : (builtin?.maxReferenceCount ?? (supportsEditMode ? 4 : versionKey === 'niji7' ? 2 : 3));
+      const maxPromptChars = builtin?.maxPromptChars ?? (/^v8\./iu.test(versionKey) ? 1024 : 2000);
       const disabledOnServer = Boolean(item.disabled);
       const rawName = String(item.name || versionKey).trim();
       const displayName = rawName.startsWith('悠船') ? rawName : `悠船 ${rawName}`;
@@ -554,6 +565,7 @@ function extractYouchuanModelsFromBundle(commonJs, ycJs) {
         ...(item.desc ? { description: item.desc } : builtin?.description ? { description: builtin.description } : {}),
         operations: ['text-to-image', 'image-edit'],
         maxReferenceCount,
+        maxPromptChars,
         supportedSizes: [...IDRAW_SPINE_SIZES],
         supportsAlpha: null,
         ...(supportsHd ? { supportsHd: true } : {}),
@@ -899,6 +911,11 @@ function sanitizeModelSpec(raw) {
   const operations = Array.isArray(raw.operations)
     ? raw.operations.filter((op) => op === 'text-to-image' || op === 'image-edit')
     : ['text-to-image', 'image-edit'];
+  const builtinFallback = IDRAW_IMAGE_MODELS.find((m) => m.remoteModelId === remoteModelId) ?? null;
+  const rawMaxPrompt = Number(raw.maxPromptChars);
+  const maxPromptChars = Number.isSafeInteger(rawMaxPrompt) && rawMaxPrompt > 0
+    ? rawMaxPrompt
+    : builtinFallback?.maxPromptChars ?? (family === 'jimeng' ? 1000 : family === 'gpt' ? 4000 : family === 'youchuan' ? 2000 : family === 'gemini' || family === 'qwen' ? 2000 : undefined);
   return {
     remoteModelId,
     displayName,
@@ -909,6 +926,7 @@ function sanitizeModelSpec(raw) {
     action: Number.isSafeInteger(raw.action) ? raw.action : 0,
     operations: operations.length ? operations : ['text-to-image'],
     maxReferenceCount: Number.isSafeInteger(raw.maxReferenceCount) && raw.maxReferenceCount >= 0 ? raw.maxReferenceCount : 0,
+    ...(maxPromptChars ? { maxPromptChars } : {}),
     supportedSizes: Array.isArray(raw.supportedSizes) && raw.supportedSizes.length
       ? raw.supportedSizes.filter((s) => typeof s === 'string')
       : [...IDRAW_SPINE_SIZES],

@@ -44,7 +44,16 @@ import {
   rewritePosePromptForCompanion,
 } from '../src/modules/reskin/promptPreview.ts';
 import { resolveTemplateDnaForPlan } from '../src/modules/reskin/requestPlan.ts';
-import { decidePromptReviewTrigger, resolveEntryReviewBlobs } from '../src/workbench/reskin/promptPreviewHelpers.ts';
+import {
+  buildPromptReviewMemoryKey,
+  clearPromptReviewMemory,
+  decidePromptReviewTrigger,
+  deletePromptReviewMemory,
+  readPromptReviewMemory,
+  resolveEntryReviewBlobs,
+  stableReviewImageSig,
+  writePromptReviewMemory,
+} from '../src/workbench/reskin/promptPreviewHelpers.ts';
 import {
   applyVisualReviewToPrompt,
   promptReviewSignature,
@@ -1551,5 +1560,98 @@ await runTests({
     const resolvedStep4 = resolveEntryReviewBlobs(step4Items[0], step4Rev);
     assert.equal(resolvedStep4.attached.some((a) => a.blob === mountBlob), true);
     assert.equal(resolvedStep4.attached.some((a) => a.blob === designBlob || a.blob === charBlob), false);
+  },
+
+  'prompt review memory stays stable across Blob reloads/remounts and prevents duplicate auto-review on page/task switch'() {
+    clearPromptReviewMemory();
+    const rec = {
+      runId: 'run-switch-mem',
+      createdAt: '2026-12-28T10:00:00Z',
+      templateId: template.templateId,
+      templateVersion: template.version,
+      userPrompt: '青金仙侠剑士',
+      status: 'waiting',
+      checkpoint: 'pose',
+      partMode: 'free',
+      design: 0,
+      requests: [
+        {
+          kind: 'design',
+          group: 0,
+          plan: { sheetIndex: 0, width: 1536, height: 1024, scale: 1, backgroundColor: '#22cc44', slots: [], detailLossWarning: false },
+          note: '',
+          operationId: 'op-d1',
+          finalPrompt: 'design-prompt',
+          status: 'received',
+          errorCode: null,
+          suspects: [],
+          aspectMismatch: false,
+        },
+      ],
+      picks: {},
+      lastRepaint: null,
+      sheetCount: 0,
+      warnings: [],
+      suspectRegions: [],
+      errorCode: null,
+      fake: false,
+      remoteModelId: 'idraw-gpt-image-2.5-sunburst',
+    };
+
+    const poseA = buildPoseStepPromptPreview({ record: rec, template, note: '', hasExtraReference: false, backgroundColor: '#22cc44' });
+    const poseB = buildPoseStepPromptPreview({ record: rec, template, note: '', hasExtraReference: false, backgroundColor: '#11aa66' });
+    const poseNoteChanged = buildPoseStepPromptPreview({ record: rec, template, note: '披风改为冰蓝', hasExtraReference: false, backgroundColor: '#22cc44' });
+
+    // Distinct Blob instances returned by IndexedDB after switching away and coming back must yield identical stable keys!
+    const guide1 = new Blob([new Uint8Array(128)], { type: 'image/png' });
+    const design1 = new Blob([new Uint8Array(256)], { type: 'image/png' });
+    const guide2 = new Blob([new Uint8Array(128)], { type: 'image/png' });
+    const design2 = new Blob([new Uint8Array(256)], { type: 'image/png' });
+
+    const imgs1 = { byRole: { 'reskin-assembly-guide': guide1, 'reskin-design-sheet': design1 } };
+    const imgs2 = { byRole: { 'reskin-assembly-guide': guide2, 'reskin-design-sheet': design2 } };
+
+    assert.equal(
+      stableReviewImageSig(poseA, imgs1, 'run-switch-mem'),
+      stableReviewImageSig(poseB, imgs2, 'run-switch-mem'),
+      'stableReviewImageSig must match across distinct Blob instances of same size/type',
+    );
+    const key1 = buildPromptReviewMemoryKey(poseA, imgs1, 'vlm-1', 'run-switch-mem');
+    const key2 = buildPromptReviewMemoryKey(poseB, imgs2, 'vlm-1', 'run-switch-mem');
+    const keyDiffVlm = buildPromptReviewMemoryKey(poseB, imgs2, 'vlm-2', 'run-switch-mem');
+    const keyDiffNote = buildPromptReviewMemoryKey(poseNoteChanged, imgs2, 'vlm-1', 'run-switch-mem');
+    assert.equal(key1, key2, 'memory key ignores transient background hex & Blob object identity');
+    assert.notEqual(key1, keyDiffVlm, 'switching VLM model invalidates review memory');
+    assert.notEqual(key1, keyDiffNote, 'entering a new modification note invalidates review memory');
+
+    writePromptReviewMemory(key1, {
+      status: 'done',
+      verdict: { status: 'pass', summary: '无冲突', issues: [], visualGuidance: '' },
+      modelLabel: 'Test VLM',
+      basePrompt: poseA.finalPrompt,
+    });
+    const restored = readPromptReviewMemory(key2);
+    assert.ok(restored && restored.status === 'done' && restored.verdict.status === 'pass');
+
+    writePromptReviewMemory(keyDiffNote, { status: 'skipped', basePrompt: poseNoteChanged.finalPrompt });
+    assert.equal(readPromptReviewMemory(keyDiffNote)?.status, 'skipped');
+    deletePromptReviewMemory(keyDiffNote);
+    assert.equal(readPromptReviewMemory(keyDiffNote), null);
+    clearPromptReviewMemory();
+
+    // Structural wiring checks for page/task switch preservation
+    const readSrc = (rel) => fs.readFileSync(path.join(codeRoot, 'src', ...rel.split('/')), 'utf8');
+    const appShell = readSrc('workbench/shell/AppShell.tsx');
+    const reskinPage = readSrc('workbench/reskin/ReskinPage.tsx');
+    const poseStepView = readSrc('workbench/reskin/PoseStepView.tsx');
+    const previewBox = readSrc('workbench/reskin/PromptPreviewBox.tsx');
+    const vlmClient = readSrc('modules/reskin/vlmClient.ts');
+
+    assert.ok(appShell.includes('event.preventDefault()') && appShell.includes('onNewRun()'), 'AppShell logo click must stay in-SPA on ReskinPage');
+    assert.ok(reskinPage.includes('reskinTaskManager.resumePendingRuns()'), 'ReskinPage must resume pending runs via reskinTaskManager');
+    assert.ok(reskinPage.includes('describePendingRunTask'), 'ReskinPage must preserve live generating UI for persisted pending runs');
+    assert.ok(poseStepView.includes('ownerKey={activeView.record.runId}'), 'PoseStepView must keep stable runId ownerKey across pose track switches');
+    assert.ok(previewBox.includes('readPromptReviewMemory') && previewBox.includes('writePromptReviewMemory'), 'PromptPreviewBox must read/write persistent review memory');
+    assert.ok(vlmClient.includes('VLM_PROMPT_REVIEW_SESSION_CACHE_KEY'), 'vlmClient must persist prompt review cache in sessionStorage');
   },
 });

@@ -22,7 +22,7 @@ import {
   type HarmonizeTextureOklabOptions,
   type TargetOklchPaletteInput,
 } from './effectHarmonizer.ts';
-import { FREE_SHEET_MAX_COUNT, freePlacement } from './freePart.ts';
+import { freePlacement, freeSheetMaxCount } from './freePart.ts';
 import { channelDistance, cloneImage, createImage, parseHexColor, premultiply } from './image.ts';
 import {
   FREE_MAX_SLOTS_PER_SHEET,
@@ -2524,7 +2524,7 @@ export function planAndExtractPhantomAvatar(
     ? planSheets(
         completionPartSizes,
         bgHex,
-        input.maxCompletionSheets ?? FREE_SHEET_MAX_COUNT,
+        input.maxCompletionSheets ?? freeSheetMaxCount(completionPartSizes.length, defaultPlanOpts.maxSlotsPerSheet ?? FREE_MAX_SLOTS_PER_SHEET),
         defaultPlanOpts,
       )
     : [];

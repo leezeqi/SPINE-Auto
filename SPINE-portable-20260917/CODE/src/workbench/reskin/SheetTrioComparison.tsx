@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
 import type { ReskinPartMode } from '../../modules/reskin/core/contracts.ts';
 import { chineseSlotLabelOf, LABEL_BAND_PX } from '../../modules/reskin/core/slotLabels.ts';
+import { viewLabelChinese } from '../../modules/reskin/core/viewGroups.ts';
 import type { ReskinRunView } from '../../modules/reskin/runner';
 import type { ViewUrls } from './reskinPrefs';
 
@@ -57,6 +58,15 @@ export function SheetTrioComparison({
           : isCompanionSheet
             ? `${baseSheetTitle} · 副主体/坐骑`
             : baseSheetTitle;
+        const isProtagonistViewSheet = !isPhantomCompletionSheet && !isCompanionSheet && Boolean(rawSheet?.viewKind);
+        const sheetViewKind = isProtagonistViewSheet ? rawSheet!.viewKind! : undefined;
+        const sheetViewLabel = sheetViewKind ? viewLabelChinese(sheetViewKind) : '';
+        const isSecondaryViewSheet = Boolean(sheetViewKind && sheetViewKind !== 'front' && sheetViewKind !== 'local_variant');
+        const hasOwnViewPoseForSheet = Boolean(
+          isSecondaryViewSheet
+          && rawSheet?.viewGroupId
+          && activeView.record.viewPoses?.[rawSheet.viewGroupId] !== undefined,
+        );
         const uvDirectCount = rawSheet?.uvDirectCount ?? 0;
         const planSlots = (sheet.plan?.slots ?? []).map((slot) => {
           const label = (labelMap[slot.regionName] ?? slot.regionName).trim();
@@ -124,13 +134,24 @@ export function SheetTrioComparison({
             <div className="rs-sheet-trio-bar">
               <div className="rs-sheet-trio-bar-title">
                 <strong>{sheetTitle}</strong>
+                {sheetViewLabel && (
+                  <span
+                    className="rs-sheet-view-badge"
+                    data-view={sheetViewKind}
+                    data-reskin-sheet-view-badge={sheetViewKind}
+                  >
+                    {sheetViewLabel}
+                  </span>
+                )}
                 <span>
                   {planSlots.length > 0
                     ? (isPhantomCompletionSheet && uvDirectCount > 0
                       ? `${planSlots.length} 个后层/被遮挡补全槽位 · 其余 ${uvDirectCount} 件正面法相部件由法相同姿势图直接 UV 切取（可在下一步逐件精修）`
-                      : interactiveSlots
-                        ? `${planSlots.length} 个槽位 · 悬停同步高亮，点选部件可单独裁剪或擦除`
-                        : `${planSlots.length} 个槽位 · 悬停同步高亮，点图放大`)
+                      : isSecondaryViewSheet
+                        ? `${planSlots.length} 个槽位 · ${hasOwnViewPoseForSheet ? `已关联专属${sheetViewLabel}同姿势图（1:1 姿态拆解）` : '以三视图设定图为主参考 · 正面同姿势图仅对齐画风配色'}`
+                        : interactiveSlots
+                          ? `${planSlots.length} 个槽位 · 悬停同步高亮，点选部件可单独裁剪或擦除`
+                          : `${planSlots.length} 个槽位 · 悬停同步高亮，点图放大`)
                     : '点击图片可放大查看'}
                 </span>
               </div>

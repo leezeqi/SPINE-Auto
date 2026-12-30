@@ -6,6 +6,7 @@ import {
   type ImageQuality,
 } from '../../domain/api-settings/imageDetail';
 import type { PoseHead, ReskinWiden, SheetPlan } from '../../modules/reskin/core/contracts.ts';
+import type { TemplatePartView } from '../../modules/template-index/staticTemplateContracts';
 import {
   DARK_COMIC_CHIBI_4H_CHARACTER_STYLE_PROMPT,
   DEFAULT_UI_STYLE_PRESET_ID,
@@ -33,6 +34,15 @@ export type ViewUrls = {
   designs: Record<number, string>;
   poses: Record<number, string>;
   poseTemplate: string;
+  multiViewPanels?: Array<{
+    viewGroupId: string;
+    view: TemplatePartView;
+    label: string;
+    guideUrl: string;
+    poseUrl: string;
+    requestIndex: number | null;
+    isStandalone: boolean;
+  }>;
 };
 
 export type OwnKind = 'design' | 'pose';

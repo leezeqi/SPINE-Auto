@@ -82,8 +82,11 @@ export function planWorkflowGeneration(input: WorkflowGenerationPlanInput) {
     merged.sort((a,b) => (a.roles.includes('generated-character') ? 0 : a.roles.includes('template-export-layout') ? 1 : 2) - (b.roles.includes('generated-character') ? 0 : b.roles.includes('template-export-layout') ? 1 : 2));
   }
   if (isReskinOutputKind(outputKind)) {
-    // Each reskin request has one fixed shape (reskinReferenceShapes.ts), the same table the Host checks.
-    merged.sort((a, b) => reskinRolePosition(outputKind, a.roles[0]) - reskinRolePosition(outputKind, b.roles[0]));
+    // Preserve intentional multi-view shape order (e.g. design-leading [sheet, design, pose] for back/side sheets)
+    // when the caller already satisfies an allowed shape; otherwise sort to the canonical role order.
+    if (!fitsReskinShape(outputKind, merged)) {
+      merged.sort((a, b) => reskinRolePosition(outputKind, a.roles[0]) - reskinRolePosition(outputKind, b.roles[0]));
+    }
     if (intent !== 'new' || input.parameters.background !== 'solid') throw new Error('WORKFLOW_RESKIN_PARAMETERS_INVALID');
     if (!fitsReskinShape(outputKind, merged)) throw new Error('WORKFLOW_RESKIN_REFERENCES_INVALID');
   } else if (merged.some(ref => ref.roles.some(role => role.startsWith('reskin-')))) throw new Error('WORKFLOW_RESKIN_REFERENCES_INVALID');

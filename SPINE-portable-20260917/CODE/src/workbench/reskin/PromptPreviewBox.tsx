@@ -28,14 +28,18 @@ import type { VlmReviewLiveProgress } from './GeneratingFeedback';
 import { VlmModelSourceSelect } from './ModelSourceSelect';
 import { PromptItemDetail } from './PromptItemDetail';
 import {
-  blobObjectId,
+  buildPromptReviewMemoryKey,
   copyTextToClipboard,
   decidePromptReviewTrigger,
+  deletePromptReviewMemory,
   matchesPromptInputScope,
   promptKeyOf,
+  readPromptReviewMemory,
   resolveEntryReviewBlobs,
+  stableReviewImageSig,
   stripHexForBaselineCompare,
   vlmErrorText,
+  writePromptReviewMemory,
   type PromptReviewImageMap,
   type SlotReviewState,
   type VlmPromptActionGate,
@@ -336,7 +340,18 @@ export function PromptPreviewBox({
     refreshVlmChoices(false);
     // Only listen to explicit user edits in API Settings (never `spine:provider-credentials-changed` emitted by sync itself).
     const onSettingsChanged = () => {
-      completedSigByKeyRef.current = {};
+      setSlotReviews((prev) => {
+        let changed = false;
+        const copy = { ...prev };
+        for (const [k, v] of Object.entries(copy)) {
+          if (v.status === 'error') {
+            delete copy[k];
+            delete completedSigByKeyRef.current[k];
+            changed = true;
+          }
+        }
+        return changed ? copy : prev;
+      });
       setReviewEpoch((n) => n + 1);
       refreshVlmChoices(true);
     };
@@ -362,35 +377,79 @@ export function PromptPreviewBox({
   }, [vlmChoices, preferredVlmId]);
   activeVlmChoiceRef.current = activeVlmChoice;
 
-  const computeImageSig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, owner = effectiveOwnerKey) => {
-    const resolved = resolveEntryReviewBlobs(entry, imgs, false);
-    const blobSig = resolved.attached.map((a) => `${blobObjectId(a.blob)}:${a.blob.size}:${a.blob.type}`).join('+');
-    return `${owner}::${blobSig}`;
-  }, [effectiveOwnerKey]);
+  const computeImageSig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, owner = effectiveOwnerKey) => (
+    stableReviewImageSig(entry, imgs, owner)
+  ), [effectiveOwnerKey]);
 
-  const computeEntrySig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, vlmId?: string) => {
+  const computeEntrySig = useCallback((entry: ReskinPromptPreviewItem, imgs?: PromptReviewImageMap, vlmId?: string) => (
+    buildPromptReviewMemoryKey(entry, imgs, vlmId, effectiveOwnerKey)
+  ), [effectiveOwnerKey]);
+
+  const freshReviewFor = useCallback((entry: ReskinPromptPreviewItem | null): SlotReviewState | undefined => {
+    if (!entry) return undefined;
     const key = promptKeyOf(entry);
-    const imgSig = computeImageSig(entry, imgs, effectiveOwnerKey);
-    return `${vlmId ?? ''}::${key}::${imgSig}::${stripHexForBaselineCompare(entry.finalPrompt)}`;
-  }, [computeImageSig, effectiveOwnerKey]);
+    const imgSig = computeImageSig(entry, reviewImages, effectiveOwnerKey);
+    const st = slotReviews[key];
+    if (st) {
+      if ((st.ownerKey ?? '') === effectiveOwnerKey && (st.imageSig === undefined || st.imageSig === imgSig)) {
+        if (st.status === 'reviewing') return st;
+        if (stripHexForBaselineCompare(st.basePrompt) === stripHexForBaselineCompare(entry.finalPrompt)) {
+          return st;
+        }
+      }
+    }
+    if (!activeVlmChoice || !reviewImages) return undefined;
+    const mem = readPromptReviewMemory(computeEntrySig(entry, reviewImages, activeVlmChoice.id));
+    if (mem?.status === 'done') {
+      return {
+        status: 'done',
+        basePrompt: entry.finalPrompt,
+        ownerKey: effectiveOwnerKey,
+        imageSig: imgSig,
+        verdict: mem.verdict,
+        modelLabel: mem.modelLabel || activeVlmChoice.label,
+      };
+    }
+    return undefined;
+  }, [slotReviews, effectiveOwnerKey, reviewImages, activeVlmChoice, computeImageSig, computeEntrySig]);
 
   const aiOptimizedByKey = useMemo(() => {
     const out: Record<string, string> = {};
     for (const entry of items) {
       const key = promptKeyOf(entry);
-      const st = slotReviews[key];
-      if (
-        st?.status === 'done'
-        && st.verdict.status === 'optimized'
-        && (st.ownerKey ?? '') === effectiveOwnerKey
-        && (st.imageSig === undefined || st.imageSig === computeImageSig(entry, reviewImages, effectiveOwnerKey))
-        && stripHexForBaselineCompare(st.basePrompt) === stripHexForBaselineCompare(entry.finalPrompt)
-      ) {
+      const st = freshReviewFor(entry);
+      if (st?.status === 'done' && st.verdict.status === 'optimized') {
         out[key] = applyVisualReviewToPrompt(entry.finalPrompt, st.verdict, entry.backgroundColor);
       }
     }
     return out;
-  }, [items, slotReviews, effectiveOwnerKey, reviewImages, computeImageSig]);
+  }, [items, freshReviewFor]);
+
+  // Hydrate per-slot tracking refs from persistent session memory on remount so auto-applied/manual edits stay synchronized.
+  useEffect(() => {
+    if (!activeVlmChoice || !reviewImages) return;
+    const curOwner = ownerKeyRef.current;
+    for (const entry of items) {
+      const key = promptKeyOf(entry);
+      const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
+      const mem = readPromptReviewMemory(sig);
+      if (!mem) continue;
+      completedSigByKeyRef.current[key] = sig;
+      const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
+      const imageSig = computeImageSig(entry, reviewImages, curOwner);
+      if (mem.status === 'manual') {
+        manualEditedBaseRef.current[key] = baseSkeleton;
+      } else if (mem.status === 'done') {
+        const curOv = overridesRef.current?.[key];
+        const expectedAi = mem.verdict.status === 'optimized'
+          ? applyVisualReviewToPrompt(entry.finalPrompt, mem.verdict, entry.backgroundColor)
+          : undefined;
+        if (curOv !== undefined && (curOv === mem.appliedText || (expectedAi && curOv === expectedAi))) {
+          lastAutoAppliedRef.current[key] = { ownerKey: curOwner, imageSig, baseSkeleton, appliedText: curOv };
+        }
+      }
+    }
+  }, [items, activeVlmChoice, reviewImages, computeEntrySig, computeImageSig]);
 
   // Keep auto-applied overrides synchronized with exact background hex or clear stale auto-overrides when base prompt changes.
   useEffect(() => {
@@ -433,7 +492,14 @@ export function PromptPreviewBox({
     const curChoice = activeVlmChoiceRef.current;
     for (const entry of itemsRef.current) {
       const key = promptKeyOf(entry);
-      completedSigByKeyRef.current[key] = computeEntrySig(entry, curImages, curChoice?.id);
+      const sig = computeEntrySig(entry, curImages, curChoice?.id);
+      completedSigByKeyRef.current[key] = sig;
+      if (curChoice) {
+        const existing = readPromptReviewMemory(sig);
+        if (!existing) {
+          writePromptReviewMemory(sig, { status: 'skipped', basePrompt: entry.finalPrompt });
+        }
+      }
     }
     setReviewEpoch((n) => n + 1);
     setSlotReviews((prev) => {
@@ -543,6 +609,7 @@ export function PromptPreviewBox({
           continue;
         }
 
+        const resolvedModelLabel = res.modelLabel || curChoice.label;
         setSlotReviews((prev) => ({
           ...prev,
           [key]: {
@@ -551,10 +618,12 @@ export function PromptPreviewBox({
             ownerKey: batchOwner,
             imageSig,
             verdict: res.verdict,
-            modelLabel: res.modelLabel || curChoice.label,
+            modelLabel: resolvedModelLabel,
           },
         }));
 
+        let appliedText: string | undefined;
+        let dismissed = false;
         if (res.verdict.status === 'optimized' && onChangeOverrideRef.current && ownerKeyRef.current === batchOwner) {
           const optimizedText = applyVisualReviewToPrompt(entry.finalPrompt, res.verdict, entry.backgroundColor);
           if (optimizedText !== entry.finalPrompt) {
@@ -563,6 +632,7 @@ export function PromptPreviewBox({
               && lastAutoAppliedRef.current[key]?.appliedText === currentOverride;
             const forceApply = Boolean(options.bypassCache || options.forceApplyResult);
             const userDismissedThisBase = !forceApply && dismissedAiRef.current[key] === baseSkeleton;
+            dismissed = userDismissedThisBase;
             if (!userDismissedThisBase && (currentOverride === undefined || autoOwned || forceApply)) {
               if (forceApply) {
                 setDismissedAiKeys((prev) => {
@@ -573,6 +643,7 @@ export function PromptPreviewBox({
                 });
                 delete manualEditedBaseRef.current[key];
               }
+              appliedText = optimizedText;
               lastAutoAppliedRef.current[key] = { ownerKey: batchOwner, imageSig, baseSkeleton, appliedText: optimizedText };
               onChangeOverrideRef.current(key, optimizedText);
             }
@@ -594,6 +665,14 @@ export function PromptPreviewBox({
             onChangeOverrideRef.current(key, null);
           }
         }
+        writePromptReviewMemory(entrySig, {
+          status: 'done',
+          verdict: res.verdict,
+          modelLabel: resolvedModelLabel,
+          basePrompt: entry.finalPrompt,
+          ...(appliedText ? { appliedText } : {}),
+          ...(dismissed ? { dismissed: true } : {}),
+        });
       }
     } finally {
       if (activeRunTokenRef.current === options.runToken) {
@@ -632,6 +711,7 @@ export function PromptPreviewBox({
       if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
       const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
       if (completedSigByKeyRef.current[key] === sig) return false;
+      if (readPromptReviewMemory(sig) !== null) return false;
       const ov = overrides?.[key];
       const baseSkeleton = stripHexForBaselineCompare(entry.finalPrompt);
       const isStaleAutoOverride = lastAutoAppliedRef.current[key]?.ownerKey === effectiveOwnerKey
@@ -734,7 +814,9 @@ export function PromptPreviewBox({
       const resolved = resolveEntryReviewBlobs(entry, curImages, false);
       if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
       const sig = computeEntrySig(entry, curImages, curChoice.id);
-      return completedSigByKeyRef.current[key] !== sig && inFlightSigByKeyRef.current[key] !== sig;
+      return completedSigByKeyRef.current[key] !== sig
+        && inFlightSigByKeyRef.current[key] !== sig
+        && readPromptReviewMemory(sig) === null;
     });
     if (!targets.length) return undefined;
 
@@ -795,7 +877,7 @@ export function PromptPreviewBox({
       const resolved = resolveEntryReviewBlobs(entry, curImages, false);
       if (resolved.missingCoreRoles.length > 0 || resolved.attached.length === 0) return false;
       const sig = computeEntrySig(entry, curImages, curChoice.id);
-      return completedSigByKeyRef.current[key] !== sig;
+      return completedSigByKeyRef.current[key] !== sig && readPromptReviewMemory(sig) === null;
     });
     if (!targets.length) return;
     activeRunControllerRef.current?.abort();
@@ -901,6 +983,13 @@ export function PromptPreviewBox({
     delete lastAutoAppliedRef.current[key];
     delete manualEditedBaseRef.current[key];
     setDismissedAiKeys((prev) => ({ ...prev, [key]: stripHexForBaselineCompare(entry.finalPrompt) }));
+    if (activeVlmChoice && reviewImages) {
+      const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
+      const mem = readPromptReviewMemory(sig);
+      if (mem?.status === 'done') {
+        writePromptReviewMemory(sig, { ...mem, appliedText: undefined, dismissed: true });
+      }
+    }
     onChangeOverride?.(key, null);
   };
 
@@ -918,15 +1007,33 @@ export function PromptPreviewBox({
       return copy;
     });
     lastAutoAppliedRef.current[key] = { ownerKey: effectiveOwnerKey, imageSig, baseSkeleton, appliedText: aiText };
+    if (activeVlmChoice && reviewImages) {
+      const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
+      const mem = readPromptReviewMemory(sig);
+      if (mem?.status === 'done') {
+        writePromptReviewMemory(sig, { ...mem, appliedText: aiText, dismissed: false });
+      }
+    }
     onChangeOverride?.(key, aiText);
   };
 
   const handleEditPromptSlot = (entry: ReskinPromptPreviewItem, next: string | null) => {
     const key = promptKeyOf(entry);
+    const sig = activeVlmChoice && reviewImages ? computeEntrySig(entry, reviewImages, activeVlmChoice.id) : '';
     if (next !== null && next !== entry.finalPrompt) {
       manualEditedBaseRef.current[key] = stripHexForBaselineCompare(entry.finalPrompt);
+      if (sig && next !== aiOptimizedByKey[key]) {
+        const mem = readPromptReviewMemory(sig);
+        if (mem?.status !== 'done') {
+          writePromptReviewMemory(sig, { status: 'manual', basePrompt: entry.finalPrompt });
+        }
+      }
     } else {
       delete manualEditedBaseRef.current[key];
+      if (sig) {
+        const mem = readPromptReviewMemory(sig);
+        if (mem?.status === 'manual') deletePromptReviewMemory(sig);
+      }
     }
     onChangeOverride?.(key, next);
   };
@@ -970,18 +1077,6 @@ export function PromptPreviewBox({
     }
   }, [dialogOpen]);
 
-  const freshReviewFor = useCallback((entry: ReskinPromptPreviewItem | null): SlotReviewState | undefined => {
-    if (!entry) return undefined;
-    const st = slotReviews[promptKeyOf(entry)];
-    if (!st) return undefined;
-    if ((st.ownerKey ?? '') !== effectiveOwnerKey) return undefined;
-    if (st.imageSig !== undefined && st.imageSig !== computeImageSig(entry, reviewImages, effectiveOwnerKey)) return undefined;
-    if (st.status === 'reviewing') return st;
-    return stripHexForBaselineCompare(st.basePrompt) === stripHexForBaselineCompare(entry.finalPrompt)
-      ? st
-      : undefined;
-  }, [slotReviews, effectiveOwnerKey, reviewImages, computeImageSig]);
-
   const hasUnreviewedTargets = pendingReviewTargets.length > 0;
 
   if (!items.length && !hasSent) {
@@ -1010,6 +1105,15 @@ export function PromptPreviewBox({
       delete manualEditedBaseRef.current[key];
       if (aiOptimizedByKey[key]) {
         nextDismissed[key] = stripHexForBaselineCompare(entry.finalPrompt);
+      }
+      if (activeVlmChoice && reviewImages) {
+        const sig = computeEntrySig(entry, reviewImages, activeVlmChoice.id);
+        const mem = readPromptReviewMemory(sig);
+        if (mem?.status === 'done') {
+          writePromptReviewMemory(sig, { ...mem, appliedText: undefined, dismissed: true });
+        } else if (mem?.status === 'manual') {
+          deletePromptReviewMemory(sig);
+        }
       }
       onChangeOverride(key, null);
     }

@@ -79,6 +79,9 @@ function findFace(image: RgbaImage, circle: { y: number; radius: number }): { si
   const faceW = right - left + 1, faceH = bottom - top + 1;
   // Blindfolds, visors, or half-masks leave only a wide shallow cheek/chin strip; avoid mistaking a partial strip for a tiny full face.
   if (faceW > 2.05 * faceH && faceH < 0.58 * circle.radius) return null;
+  // Warm golden-blonde hair or flowing side curls can share skin RGB and merge with the face into a blob wider/taller
+  // than the cranium diameter (`> 1.95 * circle.radius`), falsely dragging `chin` down into the hair/collar and lifting the head off the neck!
+  if (faceW > 1.95 * circle.radius || faceH > 1.95 * circle.radius) return null;
   const lowest = new Map<number, number>();
   for (const at of face) { const x = at % width, y = Math.floor(at / width); if (y >= bottom - 0.12 * (bottom - top)) lowest.set(x, Math.max(lowest.get(x) ?? 0, y)); }
   const below = [...lowest].map(([x, y]) => { let end = y; while (end + 1 < height && rgba[((end + 1) * width + x) * 4 + 3] > 128) end += 1; return end - y; }).sort((a, b) => a - b);
@@ -182,8 +185,9 @@ export function fitHead(image: RgbaImage, placement: PartPlacement, gauge: HeadG
   // Without a chin to go by, the middle of the head goes where it is on the templates.
   const wantedY = face ? gauge.chin[1] - scale * (face.chin + placement.offsetY) : gauge.chin[1] - MIDDLE * gauge.skull - scale * (circle.y + placement.offsetY);
   // Enlarged about the chin's height, a head keeps its chin where it was drawn: that, and a little more, is as high as it goes.
+  // For a head already aligned from the approved pose image (`poseAligned`), NEVER lift it upward (`dy < 0`) off the neck!
   const rawDy = Math.max(wantedY, (1 - scale) * (circle.y + placement.offsetY + 1.1 * circle.radius) - MAX_RAISE * gauge.skull);
-  const dy = options?.poseAligned && !face ? Math.max(0, rawDy) : rawDy;
+  const dy = options?.poseAligned ? Math.max(0, rawDy) : rawDy;
   return scale === 1 && Math.abs(dx) < 1 && Math.abs(dy) < 1 ? null : { scale, dx, dy };
 }
 

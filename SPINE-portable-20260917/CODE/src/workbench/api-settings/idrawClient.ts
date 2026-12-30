@@ -15,6 +15,7 @@ export interface IdrawModelSummary {
   payloadKey: string;
   action?: number;
   maxReferenceCount: number;
+  maxPromptChars?: number;
   resolutions: string[];
   qualities: string[];
   supportsAlpha?: boolean | null;
@@ -64,6 +65,7 @@ const FALLBACK_MODELS: IdrawModelSummary[] = IDRAW_IMAGE_MODELS.map((model) => (
   payloadKey: model.payloadKey,
   action: model.action,
   maxReferenceCount: model.maxReferenceCount,
+  ...(model.maxPromptChars ? { maxPromptChars: model.maxPromptChars } : {}),
   resolutions: [...model.resolutions],
   qualities: [...model.qualities],
   supportsAlpha: model.supportsAlpha,

@@ -23,6 +23,7 @@ export function DesignStepView({
   activeView,
   urls,
   runFullTitle,
+  modelBox,
   styleBox,
   designGenerating,
   currentActiveGen,
@@ -73,6 +74,7 @@ export function DesignStepView({
   runName?: string;
   runFullTitle: string;
   skinBadge?: ReactNode;
+  modelBox?: ReactNode;
   styleBox: ReactNode;
   designGenerating: boolean;
   currentActiveGen: ActiveGeneration | null;
@@ -210,6 +212,8 @@ export function DesignStepView({
           onChooseEarlyRef(file);
         }}
       >
+        {modelBox}
+
         <div className="rs-side-card">
           <div className="rs-section-head">
             <strong>核对与重画</strong>

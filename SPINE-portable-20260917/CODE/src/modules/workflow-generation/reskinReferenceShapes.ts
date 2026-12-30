@@ -24,8 +24,8 @@ const PARTS_SHEET: ReskinSlot = { accepts: [['reskin-parts-sheet', 'composed']] 
 /** Every shape a kind may have; a request must fit one of them. */
 export const RESKIN_REFERENCE_SHAPES: Record<ReskinOutputKind, ReskinSlot[][]> = {
   'reskin-design': [[{ accepts: [['reskin-target-character', 'uploaded']] }, { accepts: [['reskin-target-weapon', 'uploaded']], optional: true }, PART_REFERENCE]],
-  // The template in its pose as it is (plus optional current pose attempt for local editing), who to draw in it (design sheet or explicit companion reference), and an optional user adjustment reference or original-character style anchor.
-  'reskin-pose': [[GUIDE, { ...POSE_IMAGE, optional: true }, DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR]],
+  // The template in its pose as it is (plus optional current pose attempt for local editing), who to draw in it (design sheet, uploaded character when design is skipped, or explicit companion reference), and an optional user adjustment reference or original-character style anchor.
+  'reskin-pose': [[GUIDE, { ...POSE_IMAGE, optional: true }, CHARACTER_DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR]],
   // Costume-free anatomical rig mannequin guide (+ optional current pose attempt for local editing) + approved 3-view design sheet (or uploaded character) -> Pose Master.
   'reskin-pose-master': [[MANNEQUIN_GUIDE, { ...POSE_IMAGE, optional: true }, CHARACTER_OR_DESIGN, PART_REFERENCE_OR_ANCHOR]],
   // Step 3A: unbroken root-to-tip continuous soft appendages (BACK HAIR, CAPE, L/R RIBBON) & standalone WEAPON sheet.
@@ -40,6 +40,8 @@ export const RESKIN_REFERENCE_SHAPES: Record<ReskinOutputKind, ReskinSlot[][]> =
     [PARTS_SHEET, CHARACTER_DESIGN_OR_COMPANION, { ...GUIDE, optional: true }, PART_REFERENCE_OR_ANCHOR],
     // The pose image shows how the pieces fit together, so the guide is not sent with it.
     [PARTS_SHEET, { accepts: [['reskin-pose-image', 'generated']] }, DESIGN_OR_COMPANION, PART_REFERENCE_OR_ANCHOR],
+    // Back/side view sheets without a dedicated per-view pose lead with the 3-view design sheet and keep the front pose image as secondary style/color reference.
+    [PARTS_SHEET, DESIGN_OR_COMPANION, { accepts: [['reskin-pose-image', 'generated']] }, PART_REFERENCE_OR_ANCHOR],
   ],
   // Free-shape mode: when an approved pose image is present it leads (authoritative for visible appearance/silhouette),
   // with the design sheet (or explicit companion reference) filling in occluded/unseen details; legacy [sheet, design, pose] order remains accepted.

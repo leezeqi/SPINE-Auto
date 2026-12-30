@@ -18,7 +18,7 @@ import {
   STYLE_LOCK_PROMPT,
   WORKFLOW_REFERENCE_RULE_VERSION,
 } from '../src/modules/workflow-generation/prompts.ts';
-import { createIdrawClient, isTokenExpired } from './host/idraw-client.mjs';
+import { createIdrawClient, fitPromptToIdrawLimit, isTokenExpired } from './host/idraw-client.mjs';
 import { createIdrawCredentialStore, IDRAW_CREDENTIAL_FORMAT } from './host/idraw-credentials.mjs';
 import { normalizeProviderImage } from './host/image-normalizer.mjs';
 import { ProcessSessionStore } from './host/session-store.mjs';
@@ -766,5 +766,20 @@ await runTests({
     const gpt3Choice = catalog.choices.find((c) => c.remoteModelId === 'idraw-gpt-gpt_image_3');
     assert.equal(gpt3Choice?.capabilities.maxReferenceCount, 16);
     assert.equal(gpt3Choice?.capabilities.supportsAlpha, true);
+
+    // Smart prompt compaction respects Jimeng 1000-char limit while keeping 【背景要求】 and VLM review notes intact
+    const longSpPrompt = [
+      '【参考图说明】\n图1：模板姿态底图（' + '细节描述'.repeat(60) + '）。\n图2：新角色三视图设定图（' + '服装细节'.repeat(60) + '）。',
+      '【参考优先级】\n图1仅对站姿动作具有最高权威；图2对服装外观具有最高权威。',
+      '【补充说明与槽位约束】\n视觉审稿补充：保持朱红漆面与暖金镶边，不画多余配饰。',
+      '【绘制要求】\n' + '请严格按照图1姿势与位置完整重绘独立主体并保持画风一致。'.repeat(25),
+      '【背景要求】\n统一使用均匀纯色 #21d9d9 背景。',
+    ].join('\n\n');
+    assert.ok(longSpPrompt.length > 1200);
+    const compacted = fitPromptToIdrawLimit(longSpPrompt, 1000);
+    assert.ok(compacted.length <= 1000, `compacted length ${compacted.length} should be <= 1000`);
+    assert.ok(compacted.includes('【背景要求】') && compacted.includes('#21d9d9'), 'background requirement must be preserved');
+    assert.ok(compacted.includes('视觉审稿补充：保持朱红漆面与暖金镶边'), 'VLM review guidance must be preserved');
+    assert.equal(compacted.includes('【参考优先级】'), false, 'redundant priority section dropped first');
   },
 });

@@ -122,8 +122,10 @@ export const problemFor = (value: unknown): ReskinProblem => {
 };
 
 export function earlyFailure(record: ReskinRunRecord, step: 'design' | 'pose'): string {
-  const last = record.requests.filter((request) => request.kind === step && (step === 'design' || request.design === record.design)).at(-1);
-  if (!last || last.status === 'received' || last.status === 'cancelled') return '';
+  const last = record.requests
+    .filter((request) => request.kind === step && (step === 'design' || (request.design ?? null) === (record.design ?? null)))
+    .at(-1);
+  if (!last || last.status === 'received' || last.status === 'cancelled' || last.status === 'pending' || last.status === 'sent') return '';
   const code = last.errorCode ?? record.errorCode ?? '';
   return errorTextOf(code) ?? (code ? `请求没有成功（${code}）。` : '请求没有成功。');
 }
@@ -211,4 +213,85 @@ export function describeGenerationModel(
   if (qualityText) titleParts.push(`精细度：${qualityText}`);
 
   return { modelName, modelDetail, modelTitle: titleParts.join(' · ') };
+}
+
+export type InferredPendingTaskSummary = {
+  kind: 'prepare' | 'design' | 'pose' | 'generate' | 'repaint' | 'exploded';
+  runningAt: ReskinAt;
+  subject: string;
+  redraw: boolean;
+  expectedRequests: number;
+  stage: 'preparing' | 'generating' | 'processing' | 'repainting';
+  modelName?: string;
+  modelDetail?: string;
+  modelTitle?: string;
+};
+
+/** Infers live task metadata from a persisted in-flight record so reload/cross-tab recovery restores full UI state. */
+export function inferPendingRunTaskSummary(record: ReskinRunRecord): InferredPendingTaskSummary {
+  const requests = record.requests ?? [];
+  const activeReqs = requests.filter((r) => r.status === 'sent' || r.status === 'pending');
+  const sentReqs = activeReqs.filter((r) => r.status === 'sent' || r.operationId !== null);
+  const focusReqs = sentReqs.length > 0 ? sentReqs : activeReqs;
+  const lastFocus = focusReqs.at(-1) ?? requests.at(-1);
+
+  let kind: InferredPendingTaskSummary['kind'] = 'generate';
+  let runningAt: ReskinAt = 'generated';
+  let subject = '部件图';
+
+  if (record.status === 'preparing') {
+    kind = 'prepare';
+    runningAt = record.checkpoint ?? 'sheets';
+    subject = '部件版';
+  } else if (record.checkpoint === 'design' || lastFocus?.kind === 'design') {
+    kind = 'design';
+    runningAt = 'design';
+    subject = '三视图';
+  } else if (record.checkpoint === 'pose' || lastFocus?.kind === 'pose') {
+    kind = 'pose';
+    runningAt = 'pose';
+    subject = '同姿势图';
+  } else if (lastFocus?.kind === 'repaint') {
+    kind = 'repaint';
+    runningAt = record.checkpoint === 'preview' ? 'preview' : 'generated';
+    subject = '选中的部件';
+  } else if (lastFocus?.kind === 'exploded') {
+    kind = 'exploded';
+    runningAt = record.checkpoint ?? 'preview';
+    subject = '自由拆件图';
+  }
+
+  const sameKindCount = focusReqs.filter((r) => (
+    kind === 'generate' ? (r.kind === 'sheet' || r.kind === 'weapon') : r.kind === kind
+  )).length;
+  const expectedRequests = Math.max(1, sameKindCount || focusReqs.length || 1);
+  const redraw = kind === 'design'
+    ? requests.some((r) => r.kind === 'design' && r.status === 'received')
+    : kind === 'pose'
+      ? requests.some((r) => r.kind === 'pose' && r.status === 'received' && (r.design ?? null) === (record.design ?? null))
+      : kind === 'repaint';
+  const modelReq = [...focusReqs].reverse().find((r) => r.modelName || r.remoteModelId);
+  const modelInfo = describeGenerationModel(
+    modelReq
+      ? { modelName: modelReq.modelName, remoteModelId: modelReq.remoteModelId }
+      : { remoteModelId: record.remoteModelId },
+    record.fake,
+  );
+  const stage: InferredPendingTaskSummary['stage'] = record.status === 'preparing'
+    ? 'preparing'
+    : record.status === 'processing'
+      ? 'processing'
+      : kind === 'repaint'
+        ? 'repainting'
+        : 'generating';
+
+  return {
+    kind,
+    runningAt,
+    subject,
+    redraw,
+    expectedRequests,
+    stage,
+    ...modelInfo,
+  };
 }

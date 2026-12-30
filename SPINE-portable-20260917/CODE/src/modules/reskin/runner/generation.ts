@@ -1,4 +1,4 @@
-import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
+import type { StaticTemplate, TemplatePartView } from '../../template-index/staticTemplateContracts';
 import { workflowBlobHash, type WorkflowReferenceInput } from '../../workflow-generation';
 import { poseFacingOverridePrompt, syncReskinPromptBackgroundHex } from '../../workflow-generation/prompts';
 import type { ReskinOutputKind } from '../../workflow-generation/reskinReferenceShapes';
@@ -33,7 +33,7 @@ import {
   oklchToSrgb,
   srgbToOklch,
 } from '../core/effectHarmonizer.ts';
-import { fakeExplodedSheet, fakeRepaintFreeSheet, FREE_SHEET_MAX_COUNT, freeSheetSlotNote, extractExplodedSheet, planExplodedRequest, renderGripPoseGuidePart, renderPureSilhouettePart } from '../core/freePart.ts';
+import { fakeExplodedSheet, fakeRepaintFreeSheet, freeSheetMaxCount, freeSheetSlotNote, extractExplodedSheet, planExplodedRequest, renderGripPoseGuidePart, renderPureSilhouettePart, viewSheetPromptNote } from '../core/freePart.ts';
 import { fakeRepaintSheet } from '../core/fakeRepaint.ts';
 import { clampGrowth, EVEN_GROWTH, framePose, GROWTH_LIMIT } from '../core/growth.ts';
 import { layInto } from '../core/headPicture.ts';
@@ -55,7 +55,7 @@ import {
   pickRequest, planRepaint, producedRegionsOf, recentlyRepainted, repaintPrompt, unsendUnfinished,
 } from '../core/revisions.ts';
 import { SHARP_SCALE } from '../core/sharpOutput.ts';
-import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets, renderSheet, SHEET_MAX_COUNT } from '../core/sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, planSheets, planSheetsByViewGroup, renderSheet, SHEET_MAX_COUNT } from '../core/sheet.ts';
 import {
   describeTemplateAlignmentSlots, sanitizeAndEnforceSlotAlignment, slotAlignmentSheetNote,
   type SlotAlignmentPlan, type SlotTrimRule,
@@ -70,7 +70,7 @@ import { fakeRepaintWeapon, renderWeaponCanvas } from '../core/weaponImage.ts';
 import { planDualDomainFromPoseMaster, prepareCrossStructurePoseStage } from '../crossStructurePipeline';
 import { matteRgbaImage } from '../mattingClient';
 import * as promptPreviewModule from '../promptPreview';
-import { buildEarlyUserPrompt, buildRepaintSheetPromptText, compileReskinPreviewPrompt, rewritePosePromptForCompanion, usesMannequinPoseGuide, type ReskinReferenceRole } from '../promptPreview';
+import { buildEarlyUserPrompt, buildMultiViewPosePromptExtra, buildRepaintSheetPromptText, buildSingleSecondaryViewPosePromptExtra, compileReskinPreviewPrompt, rewritePosePromptForCompanion, usesMannequinPoseGuide, type ReskinReferenceRole } from '../promptPreview';
 import { canReshapeWeaponInMode, firstGenerationSkippedWeapons, reshapedWeaponOf } from '../requestPlan';
 import { broadcastRunsChanged, withRunLock } from '../runLocks';
 import { heavyComputeMutex, QueueCancelledError, requestConcurrencyPool } from '../scheduler';
@@ -81,7 +81,8 @@ import { findCurrentTemplate, findRunTemplate } from '../templateLibrary';
 import { listVlmModelChoices, readPreferredVlmModelId, readVlmAutoReviewEnabled, requestVlmCrossStructureAudit, requestVlmSlotAlignment } from '../vlmClient';
 import {
   cachedPoseFrame, companionAiPoseGuideOf, companionTemplateGuideOf, freeMannequinGuideOf,
-  guideNoWeaponOf, poseAiGuideOf, protagonistPoseAiGuideOf, protagonistTemplateGuideOf,
+  guideNoWeaponOf, multiViewPoseGuideOf, poseAiGuideOf, protagonistPoseAiGuideOf, protagonistTemplateGuideOf,
+  selectCompositePoseViewGroups, viewGroupAiPoseGuideOf,
 } from './capture.ts';
 import { applyExplodedResult, applyPictureResult, applyResult, rebuildPage } from './outputBuilder.ts';
 import {
@@ -90,24 +91,25 @@ import {
 } from './partAssembly.ts';
 import {
   allTemplateOriginalsOf, colourPictures, compileRunPreExecutionPlan, decomposePoseForRecord,
+  decomposeSecondaryViewsForRecord,
   expandedLrLayoutOf, finalizeFreeModeContext, freeModeContext, freePartsForTemplate,
   freezeRunPostPosePlan, headExtraRegionsOfDoc, multiWeaponPlansOf, outlinesOf,
   parseVirtualLrRegionName, phantomUvBlobKey, planCompanionAndPhantomTracks,
   preparedForRecord, prepareFreeModeBase, prepareRun, protagonistPoseFramingOf, requestFreeModeVlmAlignment,
-  resolveRunUserConfig, rigidWeaponUnitsOf, summarizeExecutionPlan, templateDnaOf, templateDnaOfDoc,
-  weaponCanvasOf, weaponGrippingHandRegionsOfDoc, weaponTargetOf,
+  resolveRunUserConfig, rigProfileWithViewGroupsOfDoc, rigidWeaponUnitsOf, summarizeExecutionPlan, templateDnaOf, templateDnaOfDoc,
+  viewGroupsOfDoc, weaponCanvasOf, weaponGrippingHandRegionsOfDoc, weaponTargetOf,
   type FreeModeContext, type PrepareFreeCtx,
 } from './rigPrep.ts';
 import {
   active, activeCompletedGroup, backAccessoryBlobKey, backAccessoryOutsideMaskCache, buildReferenceThumbBlob, bytesOf,
-  cancelRequested, decodeResult, deletedError, deletedRuns, errorCode, forget, imageCache, isDeleted, isRedrawn,
+  cancelRequested, decodeResult, deletedError, deletedRuns, ensureMultiViewPanelsSliced, errorCode, forget, imageCache, isDeleted, isRedrawn,
   mannequinGuideBlobKey, namedAfter, newRequest, normalizePicture, normalizeReferenceImage, normalizeSkinName,
   normalizeUpload, notReady, outlinesKey, persistBlob, persistRun, persistRunWith, pickRunBackground, pngBlob,
   poseAuditCache, poseBlob, poseDecomposeCache, poseHeadsCache, poseMasterMattedBlobKey, poseRefCtxCache,
   preparedCache, projectIdOf, qaReportCache, randomRunId, regionsOf, releaseRun, requestOutlineMeta,
   requireRun, sheetPartBaselineBlobKey, sheetPartOverrideBlobKey, sheetPlansOf, sheetPoseBlobKey, sheetTemplateBlobKey,
   spineFilesOf, staleBackAccessoryBlobs, staleSheetPartOverrideBlobs, templateCanBeSharp, templateOf, useStudioGrayCanvas,
-  isReskinModel,
+  viewPoseBlob, isReskinModel,
 } from './state.ts';
 import {
   cancelOperation, characterInput, dualDomainAppendageReferences, dualDomainPaperDollReferences,
@@ -151,6 +153,10 @@ export async function prepareReskinRun(input: {
   companionPolicies?: Record<string, ReskinCompanionPolicy>;
   sharedLRPolicy?: ReskinSharedLrPolicy;
   harmonizeEffects?: boolean;
+  /** Optional multi-view pose strategy for templates with 2+ views ('composite' = 1-shot multi-panel pose sheet, 'separate' = per-view pose calls, 'single_front' = front only). */
+  multiViewPoseMode?: 'composite' | 'separate' | 'single_front';
+  /** When true and `design` is requested, automatically skips the 3-view design step on confirmed single-view (front-only) templates to save 1 paid generation. */
+  autoSkipDesignForSingleView?: boolean;
 }): Promise<ReskinRunRecord> {
   if (!input.fake && (!input.choice || !isReskinModel(input.choice))) throw new Error('RESKIN_MODEL_UNSUPPORTED');
   const skinName = normalizeSkinName(input.skinName);
@@ -175,6 +181,7 @@ export async function prepareReskinRun(input: {
     ...(input.companionPolicies ? { companionPolicies: { ...input.companionPolicies } } : {}),
     ...(input.sharedLRPolicy ? { sharedLRPolicy: input.sharedLRPolicy } : {}),
     ...(input.harmonizeEffects !== undefined ? { harmonizeEffects: input.harmonizeEffects } : {}),
+    ...(input.multiViewPoseMode ? { multiViewPoseMode: input.multiViewPoseMode } : {}),
   };
   active.add(record.runId);
   try {
@@ -230,6 +237,18 @@ export async function prepareReskinRun(input: {
         record.executionPlan = summarizeExecutionPlan(prePlan);
       } catch { /* non-fatal on synthetic fixtures */ }
     }
+    // Automatically enable Mode A (`composite` 1536x1024 multi-view pose sheet) by default for multi-view templates
+    // when the caller did not explicitly choose a mode, so back/side views get genuine 1:1 pose decomposition in 1 shot.
+    if (!input.multiViewPoseMode && record.pipelineVersion !== 2 && dna?.primaryEntity.entityKind !== 'pure_creature') {
+      try {
+        const files = await spineFilesOf(input.template);
+        const doc = readSkel(files.skeletonBytes);
+        const vg = viewGroupsOfDoc(input.template, doc);
+        if (vg.majorViewGroups.length >= 2) {
+          record.multiViewPoseMode = 'composite';
+        }
+      } catch { /* single-view fallback */ }
+    }
     if (input.poseImage) {
       await takeUploadedPictures(record, input.template, reference, input.designSheet ?? null, input.poseImage);
       await layOutSheets(record, input.template, reference);
@@ -248,6 +267,24 @@ export async function prepareReskinRun(input: {
       return record;
     }
     if (input.design) {
+      let skipDesignSingleView = false;
+      if (input.autoSkipDesignForSingleView && !record.hasWeaponReference) {
+        try {
+          const files = await spineFilesOf(input.template);
+          const doc = readSkel(files.skeletonBytes);
+          const vg = viewGroupsOfDoc(input.template, doc);
+          if (vg.majorViewGroups.length <= 1) skipDesignSingleView = true;
+        } catch { /* fall back to standard design step */ }
+      }
+      if (skipDesignSingleView) {
+        record.design = null;
+        record.pose = null;
+        record.requests = [];
+        record.status = 'waiting';
+        record.checkpoint = 'pose';
+        await persistRun(record);
+        return record;
+      }
       const pictures = [decodePng(await bytesOf(reference))];
       if (record.hasWeaponReference) pictures.push(decodePng(await bytesOf((await getBlob(blobKey.weaponReference(record.runId)))!)));
       record.requests = [newRequest('design', 0, planDesignRequest(pickRunBackground(record, pictures)), '')];
@@ -1040,7 +1077,20 @@ export async function layOutSheetsInner(
       }
     }
   }
+  const loadedForViews = await loadTemplateForReskin(template);
+  const vgAnalysis = viewGroupsOfDoc(template, skelDoc, loadedForViews.originals);
+  const regionViewMeta = new Map<string, { viewGroupId: string; view: TemplatePartView }>();
+  if (vgAnalysis.majorViewGroups.length >= 2) {
+    for (const [rName, gid] of Object.entries(vgAnalysis.regionToViewGroupId)) {
+      const v = vgAnalysis.regionToView[rName];
+      if (gid && v) regionViewMeta.set(rName, { viewGroupId: gid, view: v });
+    }
+  }
+  if (regionViewMeta.size > 0) {
+    freeCtx = { ...(freeCtx ?? {}), regionViewMeta };
+  }
   const prepared = await prepareRun(template, reference, outlines, avoid, true, undefined, mode, freeCtx);
+  let activeSheetViewMeta = prepared.sheetViewMeta ? [...prepared.sheetViewMeta] : [];
   const sheetBgHex = prepared.sheets[0]?.backgroundColor ?? '#22cc44';
   const customOverrides = mode === 'free' && record.customSheetPartOverrides && Object.keys(record.customSheetPartOverrides).length > 0
     ? await loadCustomSheetPartOverrides(record)
@@ -1089,6 +1139,25 @@ export async function layOutSheetsInner(
       ? await decomposePoseForRecord(record, template, prepared.templateOriginals, slotPlacements)
       : new Map<string, RgbaImage>();
   const decomposedPoseParts = new Map(decomposedPosePartsRaw);
+  if (hasPrecomputedDecomposed && vgAnalysis.majorViewGroups.length >= 2 && record.viewPoses) {
+    const rigProfileForViews = rigProfileWithViewGroupsOfDoc(template, skelDoc, prepared.templateOriginals);
+    const gripHandsForViews = (freeCtx as FreeModeContext | undefined)?.gripHandRegions;
+    const absorbedForViews = record.slotAlignment?.absorptions.length
+      ? new Set(record.slotAlignment.absorptions.map((a) => a.hostRegion))
+      : undefined;
+    await decomposeSecondaryViewsForRecord({
+      record,
+      template,
+      doc: skelDoc,
+      rigProfile: rigProfileForViews,
+      vgAnalysis,
+      templateOriginals: prepared.templateOriginals,
+      placements: slotPlacements,
+      baseDecomposed: decomposedPoseParts,
+      gripHandRegions: gripHandsForViews,
+      absorbedRegions: absorbedForViews,
+    });
+  }
   if (mode === 'free' && protagonistBoxExpanded) {
     for (const [name] of Object.entries(customBoxes)) {
       if (parseVirtualLrRegionName(name) || customOverrides.has(name)) continue;
@@ -1122,25 +1191,40 @@ export async function layOutSheetsInner(
         (part) => isRedrawn(part) && !freeCtx?.skipRegions?.has(part.regionName),
       );
       if (protagonistSheetParts.length > 0) {
-        prepared.sheets = planSheets(
-          protagonistSheetParts.map((part) => {
-            const boxImg = templateSlotParts.get(part.regionName) ?? prepared.originals.get(part.regionName)!;
-            return {
-              regionName: part.regionName,
-              width: boxImg.width,
-              height: boxImg.height,
-              weapon: part.lane === 'weapon',
-            };
-          }),
-          sheetBgHex,
-          FREE_SHEET_MAX_COUNT,
-          {
-            ...(freeCtx?.labels?.size ? { labels: freeCtx.labels, labelBand: LABEL_BAND_PX } : {}),
-            minShortSide: FREE_MIN_SHORT_SIDE,
-            minScale: FREE_MIN_SCALE,
-            maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
-          },
-        );
+        const expandedSizes = protagonistSheetParts.map((part) => {
+          const boxImg = templateSlotParts.get(part.regionName) ?? prepared.originals.get(part.regionName)!;
+          return {
+            regionName: part.regionName,
+            width: boxImg.width,
+            height: boxImg.height,
+            weapon: part.lane === 'weapon',
+          };
+        });
+        const expandedOpts = {
+          ...(freeCtx?.labels?.size ? { labels: freeCtx.labels, labelBand: LABEL_BAND_PX } : {}),
+          minShortSide: FREE_MIN_SHORT_SIDE,
+          minScale: FREE_MIN_SCALE,
+          maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
+        };
+        if (regionViewMeta.size > 0) {
+          const grouped = planSheetsByViewGroup(
+            expandedSizes,
+            sheetBgHex,
+            freeSheetMaxCount(protagonistSheetParts.length, FREE_MAX_SLOTS_PER_SHEET),
+            expandedOpts,
+            regionViewMeta,
+          );
+          prepared.sheets = grouped.map((g) => g.plan);
+          prepared.sheetViewMeta = grouped.map((g) => ({ viewGroupId: g.viewGroupId, viewKind: g.viewKind }));
+          activeSheetViewMeta = [...prepared.sheetViewMeta];
+        } else {
+          prepared.sheets = planSheets(
+            expandedSizes,
+            sheetBgHex,
+            freeSheetMaxCount(protagonistSheetParts.length, FREE_MAX_SLOTS_PER_SHEET),
+            expandedOpts,
+          );
+        }
       }
     }
     const gripHands = (freeCtx as FreeModeContext | undefined)?.gripHandRegions ?? new Set<string>();
@@ -1251,20 +1335,39 @@ export async function layOutSheetsInner(
           weapon: vp.lane === 'weapon',
         };
       });
-      activeProtagonistSheets = planSheets(
-        lrSizes,
-        sheetBgHex,
-        mode === 'free' ? FREE_SHEET_MAX_COUNT : SHEET_MAX_COUNT,
-        mode === 'free'
-          ? {
-              labels: lrExpanded.labels,
-              labelBand: LABEL_BAND_PX,
-              minShortSide: FREE_MIN_SHORT_SIDE,
-              minScale: FREE_MIN_SCALE,
-              maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
-            }
-          : { labels: lrExpanded.labels, labelBand: LABEL_BAND_PX },
-      );
+      const lrSheetOpts = mode === 'free'
+        ? {
+            labels: lrExpanded.labels,
+            labelBand: LABEL_BAND_PX,
+            minShortSide: FREE_MIN_SHORT_SIDE,
+            minScale: FREE_MIN_SCALE,
+            maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
+          }
+        : { labels: lrExpanded.labels, labelBand: LABEL_BAND_PX };
+      if (regionViewMeta.size > 0) {
+        const lrViewMeta = new Map(regionViewMeta);
+        for (const vp of lrExpanded.parts) {
+          const baseMeta = regionViewMeta.get(vp.sourceRegionName);
+          if (baseMeta) lrViewMeta.set(vp.regionName, baseMeta);
+        }
+        const grouped = planSheetsByViewGroup(
+          lrSizes,
+          sheetBgHex,
+          mode === 'free' ? freeSheetMaxCount(lrSizes.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT,
+          lrSheetOpts,
+          lrViewMeta,
+        );
+        activeProtagonistSheets = grouped.map((g) => g.plan);
+        prepared.sheetViewMeta = grouped.map((g) => ({ viewGroupId: g.viewGroupId, viewKind: g.viewKind }));
+        activeSheetViewMeta = [...prepared.sheetViewMeta];
+      } else {
+        activeProtagonistSheets = planSheets(
+          lrSizes,
+          sheetBgHex,
+          mode === 'free' ? freeSheetMaxCount(lrSizes.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT,
+          lrSheetOpts,
+        );
+      }
       if (mode === 'free') {
         const gripHands = (freeCtx as FreeModeContext | undefined)?.gripHandRegions ?? new Set<string>();
         const gripGuideParts = new Map<string, RgbaImage>();
@@ -1322,9 +1425,11 @@ export async function layOutSheetsInner(
     const mergedPlacements = (outlineMeta.placements || expandedHeadPlacements.length)
       ? { ...(outlineMeta.placements ?? {}), ...Object.fromEntries(expandedHeadPlacements) }
       : undefined;
+    const viewMeta = activeSheetViewMeta[sheetOffset];
     return {
       ...newRequest('sheet', waveGroup, plan, ''), heads: true, sheetLayoutRules: SHEET_LAYOUT_RULES,
       ...(mode === 'free' ? { partMode: 'free' as const } : {}),
+      ...(viewMeta?.viewGroupId && viewMeta?.viewKind ? { viewGroupId: viewMeta.viewGroupId, viewKind: viewMeta.viewKind } : {}),
       ...(freeEntries.length ? { freeParts: Object.fromEntries(freeEntries) } : {}),
       ...(lrEntries.length ? { virtualLrMap: Object.fromEntries(lrEntries) } : {}),
       ...(hasRoutedCloth ? { clothChainRouted: true } : {}),
@@ -1458,7 +1563,7 @@ export async function layOutSheetsInner(
           split.completionSheets = planSheets(
             completionSizes,
             compBg,
-            FREE_SHEET_MAX_COUNT,
+            freeSheetMaxCount(completionSizes.length, FREE_MAX_SLOTS_PER_SHEET),
             {
               ...(completionLabels.size ? { labels: completionLabels, labelBand: LABEL_BAND_PX } : {}),
               minShortSide: FREE_MIN_SHORT_SIDE,
@@ -1546,7 +1651,7 @@ export async function layOutSheetsInner(
           planned.sheets = planSheets(
             compSizes,
             compBg,
-            FREE_SHEET_MAX_COUNT,
+            freeSheetMaxCount(compSizes.length, FREE_MAX_SLOTS_PER_SHEET),
             {
               ...(planned.labels.size ? { labels: planned.labels, labelBand: LABEL_BAND_PX } : {}),
               minShortSide: FREE_MIN_SHORT_SIDE,
@@ -1783,6 +1888,18 @@ export async function sendEarlyStep(
           if (request.status === 'received' && request.trackRole === 'companion-pose' && request.trackEntityId) {
             record.companionPoses = { ...(record.companionPoses ?? {}), [request.trackEntityId]: index };
           }
+          if (request.status === 'received' && request.kind === 'pose') {
+            if (request.multiViewPanels?.length) {
+              await ensureMultiViewPanelsSliced(record, index);
+              const nextViews: Record<string, number> = { ...(record.viewPoses ?? {}) };
+              for (const panel of request.multiViewPanels) {
+                nextViews[panel.viewGroupId] = index;
+              }
+              record.viewPoses = nextViews;
+            } else if (request.viewGroupId) {
+              record.viewPoses = { ...(record.viewPoses ?? {}), [request.viewGroupId]: index };
+            }
+          }
         }
         await persistRun(record);
       }
@@ -1898,6 +2015,7 @@ export async function repeatFromDesign(runId: string): Promise<ReskinRunRecord> 
     ...(from.sharedLRPolicy ? { sharedLRPolicy: from.sharedLRPolicy } : {}),
     ...(from.harmonizeEffects !== undefined ? { harmonizeEffects: from.harmonizeEffects } : {}),
     ...(from.autoBudgetCap !== undefined ? { autoBudgetCap: from.autoBudgetCap } : {}),
+    ...(from.multiViewPoseMode ? { multiViewPoseMode: from.multiViewPoseMode } : {}),
   };
   try {
     const { prePlan } = await compileRunPreExecutionPlan(record, template);
@@ -1932,6 +2050,24 @@ export async function acceptDesign(runId: string, index?: number): Promise<Reski
   return record;
 }
 
+/** Switches a multi-view template's Step 2 pose generation mode between Mode A (`composite` 1536×1024) and `single_front` (1024×1024). Sends nothing. */
+export async function setReskinMultiViewPoseMode(
+  runId: string,
+  mode: 'composite' | 'single_front',
+): Promise<ReskinRunRecord> {
+  const locked = await withRunLock(runId, async () => {
+    const record = await requireRun(runId);
+    if (active.has(runId) || record.status !== 'waiting' || record.checkpoint !== 'pose' || isLegacyRun(record)) throw notReady();
+    if (record.multiViewPoseMode === mode) return record;
+    record.multiViewPoseMode = mode;
+    record.errorCode = null;
+    await persistRun(record);
+    return record;
+  });
+  if (!locked.acquired) throw notReady();
+  return locked.value;
+}
+
 /**
  * 生成同姿势图 and 再画一次 on the pose step:
  * - When `targetTrackEntityId` is omitted/null AND no `companion-pose` exists yet for `record.design` (initial `生成同姿势图` or `autoAdvance`):
@@ -1960,6 +2096,8 @@ export async function drawPose(
   const planDna = templateDnaOfDoc(templateForPlan, skelForPlan);
   const runConfig = resolveRunUserConfig(record, planDna);
   const redesignCompanions = planDna.companions.filter((c) => runConfig.companionPolicies[c.assetId] === 'redesign');
+  const vgAnalysisForPlan = viewGroupsOfDoc(templateForPlan, skelForPlan);
+  const rigProfileForPlan = rigProfileWithViewGroupsOfDoc(templateForPlan, skelForPlan);
 
   const design = record.design ?? null;
   const resolvedCustomPrompts: Readonly<Record<string, string>> | undefined = customPrompts
@@ -1968,10 +2106,14 @@ export async function drawPose(
       : undefined);
   const normalizedTarget = typeof targetTrackEntityId === 'string' ? (targetTrackEntityId.trim() || null) : null;
   const isExplicitProtagonist = normalizedTarget === 'protagonist';
-  const targetCompanion = normalizedTarget && !isExplicitProtagonist
+  const explicitViewId = normalizedTarget?.startsWith('view:') ? normalizedTarget.slice('view:'.length).trim() : null;
+  const targetViewGroup = explicitViewId
+    ? vgAnalysisForPlan.majorViewGroups.find((g) => g.id === explicitViewId) ?? null
+    : null;
+  const targetCompanion = normalizedTarget && !isExplicitProtagonist && !explicitViewId
     ? redesignCompanions.find((c) => c.assetId === normalizedTarget) ?? planDna.companions.find((c) => c.assetId === normalizedTarget) ?? null
     : null;
-  if (normalizedTarget && !isExplicitProtagonist && !targetCompanion) {
+  if (normalizedTarget && !isExplicitProtagonist && !targetCompanion && !targetViewGroup) {
     throw notReady();
   }
 
@@ -2014,7 +2156,21 @@ export async function drawPose(
     (r) => r.kind === 'pose' && r.trackRole === 'companion-pose' && r.status === 'received' && (r.design ?? null) === design,
   );
 
-  if (targetCompanion) {
+  if (targetViewGroup) {
+    const validBase = validBasePoseForTrack(null);
+    const prevBaseBg = validBase != null ? record.requests[validBase]?.plan.backgroundColor : undefined;
+    const bg = prevBaseBg && /^#[a-f0-9]{6}$/iu.test(prevBaseBg) && !extra
+      ? prevBaseBg
+      : pickRunBackground(record, refImages);
+    record.requests.push({
+      ...newRequest('pose', 0, planPoseRequest(bg), note.trim()),
+      ...(design != null ? { design } : {}),
+      ...(validBase != null ? { basePose: validBase } : {}),
+      viewGroupId: targetViewGroup.id,
+      viewKind: targetViewGroup.view,
+      ...(targetViewGroup.view !== 'front' ? { head: { changed: false, turned: false, enlarged: false, turn: false }, headRules: POSE_RULES } : {}),
+    });
+  } else if (targetCompanion) {
     const validBase = validBasePoseForTrack(targetCompanion.assetId);
     const prevBaseBg = validBase != null ? record.requests[validBase]?.plan.backgroundColor : undefined;
     const bg = prevBaseBg && /^#[a-f0-9]{6}$/iu.test(prevBaseBg) && !extra
@@ -2052,17 +2208,28 @@ export async function drawPose(
       });
     }
   } else {
-    // Queue protagonist pose request
+    // Queue protagonist pose request (1536x1024 multi-panel composite when Mode A is active on a 2+ view template)
     const validBase = validBasePoseForTrack(null);
     const prevBaseBg = validBase != null ? record.requests[validBase]?.plan.backgroundColor : undefined;
     const bg = prevBaseBg && /^#[a-f0-9]{6}$/iu.test(prevBaseBg) && !extra
       ? prevBaseBg
       : pickRunBackground(record, refImages);
+    const useCompositeMultiView = Boolean(
+      record.multiViewPoseMode === 'composite'
+      && record.pipelineVersion !== 2
+      && !useMannequin
+      && planDna.primaryEntity.entityKind !== 'pure_creature'
+      && vgAnalysisForPlan.majorViewGroups.length >= 2,
+    );
+    const compositePlan: SheetPlan = useCompositeMultiView
+      ? { sheetIndex: 0, width: 1536, height: 1024, scale: 1, backgroundColor: bg, detailLossWarning: false, slots: [] }
+      : planPoseRequest(bg);
     record.requests.push({
-      ...newRequest('pose', 0, planPoseRequest(bg), note.trim()),
+      ...newRequest('pose', 0, compositePlan, note.trim()),
       ...(design != null ? { design } : {}),
       ...(validBase != null ? { basePose: validBase } : {}),
       ...(useMannequin ? { mannequinPose: true } : {}),
+      ...(useCompositeMultiView ? { head: { changed: false, turned: false, enlarged: false, turn: false }, headRules: POSE_RULES } : {}),
       ...(planDna.companions.length > 0 ? { trackRole: 'protagonist-pose' as const } : {}),
     });
 
@@ -2188,6 +2355,94 @@ export async function drawPose(
       ? protagMapCustom
       : (!targetCompanion ? customPrompt : null);
 
+    // Dedicated single secondary-view pose track (`req.viewGroupId` && `req.viewKind !== 'front'`)
+    if (req.viewGroupId && req.viewKind && req.viewKind !== 'front') {
+      const vg = vgAnalysisForPlan.majorViewGroups.find((g) => g.id === req.viewGroupId) ?? targetViewGroup;
+      if (!vg) throw notReady();
+      const viewGuideBlob = await viewGroupAiPoseGuideOf(
+        runId,
+        template,
+        skelForPlan,
+        rigProfileForPlan,
+        vg,
+        vgAnalysisForPlan.protagonistSlotIndices,
+      );
+      const viewExtraPrompt = buildSingleSecondaryViewPosePromptExtra(vg);
+      const charRefEntry = design != null
+        ? await referenceInput('design', sheet, 'reskin-design-sheet', 'generated')
+        : await referenceInput('reference', ref, 'reskin-target-character', 'uploaded');
+      return {
+        outputKind: 'reskin-pose',
+        extraPrompt: viewExtraPrompt,
+        ...(resolvedProtagUserCustom !== undefined ? { customPromptOverride: resolvedProtagUserCustom } : {}),
+        fake: async (plan) => fakePoseImage(decodePng(await bytesOf(viewGuideBlob)), decodedDesign ?? decodePng(await bytesOf(ref)), plan.backgroundColor),
+        references: async () => withoutRepeats([
+          await referenceInput(`view-pose-guide-${vg.id}`, viewGuideBlob, 'reskin-assembly-guide', 'composed'),
+          ...(basePoseBlob ? [await referenceInput('pose-edit-base', basePoseBlob, 'reskin-pose-image', 'generated')] : []),
+          charRefEntry,
+          ...(extra
+            ? [await referenceInput('pose-reference', extra, 'reskin-part-reference', 'uploaded')]
+            : attachPoseStyleAnchor
+              ? [await referenceInput('pose-style-anchor', await recordOriginalStyleAnchorBlob(current, ref), 'reskin-style-anchor', 'composed')]
+              : []),
+        ]),
+      };
+    }
+
+    // Mode A 1-shot composite multi-view pose (`1536x1024`, 2–3 horizontal panels)
+    if (req.plan.width === 1536 && req.plan.height === 1024 && current.multiViewPoseMode === 'composite' && vgAnalysisForPlan.majorViewGroups.length >= 2) {
+      const selectedGroups = selectCompositePoseViewGroups(vgAnalysisForPlan.majorViewGroups);
+      const { blob: compositeGuideBlob, panels } = await multiViewPoseGuideOf(
+        runId,
+        template,
+        skelForPlan,
+        rigProfileForPlan,
+        selectedGroups,
+        vgAnalysisForPlan.protagonistSlotIndices,
+      );
+      req.multiViewPanels = panels;
+      const multiExtraPrompt = buildMultiViewPosePromptExtra(panels);
+      const charRefEntry = design != null
+        ? await referenceInput('design', sheet, 'reskin-design-sheet', 'generated')
+        : await referenceInput('reference', ref, 'reskin-target-character', 'uploaded');
+      return {
+        outputKind: 'reskin-pose',
+        extraPrompt: multiExtraPrompt,
+        ...(resolvedProtagUserCustom !== undefined ? { customPromptOverride: resolvedProtagUserCustom } : {}),
+        fake: async (plan) => {
+          const bg = parseHexColor(plan.backgroundColor);
+          const out = createImage(plan.width, plan.height, [...bg, 255]);
+          const charTargetImg = decodedDesign ?? decodePng(await bytesOf(ref));
+          for (const p of panels) {
+            const g = selectedGroups.find((item) => item.id === p.viewGroupId);
+            if (!g) continue;
+            const gBlob = await viewGroupAiPoseGuideOf(
+              runId,
+              template,
+              skelForPlan,
+              rigProfileForPlan,
+              g,
+              vgAnalysisForPlan.protagonistSlotIndices,
+            );
+            const panelFake = fakePoseImage(decodePng(await bytesOf(gBlob)), charTargetImg, plan.backgroundColor);
+            const fitted = resizeRgba(panelFake, p.width, p.height);
+            writeRect(out, fitted, p.x, p.y);
+          }
+          return out;
+        },
+        references: async () => withoutRepeats([
+          await referenceInput('multi-view-pose-guide', compositeGuideBlob, 'reskin-assembly-guide', 'composed'),
+          ...(basePoseBlob ? [await referenceInput('pose-edit-base', basePoseBlob, 'reskin-pose-image', 'generated')] : []),
+          charRefEntry,
+          ...(extra
+            ? [await referenceInput('pose-reference', extra, 'reskin-part-reference', 'uploaded')]
+            : attachPoseStyleAnchor
+              ? [await referenceInput('pose-style-anchor', await recordOriginalStyleAnchorBlob(current, ref), 'reskin-style-anchor', 'composed')]
+              : []),
+        ]),
+      };
+    }
+
     if (current.pipelineVersion === 2) {
       const files = await spineFilesOf(template);
       const doc = readSkel(files.skeletonBytes);
@@ -2301,7 +2556,9 @@ export async function drawPose(
         'composed',
       ),
       ...(basePoseBlob ? [await referenceInput('pose-edit-base', basePoseBlob, 'reskin-pose-image', 'generated')] : []),
-      await referenceInput('design', sheet, 'reskin-design-sheet', 'generated'),
+      design != null
+        ? await referenceInput('design', sheet, 'reskin-design-sheet', 'generated')
+        : await referenceInput('reference', ref, 'reskin-target-character', 'uploaded'),
       ...(extra
         ? [await referenceInput('pose-reference', extra, 'reskin-part-reference', 'uploaded')]
         : attachPoseStyleAnchor
@@ -2455,6 +2712,29 @@ export async function acceptPose(
     }
     record.companionPoses = Object.keys(resolvedCompanionPoses).length > 0 ? resolvedCompanionPoses : undefined;
     record.pose = pose; record.errorCode = null;
+    // Freeze per-view pose mapping (`viewPoses`) from approved composite pose panels and any dedicated per-view pose requests.
+    const approvedPoseReq = record.requests[pose];
+    const resolvedViewPoses: Record<string, number> = { ...(record.viewPoses ?? {}) };
+    if (approvedPoseReq?.multiViewPanels?.length) {
+      await ensureMultiViewPanelsSliced(record, pose);
+      for (const panel of approvedPoseReq.multiViewPanels) {
+        resolvedViewPoses[panel.viewGroupId] = pose;
+      }
+    } else {
+      resolvedViewPoses.front = pose;
+    }
+    record.requests.forEach((r, rIdx) => {
+      if (
+        r.kind === 'pose'
+        && r.status === 'received'
+        && r.viewGroupId
+        && (r.design ?? null) === (record.design ?? null)
+        && (rIdx > pose || !(r.viewGroupId in resolvedViewPoses))
+      ) {
+        resolvedViewPoses[r.viewGroupId] = rIdx;
+      }
+    });
+    record.viewPoses = Object.keys(resolvedViewPoses).length > 0 ? resolvedViewPoses : undefined;
     record.backAccessory = undefined;
     record.dualDomain = null;
     record.customSheetPartOverrides = undefined;
@@ -3602,13 +3882,18 @@ export async function generateReskinRun(runId: string, choice: ReskinModelChoice
               const trackExtra = compAsset
                 ? resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion', hasCompRef)
                 : '';
+              const isSecondaryView = !isCompanionSheet && Boolean(request.viewKind && request.viewKind !== 'front' && request.viewKind !== 'local_variant');
+              const hasOwnViewPose = Boolean(
+                isSecondaryView && request.viewGroupId && (await viewPoseBlob(record, request.viewGroupId)),
+              );
+              const viewNote = isSecondaryView ? viewSheetPromptNote(request.viewKind, hasOwnViewPose) : '';
               const slotNote = outputKind === 'reskin-sheet-free'
                 ? [
                     freeSheetSlotNote(request.plan),
                     !isCompanionSheet ? slotAlignmentSheetNote(request.plan, record.slotAlignment) : '',
                   ].filter(Boolean).join('\n')
                 : '';
-              const promptText = [record.userPrompt, trackExtra, slotNote].filter(Boolean).join('\n');
+              const promptText = [record.userPrompt, trackExtra, viewNote, slotNote].filter(Boolean).join('\n');
               outcome = await sendRequest(record, index, choice!, deps, references, promptText, outputKind, (state) => onProgress(state === 'queued' ? 'queued' : 'generating', detail), sheetCustom);
             }
           }
@@ -3919,9 +4204,8 @@ export async function repaintReskinParts(
       }
 
       const sheetOptions = repaintMode === 'free'
-        ? { labels: repaintLabels, labelBand: LABEL_BAND_PX, minShortSide: FREE_MIN_SHORT_SIDE }
+        ? { labels: repaintLabels, labelBand: LABEL_BAND_PX, minShortSide: FREE_MIN_SHORT_SIDE, maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET }
         : { labels: repaintLabels };
-      const maxSheets = repaintMode === 'free' ? FREE_SHEET_MAX_COUNT : SHEET_MAX_COUNT;
       let sharedBackground: string | undefined;
       const plannedTrackSheets: Array<{
         plan: SheetPlan;
@@ -3936,7 +4220,7 @@ export async function repaintReskinParts(
           selected: protagonistSheetRegions,
           avoidImages: repaintAvoidImages,
           note,
-          maxSheets,
+          maxSheets: repaintMode === 'free' ? freeSheetMaxCount(protagonistSheetRegions.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT,
           sheetOptions,
         });
         sharedBackground = protPlanned.background;
@@ -3951,7 +4235,7 @@ export async function repaintReskinParts(
           selected: compRegs,
           avoidImages: repaintAvoidImages,
           note,
-          maxSheets,
+          maxSheets: repaintMode === 'free' ? freeSheetMaxCount(compRegs.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT,
           sheetOptions,
           ...(sharedBackground ? { backgroundColor: sharedBackground } : {}),
         });
@@ -3965,6 +4249,7 @@ export async function repaintReskinParts(
       const background = sharedBackground ?? pickRunBackground(record, repaintAvoidImages);
       const group = Math.max(0, ...record.requests.map((request) => request.group)) + 1;
       record.lastRepaint = beginRepaint(record.picks, regions, group);
+      const repaintVgAnalysis = viewGroupsOfDoc(template, skelDoc, prepared.templateOriginals);
       const repaintRoutedCloth = repaintFreeCtx?.clothChainRegions ?? new Set<string>();
       record.requests.push(...plannedTrackSheets.map(({ plan, trackRole, trackEntityId }) => {
         const slotNames = plan.slots.map((slot) => slot.regionName);
@@ -3977,10 +4262,27 @@ export async function repaintReskinParts(
             return parsed ? ([name, { baseRegion: parsed.baseRegionName, side: parsed.side === 'left' ? 'L' as const : 'R' as const }] as const) : null;
           })
           .filter((e): e is NonNullable<typeof e> => Boolean(e));
+        // If all slots on a protagonist repaint sheet belong to one secondary view (e.g. all `back` or `side_right`),
+        // tag the request with that view so `sheetReferences` routes it to the matching view pose or design-leading order!
+        let repaintViewGroupId: string | undefined;
+        let repaintViewKind: TemplatePartView | undefined;
+        if (!trackRole && repaintVgAnalysis.majorViewGroups.length >= 2 && slotNames.length > 0) {
+          const baseNames = slotNames.map((n) => parseVirtualLrRegionName(n)?.baseRegionName ?? n);
+          const gids = new Set(baseNames.map((n) => repaintVgAnalysis.regionToViewGroupId[n]).filter(Boolean));
+          if (gids.size === 1) {
+            const onlyGid = [...gids][0]!;
+            const onlyView = repaintVgAnalysis.regionToView[baseNames[0]];
+            if (onlyView && onlyView !== 'front' && onlyView !== 'local_variant') {
+              repaintViewGroupId = onlyGid;
+              repaintViewKind = onlyView;
+            }
+          }
+        }
         return {
           ...newRequest('repaint', group, plan, note), heads: !trackRole,
           ...(useFreeTrackMode ? { partMode: 'free' as const } : {}),
           ...(trackRole ? { trackRole, trackEntityId } : {}),
+          ...(repaintViewGroupId && repaintViewKind ? { viewGroupId: repaintViewGroupId, viewKind: repaintViewKind } : {}),
           ...(freeEntries.length ? { freeParts: Object.fromEntries(freeEntries) } : {}),
           ...(lrEntries.length ? { virtualLrMap: Object.fromEntries(lrEntries) } : {}),
           ...(hasRoutedCloth ? { clothChainRouted: true } : {}),
@@ -4200,9 +4502,16 @@ export async function repaintReskinParts(
             outputKind,
           });
           const hasCompRef = Boolean(compAsset && record.companionReferenceAssetIds?.includes(compAsset.assetId));
-          const promptText = compAsset
-            ? [basePromptText, resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion', hasCompRef)].filter(Boolean).join('\n')
-            : basePromptText;
+          const isSecondaryViewRepaint = !isCompanionRepaint && Boolean(request.viewKind && request.viewKind !== 'front' && request.viewKind !== 'local_variant');
+          const hasOwnViewPoseRepaint = Boolean(
+            isSecondaryViewRepaint && request.viewGroupId && (await viewPoseBlob(record, request.viewGroupId)),
+          );
+          const repaintViewNote = isSecondaryViewRepaint ? viewSheetPromptNote(request.viewKind, hasOwnViewPoseRepaint) : '';
+          const promptText = [
+            basePromptText,
+            compAsset ? resolveCompanionSheetPromptExtra(compAsset, request.trackRole === 'phantom-completion', hasCompRef) : '',
+            repaintViewNote,
+          ].filter(Boolean).join('\n');
           outcome = await sendRequest(record, index, input.choice!, deps, references, promptText, outputKind, (state) => onProgress(state === 'queued' ? 'queued' : 'repainting', detail), repaintCustom);
         }
         if (isDeleted(runId)) return { record, failedRegions: [], errorCode: null };

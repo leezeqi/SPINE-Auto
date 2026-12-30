@@ -12,7 +12,7 @@ import type {
   SheetPlan,
   UserReskinConfig,
 } from './contracts.ts';
-import { FREE_SHEET_MAX_COUNT, freePlacement } from './freePart.ts';
+import { freePlacement, freeSheetMaxCount } from './freePart.ts';
 import { headPlacement } from './headPicture.ts';
 import { STUDIO_MID_GRAY_HEX } from './neuralMatting.ts';
 import {
@@ -179,7 +179,7 @@ function runRealSheetPlanner(
   if (partMode !== 'free') {
     return planSheets(boxes, backgroundHex, SHEET_MAX_COUNT);
   }
-  return planSheets(boxes, backgroundHex, FREE_SHEET_MAX_COUNT, {
+  return planSheets(boxes, backgroundHex, freeSheetMaxCount(boxes.length, FREE_MAX_SLOTS_PER_SHEET), {
     labels,
     labelBand: LABEL_BAND_PX,
     minShortSide: FREE_MIN_SHORT_SIDE,

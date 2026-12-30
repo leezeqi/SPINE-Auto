@@ -24,9 +24,11 @@ import type { PreExecutionPlan } from './core/executionPlan.ts';
 import { planDesignRequest } from './core/designSheet.ts';
 import {
   EXPLODED_SIZE,
-  FREE_SHEET_MAX_COUNT,
+  freeSheetMaxCount,
   freeSheetSlotNote,
+  viewSheetPromptNote,
 } from './core/freePart.ts';
+import { viewLabelChinese } from './core/viewGroups.ts';
 import { STUDIO_MID_GRAY_HEX } from './core/neuralMatting.ts';
 import { planPoseRequest } from './core/poseImage.ts';
 import {
@@ -39,6 +41,7 @@ import {
   repaintPrompt,
 } from './core/revisions.ts';
 import {
+  FREE_MAX_SLOTS_PER_SHEET,
   FREE_MIN_SHORT_SIDE,
   pickBackgroundColor,
   planSheets,
@@ -511,9 +514,19 @@ export function compileReskinPreviewPrompt(input: {
   isPureCreature?: boolean;
   companionPose?: { kind: string; label: string } | null;
 }): { finalPrompt: string; images: ReskinPromptImageRoleItem[] } {
-  const sortedRoles = [...input.roles].sort(
-    (a, b) => reskinRolePosition(input.outputKind, a) - reskinRolePosition(input.outputKind, b),
-  );
+  const rawRefs: WorkflowReference[] = input.roles.map((role, idx) => ({
+    imageId: `preview-${idx + 1}`,
+    version: 'v1',
+    sha256: `sha256-${String(idx + 1).padStart(64, '0')}`,
+    roles: [role],
+    sourceKind: ROLE_SOURCE_KIND[role],
+    artifactRef: 'pending',
+  }));
+  const sortedRoles = fitsReskinShape(input.outputKind, rawRefs)
+    ? [...input.roles]
+    : [...input.roles].sort(
+        (a, b) => reskinRolePosition(input.outputKind, a) - reskinRolePosition(input.outputKind, b),
+      );
   const references: WorkflowReference[] = sortedRoles.map((role, idx) => ({
     imageId: `preview-${idx + 1}`,
     version: 'v1',
@@ -588,11 +601,17 @@ function sheetRolesForContext(options: {
   poseEqualsCharacter?: boolean;
   hasDesign: boolean;
   hasCompanionRef?: boolean;
+  designLeadsPose?: boolean;
   extraRole?: 'reskin-part-reference' | 'reskin-style-anchor' | null;
 }): ReskinReferenceRole[] {
   const roles: ReskinReferenceRole[] = ['reskin-parts-sheet'];
   if (options.hasPose && !options.poseEqualsCharacter) {
-    roles.push('reskin-pose-image', options.hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet');
+    const designRole: ReskinReferenceRole = options.hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet';
+    if (options.designLeadsPose) {
+      roles.push(designRole, 'reskin-pose-image');
+    } else {
+      roles.push('reskin-pose-image', designRole);
+    }
   } else {
     roles.push(
       options.hasCompanionRef
@@ -1254,6 +1273,41 @@ export function buildDesignStepPromptPreview(input: {
   };
 }
 
+/** Shared Chinese prompt directive for Mode A 1-shot composite multi-view pose (`1536x1024`), shared between `promptPreview.ts` and `runner/generation.ts`. */
+export function buildMultiViewPosePromptExtra(
+  panels: readonly { viewGroupId: string; view: string; label: string }[],
+): string {
+  const describePanel = (p: { view: string; label: string }, idx: number): string => {
+    const pos = idx === 0 ? '最左侧' : idx === panels.length - 1 ? '最右侧' : '中间';
+    if (p.view === 'back') {
+      return `第 ${idx + 1} 格（${pos} · 纯背面视角）：严格按图1该格的动作姿态、大小落位与背影朝向绘制该角色的纯背面（后脑勺发型、发饰背面、背部衣领、后背服装与背影腿脚），严禁画出正面五官、正脸或前胸纹样`;
+    }
+    if (p.view === 'side_right') {
+      return `第 ${idx + 1} 格（${pos} · 朝向画面右侧的侧面动作图 →）：侧脸轮廓、鼻尖、眼睛、胸口、前伸手臂与前迈脚尖必须全部明确朝向画面右侧（→），后脑勺与披散长发位于画面左侧，并严格复现图1中格的动态前倾/迈步姿势；即使图2三视图设定图里的侧面图朝向画面左侧，也必须水平转绘为朝向画面右侧（→），严禁照抄图2朝左静止站立的侧面图`;
+    }
+    if (p.view === 'side_left') {
+      return `第 ${idx + 1} 格（${pos} · 朝向画面左侧的侧面动作图 ←）：侧脸轮廓、鼻尖、眼睛、胸口、前伸手臂与前迈脚尖必须全部明确朝向画面左侧（←），后脑勺与披散长发位于画面右侧，并严格复现图1中格的动态前倾/迈步姿势；即使图2三视图设定图里的侧面图朝向画面右侧，也必须水平转绘为朝向画面左侧（←），严禁照抄图2朝右静止站立的侧面图`;
+    }
+    return `第 ${idx + 1} 格（${pos} · ${p.label || '正面主视角'}）：严格按图1该格的站姿、四肢角度、头部朝向与画面大小落位绘制正面主视角全身角色`;
+  };
+  return [
+    `【多视角同姿势拼板（共 ${panels.length} 格横排）】图1从左到右依次包含同一名角色在 ${panels.length} 个不同机位视角下的姿态底图，请在对应格子的完全相同位置、相同人物身高比例与动作姿态上，一次绘出同一名新角色的 ${panels.length} 个视角全身图：`,
+    ...panels.map((p, i) => `- ${describePanel(p, i)}；`),
+    '要求：全部格子均为同一名角色，人物身高、动作与朝向严格对齐图1对应灰阶底图（切勿照抄图2相反方向的侧面或静止站姿），画风、勾线粗细、发色、肤色、服装材质与配色必须 100% 统一连贯；各格人物之间留出干净纯色间距、互不重叠、全部双手空手（不画武器、不画伴生悬浮法器/灯笼），严禁保留任何灰阶底色、旧模板狐尾/兽耳、假人头球体或十字线。',
+  ].join('\n');
+}
+
+/** Shared Chinese prompt directive for a single secondary-view (`back` / `side_*`) pose redraw. */
+export function buildSingleSecondaryViewPosePromptExtra(viewGroup: { view: string; label: string }): string {
+  if (viewGroup.view === 'back') {
+    return '【独立背面同姿势图】图1是该模板的纯背面姿态灰阶底图。请严格按照图1的背影姿势、朝向与落位，绘制目标角色的纯背面全身造型（后脑勺发型、发饰背面、后背衣领、背部衣褶/披风、后裙摆与双腿鞋靴背面），严禁画出正脸五官或前胸纹样；双手保持空手，严禁残留灰阶底色或旧模板原色。';
+  }
+  const dir = viewGroup.view === 'side_left' ? '画面左侧（←）' : '画面右侧（→）';
+  const backDir = viewGroup.view === 'side_left' ? '画面右侧' : '画面左侧';
+  const oppDir = viewGroup.view === 'side_left' ? '右侧' : '左侧';
+  return `【独立侧面同姿势图（${viewGroup.label}）】图1是该模板朝向${dir}的侧面姿态灰阶底图。侧脸轮廓、鼻尖、眼睛、胸口与双脚鞋尖必须全部明确朝向${dir}，后脑勺与披散长发位于${backDir}，并严格复现图1的动态姿势与肢体角度；即使三视图设定图里的侧面朝向${oppDir}，也必须水平转绘为朝向${dir}，严禁画成正脸或照抄反方向侧面；双手保持空手，严禁残留灰阶底色、假人头球体或旧模板原色。`;
+}
+
 /** Previews the exact prompt that clicking `生成同姿势图` or `再画一次` on the Pose step will send (for either protagonist or a companion pose track). */
 export function buildPoseStepPromptPreview(input: {
   record: ReskinRunRecord;
@@ -1271,6 +1325,8 @@ export function buildPoseStepPromptPreview(input: {
   companion?: { assetId: string; kind: string; label: string } | null;
   /** Optional template for auto-resolving companion metadata from `TemplateDnaV23` when only `trackEntityId` is passed. */
   template?: StaticTemplate | null;
+  /** Optional major view panels (`front` + `side_*` + `back`) when `record.multiViewPoseMode === 'composite'` is active. */
+  multiViewPanels?: readonly { viewGroupId: string; view: string; label: string }[];
 }): ReskinPromptPreviewItem {
   const { record } = input;
   const effectiveEntityId = input.companion?.assetId
@@ -1298,7 +1354,6 @@ export function buildPoseStepPromptPreview(input: {
   const lastPose = matchingPoses.at(-1) ?? record.requests.filter((r) => r.kind === 'pose').at(-1);
   const lastDesign = record.design != null ? record.requests[record.design] : null;
   const bg = input.backgroundColor ?? lastPose?.plan.backgroundColor ?? lastDesign?.plan.backgroundColor ?? defaultBg;
-  const plan = planPoseRequest(bg);
   const designNote = record.design != null ? (record.requests[record.design]?.note ?? '') : '';
   const baseEarlyPrompt = buildEarlyUserPrompt('pose', record.userPrompt, input.note, designNote);
   const hasBasePose = input.basePoseIndex != null
@@ -1306,13 +1361,31 @@ export function buildPoseStepPromptPreview(input: {
     && record.requests[input.basePoseIndex]?.status === 'received';
   const classicFacing = input.template?.custom?.rigProfile?.facing
     ?? (input.template?.custom?.faces === 'left' ? 'left' : undefined);
-  const facingOverride = !resolvedCompanion && !hasBasePose ? poseFacingOverridePrompt(classicFacing) : '';
   const useMannequin = resolvedCompanion ? false : usesMannequinPoseGuide(record);
+  const templateViewGroups = input.multiViewPanels && input.multiViewPanels.length >= 2
+    ? input.multiViewPanels
+    : (input.template?.custom?.rigProfile?.viewGroups
+      ?.filter((g) => g.role !== 'local_variant')
+      .slice(0, 3)
+      .map((g) => ({ viewGroupId: g.id, view: g.view, label: g.label })) ?? []);
+  const useCompositeMultiView = Boolean(
+    record.multiViewPoseMode === 'composite'
+    && record.pipelineVersion !== 2
+    && !resolvedCompanion
+    && !useMannequin
+    && !pureCreature
+    && templateViewGroups.length >= 2,
+  );
+  const plan = useCompositeMultiView
+    ? { sheetIndex: 0, width: 1536, height: 1024, scale: 1, backgroundColor: bg, detailLossWarning: false, slots: [] }
+    : planPoseRequest(bg);
+  const facingOverride = !resolvedCompanion && !hasBasePose && !useCompositeMultiView ? poseFacingOverridePrompt(classicFacing) : '';
   const hasCompanionRef = Boolean(resolvedCompanion && record.companionReferenceAssetIds?.includes(resolvedCompanion.assetId));
   const creatureExtra = !resolvedCompanion && !useMannequin && pureCreature ? PURE_CREATURE_POSE_EXTRA : '';
+  const multiViewExtra = useCompositeMultiView ? buildMultiViewPosePromptExtra(templateViewGroups) : '';
   const userInstruction = resolvedCompanion
     ? [baseEarlyPrompt, buildCompanionPosePromptExtra(resolvedCompanion, hasCompanionRef)].filter(Boolean).join('\n')
-    : [baseEarlyPrompt, facingOverride, creatureExtra].filter(Boolean).join('\n');
+    : [baseEarlyPrompt, multiViewExtra, facingOverride, creatureExtra].filter(Boolean).join('\n');
   const outputKind: ReskinOutputKind = useMannequin ? 'reskin-pose-master' : 'reskin-pose';
   const hasExtraRef = Boolean(input.hasExtraReference && !input.extraReferenceDuplicate);
   const attachPoseStyleAnchor = !hasCompanionRef && shouldAttachOriginalStyleAnchorForPose({
@@ -1336,7 +1409,7 @@ export function buildPoseStepPromptPreview(input: {
     : [
       'reskin-assembly-guide',
       ...(hasBasePose ? ['reskin-pose-image' as const] : []),
-      hasCompanionRef ? 'reskin-target-companion' : 'reskin-design-sheet',
+      hasCompanionRef ? 'reskin-target-companion' : (record.design != null ? 'reskin-design-sheet' : 'reskin-target-character'),
       ...trailingRole,
     ];
   const compiled = compileReskinPreviewPrompt({
@@ -1360,7 +1433,9 @@ export function buildPoseStepPromptPreview(input: {
       : input.isRedraw
         ? `彻底重抽${resolvedCompanion.label}姿态图`
         : `生成${resolvedCompanion.label}同姿势图`)
-    : (hasBasePose ? '局部微调当前同姿势图' : input.isRedraw ? '彻底重抽同姿势图' : '生成同姿势图');
+    : useCompositeMultiView
+      ? (hasBasePose ? '局部微调多视角同姿势拼板' : input.isRedraw ? '彻底重抽多视角拼板' : `生成多视角同姿势拼板（${templateViewGroups.length} 视角）`)
+      : (hasBasePose ? '局部微调当前同姿势图' : input.isRedraw ? '彻底重抽同姿势图' : '生成同姿势图');
   return {
     id: resolvedCompanion ? `step-pose-companion-${resolvedCompanion.assetId}` : 'step-pose-next',
     slotKey: resolvedCompanion ? `pose:companion:${resolvedCompanion.assetId}` : 'pose',
@@ -1514,13 +1589,27 @@ export function buildSheetsStepPromptPreviews(input: {
       isCompanionSheet && request.trackEntityId && record.companionReferenceAssetIds?.includes(request.trackEntityId),
     );
     const compSheetExtra = compMeta ? buildCompanionSheetPromptExtra(compMeta, isPhantomCompletion, hasCompanionRef) : '';
+    const isSecondaryView = !isCompanionSheet && Boolean(
+      request.viewKind && request.viewKind !== 'front' && request.viewKind !== 'local_variant',
+    );
+    const viewPoseIdx = isSecondaryView && request.viewGroupId ? record.viewPoses?.[request.viewGroupId] : undefined;
+    const viewPoseReq = viewPoseIdx !== undefined ? record.requests[viewPoseIdx] : undefined;
+    const hasOwnViewPose = Boolean(
+      isSecondaryView
+      && viewPoseReq?.status === 'received'
+      && (
+        viewPoseReq.viewGroupId === request.viewGroupId
+        || viewPoseReq.multiViewPanels?.some((p) => p.viewGroupId === request.viewGroupId)
+      ),
+    );
+    const viewNote = isSecondaryView ? viewSheetPromptNote(request.viewKind, hasOwnViewPose) : '';
     const slotNote = outputKind === 'reskin-sheet-free'
       ? [
         freeSheetSlotNote(plan),
         ...(!isCompanionSheet ? [slotAlignmentSheetNote(plan, record.slotAlignment)] : []),
       ].filter(Boolean).join('\n')
       : '';
-    const promptText = [record.userPrompt, compSheetExtra, slotNote].filter(Boolean).join('\n');
+    const promptText = [record.userPrompt, compSheetExtra, viewNote, slotNote].filter(Boolean).join('\n');
     const hasAiDesign = Boolean(record.design != null && !record.requests[record.design]?.uploaded);
     const waveDedicatedWeaponRegions = new Set<string>(
       waveWeapons.flatMap((w) => producedRegionsOf(w.request)),
@@ -1564,11 +1653,13 @@ export function buildSheetsStepPromptPreviews(input: {
         )
         || (recordWithCompPoses.companionPoses === undefined && hasPose && !hasCompanionRef))
       : hasPose;
+    const designLeadsPose = Boolean(isSecondaryView && !hasOwnViewPose && hasPoseForSheet && !input.poseEqualsCharacter);
     const roles = sheetRolesForContext({
       hasPose: hasPoseForSheet,
       poseEqualsCharacter: isCompanionSheet ? false : input.poseEqualsCharacter,
       hasDesign,
       hasCompanionRef,
+      designLeadsPose,
       extraRole,
     });
     const compiled = compileReskinPreviewPrompt({
@@ -1585,7 +1676,9 @@ export function buildSheetsStepPromptPreviews(input: {
       ? `${compMeta?.label ?? '副主体'}版`
       : request.trackRole === 'phantom-completion'
         ? '法相补全'
-        : '部件版';
+        : isSecondaryView
+          ? `${viewLabelChinese(request.viewKind!)}部件版`
+          : '部件版';
     items.push({
       id: `sheet-req-${index}`,
       slotKey: `sheet:${position}`,
@@ -1818,9 +1911,8 @@ export function buildRepaintPromptPreviews(input: {
     : buildSlotLabels(template, classifyParts(template), undefined, undefined, undefined, record.customSlotLabels);
 
   const sizeList = partMode === 'free' ? input.freeSizes : input.templateSizes;
-  const maxSheets = partMode === 'free' ? FREE_SHEET_MAX_COUNT : SHEET_MAX_COUNT;
   const sheetOptions = partMode === 'free'
-    ? { labels: labelsMap, labelBand: LABEL_BAND_PX, minShortSide: FREE_MIN_SHORT_SIDE }
+    ? { labels: labelsMap, labelBand: LABEL_BAND_PX, minShortSide: FREE_MIN_SHORT_SIDE, maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET }
     : undefined;
 
   const plannedTrackSheets: Array<{
@@ -1833,7 +1925,8 @@ export function buildRepaintPromptPreviews(input: {
     const protChosen = new Set(protagonistSheetRegions);
     const protSizes = sizeList.filter((entry) => protChosen.has(entry.regionName));
     if (protSizes.length > 0) {
-      for (const plan of planSheets(protSizes, fallbackBg, maxSheets, sheetOptions)) {
+      const protMaxSheets = partMode === 'free' ? freeSheetMaxCount(protSizes.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT;
+      for (const plan of planSheets(protSizes, fallbackBg, protMaxSheets, sheetOptions)) {
         plannedTrackSheets.push({ plan });
       }
     }
@@ -1844,7 +1937,8 @@ export function buildRepaintPromptPreviews(input: {
     const compSizes = sizeList.filter((entry) => compChosen.has(entry.regionName));
     if (compSizes.length > 0) {
       const trackRole = comp.kind === 'phantom_avatar' ? 'phantom-completion' : 'companion-sheet';
-      for (const plan of planSheets(compSizes, fallbackBg, maxSheets, sheetOptions)) {
+      const compMaxSheets = partMode === 'free' ? freeSheetMaxCount(compSizes.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT;
+      for (const plan of planSheets(compSizes, fallbackBg, compMaxSheets, sheetOptions)) {
         plannedTrackSheets.push({ plan, trackRole, comp });
       }
     }

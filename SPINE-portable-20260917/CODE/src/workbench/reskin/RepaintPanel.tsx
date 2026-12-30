@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Download, Eye, EyeOff, ImagePlus, LoaderCircle, Pencil, RotateCcw, Sparkles, Upload, Wand2, X } from 'lucide-react';
 import type { ReskinPartMode } from '../../modules/reskin/core/contracts.ts';
 import type { PoseAuditReport } from '../../modules/reskin/core/poseConsistency.ts';
@@ -77,6 +77,8 @@ type Props = {
   onChangeSlotLabel?: (regionName: string, nextLabel: string | null) => void;
   /** Optional display section filter for tabbed studio inspector ('all' | 'parts' | 'sliders'). */
   section?: 'all' | 'parts' | 'sliders';
+  /** Optional generation model & detail selector rendered above the repaint action bar. */
+  modelBox?: ReactNode;
 };
 
 /**
@@ -134,7 +136,7 @@ function versionLabel(part: ReskinPartView, index: number) {
 }
 
 /** Pick the parts that are wrong, say what to change, and redraw only those. */
-export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'template', hasWeaponReference = false, lastRepaintCount, costFor, previewPromptsFor, onRepaint, onChooseVersion, onDownload, onUpload, onHide, onExpandPart, expanding = false, onUndo, weapon, onWeapon, onWeaponMove, head, onHead, onHeadMove, previewing, repaintingRegions = [], repaintProgress = null, poseAudit = null, autoHiddenRegions = [], reviewBaseBlobs, reviewImagesFor, onOpenSettings, slotLabels, defaultSlotLabels, customSlotLabels, onChangeSlotLabel, section = 'all' }: Props) {
+export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'template', hasWeaponReference = false, lastRepaintCount, costFor, previewPromptsFor, onRepaint, onChooseVersion, onDownload, onUpload, onHide, onExpandPart, expanding = false, onUndo, weapon, onWeapon, onWeaponMove, head, onHead, onHeadMove, previewing, repaintingRegions = [], repaintProgress = null, poseAudit = null, autoHiddenRegions = [], reviewBaseBlobs, reviewImagesFor, onOpenSettings, slotLabels, defaultSlotLabels, customSlotLabels, onChangeSlotLabel, section = 'all', modelBox }: Props) {
   const repaintingSet = new Set(repaintingRegions);
   const isRepainting = Boolean(repaintProgress);
   const later = previewing ? '' : '；效果在下一步的预览里看';
@@ -868,6 +870,8 @@ export function RepaintPanel({ parts, thumbs, busy, fake, defaultPartMode = 'tem
         heading="局部重画提示词"
       />
     )}
+
+    {modelBox}
 
     <div className="rs-repaint-bar">
       {repaintProgress

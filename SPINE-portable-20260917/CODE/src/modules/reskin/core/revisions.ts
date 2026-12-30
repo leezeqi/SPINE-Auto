@@ -35,9 +35,11 @@ export function latestPose(requests: readonly ReskinRequest[], design: number | 
   const target = design ?? null;
   for (let index = requests.length - 1; index >= 0; index -= 1) {
     const req = requests[index];
+    const isStandaloneSecondaryView = Boolean(req.viewKind && req.viewKind !== 'front' && !req.multiViewPanels?.length);
     if (
       req.kind === 'pose'
       && req.trackRole !== 'companion-pose'
+      && !isStandaloneSecondaryView
       && req.status === 'received'
       && (req.design ?? null) === target
     ) {

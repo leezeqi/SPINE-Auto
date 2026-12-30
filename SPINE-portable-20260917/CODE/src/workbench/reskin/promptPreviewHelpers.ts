@@ -172,6 +172,138 @@ export function stripHexForBaselineCompare(prompt: string): string {
   return prompt.replace(/统一使用均匀纯色\s*#[0-9a-f]{6}\s*背景/giu, '统一使用均匀纯色 #HEX 背景').trim();
 }
 
+/**
+ * Stable image signature across IndexedDB reloads and component remounts: uses attachment role label + byte size + MIME
+ * (plus `File.name`/`lastModified` for disk uploads) instead of volatile JS object identity (`WeakMap<Blob>`).
+ */
+export function stableReviewImageSig(
+  entry: ReskinPromptPreviewItem,
+  imgs?: PromptReviewImageMap,
+  owner = '',
+): string {
+  const resolved = resolveEntryReviewBlobs(entry, imgs, false);
+  const blobSig = resolved.attached
+    .map((a) => {
+      const fileTag = typeof File !== 'undefined' && a.blob instanceof File
+        ? `:${a.blob.name}:${a.blob.lastModified}`
+        : '';
+      return `${a.label}:${a.blob.size}:${a.blob.type}${fileTag}`;
+    })
+    .join('+');
+  return `${owner}::${blobSig}`;
+}
+
+export function buildPromptReviewMemoryKey(
+  entry: ReskinPromptPreviewItem,
+  imgs: PromptReviewImageMap | undefined,
+  vlmId: string | undefined,
+  owner = '',
+): string {
+  const key = promptKeyOf(entry);
+  const imgSig = stableReviewImageSig(entry, imgs, owner);
+  return `${vlmId ?? ''}::${key}::${imgSig}::${stripHexForBaselineCompare(entry.finalPrompt)}`;
+}
+
+export type PromptReviewMemoryEntry =
+  | {
+    status: 'done';
+    verdict: VlmPromptReviewVerdict;
+    modelLabel: string;
+    basePrompt: string;
+    appliedText?: string;
+    dismissed?: boolean;
+  }
+  | {
+    status: 'skipped';
+    basePrompt: string;
+  }
+  | {
+    status: 'manual';
+    basePrompt: string;
+  };
+
+const PROMPT_REVIEW_MEMORY_STORAGE_KEY = 'spine.reskin.promptReviewUiMemory.v1';
+const MAX_PROMPT_REVIEW_MEMORY_ENTRIES = 100;
+const promptReviewMemoryMap = new Map<string, PromptReviewMemoryEntry>();
+let promptReviewMemoryHydrated = false;
+
+function hydratePromptReviewMemory(): void {
+  if (promptReviewMemoryHydrated) return;
+  promptReviewMemoryHydrated = true;
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    const raw = window.sessionStorage.getItem(PROMPT_REVIEW_MEMORY_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return;
+    for (const pair of parsed) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [key, val] = pair;
+      if (typeof key !== 'string' || !val || typeof val !== 'object') continue;
+      const entry = val as Partial<PromptReviewMemoryEntry>;
+      if (entry.status === 'done' && entry.verdict && typeof entry.basePrompt === 'string') {
+        promptReviewMemoryMap.set(key, {
+          status: 'done',
+          verdict: entry.verdict,
+          modelLabel: typeof entry.modelLabel === 'string' ? entry.modelLabel : '',
+          basePrompt: entry.basePrompt,
+          ...(typeof entry.appliedText === 'string' ? { appliedText: entry.appliedText } : {}),
+          ...(entry.dismissed ? { dismissed: true } : {}),
+        });
+      } else if ((entry.status === 'skipped' || entry.status === 'manual') && typeof entry.basePrompt === 'string') {
+        promptReviewMemoryMap.set(key, { status: entry.status, basePrompt: entry.basePrompt });
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function persistPromptReviewMemory(): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    const entries = [...promptReviewMemoryMap.entries()].slice(-MAX_PROMPT_REVIEW_MEMORY_ENTRIES);
+    window.sessionStorage.setItem(PROMPT_REVIEW_MEMORY_STORAGE_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function readPromptReviewMemory(sig: string): PromptReviewMemoryEntry | null {
+  if (!sig) return null;
+  hydratePromptReviewMemory();
+  return promptReviewMemoryMap.get(sig) ?? null;
+}
+
+export function writePromptReviewMemory(sig: string, entry: PromptReviewMemoryEntry): void {
+  if (!sig) return;
+  hydratePromptReviewMemory();
+  if (promptReviewMemoryMap.has(sig)) promptReviewMemoryMap.delete(sig);
+  while (promptReviewMemoryMap.size >= MAX_PROMPT_REVIEW_MEMORY_ENTRIES) {
+    const oldest = promptReviewMemoryMap.keys().next().value;
+    if (oldest === undefined) break;
+    promptReviewMemoryMap.delete(oldest);
+  }
+  promptReviewMemoryMap.set(sig, entry);
+  persistPromptReviewMemory();
+}
+
+export function deletePromptReviewMemory(sig: string): void {
+  if (!sig) return;
+  hydratePromptReviewMemory();
+  if (promptReviewMemoryMap.delete(sig)) {
+    persistPromptReviewMemory();
+  }
+}
+
+export function clearPromptReviewMemory(): void {
+  promptReviewMemoryMap.clear();
+  promptReviewMemoryHydrated = true;
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    try { window.sessionStorage.removeItem(PROMPT_REVIEW_MEMORY_STORAGE_KEY); } catch { /* ignore */ }
+  }
+}
+
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

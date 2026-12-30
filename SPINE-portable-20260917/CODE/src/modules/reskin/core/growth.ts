@@ -33,7 +33,7 @@ const NOISE = 0.0035;
 /** Growth smaller than this share of the part is left out. */
 const MIN_GROWTH = 0.03;
 /** How much smaller or larger than the template the pose image's character may be drawn. */
-const SCALES: [number, number] = [0.6, 1.6];
+const SCALES: [number, number] = [0.55, 1.95];
 /** The pose image must cover this much of the template's character, or the two do not match. */
 export const MIN_MATCH = 0.7;
 
@@ -208,11 +208,26 @@ export function alignPose(character: Mask, pose: Mask): Alignment {
   const reach = Math.ceil(tall * 0.08 / 8) * 8;
   const middle: [number, number] = [(poseBox.minX + poseBox.maxX + 1) / 2 - cx, (poseBox.minY + poseBox.maxY + 1) / 2 - cy];
   const poseTall = poseBox.maxY - poseBox.minY + 1;
-  const hScale = Math.max(0.65, Math.min(1.4, poseTall / tall));
+  const hScale = Math.max(SCALES[0], Math.min(SCALES[1], poseTall / tall));
   const feetDy = poseBox.maxY - ((box.maxY - cy) * hScale + cy);
   pushStart(1, 0, 0);
   pushStart(hScale, middle[0], feetDy);
   pushStart(hScale, middle[0], middle[1]);
+  if (hScale > 1.32 || hScale < 0.72) {
+    for (const sSeed of [
+      Math.max(SCALES[0], hScale * 0.90),
+      Math.max(SCALES[0], hScale * 0.96),
+      hScale,
+      Math.min(SCALES[1], hScale * 1.05),
+      Math.min(SCALES[1], hScale * 1.12),
+    ]) {
+      const fDy = poseBox.maxY - ((box.maxY - cy) * sSeed + cy);
+      for (let oy = -reach; oy <= reach; oy += 16) for (let ox = -reach; ox <= reach; ox += 16) {
+        pushStart(sSeed, middle[0] + ox, fDy + oy);
+        pushStart(sSeed, middle[0] + ox, middle[1] + oy);
+      }
+    }
+  }
   for (const [startX, startY] of [[0, 0], middle]) for (let scale = 0.7; scale <= 1.301; scale += 0.04) for (let oy = -reach; oy <= reach; oy += 8) for (let ox = -reach; ox <= reach; ox += 8) {
     pushStart(scale, startX + ox, startY + oy);
   }
@@ -459,6 +474,22 @@ export function headMarks(rules: TemplateRules, doc: SkelDoc, frame: PoseFrame, 
 
 type Drawn = { template: StaticTemplate; doc: SkelDoc; frame: PoseFrame; pose: RgbaImage; originals: Map<string, RgbaImage> };
 
+const OPTIONAL_ALIGNMENT_APPENDAGE_RE = /(?:weiba|tail|wing|chibang|houbai|lingjian|piaodai|fuzhi|talisman|hudiejie|youerduo|zuoerduo)/iu;
+
+function isOptionalAlignmentAppendage(template: StaticTemplate, regionName: string): boolean {
+  const role = template.custom?.rigProfile?.partRoles?.[regionName]?.anatomyRole;
+  if (role === 'tail' || role === 'wing' || role === 'cape' || role === 'ribbon' || role === 'ornament') return true;
+  return OPTIONAL_ALIGNMENT_APPENDAGE_RE.test(regionName);
+}
+
+const STRICT_CORE_ANATOMY_ROLES = new Set<string>([
+  'torso', 'pelvis', 'neck',
+  'l_upper_arm', 'l_forearm', 'l_hand',
+  'r_upper_arm', 'r_forearm', 'r_hand',
+  'l_thigh', 'l_shin', 'l_foot',
+  'r_thigh', 'r_shin', 'r_foot',
+]);
+
 /** The pose image laid over the template in its pose. */
 export function lineUp({ template, doc, frame, pose: given, originals }: Drawn) {
   const { width, height } = frame.guide, sameShape = Math.abs(given.width / given.height * height / width - 1) <= MAX_ASPECT_ERROR;
@@ -466,39 +497,276 @@ export function lineUp({ template, doc, frame, pose: given, originals }: Drawn) 
   const lanes = new Map(classifyParts(template).map((part) => [part.regionName, part.lane]));
   const maps = poseMaps(doc, frame, originals).filter((map) => lanes.get(map.regionName) === 'character');
   const characterSlots = new Set(maps.map((map) => map.slot + 1));
+  const coreSlots = new Set(
+    maps
+      .filter((map) => !isOptionalAlignmentAppendage(template, map.regionName))
+      .map((map) => map.slot + 1),
+  );
+  const strictCoreSlots = new Set(
+    maps
+      .filter((map) => {
+        const role = template.custom?.rigProfile?.partRoles?.[map.regionName]?.anatomyRole;
+        return Boolean(role && STRICT_CORE_ANATOMY_ROLES.has(role));
+      })
+      .map((map) => map.slot + 1),
+  );
   const solid = maskOf(width, height, (at) => frame.guide.rgba[at * 4 + 3] >= 128);
   const character = maskOf(width, height, (at) => solid.bits[at] === 1 && characterSlots.has(frame.slotAt[at]));
-  const drawn = silhouette(pose), whole = alignPose(character, drawn);
-  // Heads are drawn at any size, and now and then one pulls the rest away: then the bodies alone say more.
-  const footed = (alignment: Alignment) => { const a = boxOf(character), b = boxOf(drawn); return a && b ? Math.abs(alignment.toPose(0, a.maxY)[1] - b.maxY) / (b.maxY - b.minY + 1) : 0; };
-  const onHead = slotsOnHead(doc, shownRegions(doc, frame), (regionName) => isHead(template, regionName)), body = maskOf(width, height, (at) => character.bits[at] === 1 && !onHead.has(frame.slotAt[at] - 1));
-  // Whether the two match is for the bodies to say: the new character need not have the template's mane.
+  const coreCharacter = maskOf(width, height, (at) => solid.bits[at] === 1 && coreSlots.has(frame.slotAt[at]));
+  const drawn = silhouette(pose);
+
+  const charBox = boxOf(character);
+  const coreBox = boxOf(coreCharacter);
+  const poseBox = boxOf(drawn);
+  let charPx = 0, corePx = 0;
+  for (let i = 0; i < character.bits.length; i += 1) {
+    if (character.bits[i]) charPx += 1;
+    if (coreCharacter.bits[i]) corePx += 1;
+  }
+  const hasDistinctCore = Boolean(
+    charBox && coreBox && corePx >= Math.max(120, charPx * 0.25)
+    && (
+      charPx - corePx >= charPx * 0.12
+      || (charBox.maxX - charBox.minX) - (coreBox.maxX - coreBox.minX) >= (charBox.maxX - charBox.minX + 1) * 0.16
+    ),
+  );
+  const alignRefMask = hasDistinctCore ? coreCharacter : character;
+  const alignRefBox = hasDistinctCore ? coreBox! : charBox;
+
+  const onHead = slotsOnHead(doc, shownRegions(doc, frame), (regionName) => isHead(template, regionName));
+  const body = maskOf(width, height, (at) => alignRefMask.bits[at] === 1 && !onHead.has(frame.slotAt[at] - 1));
+  const fullBody = hasDistinctCore
+    ? maskOf(width, height, (at) => character.bits[at] === 1 && !onHead.has(frame.slotAt[at] - 1))
+    : body;
+  const strictBody = strictCoreSlots.size >= 3
+    ? maskOf(width, height, (at) => solid.bits[at] === 1 && strictCoreSlots.has(frame.slotAt[at]))
+    : null;
+
+  const whole = alignPose(character, drawn);
+  const footed = (alignment: Alignment) => {
+    const a = alignRefBox, b = poseBox;
+    return a && b ? Math.abs(alignment.toPose(0, a.maxY)[1] - b.maxY) / (b.maxY - b.minY + 1) : 0;
+  };
+  const topUncovered = (alignment: Alignment) => {
+    const a = alignRefBox, b = poseBox;
+    if (!a || !b) return 0;
+    const poseH = Math.max(1, b.maxY - b.minY + 1);
+    return Math.max(0, alignment.toPose(0, a.minY)[1] - b.minY) / poseH;
+  };
+  const topOverflow = (alignment: Alignment) => {
+    const a = alignRefBox, b = poseBox;
+    if (!a || !b) return 0;
+    const poseH = Math.max(1, b.maxY - b.minY + 1);
+    return Math.max(0, b.minY - alignment.toPose(0, a.minY)[1]) / poseH;
+  };
+  // Whether the two match is for the core anatomical body (excluding optional tails/wings/wide outer skirts) to say.
   const matching = (alignment: Alignment): Alignment => {
     let inside = 0, all = 0;
-    for (let at = 0; at < body.bits.length; at += 3) if (body.bits[at]) { const [x, y] = alignment.toPose(at % width + 0.5, Math.floor(at / width) + 0.5).map(Math.floor); all += 1; if (x >= 0 && y >= 0 && x < width && y < height && drawn.bits[y * width + x]) inside += 1; }
-    return all ? { ...alignment, matched: inside / all } : alignment;
-  };
-  let alignment = matching(whole);
-  if (footed(whole) > FEET_OFF || alignment.matched < MIN_MATCH) {
-    const box = boxOf(drawn), [mark] = headMarks(template, doc, frame, originals);
-    const cut = box && mark && cutHeadOff(pose, drawn, { left: box.minX, right: box.maxX + 1, top: box.minY, bottom: box.minY + 0.6 * (box.maxY - box.minY), skull: 0.6 * mark.skull });
-    const poseBodyMask = cut
-      ? maskOf(width, height, (at) => drawn.bits[at] === 1 && !cut.bits[at])
-      : box
-        ? (() => {
-          const poseH = box.maxY - box.minY + 1;
-          const neckY = mark
-            ? Math.min(box.maxY - 1, Math.max(box.minY + 0.25 * poseH, whole.toPose(0, mark.chin[1])[1]))
-            : box.minY + 0.42 * poseH;
-          return maskOf(width, height, (at) => drawn.bits[at] === 1 && Math.floor(at / width) >= neckY);
-        })()
-        : null;
-    const bodies = poseBodyMask && alignPose(body, poseBodyMask);
-    if (bodies && bodies.matched >= MIN_MATCH) {
-      const next = matching(bodies);
-      if (alignment.matched < MIN_MATCH || (footed(bodies) < footed(whole) / 2 && next.matched >= alignment.matched - 0.05)) {
-        alignment = next;
+    for (let at = 0; at < body.bits.length; at += 3) if (body.bits[at]) {
+      const [x, y] = alignment.toPose(at % width + 0.5, Math.floor(at / width) + 0.5).map(Math.floor);
+      all += 1;
+      if (x >= 0 && y >= 0 && x < width && y < height && drawn.bits[y * width + x]) inside += 1;
+    }
+    const coreMatched = all ? inside / all : alignment.matched;
+    let bestMatched = coreMatched;
+    if (hasDistinctCore) {
+      let fInside = 0, fAll = 0;
+      for (let at = 0; at < fullBody.bits.length; at += 3) if (fullBody.bits[at]) {
+        const [x, y] = alignment.toPose(at % width + 0.5, Math.floor(at / width) + 0.5).map(Math.floor);
+        fAll += 1;
+        if (x >= 0 && y >= 0 && x < width && y < height && drawn.bits[y * width + x]) fInside += 1;
       }
+      if (fAll) bestMatched = Math.max(bestMatched, fInside / fAll);
+    }
+    if (strictBody && coreMatched >= 0.45) {
+      let sInside = 0, sAll = 0;
+      for (let at = 0; at < strictBody.bits.length; at += 3) if (strictBody.bits[at]) {
+        const [x, y] = alignment.toPose(at % width + 0.5, Math.floor(at / width) + 0.5).map(Math.floor);
+        sAll += 1;
+        if (x >= 0 && y >= 0 && x < width && y < height && drawn.bits[y * width + x]) sInside += 1;
+      }
+      if (sAll >= 80) bestMatched = Math.max(bestMatched, (sInside / sAll) * 0.96);
+    }
+    return { ...alignment, matched: bestMatched };
+  };
+
+  // Back views have no bare front face: never run bare-skin face detection on a back view (blonde back hair would false-trigger!).
+  const activeHeadRegions = maps.filter((m) => isHead(template, m.regionName)).map((m) => m.regionName);
+  const isBackViewFrame = activeHeadRegions.length > 0 && activeHeadRegions.every((r) => (
+    template.custom?.rigProfile?.partRoles?.[r]?.view === 'back' || /^(?:b|bk|bei)_/iu.test(r)
+  ));
+  const [mark] = isBackViewFrame ? [] : headMarks(template, doc, frame, originals);
+  const poseH = poseBox ? Math.max(1, poseBox.maxY - poseBox.minY + 1) : height;
+  // Detect the real face on front/side pose images using a scale-invariant skull estimate (`~0.095 * poseH`)
+  // and reject implausible chin positions outside the anatomical [24%, 62%] vertical face band.
+  const rawPoseHeadCut = !isBackViewFrame && poseBox && mark
+    ? (
+      cutHeadOff(pose, drawn, {
+        left: poseBox.minX,
+        right: poseBox.maxX + 1,
+        top: poseBox.minY,
+        bottom: poseBox.minY + 0.62 * poseH,
+        skull: Math.max(16, 0.095 * poseH),
+      })
+      ?? cutHeadOff(pose, drawn, {
+        left: poseBox.minX,
+        right: poseBox.maxX + 1,
+        top: poseBox.minY,
+        bottom: poseBox.minY + 0.62 * poseH,
+        skull: Math.max(14, 0.6 * mark.skull),
+      })
+    )
+    : null;
+  const poseHeadCut = rawPoseHeadCut && poseBox
+    && rawPoseHeadCut.chin[1] >= poseBox.minY + 0.24 * poseH
+    && rawPoseHeadCut.chin[1] <= poseBox.minY + 0.62 * poseH
+    ? rawPoseHeadCut
+    : null;
+  const chinErrOf = (al: Alignment): number => {
+    if (!mark || !poseHeadCut) return 0;
+    const [px, py] = al.toPose(...mark.chin);
+    return Math.hypot(px - poseHeadCut.chin[0], py - poseHeadCut.chin[1]) / poseH;
+  };
+
+  const candidates: Alignment[] = [matching(whole)];
+  const needsExtraAlign = hasDistinctCore
+    || footed(whole) > FEET_OFF
+    || topUncovered(whole) > 0.16
+    || topOverflow(whole) > 0.16
+    || candidates[0].matched < MIN_MATCH
+    || (poseHeadCut !== null && chinErrOf(whole) > 0.10);
+
+  if (needsExtraAlign) {
+    if (hasDistinctCore) {
+      candidates.push(matching(alignPose(coreCharacter, drawn)));
+    }
+    if (poseBox) {
+      const poseBodyMask = poseHeadCut
+        ? maskOf(width, height, (at) => drawn.bits[at] === 1 && !poseHeadCut.bits[at])
+        : (() => {
+          const refChinFrac = alignRefBox && mark
+            ? Math.max(0.24, Math.min(0.62, (mark.chin[1] - alignRefBox.minY) / Math.max(1, alignRefBox.maxY - alignRefBox.minY + 1)))
+            : 0.42;
+          const neckY = poseBox.minY + refChinFrac * poseH;
+          return maskOf(width, height, (at) => drawn.bits[at] === 1 && Math.floor(at / width) >= neckY);
+        })();
+      const bodies = alignPose(body, poseBodyMask);
+      if (bodies.matched >= 0.45) candidates.push(matching(bodies));
+    }
+    // Chin-to-feet anatomical landmark alignment when both template head mark & pose face are present:
+    // immune to giant tails/wings/wide skirts collapsing the template onto the lower torso!
+    if (poseHeadCut && mark && alignRefBox && poseBox) {
+      const strictBox = strictBody ? boxOf(strictBody) : null;
+      const guideFootRefY = strictBox && strictBox.maxY > mark.chin[1] + 24
+        ? Math.max(strictBox.maxY, alignRefBox.maxY - 6)
+        : alignRefBox.maxY;
+      const guideBodySpan = guideFootRefY - mark.chin[1];
+      const poseBodySpan = poseBox.maxY - poseHeadCut.chin[1];
+      if (guideBodySpan >= 24 && poseBodySpan >= 24) {
+        const lmScale0 = Math.max(SCALES[0], Math.min(SCALES[1], poseBodySpan / guideBodySpan));
+        const rcx = (alignRefBox.minX + alignRefBox.maxX + 1) / 2;
+        const rcy = (alignRefBox.minY + alignRefBox.maxY + 1) / 2;
+        const makeLm = (s: number, dx: number, dy: number): Alignment => ({
+          scale: s,
+          dx,
+          dy,
+          matched: 0,
+          toPose: (x, y) => [(x - rcx) * s + rcx + dx, (y - rcy) * s + rcy + dy],
+        });
+        const baseDx = poseHeadCut.chin[0] - ((mark.chin[0] - rcx) * lmScale0 + rcx);
+        const baseDy = poseHeadCut.chin[1] - ((mark.chin[1] - rcy) * lmScale0 + rcy);
+        const refSamples: Array<[number, number]> = [];
+        for (let y = alignRefBox.minY; y <= alignRefBox.maxY; y += 4) {
+          const row = y * width;
+          for (let x = alignRefBox.minX; x <= alignRefBox.maxX; x += 4) {
+            if (alignRefMask.bits[row + x]) refSamples.push([x + 0.5, y + 0.5]);
+          }
+        }
+        let poseSampleArea = 0;
+        for (let y = 0; y < height; y += 4) {
+          const row = y * width;
+          for (let x = 0; x < width; x += 4) if (drawn.bits[row + x]) poseSampleArea += 1;
+        }
+        const scoreLm = (al: Alignment): number => {
+          let hit = 0;
+          for (const [gx, gy] of refSamples) {
+            const [px, py] = al.toPose(gx, gy).map(Math.floor);
+            if (px >= 0 && py >= 0 && px < width && py < height && drawn.bits[py * width + px]) hit += 1;
+          }
+          const s2 = al.scale * al.scale;
+          const mappedArea = refSamples.length * s2;
+          const inter = Math.min(poseSampleArea, mappedArea, hit * s2);
+          const union = mappedArea + poseSampleArea - inter;
+          const iou = union > 0 ? inter / union : 0;
+          const cErr = chinErrOf(al);
+          const fErr = footed(al);
+          const tOver = topOverflow(al);
+          const footOver = Math.max(0, al.toPose(0, guideFootRefY)[1] - poseBox.maxY) / poseH;
+          const scaleDrift = Math.abs(al.scale / lmScale0 - 1);
+          return iou - 1.6 * cErr - 1.6 * fErr - 2.0 * tOver - 3.2 * footOver - 0.8 * scaleDrift;
+        };
+        let bestLm = makeLm(lmScale0, baseDx, baseDy);
+        let bestLmScore = scoreLm(bestLm);
+        for (const sm of [0.92, 0.96, 0.98, 1.0, 1.02, 1.05]) {
+          const s = Math.max(SCALES[0], Math.min(SCALES[1], lmScale0 * sm));
+          const anchorDx = poseHeadCut.chin[0] - ((mark.chin[0] - rcx) * s + rcx);
+          const anchorDy = poseHeadCut.chin[1] - ((mark.chin[1] - rcy) * s + rcy);
+          for (const oy of [-10, -5, 0, 5, 10]) {
+            for (const ox of [-14, -7, 0, 7, 14]) {
+              const cand = makeLm(s, anchorDx + ox, anchorDy + oy);
+              const sc = scoreLm(cand);
+              if (sc > bestLmScore) {
+                bestLm = cand;
+                bestLmScore = sc;
+              }
+            }
+          }
+        }
+        candidates.push(matching(bestLm));
+      }
+    }
+  }
+
+  // Score all alignment candidates jointly on core IoU, anatomical coverage, foot line, top-head bounds, and chin landmark!
+  const evalCandidate = (al: Alignment): number => {
+    const fErr = footed(al);
+    const tUnder = topUncovered(al);
+    const tOver = topOverflow(al);
+    const cErr = chinErrOf(al);
+    let inside = 0, totalRef = 0;
+    for (let y = 0; y < height; y += 4) {
+      const row = y * width;
+      for (let x = 0; x < width; x += 4) {
+        if (!alignRefMask.bits[row + x]) continue;
+        totalRef += 1;
+        const [px, py] = al.toPose(x + 0.5, y + 0.5).map(Math.floor);
+        if (px >= 0 && py >= 0 && px < width && py < height && drawn.bits[py * width + px]) inside += 1;
+      }
+    }
+    let totalPose = 0;
+    for (let y = 0; y < height; y += 4) {
+      const row = y * width;
+      for (let x = 0; x < width; x += 4) if (drawn.bits[row + x]) totalPose += 1;
+    }
+    const s2 = al.scale * al.scale;
+    const mappedArea = totalRef * s2;
+    const inter = Math.min(totalPose, mappedArea, inside * s2);
+    const union = mappedArea + totalPose - inter;
+    const coreIoU = union > 0 ? inter / union : 0;
+    const topPenalty = (tUnder > 0.16 ? (tUnder - 0.16) * 3.2 : tUnder * 0.4)
+      + (tOver > 0.12 ? (tOver - 0.12) * 3.6 : tOver * 0.6);
+    const footPenalty = fErr > FEET_OFF ? (fErr - FEET_OFF) * 2.4 : fErr * 0.5;
+    const chinPenalty = poseHeadCut ? (cErr > 0.08 ? (cErr - 0.08) * 3.6 + 0.12 : cErr * 1.2) : 0;
+    return 0.55 * coreIoU + 0.45 * al.matched - topPenalty - footPenalty - chinPenalty;
+  };
+
+  let alignment = candidates[0];
+  let bestScore = evalCandidate(alignment);
+  for (let i = 1; i < candidates.length; i += 1) {
+    const sc = evalCandidate(candidates[i]);
+    if (sc > bestScore + 1e-4) {
+      alignment = candidates[i];
+      bestScore = sc;
     }
   }
   return { sameShape, pose, maps, solid, character, drawn, alignment };
@@ -1468,26 +1736,45 @@ export function extractFreePartsFromPose(
     solid,
     Math.max(12, Math.round(FREE_OUTSIDE_REACH_SHARE * (box.maxY - box.minY + 1))),
   );
-  // Protect cloth-chain slots from being marked absent when outside ribbons/sashes exist on their side.
+  // Protect ONLY genuine locally-adjacent cloth-chain slots (never tails, wings, dark linings, or hair extras!)
+  // from being marked absent when outside ribbons/sashes actually protrude adjacent to that slot's own bounds.
   if (activeClothChains && absentRegions.size > 0) {
-    const charCenterX = (box.minX + box.maxX + 1) / 2;
-    const charSpanX = Math.max(1, box.maxX - box.minX + 1);
-    const bodyTopY = box.minY + 0.25 * (box.maxY - box.minY + 1);
-    let leftOutside = 0, rightOutside = 0, centerOutside = 0;
-    for (let y = Math.floor(bodyTopY); y < height; y += 1) {
-      const row = y * width;
-      for (let x = 0; x < width; x += 1) {
-        if (!outside.bits[row + x]) continue;
-        if (x < charCenterX) leftOutside += 1;
-        else rightOutside += 1;
-        if (Math.abs(x - charCenterX) <= 0.30 * charSpanX) centerOutside += 1;
-      }
-    }
+    const NON_RESCUABLE_CHAIN_RE = /(?:weiba|tail|wing|chibang|erduo|anbu|neichen|lining|rongmao|maoqiu|jiaoshen|hudiejie|lingdang)/iu;
+    const padPx = Math.max(24, Math.round(0.06 * (box.maxY - box.minY + 1)));
     for (const regionName of [...absentRegions]) {
       const chain = activeClothChains.get(regionName);
       if (!chain) continue;
-      const sidePixels = chain.side === 'left' ? leftOutside : chain.side === 'right' ? rightOutside : centerOutside;
-      if (sidePixels >= 120) absentRegions.delete(regionName);
+      if (NON_RESCUABLE_CHAIN_RE.test(regionName)) continue;
+      const role = template.custom?.rigProfile?.partRoles?.[regionName]?.anatomyRole;
+      if (role === 'tail' || role === 'wing' || role === 'ornament' || role === 'front_hair' || role === 'back_hair') continue;
+      const uses = maps.filter((m) => m.regionName === regionName);
+      if (!uses.length) continue;
+      const original = originals.get(regionName);
+      if (!original) continue;
+      // Compute this chain's own projected bounding box in guide space and count nearby outside pixels ONLY inside that neighborhood!
+      let minGX = width, minGY = height, maxGX = -1, maxGY = -1;
+      for (const map of uses) {
+        for (const [u, v] of [[0, 0], [original.width, 0], [original.width, original.height], [0, original.height]] as const) {
+          const [gx, gy] = map.toGuide(u, v);
+          if (gx < minGX) minGX = gx;
+          if (gx > maxGX) maxGX = gx;
+          if (gy < minGY) minGY = gy;
+          if (gy > maxGY) maxGY = gy;
+        }
+      }
+      if (maxGX < minGX) continue;
+      const x0 = Math.max(0, Math.floor(minGX - padPx));
+      const x1 = Math.min(width - 1, Math.ceil(maxGX + padPx));
+      const y0 = Math.max(0, Math.floor(minGY - padPx));
+      const y1 = Math.min(height - 1, Math.ceil(maxGY + padPx));
+      let localOutside = 0;
+      for (let y = y0; y <= y1; y += 1) {
+        const row = y * width;
+        for (let x = x0; x <= x1; x += 1) {
+          if (outside.bits[row + x]) localOutside += 1;
+        }
+      }
+      if (localOutside >= 160) absentRegions.delete(regionName);
     }
   }
   const skipped = new Set(

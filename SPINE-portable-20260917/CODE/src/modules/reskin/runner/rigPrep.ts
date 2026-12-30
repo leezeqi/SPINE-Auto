@@ -1,4 +1,4 @@
-import type { StaticTemplate, TemplateRigProfile } from '../../template-index/staticTemplateContracts';
+import type { StaticTemplate, TemplatePartView, TemplateRigProfile } from '../../template-index/staticTemplateContracts';
 import { extractOriginalPart } from '../core/atlasPage.ts';
 import { ATLAS_MAX_SIDE } from '../core/atlasWrite.ts';
 import { isFreeShapeCandidate, isHead, isJointAnchor } from '../core/bodyParts.ts';
@@ -68,7 +68,7 @@ import { buildRigPoseFrame, computeRigViewport, renderRigMannequinGuide, type Ri
 import { STUDIO_MID_GRAY_HEX } from '../core/neuralMatting.ts';
 import { prepareReskin, type PreparedReskin } from '../core/pipeline.ts';
 import { decomposePoseToTemplateParts } from '../core/poseDecompose.ts';
-import { slotsOnHead, type PoseFrame } from '../core/poseGeometry.ts';
+import { poseMaps, slotsOnHead, type PoseFrame } from '../core/poseGeometry.ts';
 import { ORIGINAL_VERSION, isLegacyRun, latestSheetGroup } from '../core/revisions.ts';
 import { buildTemplateRigProfile } from '../core/rigProfiler.ts';
 import {
@@ -76,6 +76,16 @@ import {
   type SlotAlignmentPlan, type TemplateAlignmentSlotDescriptor,
 } from '../core/slotAlignment.ts';
 import { buildSlotLabels, type AnatomicalHint } from '../core/slotLabels.ts';
+import {
+  analyzeTemplateViewGroups,
+  attachViewGroupsToRigProfile,
+  computeCompositePanelViewports,
+  computeProtagonistFocusedViewport,
+  MULTI_VIEW_PANEL_H,
+  renderViewGroupContactStrip,
+  type TemplateViewGroupAnalysis,
+} from '../core/viewGroups.ts';
+import { evaluateSampledPose } from '../skel/sampleTime.ts';
 import { analyzeWeaponTarget, attachmentPath, weaponGrip } from '../core/weaponSkeleton.ts';
 import { planWeaponCanvas } from '../core/weaponImage.ts';
 import { partUses } from '../core/widenSkeleton.ts';
@@ -90,11 +100,79 @@ import { cachedPoseFrame, computeCompanionCanonicalViewport, type TrackCaptureOp
 import {
   active, activeCompletedGroup, bytesOf, cachedEvenWiden, clothChainsCache, configuredRibbonMode, decodeResult,
   handTopologyCache, headExtraRegionsCache, isMannequinPoseRequest, isRedrawn, notReady, outlinesKey, poseBlob,
-  poseDecomposeCache, poseHeadsCache, preparedCache, spineFilesOf, templateOf, weaponGrippingHandsCache,
+  poseDecomposeCache, poseHeadsCache, preparedCache, protagonistPrimaryPoseBlob, spineFilesOf, templateOf,
+  viewPoseBlob, weaponGrippingHandsCache,
 } from './state.ts';
 import { FACIAL_FEATURE_REGION_RE, GUIDE_SIZE, HEAD_DIRECTION_NOTE_RE } from './types.ts';
 
 const rigProfileCache = new Map<string, TemplateRigProfile>();
+const viewGroupsCache = new Map<string, TemplateViewGroupAnalysis>();
+
+/** Lazily computes (and caches per template version) deterministic multi-view groups & cross-view structure families so all 300+ custom templates gain view awareness with 0 upfront cost. */
+export function viewGroupsOfDoc(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  originals?: ReadonlyMap<string, RgbaImage | null>,
+): TemplateViewGroupAnalysis {
+  const key = `${template.templateId}:${template.version}:${originals && originals.size > 0 ? 'px' : 'geo'}`;
+  const cached = viewGroupsCache.get(key);
+  if (cached) return cached;
+  const profile = rigProfileOfDoc(template, doc);
+  const dna = templateDnaOfDoc(template, doc);
+  const companionRegions = new Set<string>(dna.companions.flatMap((c) => c.regions));
+  const analysis = analyzeTemplateViewGroups({
+    template,
+    doc,
+    originals,
+    rigProfile: profile,
+    companionRegions,
+    sampleHz: 10,
+  });
+  // If the template already has VLM-verified or user-calibrated `viewGroups`, honor their semantic labels/views while preserving protagonist slot indices & families.
+  if (profile.viewGroups?.some((g) => g.source === 'vlm-assisted' || g.source === 'user-calibrated')) {
+    const calibratedMajor = profile.viewGroups.filter((g) => g.role !== 'local_variant');
+    const rToVg: Record<string, string> = { ...analysis.regionToViewGroupId };
+    const rToV: Record<string, TemplateViewGroupAnalysis['regionToView'][string]> = { ...analysis.regionToView };
+    const rToFam: Record<string, string> = { ...analysis.regionToStructureFamily };
+    for (const g of profile.viewGroups) {
+      for (const r of g.coveredRegions) {
+        rToVg[r] = g.id;
+        rToV[r] = g.view;
+      }
+    }
+    for (const [rn, role] of Object.entries(profile.partRoles)) {
+      if (role.viewGroupId) rToVg[rn] = role.viewGroupId;
+      if (role.view) rToV[rn] = role.view;
+      if (role.structureFamily) rToFam[rn] = role.structureFamily;
+    }
+    const merged: TemplateViewGroupAnalysis = {
+      ...analysis,
+      viewGroups: profile.viewGroups.map((g) => ({ ...g, coveredRegions: [...g.coveredRegions] })),
+      majorViewGroups: calibratedMajor.map((g) => ({ ...g, coveredRegions: [...g.coveredRegions] })),
+      regionToViewGroupId: rToVg,
+      regionToView: rToV,
+      regionToStructureFamily: rToFam,
+    };
+    if (viewGroupsCache.size >= 32) viewGroupsCache.delete(viewGroupsCache.keys().next().value!);
+    viewGroupsCache.set(key, merged);
+    return merged;
+  }
+  if (viewGroupsCache.size >= 32) viewGroupsCache.delete(viewGroupsCache.keys().next().value!);
+  viewGroupsCache.set(key, analysis);
+  return analysis;
+}
+
+/** Resolves a `TemplateRigProfile` guaranteed to carry `viewGroups` and per-part `view` / `viewGroupId` / `structureFamily`. */
+export function rigProfileWithViewGroupsOfDoc(
+  template: StaticTemplate,
+  doc: SkelDoc,
+  originals?: ReadonlyMap<string, RgbaImage | null>,
+): TemplateRigProfile {
+  const base = rigProfileOfDoc(template, doc);
+  if (base.viewGroups?.length) return base;
+  const analysis = viewGroupsOfDoc(template, doc, originals);
+  return attachViewGroupsToRigProfile(base, analysis);
+}
 
 /** Resolves (and caches per template version) the calibrated `TemplateRigProfile` for BOTH shipped presets and custom templates. */
 export function rigProfileOfDoc(template: StaticTemplate, doc: SkelDoc): TemplateRigProfile {
@@ -340,6 +418,61 @@ export function protagonistPoseFramingOf(template: StaticTemplate, doc: SkelDoc)
  * Pure-CPU extraction & caching of active idle `HEAD` cutouts from the run's approved Pose Image.
  * Used both to pre-anchor the `HEAD` slot on `free`-mode parts sheets and to enforce 1:1 Pose-vs-Head horizontal facing consistency.
  */
+/**
+ * Resolves the exact `PoseFrame` matching the run's approved primary pose image:
+ * - For a Mode A multi-view composite pose (`multiViewPanels.length >= 2`), builds the exact `976×976` square frame
+ *   whose viewport matches the sliced front panel 1:1 (`scale = 1.00×`, zero tail-shrink mismatch!).
+ * - Otherwise uses the cached idle `PoseFrame`.
+ */
+export async function primaryPoseFrameForRecord(
+  record: ReskinRunRecord,
+  template: StaticTemplate,
+  doc: SkelDoc,
+  origMap: ReadonlyMap<string, RgbaImage>,
+): Promise<PoseFrame> {
+  const poseReq = record.pose != null ? record.requests[record.pose] : undefined;
+  const panels = poseReq?.multiViewPanels;
+  if (panels && panels.length >= 2) {
+    const vgAnalysis = viewGroupsOfDoc(template, doc, origMap);
+    const rigProfile = rigProfileWithViewGroupsOfDoc(template, doc, origMap);
+    const primaryPanel = panels.find((p) => p.view === 'front') ?? panels[0];
+    const panelGroups = panels
+      .map((p) => vgAnalysis.majorViewGroups.find((g) => g.id === p.viewGroupId))
+      .filter((g): g is NonNullable<typeof g> => Boolean(g));
+    const primaryGroup = panelGroups.find((g) => g.id === primaryPanel.viewGroupId) ?? vgAnalysis.majorViewGroups[0];
+    if (primaryGroup) {
+      const protagonistSet = new Set<number>(vgAnalysis.protagonistSlotIndices);
+      const synced = computeCompositePanelViewports(
+        doc,
+        panelGroups.length >= 2 ? panelGroups : [primaryGroup],
+        protagonistSet,
+        rigProfile,
+        origMap,
+        MULTI_VIEW_PANEL_H,
+      );
+      const entry = synced.byGroupId.get(primaryGroup.id);
+      if (entry) {
+        return buildRigPoseFrame(template, doc, origMap, {
+          rigProfile,
+          canvasSize: MULTI_VIEW_PANEL_H,
+          animationName: primaryGroup.animation,
+          referenceTime: primaryGroup.timeSeconds,
+          samplingMode: 'at_key',
+          trackViewport: entry.viewport,
+          visibleSlotIndices: entry.focusedSlots,
+        }).frame;
+      }
+    }
+  }
+  const framingOpts = protagonistPoseFramingOf(template, doc);
+  const rigProfile = rigProfileOfDoc(template, doc);
+  try {
+    return await cachedPoseFrame(template, doc, framingOpts);
+  } catch {
+    return buildRigPoseFrame(template, doc, origMap, { rigProfile, canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
+  }
+}
+
 export async function poseHeadsOfRecord(
   record: ReskinRunRecord,
   template: StaticTemplate,
@@ -352,18 +485,11 @@ export async function poseHeadsOfRecord(
   if (!cached) {
     cached = (async () => {
       try {
-        const poseFile = await poseBlob(record, record.pose!);
+        const poseFile = await protagonistPrimaryPoseBlob(record, record.pose!);
         if (!poseFile) return new Map<string, RgbaImage>();
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
-        const rigProfile = rigProfileOfDoc(template, doc);
-        const framingOpts = protagonistPoseFramingOf(template, doc);
-        let frame: PoseFrame;
-        try {
-          frame = await cachedPoseFrame(template, doc, framingOpts);
-        } catch {
-          frame = buildRigPoseFrame(template, doc, templateOriginals, { rigProfile, canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
-        }
+        const frame = await primaryPoseFrameForRecord(record, template, doc, templateOriginals);
         if (isMannequinPoseRequest(record, record.pose)) {
           const { mannequinGuide } = buildAlignedMannequinData(
             template,
@@ -411,6 +537,7 @@ export type PreparedFreeModeBase = {
   doc?: ReturnType<typeof readSkel>;
   frame?: PoseFrame;
   decodedPose: RgbaImage | null;
+  templateViewStripImage?: RgbaImage | null;
   hints?: Map<string, AnatomicalHint>;
   poseParts: Map<string, RgbaImage>;
   poseHeads: Map<string, RgbaImage>;
@@ -460,13 +587,7 @@ export async function prepareFreeModeBase(
     if (record.pose != null) {
       poseHeads = await poseHeadsOfRecord(record, template, templateOriginals);
     }
-    const framingOpts = protagonistPoseFramingOf(template, doc);
-    let frame: PoseFrame | undefined;
-    try {
-      frame = await cachedPoseFrame(template, doc, framingOpts);
-    } catch {
-      frame = buildRigPoseFrame(template, doc, templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
-    }
+    const frame: PoseFrame | undefined = await primaryPoseFrameForRecord(record, template, doc, templateOriginals).catch(() => undefined);
     const chains = cachedClothChains(template, doc, frame);
     const allChainMap = new Map(chains.map((chain) => [chain.regionName, chain]));
     if (chains.length > 0 && configuredRibbonMode(record) !== 'off') {
@@ -509,16 +630,27 @@ export async function prepareFreeModeBase(
     }
 
     let decodedPose: RgbaImage | null = null;
+    let extractedPoseInfo: ReturnType<typeof extractFreePartsFromPose> | null = null;
+    const vgAnalysis = viewGroupsOfDoc(template, doc, templateOriginals);
+    const enrichedProfile = rigProfileWithViewGroupsOfDoc(template, doc, templateOriginals);
+    const calibratedTemplate: StaticTemplate = {
+      ...template,
+      custom: {
+        ...(template.custom ?? {}),
+        rigProfile: enrichedProfile,
+      } as StaticTemplate['custom'],
+    };
     if (frame && record.pose != null) {
-      const poseFile = await poseBlob(record, record.pose);
+      const poseFile = await protagonistPrimaryPoseBlob(record, record.pose);
       if (poseFile) {
         const pose = await decodeResult(poseFile);
         decodedPose = pose;
         const extracted = extractFreePartsFromPose(
-          { template, doc, frame, pose, originals: templateOriginals },
+          { template: calibratedTemplate, doc, frame, pose, originals: templateOriginals },
           freeParts,
           activeChainMap ? { clothChains: activeChainMap } : undefined,
         );
+        extractedPoseInfo = extracted;
         hints = extracted.hints;
         if (extracted.matched) {
           if (!explicitTargets) {
@@ -547,21 +679,109 @@ export async function prepareFreeModeBase(
         }
       }
     }
-    const calibratedTemplate = templateWithRigProfile(template, doc);
     if (!hints && frame) hints = anatomicalHintsFromFrame(calibratedTemplate, doc, frame, templateOriginals);
     resolvedLabels = buildSlotLabels(calibratedTemplate, parts, hints, activeChainMap, handTopology, record.customSlotLabels);
     const slotDescriptors = describeTemplateAlignmentSlots({
       template: calibratedTemplate,
       doc,
-      rigProfile: calibratedTemplate.custom?.rigProfile,
+      rigProfile: enrichedProfile,
       labels: resolvedLabels,
       hasWeaponReference: Boolean(record.hasWeaponReference),
     });
+
+    // Full-footprint pose-presence pruning ONLY for genuinely detachable anatomical extras & floating props
+    // (fox tails, wings, animal ears, floating ground talismans/clouds):
+    // Measures TRUE overlap against `drawn.bits === 1` across the part's full projected footprint (completely immune
+    // to Spine draw-order occlusion!) so occluded sleeves (`z_zuoyixiu2`, `z_youyixiu2`), rear/lower dress layers
+    // (`z_zhenghoubai`, `z_zuohoubai`, `z_dang`), and limbs are NEVER mistakenly amputated!
+    if (!explicitTargets && frame && extractedPoseInfo?.matched) {
+      const maps = poseMaps(doc, frame, templateOriginals);
+      const mapsByRegion = new Map<string, typeof maps>();
+      for (const m of maps) {
+        const list = mapsByRegion.get(m.regionName);
+        if (list) list.push(m);
+        else mapsByRegion.set(m.regionName, [m]);
+      }
+      const { drawn, alignment } = extractedPoseInfo;
+      const dw = drawn.width, dh = drawn.height;
+      const fullPoseHitRate = (regionName: string): number | null => {
+        const orig = templateOriginals.get(regionName);
+        const uses = mapsByRegion.get(regionName);
+        if (!orig || !uses?.length) return null;
+        let total = 0, hits = 0;
+        const step = Math.max(1, Math.floor(Math.max(orig.width, orig.height) / 80));
+        for (let y = 0; y < orig.height; y += step) {
+          for (let x = 0; x < orig.width; x += step) {
+            if (orig.rgba[(y * orig.width + x) * 4 + 3] < 128) continue;
+            total += 1;
+            for (const map of uses) {
+              const [gx, gy] = map.toGuide(x + 0.5, y + 0.5);
+              const [px, py] = alignment.toPose(gx, gy);
+              const ix = Math.floor(px), iy = Math.floor(py);
+              if (ix >= 0 && iy >= 0 && ix < dw && iy < dh && drawn.bits[iy * dw + ix] === 1) {
+                hits += 1;
+                break;
+              }
+            }
+          }
+        }
+        return total > 0 ? hits / total : null;
+      };
+
+      // Guard `extracted.absentRegions`: never let visible-only occlusion drop real garments/sleeves whose full
+      // footprint actually sits solidly inside the new character's pose silhouette (`fullPoseHitRate >= 0.45`).
+      for (const regionName of [...absentRegions]) {
+        const desc = slotDescriptors.find((d) => d.regionName === regionName);
+        if (!desc) continue;
+        if (desc.anatomyRole === 'skirt' || desc.anatomyRole === 'l_sleeve' || desc.anatomyRole === 'r_sleeve') {
+          const hit = fullPoseHitRate(regionName);
+          if (hit !== null && hit >= 0.45) {
+            absentRegions.delete(regionName);
+          }
+        }
+      }
+
+      const DETACHABLE_EXTRA_RE = /(?:weiba|tail|wing|chibang|erduo|errongmao|lingjian|fuzhi|talisman|^z_yun$|_yun$)/iu;
+      const tailDescs: TemplateAlignmentSlotDescriptor[] = [];
+      let absentOuterTails = 0;
+      for (const desc of slotDescriptors) {
+        if (!desc.idleActive || !desc.canOmit) continue;
+        const isTail = desc.anatomyRole === 'tail' || /(?:weiba|tail)/iu.test(desc.regionName);
+        const isWing = desc.anatomyRole === 'wing' || /(?:chibang|wing)/iu.test(desc.regionName);
+        const isExtra = isTail || isWing || DETACHABLE_EXTRA_RE.test(desc.regionName);
+        if (isTail) tailDescs.push(desc);
+        if (!isExtra) continue;
+        const hit = fullPoseHitRate(desc.regionName);
+        if (hit !== null && hit < 0.22) {
+          absentRegions.add(desc.regionName);
+          if (isTail) absentOuterTails += 1;
+        }
+      }
+      // Whole-tail-family consistency: when >= 2 outer tails on a multi-tail template (e.g. `570` 6 fox tails) land
+      // on empty pose background, also omit buried inner tail root stumps (`z_weiba2`, `z_weiba6`) so hidden stumps
+      // never pop out during animations!
+      if (tailDescs.length >= 3 && absentOuterTails >= 2) {
+        for (const td of tailDescs) {
+          if (td.canOmit) absentRegions.add(td.regionName);
+        }
+      }
+    }
+    const templateViewStripImage = vgAnalysis.majorViewGroups.length >= 2
+      ? renderViewGroupContactStrip({
+        doc,
+        rigProfile: enrichedProfile,
+        viewGroups: vgAnalysis.viewGroups,
+        protagonistSlotIndices: vgAnalysis.protagonistSlotIndices,
+        originals: templateOriginals,
+        cellSize: 280,
+      })?.image ?? null
+      : null;
     return {
       ok: true,
       doc,
       frame,
       decodedPose,
+      templateViewStripImage,
       hints,
       poseParts,
       poseHeads,
@@ -622,6 +842,7 @@ export async function requestFreeModeVlmAlignment(
       targetPoseImage: base.decodedPose,
       designImage,
       templateGuideImage: base.frame?.guide ?? null,
+      templateViewStripImage: base.templateViewStripImage ?? null,
       slots: base.slotDescriptors,
       userPrompt: record.userPrompt,
       hasWeaponReference: Boolean(record.hasWeaponReference),
@@ -776,7 +997,118 @@ export async function freeModeContext(
   return finalizeFreeModeContext(record, template, templateOriginals, parts, base, vlmPlan, explicitTargets);
 }
 
-/** Decomposes the run's approved Pose Image into per-slot template parts (cached per run + pose + placement signature). */
+/**
+ * Decomposes any secondary view pose panels (back / side_right / side_left from Mode A composite pose or Mode B
+ * per-view poses) onto their exact template keyframe viewports, replacing idle-tinted fallbacks with genuine 1:1
+ * pose cutouts for back/side parts.
+ */
+export async function decomposeSecondaryViewsForRecord(input: {
+  record: ReskinRunRecord;
+  template: StaticTemplate;
+  doc: SkelDoc;
+  rigProfile: TemplateRigProfile;
+  vgAnalysis: TemplateViewGroupAnalysis;
+  templateOriginals: ReadonlyMap<string, RgbaImage>;
+  placements: ReadonlyMap<string, PartPlacement>;
+  baseDecomposed: Map<string, RgbaImage>;
+  clothChains?: ReadonlyMap<string, ClothChainInfo>;
+  gripHandRegions?: ReadonlySet<string>;
+  absorbedRegions?: ReadonlySet<string>;
+}): Promise<Map<string, RgbaImage>> {
+  const {
+    record, template, doc, rigProfile, vgAnalysis, templateOriginals, placements, baseDecomposed,
+    clothChains, gripHandRegions, absorbedRegions,
+  } = input;
+  if (!record.viewPoses || vgAnalysis.majorViewGroups.length < 2) return baseDecomposed;
+  const protagonistSet = new Set<number>(vgAnalysis.protagonistSlotIndices);
+  for (const group of vgAnalysis.majorViewGroups) {
+    if (group.role === 'primary' || group.view === 'front') continue;
+    const viewPoseFile = await viewPoseBlob(record, group.id);
+    if (!viewPoseFile) continue;
+    const assignedRegions = Object.entries(vgAnalysis.regionToViewGroupId)
+      .filter(([, gid]) => gid === group.id)
+      .map(([regionName]) => regionName);
+    if (assignedRegions.length === 0) continue;
+    try {
+      const viewPoseImg = await decodeResult(viewPoseFile);
+      const sampled = evaluateSampledPose(doc, {
+        animation: group.animation,
+        sourceTimeSeconds: group.timeSeconds,
+        samplingMode: 'at_key',
+      });
+      const srcReqIdx = record.viewPoses[group.id];
+      const srcPanels = srcReqIdx !== undefined ? record.requests[srcReqIdx]?.multiViewPanels : undefined;
+      const fromComposite = Boolean(srcPanels && srcPanels.length >= 2 && srcPanels.some((p) => p.viewGroupId === group.id));
+      const rasterSize = fromComposite ? MULTI_VIEW_PANEL_H : GUIDE_SIZE;
+      let viewport;
+      let focusedSlots;
+      if (fromComposite) {
+        const panelGroups = srcPanels!
+          .map((p) => vgAnalysis.majorViewGroups.find((g) => g.id === p.viewGroupId))
+          .filter((g): g is NonNullable<typeof g> => Boolean(g));
+        const synced = computeCompositePanelViewports(
+          doc,
+          panelGroups.length >= 2 ? panelGroups : [group],
+          protagonistSet,
+          rigProfile,
+          templateOriginals,
+          rasterSize,
+        );
+        const entry = synced.byGroupId.get(group.id);
+        if (entry) {
+          viewport = entry.viewport;
+          focusedSlots = entry.focusedSlots;
+        }
+      }
+      if (!viewport || !focusedSlots) {
+        const res = computeProtagonistFocusedViewport(
+          doc,
+          sampled.pose,
+          protagonistSet,
+          rigProfile,
+          rasterSize,
+          48,
+          templateOriginals,
+        );
+        viewport = res.viewport;
+        focusedSlots = res.focusedSlots;
+      }
+      const { frame: viewFrame } = buildRigPoseFrame(template, doc, templateOriginals, {
+        rigProfile,
+        canvasSize: rasterSize,
+        animationName: group.animation,
+        referenceTime: group.timeSeconds,
+        samplingMode: 'at_key',
+        trackViewport: viewport,
+        visibleSlotIndices: focusedSlots,
+      });
+      const subRes = decomposePoseToTemplateParts({
+        template,
+        doc,
+        frame: viewFrame,
+        pose: viewPoseImg,
+        templateOriginals,
+        placements,
+        targetRegions: new Set(assignedRegions),
+        clothChains,
+        gripHandRegions,
+        absorbedRegions,
+        slotTrims: record.slotAlignment?.trims,
+      });
+      if (subRes.matched) {
+        for (const rName of assignedRegions) {
+          const cut = subRes.decomposedParts.get(rName);
+          if (cut) baseDecomposed.set(rName, cut);
+        }
+      }
+    } catch (error) {
+      console.warn(`reskin: secondary view decomposition skipped for ${group.id}`, error);
+    }
+  }
+  return baseDecomposed;
+}
+
+/** Decomposes the run's approved Pose Image (plus any secondary view poses) into per-slot template parts. */
 export async function decomposePoseForRecord(
   record: ReskinRunRecord,
   template: StaticTemplate,
@@ -794,23 +1126,20 @@ export async function decomposePoseForRecord(
     .map((t) => `${t.regionName}:${[...t.trimEdges].sort().join('')}:${Math.round(t.trimRatio * 100)}`)
     .sort()
     .join(',');
-  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${absorbedSig}:${trimsSig}:${placeSig}`;
+  const viewPosesSig = record.viewPoses
+    ? Object.entries(record.viewPoses).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join(',')
+    : '';
+  const key = `${record.runId}:${record.pose}:${Boolean(poseReq?.head?.changed)}:${configuredRibbonMode(record)}:${absorbedSig}:${trimsSig}:${viewPosesSig}:${placeSig}`;
   let cached = poseDecomposeCache.get(key);
   if (!cached) {
     cached = (async () => {
       try {
-        const poseFile = await poseBlob(record, record.pose!);
+        const poseFile = await protagonistPrimaryPoseBlob(record, record.pose!);
         if (!poseFile) return new Map<string, RgbaImage>();
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
         const origMap = new Map(templateOriginals);
-        const framingOpts = protagonistPoseFramingOf(template, doc);
-        let frame: PoseFrame;
-        try {
-          frame = await cachedPoseFrame(template, doc, framingOpts);
-        } catch {
-          frame = buildRigPoseFrame(template, doc, origMap, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
-        }
+        const frame = await primaryPoseFrameForRecord(record, template, doc, origMap);
         const chains = cachedClothChains(template, doc, frame);
         const activeChainMap = chains.length > 0 && configuredRibbonMode(record) !== 'off'
           ? new Map(chains.map((c) => [c.regionName, c]))
@@ -834,6 +1163,7 @@ export async function decomposePoseForRecord(
         const absorbedSet = record.slotAlignment?.absorptions.length
           ? new Set(record.slotAlignment.absorptions.map((a) => a.hostRegion))
           : undefined;
+        const gripHands = weaponGrippingHandRegionsOfDoc(template, doc);
         const res = decomposePoseToTemplateParts({
           template,
           doc,
@@ -842,7 +1172,7 @@ export async function decomposePoseForRecord(
           templateOriginals: origMap,
           placements,
           clothChains: activeChainMap,
-          gripHandRegions: weaponGrippingHandRegionsOfDoc(template, doc),
+          gripHandRegions: gripHands,
           absorbedRegions: absorbedSet,
           poseHeads,
           mannequinGuide,
@@ -850,7 +1180,25 @@ export async function decomposePoseForRecord(
           rigViewport,
           slotTrims: record.slotAlignment?.trims,
         });
-        return res.matched ? res.decomposedParts : new Map<string, RgbaImage>();
+        const merged = res.matched ? new Map(res.decomposedParts) : new Map<string, RgbaImage>();
+        const vgAnalysis = viewGroupsOfDoc(template, doc, origMap);
+        if (vgAnalysis.majorViewGroups.length >= 2 && record.viewPoses) {
+          const rigProfile = rigProfileWithViewGroupsOfDoc(template, doc, origMap);
+          await decomposeSecondaryViewsForRecord({
+            record,
+            template,
+            doc,
+            rigProfile,
+            vgAnalysis,
+            templateOriginals: origMap,
+            placements,
+            baseDecomposed: merged,
+            clothChains: activeChainMap,
+            gripHandRegions: gripHands,
+            absorbedRegions: absorbedSet,
+          });
+        }
+        return merged;
       } catch (error) {
         console.warn('reskin: pose decomposition skipped', error);
         return new Map<string, RgbaImage>();
@@ -872,6 +1220,7 @@ export type PrepareFreeCtx = {
   absentMasks?: ReadonlyMap<string, Mask>;
   skipRegions?: ReadonlySet<string>;
   labels?: ReadonlyMap<string, string>;
+  regionViewMeta?: ReadonlyMap<string, { viewGroupId: string; view: TemplatePartView }>;
 };
 
 export async function prepareRun(template: StaticTemplate, reference: Blob, outlines: Outlines | null, avoid: RgbaImage[] = [], heads = true, partWiden?: Record<string, ReskinPartWiden>, partMode: ReskinPartMode = 'template', freeCtx?: PrepareFreeCtx): Promise<PreparedReskin> {
@@ -907,6 +1256,7 @@ export async function prepareRun(template: StaticTemplate, reference: Blob, outl
     template, pagePma: loaded.pagePma, originals: loaded.originals, reference: refDecoded,
     avoid, heads, partMode, freeParts, poseParts: freeCtx?.poseParts, occludedMasks: freeCtx?.occludedMasks,
     absentMasks: freeCtx?.absentMasks, skipRegions: freeCtx?.skipRegions, labels: freeCtx?.labels,
+    regionViewMeta: freeCtx?.regionViewMeta,
     ...(effective ?? {}),
   });
 }

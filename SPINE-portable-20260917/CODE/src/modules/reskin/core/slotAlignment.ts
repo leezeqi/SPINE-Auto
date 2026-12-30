@@ -12,6 +12,7 @@ import type {
   StaticTemplate,
   TemplateAnatomyRole,
   TemplatePartKind,
+  TemplatePartView,
   TemplateRigProfile,
 } from '../../template-index/staticTemplateContracts.ts';
 import type { SkelDoc } from '../skel/codec.ts';
@@ -97,6 +98,12 @@ export type TemplateAlignmentSlotDescriptor = {
   parentBoneName: string;
   idleActive: boolean;
   switchGroup?: string;
+  /** Semantic camera view of this original part ('front' | 'side_right' | 'side_left' | 'back' | 'local_variant'). */
+  view?: TemplatePartView;
+  /** ID of the template view group owning this part. */
+  viewGroupId?: string;
+  /** Cross-view physical structure family ID for front/side/back synchronized omit & trim. */
+  structureFamily?: string;
   /** True ONLY when omitting/blanking this slot is guaranteed not to sever the character's head, torso, limbs, or sole lower body. */
   canOmit: boolean;
   /** Representative primary region when multiple `ALT`/`BK` swap regions share a decorative `switchGroup`. */
@@ -213,6 +220,27 @@ export function describeTemplateAlignmentSlots(input: {
     })?.regionName
     : undefined;
 
+  // Track slots whose active idle attachment is a `face_swap` overlay sitting on top of a separate active `HEAD`
+  // (e.g. `570` `z_wuguang`, `312` `zm_moren`, `511` `lian`, `25003` `bq_daiji`). In free mode, `HEAD` already paints
+  // the full face, so those overlays and their same-slot expression swaps can be cleanly absorbed/omitted, whereas
+  // standalone non-idle hurt/skill expression swaps (`主角1/2` `biao1..4`, `6025关羽` `biao1`) stay locked.
+  const hasSeparateActiveHead = classified.some((p) => {
+    if (p.lane !== 'character') return false;
+    const role = profile.partRoles[p.regionName];
+    return (role?.kind === 'head' || isHead(template, p.regionName)) && (role?.idleHint?.active ?? false);
+  });
+  const activeIdleFaceSwapSlots = new Set<string>();
+  if (hasSeparateActiveHead) {
+    for (const part of classified) {
+      if (part.lane !== 'character') continue;
+      const role = profile.partRoles[part.regionName];
+      if (role?.anatomyRole !== 'face_swap' || !role.idleHint?.active) continue;
+      const livePrimary = liveIndex.primaryUseOf(part.regionName);
+      const slotName = doc.slots[livePrimary?.slotIndex ?? runtimeParts.get(part.regionName)?.attachmentUses[0]?.slotIndex ?? -1]?.name;
+      if (slotName) activeIdleFaceSwapSlots.add(slotName);
+    }
+  }
+
   // First pass: collect raw entries so we can assign `primaryGroupRegion` cleanly across `switchGroup`s.
   const rawEntries = classified.map((part) => {
     const origPart = runtimeParts.get(part.regionName);
@@ -230,6 +258,7 @@ export function describeTemplateAlignmentSlots(input: {
     const idleActive = role?.idleHint?.active ?? (!label.startsWith('ALT ') && !label.startsWith('BK '));
     const handInfo = part.lane === 'character' ? handTopo.get(part.regionName) : undefined;
 
+    const isInnerLiningOrDecorativeTrim = /(?:anbu|neichen|lining|rongmao|maoqiu|jiaoshen|jiaodai|lingdang|hudiejie|butiao)/iu.test(part.regionName);
     let canOmit = false;
     if (part.lane === 'weapon') {
       // Never auto-omit template weapons into 0-alpha blanks; when no weapon reference is uploaded, template weapon stays intact by default.
@@ -239,14 +268,29 @@ export function describeTemplateAlignmentSlots(input: {
       canOmit = false;
     } else if (kind === 'head' || anatomyRole === 'head' || isHead(template, part.regionName) || /\bHEAD\b/u.test(label)) {
       canOmit = false;
+    } else if (isInnerLiningOrDecorativeTrim) {
+      // Dark sleeve linings (`*anbu`), fur cuff puffs (`*rongmao`), ankle cords (`*jiaoshen`), bells, and bows are always omittable.
+      canOmit = true;
     } else if (part.regionName === firstActiveSkirtRegion) {
       canOmit = false;
     } else if (anatomyRole === 'l_sleeve' || anatomyRole === 'r_sleeve' || /\bSLEEVE\b/u.test(label)) {
       const isLeftSleeve = anatomyRole === 'l_sleeve' || /^L\s+/u.test(label);
       const isRightSleeve = anatomyRole === 'r_sleeve' || /^R\s+/u.test(label);
+      const sameSideSleeves = classified.filter((p) => {
+        if (p.lane !== 'character') return false;
+        const pr = profile.partRoles[p.regionName];
+        const pl = labels.get(p.regionName) ?? pr?.label ?? '';
+        if (isLeftSleeve) return pr?.anatomyRole === 'l_sleeve' || /^L\s+SLEEVE\b/u.test(pl);
+        if (isRightSleeve) return pr?.anatomyRole === 'r_sleeve' || /^R\s+SLEEVE\b/u.test(pl);
+        return false;
+      });
+      // When the rig has NO dedicated forearm slot on this side (e.g. `570` Tamamo where `z_zuoyixiu` + `z_zuoyixiu2`
+      // ARE her entire upper+forearm sleeves, or `232李儒`/`205张让`), lock non-lining outer sleeves so neither local
+      // pruning nor VLM can amputate her arms! Dark inner linings (`*anbu`/`*neichen`) already exited above with `canOmit=true`.
       const integral = role?.isCoreAnatomy === true
         || (isLeftSleeve && !hasLeftForearm)
-        || (isRightSleeve && !hasRightForearm);
+        || (isRightSleeve && !hasRightForearm)
+        || sameSideSleeves.length <= 1;
       canOmit = !integral;
     } else if (
       kind === 'ornament'
@@ -269,7 +313,7 @@ export function describeTemplateAlignmentSlots(input: {
     } else if (SKIRT_OR_PANTS_LABEL_RE.test(label) && hasDedicatedLegParts) {
       canOmit = true;
     } else if (anatomyRole === 'face_swap') {
-      canOmit = false;
+      canOmit = Boolean(slotObj?.name && activeIdleFaceSwapSlots.has(slotObj.name));
     } else if (CORE_LIMB_OR_TORSO_ROLES.has(anatomyRole) || isCoreAnatomy(template, part.regionName)) {
       canOmit = false;
     } else {
@@ -293,6 +337,9 @@ export function describeTemplateAlignmentSlots(input: {
       parentBoneName: parentObj?.name ?? '',
       idleActive,
       switchGroup: role?.switchGroup,
+      ...(role?.view ? { view: role.view } : {}),
+      ...(role?.viewGroupId ? { viewGroupId: role.viewGroupId } : {}),
+      ...(role?.structureFamily ? { structureFamily: role.structureFamily } : {}),
       canOmit,
       ...(screenSide ? { screenSide } : {}),
       ...(handInfo ? { handGripRole: handInfo.role } : {}),
@@ -464,17 +511,43 @@ export function sanitizeAndEnforceSlotAlignment(
     if (mode === 'keep') omittedSet.delete(rn);
   }
 
-  // Cascade omission across `primaryGroupRegion` (`switchGroup` `ALT` / `BK` siblings) so attack/turn animations never flash old sprites!
+  // Cascade omission across `primaryGroupRegion` (`switchGroup` `ALT` / `BK` siblings, NEVER cascading absorbed idle
+  // `face_swap` overlays onto expression swaps!) AND selectively across cross-view `structureFamily` ONLY for
+  // genuinely detachable physical structures (tails, wings, animal ears/horns, capes, ribbons, ornaments, armor,
+  // ground talismans) — NEVER cascading front-view hair absorption, face overlays, sleeves, or core skirts onto
+  // back/side views where those parts are the primary visible body!
+  const CROSS_VIEW_CASCADE_ROLES = new Set<string>([
+    'tail', 'wing', 'cape', 'ribbon', 'ornament', 'shoulder_armor', 'chest_armor', 'leg_armor', 'bracer',
+  ]);
+  const CROSS_VIEW_CASCADE_NAME_RE = /(?:weiba|tail|wing|chibang|erduo|errongmao|jiao\b|horn|lingjian|fuzhi|talisman|houbai1)/iu;
+  const isCrossViewCascadable = (d: TemplateAlignmentSlotDescriptor): boolean => (
+    CROSS_VIEW_CASCADE_ROLES.has(d.anatomyRole) || CROSS_VIEW_CASCADE_NAME_RE.test(d.regionName)
+  );
   const omittedPrimaries = new Set<string>();
+  const omittedFamilies = new Set<string>();
   for (const rn of omittedSet) {
     const desc = byRegion.get(rn);
-    if (desc) omittedPrimaries.add(desc.primaryGroupRegion);
+    if (!desc) continue;
+    // Active idle `face_swap` overlays (e.g. `z_wuguang`) MUST cascade across their same-slot `primaryGroupRegion`
+    // (`kaixing`/`shouji`/`siwang`) so painted eyes on `HEAD` never double-stack with hurt/attack face overlays,
+    // while front-view head-hair absorption (`z_houtoufa`) must NEVER cascade onto back/side views!
+    const isFrontHairAbsorb = (desc.anatomyRole === 'front_hair' || desc.anatomyRole === 'back_hair')
+      && !CROSS_VIEW_CASCADE_NAME_RE.test(desc.regionName);
+    if (!isFrontHairAbsorb) {
+      omittedPrimaries.add(desc.primaryGroupRegion);
+    }
+    if (desc.structureFamily && isCrossViewCascadable(desc)) {
+      omittedFamilies.add(desc.structureFamily);
+    }
   }
   for (const desc of descriptors) {
     if (!desc.canOmit || protectedHosts.has(desc.regionName)) continue;
     if (userRegionOverrides[desc.regionName] === 'keep') continue;
     if (userRegionOverrides[desc.primaryGroupRegion] === 'keep') continue;
-    if (omittedPrimaries.has(desc.primaryGroupRegion)) {
+    const samePrimary = omittedPrimaries.has(desc.primaryGroupRegion)
+      && (desc.view === undefined || desc.view === 'front' || desc.view === 'local_variant' || desc.anatomyRole === 'face_swap' || isCrossViewCascadable(desc));
+    const sameFamily = Boolean(desc.structureFamily && omittedFamilies.has(desc.structureFamily) && isCrossViewCascadable(desc));
+    if (samePrimary || sameFamily) {
       omittedSet.add(desc.regionName);
     }
   }

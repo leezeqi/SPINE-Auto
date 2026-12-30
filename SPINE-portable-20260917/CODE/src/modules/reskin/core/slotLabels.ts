@@ -399,12 +399,19 @@ function guessByPosition(hint: AnatomicalHint): string {
 
 /** Crisp short uppercase label naming a part slot for free-shape generation sheets. */
 export function slotLabelOf(rules: TemplateRules, regionName: string, lane: 'character' | 'weapon' = 'character', hint?: AnatomicalHint): string {
+  const rigRole = typeof rules !== 'string' ? rules.custom?.rigProfile?.partRoles?.[regionName] : undefined;
   const reviewed = typeof rules !== 'string' ? rules.custom?.labels?.[regionName] : undefined;
   if (reviewed) {
     const clean = sanitizeLabel(reviewed);
-    if (clean) return clean;
+    if (clean) {
+      if (clean === 'ALT HEAD' && rigRole?.view) {
+        if (rigRole.view === 'side_right' || rigRole.view === 'side_left') return 'SIDE HEAD';
+        if (rigRole.view === 'back') return 'BK HEAD';
+      }
+      return clean;
+    }
   }
-  const rigLabel = typeof rules !== 'string' ? rules.custom?.rigProfile?.partRoles?.[regionName]?.label : undefined;
+  const rigLabel = rigRole?.label;
   if (rigLabel) {
     const clean = sanitizeLabel(rigLabel);
     if (clean) return clean;
@@ -416,8 +423,9 @@ export function slotLabelOf(rules: TemplateRules, regionName: string, lane: 'cha
   const base = regionName.split('/').at(-1) ?? regionName;
   const lower = base.toLowerCase();
   if (isHead(rules, regionName)) {
-    if (/^(?:b|back|hou)_|_b$/u.test(lower)) return 'ALT HEAD';
-    if (/^(?:c|alt)_|_c$/u.test(lower)) return 'ALT HEAD 2';
+    if (/^(?:b|bk|back|bei|hou|00b)_|_b$/u.test(lower)) return 'BK HEAD';
+    if (/^(?:c|ce|side|s|00c)_|_c$/u.test(lower)) return 'SIDE HEAD';
+    if (/^alt_/u.test(lower)) return 'ALT HEAD';
     return 'HEAD';
   }
   const named = guessByName(lower) ?? guessFromPartSlotNames(rules, regionName);
@@ -1439,6 +1447,9 @@ export function chineseSlotLabelOf(label: string): string {
   if (rest.startsWith('BK ')) {
     prefix += '背面';
     rest = rest.slice(3).trim();
+  } else if (rest.startsWith('SIDE ')) {
+    prefix += '侧面';
+    rest = rest.slice(5).trim();
   } else if (rest.startsWith('ALT ')) {
     prefix += '备用';
     rest = rest.slice(4).trim();
@@ -1456,6 +1467,9 @@ export function chineseSlotLabelOf(label: string): string {
   if (rest.startsWith('BK ') && !prefix.includes('背面')) {
     prefix += '背面';
     rest = rest.slice(3).trim();
+  } else if (rest.startsWith('SIDE ') && !prefix.includes('侧面')) {
+    prefix += '侧面';
+    rest = rest.slice(5).trim();
   } else if (rest.startsWith('ALT ') && !prefix.includes('备用')) {
     prefix += '备用';
     rest = rest.slice(4).trim();
@@ -1642,6 +1656,9 @@ export function resolveSlotLabelInput(raw: string): string {
   if (/^(?:背面|后侧|背部)/u.test(rest) && !/^后(?:发|裙摆)/u.test(rest)) {
     prefix += 'BK ';
     rest = rest.replace(/^(?:背面|后侧|背部)/u, '');
+  } else if (/^(?:侧面|侧脸|侧向)/u.test(rest)) {
+    prefix += 'SIDE ';
+    rest = rest.replace(/^(?:侧面|侧脸|侧向)/u, '');
   } else if (/^(?:备用|替换|切换)/u.test(rest)) {
     prefix += 'ALT ';
     rest = rest.replace(/^(?:备用|替换|切换)/u, '');

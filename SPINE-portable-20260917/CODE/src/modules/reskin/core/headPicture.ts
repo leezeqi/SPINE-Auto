@@ -1,6 +1,7 @@
 // The head is the one character part that takes the new character's own outline (hairstyle, topknot, chin):
 // it gets room around it on the parts sheet and is cut out by what the model drew there, like a new weapon. Pure module.
 import type { PartPlacement, RecoveredPart, RgbaImage, SheetSlot } from './contracts.ts';
+import { stripLeakedLabelArtifacts } from './freePart.ts';
 import { channelDistance, createImage, readRect, writeRect } from './image.ts';
 import { FLAT_DISTANCE, FLAT_SHARE, keyOut } from './keying.ts';
 import { bleedEdges, decontaminateSoftEdges, despillOutline, removeOutlineSpill } from './recover.ts';
@@ -35,6 +36,7 @@ export function cutHead(slot: SheetSlot, result: RgbaImage, background: [number,
   despillOutline(keyed, background);
   bleedEdges(keyed, background);
   keepEnclosed(keyed, window, background, resizeRgba(expected, window.width, window.height), true);
+  stripLeakedLabelArtifacts(keyed, window, expected);
   despillOutline(keyed, background, 3);
   polishCutoutEdges(keyed, window, background);
   const image = resizeRgba(keyed, expected.width, expected.height);

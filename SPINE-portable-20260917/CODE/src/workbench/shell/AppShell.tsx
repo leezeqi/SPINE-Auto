@@ -34,7 +34,25 @@ export function AppShell({
     <div className="sh-app">
       <nav className="sh-sidebar" aria-label="主导航">
         <div className="sh-brand-row">
-          <a className="sh-brand" href="/" aria-label="SPINE 换皮工作台首页">
+          <a
+            className="sh-brand"
+            href="/"
+            aria-label="SPINE 换皮工作台首页"
+            onClick={(event) => {
+              if (
+                active === 'reskin'
+                && onNewRun
+                && event.button === 0
+                && !event.metaKey
+                && !event.ctrlKey
+                && !event.shiftKey
+                && !event.altKey
+              ) {
+                event.preventDefault();
+                onNewRun();
+              }
+            }}
+          >
             <span className="sh-seal" aria-hidden="true">换</span>
             <span className="sh-brand-text">
               <strong>SPINE 换皮</strong>

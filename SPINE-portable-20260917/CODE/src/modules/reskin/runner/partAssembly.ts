@@ -8,11 +8,11 @@ import type {
   SheetPlan, WeaponPlacement, WeaponTarget, WeaponTurn,
 } from '../core/contracts.ts';
 import { distanceFrom } from '../core/distance.ts';
+import { stripLeakedLabelArtifacts } from '../core/freePart.ts';
 import { EVEN_GROWTH, GROWTH_LIMIT, placePartVersion } from '../core/growth.ts';
 import { adjustHead, fitHead, headGauge, headShiftInImage, headTurnInImage, placeHead, type HeadFit, type HeadGauge } from '../core/headFit.ts';
 import { layInto, polishCutoutEdges } from '../core/headPicture.ts';
 import { cloneImage, createImage, readRect, writeRect } from '../core/image.ts';
-import { buildRigPoseFrame } from '../core/mannequinGuide.ts';
 import { isNeutralStudioBackground } from '../core/neuralMatting.ts';
 import { cutRequest, drawnHeadOf, laidOutOriginal, type PreparedReskin } from '../core/pipeline.ts';
 import { blendVisiblePosePixels, buildPoseReferenceContext, clampPartToPoseSilhouette, type PoseReferenceContext } from '../core/poseConsistency.ts';
@@ -29,18 +29,18 @@ import { matteSheetSlots } from '../mattingClient';
 import { readSkel } from '../skel/codec.ts';
 import { blobKey, deleteBlob, getBlob } from '../storage';
 import { decodePng } from '../templateFiles';
-import { cachedPoseFrame } from './capture.ts';
 import {
   buildAlignedMannequinData, clothChainsOf, headExtraRegionsForRecord, orientHeadToPoseIfApplicable,
-  parseVirtualLrRegionName, protagonistPoseFramingOf,
+  parseVirtualLrRegionName, primaryPoseFrameForRecord,
 } from './rigPrep.ts';
 import {
   activeCompletedGroup, backAccessoryBlobKey, backAccessoryOutsideMaskCache, backAccessoryStrandBlobKey,
   boxOfImage, bytesOf, cachedEvenWiden, decodeResult, errorCode, freeNeuralMatteCache, hasUpgradedRibbonMeta,
-  imageCache, isDeleted, isMannequinPoseRequest, persistBlob, pngBlob, poseBlob, poseCacheKey, poseRefCtxCache,
-  resolveRibbonMode, sharpCuts, slotRegionsOf, spineFilesOf, staleBackAccessoryBlobs, templateOf, versionPlacementOf,
+  imageCache, isDeleted, isMannequinPoseRequest, persistBlob, pngBlob, poseCacheKey, poseRefCtxCache,
+  protagonistPrimaryPoseBlob, resolveRibbonMode, sharpCuts, slotRegionsOf, spineFilesOf, staleBackAccessoryBlobs,
+  templateOf, versionPlacementOf,
 } from './state.ts';
-import { GUIDE_SIZE, type ActiveRibbonStrategy, type ReskinPartExpansion } from './types.ts';
+import { type ActiveRibbonStrategy, type ReskinPartExpansion } from './types.ts';
 
 /** Builds and caches the aligned pose-reference context for silhouette clamping, visible-pixel blending, and idle auditing. */
 export async function poseReferenceContextOf(record: ReskinRunRecord, template: StaticTemplate, prepared: PreparedReskin): Promise<PoseReferenceContext | null> {
@@ -51,18 +51,11 @@ export async function poseReferenceContextOf(record: ReskinRunRecord, template: 
   if (!cached) {
     cached = (async () => {
       try {
-        const poseFile = await poseBlob(record, record.pose!);
+        const poseFile = await protagonistPrimaryPoseBlob(record, record.pose!);
         if (!poseFile) return null;
         const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
         const doc = readSkel(files.skeletonBytes);
-        const framingOpts = protagonistPoseFramingOf(template, doc);
-        let frame: PoseFrame;
-        try {
-          frame = await cachedPoseFrame(template, doc, framingOpts);
-        } catch (err) {
-          if (typeof document !== 'undefined') throw err;
-          frame = buildRigPoseFrame(template, doc, prepared.templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
-        }
+        const frame = await primaryPoseFrameForRecord(record, template, doc, prepared.templateOriginals);
         let mannequinBoneTargets: Array<[number, number]> | undefined;
         if (isMannequinPoseRequest(record, record.pose)) {
           mannequinBoneTargets = buildAlignedMannequinData(
@@ -190,18 +183,11 @@ export async function extractAndCacheBackAccessory(
   if (record.pose == null) return null;
   const compositeKey = backAccessoryBlobKey(record.runId);
   try {
-    const poseFile = await poseBlob(record, record.pose);
+    const poseFile = await protagonistPrimaryPoseBlob(record, record.pose);
     if (!poseFile) return null;
     const [pose, files] = await Promise.all([decodeResult(poseFile), spineFilesOf(template)]);
     const doc = readSkel(files.skeletonBytes);
-    const framingOpts = protagonistPoseFramingOf(template, doc);
-    let frame: PoseFrame;
-    try {
-      frame = await cachedPoseFrame(template, doc, framingOpts);
-    } catch (err) {
-      if (typeof document !== 'undefined') throw err;
-      frame = buildRigPoseFrame(template, doc, templateOriginals, { canvasSize: GUIDE_SIZE, ...framingOpts }).frame;
-    }
+    const frame = await primaryPoseFrameForRecord(record, template, doc, templateOriginals);
     const extracted = extractBackAccessory({ template, doc, frame, pose, originals: templateOriginals });
     backAccessoryOutsideMaskCache.set(poseCacheKey(record), extracted ? extracted.outsideMask : null);
     if (!extracted || !extracted.strands.length) {
@@ -536,7 +522,13 @@ export function neuralMattedFreeSheetOf(
         if (!isFreeOrHead) continue;
         const entry = matted.get(regionName);
         if (!entry) continue;
+        const freeBox = request.freeParts?.[regionName];
+        const expectedImg = freeBox
+          ? layInto(prepared.templateOriginals.get(regionName)!, freeBox)
+          : prepared.originals.get(regionName)!;
         const detail = cloneImage(entry.image);
+        const rawSlotWindow = readRect(sized, slot.x, slot.y, slot.width, slot.height);
+        stripLeakedLabelArtifacts(detail, rawSlotWindow, expectedImg);
         polishCutoutEdges(detail);
         let onRim = 0;
         for (let x = 0; x < detail.width; x += 1) {
@@ -547,10 +539,6 @@ export function neuralMattedFreeSheetOf(
           if (detail.rgba[(y * detail.width) * 4 + 3] >= 128) onRim += 1;
           if (detail.rgba[(y * detail.width + detail.width - 1) * 4 + 3] >= 128) onRim += 1;
         }
-        const freeBox = request.freeParts?.[regionName];
-        const expectedImg = freeBox
-          ? layInto(prepared.templateOriginals.get(regionName)!, freeBox)
-          : prepared.originals.get(regionName)!;
         let expectedCount = 0;
         for (let a = 3; a < expectedImg.rgba.length; a += 4) if (expectedImg.rgba[a] > 128) expectedCount += 1;
         const scaledExpected = expectedCount * ((detail.width * detail.height) / Math.max(1, expectedImg.width * expectedImg.height));

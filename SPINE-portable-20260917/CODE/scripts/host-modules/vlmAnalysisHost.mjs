@@ -67,34 +67,51 @@ function extractFirstJsonObject(rawText) {
 function buildRigCalibrationPrompt(context) {
   const parts = Array.isArray(context?.parts) ? context.parts.slice(0, 120) : [];
   const partsSummary = JSON.stringify(parts);
+  const viewGroups = Array.isArray(context?.viewGroups) ? context.viewGroups.slice(0, 8) : [];
+  const hasViewStrip = Boolean(context?.hasViewStrip) && viewGroups.length > 0;
   const hasContactSheets = Boolean(context?.hasContactSheets) || parts.some((p) => typeof p?.tag === 'string');
   return [
     '你是资深 2D Spine 3.8 骨骼与角色分层美术总监。',
     hasContactSheets
       ? [
-        '请结合随附的多张视觉图像与骨骼插槽元数据，精准核对并修正模板的骨架原型、人物朝向以及每个存疑/编号乱码切片的真实部位语义：',
-        '- 图1 (idle-pose)：角色在待机基准帧组装后的完整姿态图，用于判断人物整体原型、朝向以及各切片穿戴在身上的真实解剖归属；',
-        '- 图2及后续附图 (parts-contact-sheet-*)：拆解后的独立部件编号拼图矩阵，每个格子上方标有唯一编号 P01、P02…，格内是该切片未组装前的真实图像（对应下方列表中的 tag 字段）。',
-        '请务必逐一比对编号拼图 P01..PN 的格内形状与图1整人对应位置（结合 slotName、boneName、parentBoneName 与 idlePos 坐标），重点纠正以下常见乱码与误标：',
-        '1. 纯编号或无意义前缀切片（如 00z_*、h_*、znv*、nan*、tf*、aa*）：看图识别其真实部位（头 HEAD、前发 HAIR、后发 BACK HAIR、头盔 HELMET、领口 COLLAR、衣襟 LAPEL、耳饰 L/R EARRING、胡须 BEARD、躯干 TORSO、胸甲 CHEST ARMOR、肩甲 L/R SHLDR、大臂 L/R UP-ARM、小臂 L/R FOREARM、护腕 L/R BRACER、衣袖/垂袖 L/R SLEEVE、手 L/R HAND、腰带 BELT、前下摆 FRONT HEM、内下摆 INNER HEM、后裙摆 BK SKIRT、裙摆 L/R SKIRT、腿甲 L/R LEG ARMOR、腰甲 HIP GUARD、披风 CAPE、羽翼 WING、尾部 TAIL、飘带 RIBBON、大腿 L/R THIGH、小腿 L/R SHIN、脚/靴 L/R FOOT、手持武器/酒杯/扇子/法杖/双刃 WEAPON）；',
-        '2. 命名与实际图像不符的切片（如写着 xiashen 实际是胸甲 TORSO、写着 jiao 实际是小腿 SHIN、写着 fa 实际是耳坠 EARRING、写着 jian 实际是肩甲 SHLDR 而非刀剑 WEAPON）；',
-        '3. 区分画面左右（L / R）与非待机替换帧（activeInIdle=false 时可用 ALT 前缀，如 ALT R HAND）。',
+        '请结合随附的多张视觉图像与骨骼插槽元数据，精准核对并修正模板的骨架原型、人物朝向、多视角关键帧（V1..VN）的真实视角，以及每个存疑/编号乱码切片的真实部位语义与视角归属：',
+        '- 图1 (idle-pose)：角色在待机基准帧组装后的完整姿态图，用于判断人物整体原型、朝向以及常驻切片穿戴在身上的真实解剖归属；',
+        ...(hasViewStrip
+          ? [
+            '- 图2 (template-view-groups-strip)：本地动画共现聚类自动提取的多视角候选代表关键帧横排图（上方标有 V1、V2、V3…），请逐格判断每一格的真实机位视角：正面("front")、纯右侧面("side_right")、纯左侧面("side_left")、纯背面("back")；若某一格人物仍是正面、只是多了独立召唤物/神龙/坐骑，请标 dropAsCompanion=true；',
+          ]
+          : []),
+        '- 后续附图 (parts-contact-sheet-*)：拆解后的独立部件编号拼图矩阵，每个格子上方标有唯一编号 P01、P02…，格内是该切片未组装前的真实图像（对应下方列表中的 tag 字段）。',
+        '请务必逐一比对编号拼图 P01..PN 的格内形状与整人对应位置（结合 slotName、boneName、parentBoneName 与 idlePos 坐标），重点纠正以下常见乱码与误标：',
+        '1. 纯编号或无意义前缀切片（如 00z_*、h_*、znv*、nan*、tf*、aa*、纯数字 1..110）：看图识别其真实部位（头 HEAD、背面头 BK HEAD、侧面头 SIDE HEAD、前发 HAIR、后发 BACK HAIR、头盔 HELMET、兽耳/狐耳 EAR/ORNAMENT、耳饰 L/R EARRING、胡须 BEARD、躯干 TORSO、胸甲 CHEST ARMOR、肩甲 L/R SHLDR、大臂 L/R UP-ARM、小臂 L/R FOREARM、护腕 L/R BRACER、衣袖/垂袖 L/R SLEEVE、手 L/R HAND、腰带 BELT、前下摆 FRONT HEM、内下摆 INNER HEM、后裙摆 BK SKIRT、裙摆 L/R SKIRT、腿甲 L/R LEG ARMOR、腰甲 HIP GUARD、披风 CAPE、羽翼 WING、尾部 TAIL、飘带 RIBBON、大腿 L/R THIGH、小腿 L/R SHIN、脚/靴 L/R FOOT、手持或悬浮武器/法轮/酒杯/扇子/法杖 WEAPON）；',
+        '2. 命名与实际图像不符的切片（如写着 xiashen 实际是胸甲 TORSO、写着 jiao 实际是小腿 SHIN、写着 erduo 实际是兽耳 ORNAMENT 而非普通 HAIR、悬浮法轮/兵器实际是 WEAPON 而非 ARMOR）；',
+        '3. 准确区分每个非待机部件的真实视角 view（front / side_right / side_left / back / local_variant）以及跨视角同物理结构族 structureFamily（如正面狐耳和背面狐耳共用 "fox_ears"，正面披风和背面披风共用 "cape"，以便新皮肤删减该结构时跨正/侧/背自动联动）。',
       ].join('\n')
       : '请结合提供的角色待机参考图与当前预标定部件列表，核对并修正模板的骨架原型、人物朝向和存疑部件语义。',
     '严格只输出一个合法 JSON 对象（不要输出任何解释文字），字段格式如下：',
     '{',
     '  "archetype": "humanoid" | "mounted_composite" | "quadruped_creature",',
     '  "facing": "right" | "left" | "front",',
+    ...(hasViewStrip
+      ? [
+        '  "viewGroups": [',
+        '    { "id": "<V1/V2或对应viewGroupId>", "view": "front" | "side_right" | "side_left" | "back" | "local_variant", "facing": "right" | "left" | "front" | "back", "label": "<简短中文视角名如 正面3/4、右侧面、纯背面>", "dropAsCompanion": false }',
+        '  ],',
+      ]
+      : []),
     '  "partRoles": {',
     '    "<regionName>": {',
     '      "kind": "body" | "head" | "limb" | "ornament" | "weapon" | "mount" | "effect",',
     '      "anatomyRole": "head" | "face_swap" | "front_hair" | "back_hair" | "ornament" | "collar" | "torso" | "chest_armor" | "shoulder_armor" | "cape" | "wing" | "skirt" | "leg_armor" | "ribbon" | "tail" | "l_upper_arm" | "l_forearm" | "l_sleeve" | "l_hand" | "r_upper_arm" | "r_forearm" | "r_sleeve" | "r_hand" | "bracer" | "l_thigh" | "l_shin" | "l_foot" | "r_thigh" | "r_shin" | "r_foot" | "weapon" | "mount" | "effect",',
-    '      "label": "<12字符以内大写英文部位标签，如 HEAD, TORSO, COLLAR, LAPEL, CHEST ARMOR, L SHLDR, BACK HAIR, FRONT HEM, BK SKIRT, INNER HEM, HIP GUARD, CAPE, WING, TAIL, RIBBON, L FOREARM, R SLEEVE, L BRACER, R HAND, L LEG ARMOR, WEAPON>"',
+    '      "label": "<12字符以内大写英文部位标签，如 HEAD, BK HEAD, SIDE HEAD, TORSO, COLLAR, LAPEL, CHEST ARMOR, L SHLDR, BACK HAIR, FRONT HEM, BK SKIRT, INNER HEM, HIP GUARD, CAPE, WING, TAIL, RIBBON, L FOREARM, R SLEEVE, L BRACER, R HAND, L LEG ARMOR, WEAPON>",',
+    '      "view": "front" | "side_right" | "side_left" | "back" | "local_variant",',
+    '      "structureFamily": "<可选，跨视角同物理结构英文短标识，如 fox_ears / cape / skirt_main>"',
     '    }',
     '  },',
     '  "disabledSoftChainRegions": ["<被误判为柔体飘带但实际是四肢/骷髅/坐骑腿的regionName>"]',
     '}',
-    '注意：partRoles 的键名必须填写原切片 regionName（不要把 P01 填进 label）；只需在 partRoles 中填写需要修正或命名原本不透明（乱码/纯数字）的部件；骷髅头饰/肩甲绝不能标成 PANTS 或 WEAPON。',
+    '注意：partRoles 的键名必须填写原切片 regionName（不要把 P01 填进 label）；只需在 partRoles 中填写需要修正或命名原本不透明（乱码/纯数字/视角误标）的部件；骷髅头饰/肩甲绝不能标成 PANTS 或 WEAPON。',
+    ...(hasViewStrip ? [`当前候选视角关键帧摘要：${JSON.stringify(viewGroups)}`] : []),
     `当前部件与骨骼摘要：${partsSummary}`,
   ].join('\n');
 }
@@ -154,6 +171,10 @@ function buildSlotTopologyAlignmentPrompt(context) {
     '   - 所有手部槽位（HAND/FINGERS）已由骨骼确定性算好左右、画面侧（screenSide）与握持角色（handGripRole），严禁将其放入 omittedRegions 或改动左右归属；',
     '   - 请结合 图1（新皮肤同姿势图）中人物手部的真实造型（纤细裸手、长指甲/兽爪、半截露指手套、全包铁甲护手、毛皮/绷带/宽袖口等），为需要重绘的手部槽位在 regionNotes 中写出简明形态与材质要求（保持模板握法、形态改随新皮肤，勿画武器本体）；',
     '   - 若存在 dual_grip_back（掌心后层）与 dual_grip_front（前层手指，标签通常含 FINGERS）配对（handPartnerRegions）：两者必须同时保留以便夹持武器，在 regionNotes 中明确各自仅画后层掌心或前层扣指且材质肤色完全一致、互不重画。',
+    '6. 多视角跨帧核查（当附带 template-view-groups-strip 或槽位含 view/structureFamily 时必查）：',
+    '   - 请同时对照原模板多视角关键帧（正面/侧面/背面）与新皮肤三视图的背面/侧面视图：若原模板带有狐耳/兽耳、多条兽尾、翅膀、护甲、独立飘浮符纸/腰饰，但新皮肤三视图的正面和背面均无此结构，请将对应 canOmit=true 的多余附肢槽位列入 omittedRegions；',
+    '   - 严禁过度省略常规服饰与背面主结构：只要新皮肤仍穿长裙/汉服/长袍/广袖，常规的裙摆（SKIRT/HEM/后摆/前摆）、衣袖（SLEEVE）以及背面主发/背面衣裙（view="back"/"side_*" 的主部件）一律保留重绘，切勿因其在正面待机帧中被遮挡而误删导致缺胳膊、缺裙摆或转身消失！',
+    '   - 对保留的背面/侧面关键槽位（如 view="back" 或 view="side_right"/"side_left" 的头、躯干、裙摆），可在 regionNotes 中简明指明该槽位须严格画背面/侧面视角细节（例如“纯背面后脑勺发髻，严禁画正脸”）。',
     '',
     '【输出格式】严格只输出一个合法 JSON 对象（不要输出任何解释文字或代码块以外内容）：',
     '{',
@@ -298,22 +319,31 @@ const POSE_DEFECT_KINDS = new Set([
 ]);
 
 function buildPoseResultAuditPrompt(context) {
-  const userPrompt = typeof context?.userPrompt === 'string' ? context.userPrompt.trim().slice(0, 500) : '';
+  const userPrompt = typeof context?.userPrompt === 'string' ? context.userPrompt.trim().slice(0, 800) : '';
   const hasWeaponReference = Boolean(context?.hasWeaponReference);
+  const isMultiViewComposite = /【多视角同姿势拼板验收/u.test(userPrompt);
   return [
     '你是资深 2D Spine 骨骼动画角色换皮「同姿势成图验收质检总监」。',
     '请严格对比随附的三张图像，逐项验收刚生成的同姿势图是否合格：',
-    '- 图1：原模板待机图（仅用于辨认原模板自己的旧服饰、盔甲、肩甲、五官、胡须、左右朝向与配色，用于检查图3是否发生了模板覆盖、左右朝向反转或局部串穿）；',
+    isMultiViewComposite
+      ? '- 图1：原模板多视角同姿势横排灰阶拼板底图（包含 2–3 个并排视角格子，每个格子展示该视角的动作与假人头朝向，属于正常多视角拼板模式，绝非误画三视图）；'
+      : '- 图1：原模板待机图（仅用于辨认原模板自己的旧服饰、盔甲、肩甲、五官、胡须、左右朝向与配色，用于检查图3是否发生了模板覆盖、左右朝向反转或局部串穿）；',
     '- 图2：目标角色设定图或参考图（目标角色应当保留的脸型、五官、发型发色、服饰剪裁与配色真值）；',
-    '- 图3：刚生成的同姿势成图（本次待验收结果图）。',
+    isMultiViewComposite
+      ? '- 图3：刚生成的多视角同姿势拼板成图（必须与图1保持完全相同的横排格数、每格对应视角与左右朝向；严禁要求“重抽为单个角色”或“不要拼贴三视图”！）。'
+      : '- 图3：刚生成的同姿势成图（本次待验收结果图）。',
     userPrompt ? `【用户补充需求】${userPrompt}` : '',
     `【是否附带独立武器参考】${hasWeaponReference ? '是（本步仍须保持空手，武器在后续步骤生成）' : '否（本步仍须保持空手）'}`,
     '',
     '【八类通用质检项目（适用于所有模板与皮肤）】',
     '1. template_bleed（模板覆盖/串穿）：图3身上是否保留或覆盖了图1原模板的旧服饰、盔甲、肩甲、护腕、腰甲、裤子、靴子、胡须或五官（哪怕只是局部肩甲或下身被模板覆盖，也必须判定 templateBleed=true 且 severity="high"）！',
-    '2. double_limbs（双层肩膀/叠肢/解剖畸形）：是否出现上下叠人（如新角色躯干从模板脖子里向上长出第二对肩膀）、四只手/多条腿、断头、发束或马尾与头皮悬空断裂、明显多余肢体或畸形肢体（anatomyDefect=true，severity="high"）。',
+    isMultiViewComposite
+      ? '2. double_limbs（单格内叠肢/解剖畸形）：单个格子内部是否出现上下叠人、四只手/多条腿、断头、发束悬空断裂或明显畸形（注意：图1与图3横排的 2–3 个视角人物是预期拼板，绝不能把不同视角格子判成多人物/拼贴三视图！）。'
+      : '2. double_limbs（双层肩膀/叠肢/解剖畸形）：是否出现上下叠人（如新角色躯干从模板脖子里向上长出第二对肩膀）、四只手/多条腿、断头、发束或马尾与头皮悬空断裂、明显多余肢体或畸形肢体（anatomyDefect=true，severity="high"）。',
     '3. guide_artifact（底图假人头/灰块残留）：是否把无五官假人头球体、十字线、鼻楔或成片石膏/胶囊人偶灰块画进图3（anatomyDefect=true，severity="high"）。',
-    '4. facing_mismatch（左右朝向反转 · 必检项）：先分别明确判断图1原模板与图3成图各自朝向画面左侧还是画面右侧（综合对比头部五官/视线/鼻尖方向、躯干胸口 3/4 朝向及双脚鞋尖朝向）。只要图3的头部、身体或鞋尖与图1左右朝向相反（例如图1朝向画面右侧而图3整体或头部/双脚朝向画面左侧，哪怕只是朝左反转了一半），必须判定 facingMismatch=true、添加 kind="facing_mismatch" 且 severity="high" 的缺陷，并强制 status="fail"、recommendedAction="reroll"！',
+    isMultiViewComposite
+      ? '4. facing_mismatch（逐格左右朝向反转 · 必检项）：逐格比对图1与图3的每一个对应格子（特别是中间的侧面格！）：若图1某格的假人头鼻尖与躯干朝向画面右侧（→），而图3对应格被画成朝向画面左侧（←，常见于照抄图2三视图反方向侧面），或背面格违规画了正脸，必须判定 facingMismatch=true、添加 kind="facing_mismatch" 且 severity="high"；fixPrompt 须明确指出是哪一格朝向画反（例如“仅修正第2格侧面朝向：改为朝向画面右侧并复现图1中格前倾姿势，保留第1格正面与第3格背面不变”），严禁写“重抽为单个角色”！'
+      : '4. facing_mismatch（左右朝向反转 · 必检项）：先分别明确判断图1原模板与图3成图各自朝向画面左侧还是画面右侧（综合对比头部五官/视线/鼻尖方向、躯干胸口 3/4 朝向及双脚鞋尖朝向）。只要图3的头部、身体或鞋尖与图1左右朝向相反（例如图1朝向画面右侧而图3整体或头部/双脚朝向画面左侧，哪怕只是朝左反转了一半），必须判定 facingMismatch=true、添加 kind="facing_mismatch" 且 severity="high" 的缺陷，并强制 status="fail"、recommendedAction="reroll"！',
     '5. pose_mismatch（站姿手势偏差）：对比双臂姿态、双手相对躯干落位、手势以及双脚站姿与图1的偏差（poseMismatch=true）。若出现重大肢体手势背离（如模板双手在胸腹前收拢/握持，成图却画成双手叉腰或垂放身侧；或大臂/双脚站姿明显走样），必须标为 severity="high"、status="fail"、recommendedAction="reroll"；仅当全身朝向、手臂落位与站姿基本一致，只有轻微手指或小角度偏差时，才标为 severity="medium"、status="warn"、recommendedAction="edit"。',
     '6. identity_drift（目标角色走样）：图3的脸型比例、五官神态、发型发色、核心服饰与配色是否严重偏离图2目标角色（identityDrift=true）。',
     '7. weapon_leak（违规武器）：除用户在补充需求中明确指定外，手里是否违规画出了武器或手持物。',

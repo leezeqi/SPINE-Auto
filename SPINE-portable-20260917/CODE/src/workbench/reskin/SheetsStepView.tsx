@@ -20,6 +20,7 @@ export function SheetsStepView({
   urls,
   runFullTitle,
   runPartMode,
+  modelBox,
   styleBox,
   panelBusy,
   currentWorking,
@@ -79,6 +80,7 @@ export function SheetsStepView({
   runFullTitle: string;
   runPartMode: ReskinPartMode;
   skinBadge?: ReactNode;
+  modelBox?: ReactNode;
   styleBox: ReactNode;
   panelBusy: boolean;
   currentWorking: LocalWorkingHint | null;
@@ -336,6 +338,8 @@ export function SheetsStepView({
           heading="部件版生图提示词"
           sentTabLabel="已发送记录"
         />
+
+        {modelBox}
 
         <div className="rs-step-actions rs-sheets-action-bar">
           {canReturnToPose ? (

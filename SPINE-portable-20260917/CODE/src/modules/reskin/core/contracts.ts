@@ -1,5 +1,5 @@
 // Shared types for one-click reskin. Pure module: no DOM, no bare package imports.
-import type { TemplateAtlasRegion } from '../../template-index/staticTemplateContracts.ts';
+import type { TemplateAtlasRegion, TemplatePartView } from '../../template-index/staticTemplateContracts.ts';
 import type { AppendageSheetPlan } from './appendageSheet.ts';
 import type { CrossStructureInventory, VlmCrossStructureHint } from './mannequinGuide.ts';
 import type { PaperDollPlanBundle } from './paperDollSheet.ts';
@@ -284,6 +284,20 @@ export type ReskinRequest = {
   weaponGroupId?: string;
   /** Virtual L/R split slot mapping (`virtualSlotName -> { baseRegion, side }`) when `sharedLRPolicy === 'auto_dna'`. */
   virtualLrMap?: Record<string, { baseRegion: string; side: 'L' | 'R' }>;
+  /** Template view group this pose or parts-sheet request belongs to (e.g. 'front', 'back', 'side_right'). */
+  viewGroupId?: string;
+  /** Semantic camera view of this request ('front' | 'side_right' | 'side_left' | 'back' | 'local_variant'). */
+  viewKind?: TemplatePartView;
+  /** Multi-view composite pose request only: ordered panel metadata mapping each horizontal panel back to its `viewGroupId`. */
+  multiViewPanels?: Array<{
+    viewGroupId: string;
+    view: TemplatePartView;
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
 };
 /** `changed`: the picture to use is the stored one with its head put right, not the result as it came. `blocked`: manual flip was refused to avoid tearing the face. */
 export type PoseHead = { changed: boolean; turned: boolean; enlarged: boolean; turn: boolean; blocked?: true };
@@ -408,6 +422,10 @@ export type ReskinRunRecord = {
   pose?: number | null;
   /** Per-companion approved pose request index (`companionAsset.assetId -> request index`). */
   companionPoses?: Record<string, number>;
+  /** Per-view approved pose request index (`viewGroupId -> request index`, pointing to either a dedicated per-view pose or a multi-view composite pose request whose panel is sliced locally). */
+  viewPoses?: Record<string, number>;
+  /** Preferred multi-view pose generation mode when a template has 2+ view groups: 'composite' (1 multi-panel 2K pose sheet), 'separate' (independent per-view poses), or 'single_front' (front pose only). */
+  multiViewPoseMode?: 'composite' | 'separate' | 'single_front';
   /** Set with `pose`: which parts are made wider after it. */
   widen?: ReskinWiden | null;
   /** Per-part mesh expansion set after generation (② ③); overrides `widen` for that region. `limit: 0` resets to the template outline. */

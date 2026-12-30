@@ -154,6 +154,24 @@ const RESKIN_FREE_WITH_POSE_ROLE_PROMPTS: Partial<Record<keyof typeof RESKIN_ROL
   'reskin-target-character': '辅助目标角色参考图：仅用于补全被遮挡细节（严禁把 HEAD 主头部翻转成原图朝向）',
 };
 
+const RESKIN_DESIGN_LEADING_WITH_POSE_ROLE_PROMPTS: Partial<Record<keyof typeof RESKIN_ROLE_PROMPTS, string>> = {
+  'reskin-parts-sheet': '纯色背景上的带标签背面/侧面部件排版画布：在每个留白槽位内各画 1 个完整不断裂的闭合轮廓独立部件，四周不触碰槽位边界，补全被遮挡区域与圆润关节衔接端头；严禁把背面/侧面槽位画成正脸五官或正面胸甲，严禁画出上方标签字母或移动槽位',
+  'reskin-design-sheet': '权威三视图设定图（背面/侧面视角最高权威）：严格对照其中对应背面或侧面视图的发型背面、发饰背面、后背衣领、披风/裙摆结构与服装剪裁绘制图1每个槽位',
+  'reskin-target-companion': '权威坐骑/魂体参考图（背面/侧面视角最高权威）：严格对照该设定绘制图1每个背面/侧面部件',
+  'reskin-pose-image': '辅助正面同姿势图（仅限对齐画风、线稿粗细、明暗质感与配色一致性）：严禁将其正面五官、正脸或前胸图案照搬到图1的背面/侧面槽位中',
+  'reskin-target-character': '辅助目标角色参考图（仅限对齐画风与配色一致性）',
+};
+
+function isDesignLeadingWithPose(outputKind: string | undefined, roles: readonly string[]): boolean {
+  if (outputKind !== 'reskin-sheet-free' && outputKind !== 'reskin-sheet') return false;
+  const poseIdx = roles.indexOf('reskin-pose-image');
+  if (poseIdx < 0) return false;
+  const designIdx = roles.indexOf('reskin-design-sheet');
+  const compIdx = roles.indexOf('reskin-target-companion');
+  const leadIdx = designIdx >= 0 ? designIdx : compIdx;
+  return leadIdx >= 0 && leadIdx < poseIdx;
+}
+
 /** Synchronizes the trailing solid background hex in a reskin prompt when an exact canvas color is known. */
 export function syncReskinPromptBackgroundHex(prompt: string, backgroundColor?: string): string {
   if (!backgroundColor || !/^#[a-f0-9]{6}$/iu.test(backgroundColor)) return prompt;
@@ -225,6 +243,8 @@ export function reskinOperationPrompt(
   roles: string[],
   hasStyleLock = false,
   repaintCtx?: FocusedRepaintContext,
+  isMultiViewComposite = false,
+  singleSecondaryView: 'back' | 'side_right' | 'side_left' | null = null,
 ): string {
   const image = (role: string) => `图${roles.indexOf(role) + 1}`;
   const has = (role: string) => roles.includes(role);
@@ -245,16 +265,34 @@ export function reskinOperationPrompt(
       }
       return `将坐骑/魂体参考图（${compImg}）中的目标坐骑/魂体/副主体，严格按照${image('reskin-assembly-guide')}底图的完全相同姿势、动作、体量、左右朝向与画面落位绘制为一张纯色背景图（严禁把假人头球体、十字线、灰阶底色或旧模板外观残留画进成图）。100% 忠实还原${compImg}自身的物种特征、头部神态、冠角鬃毛/发饰、甲胄鞍具纹饰、灵体气焰材质与主副配色体系。${extra}画面中只绘制唯一完整的目标坐骑/魂体/副主体，严禁在背上或前方画出骑手或人类角色，不添加文字、标签或杂乱特效。`;
     }
-    const extra = has('reskin-part-reference') ? `参照用户补充参考图（${image('reskin-part-reference')}）完成所要求的外观调整，同时严格保持${image('reskin-assembly-guide')}的姿势与${image('reskin-design-sheet')}的其余设定。` : '';
+    const designSrc = has('reskin-design-sheet') ? image('reskin-design-sheet') : image('reskin-target-character');
+    const designLabel = has('reskin-design-sheet') ? '设定图' : '目标角色参考图';
+    const extra = has('reskin-part-reference') ? `参照用户补充参考图（${image('reskin-part-reference')}）完成所要求的外观调整，同时严格保持${image('reskin-assembly-guide')}的姿势与${designSrc}的其余设定。` : '';
     const faceAnchor = has('reskin-style-anchor')
-      ? `面部五官细节与固有脸型比例（短圆或折角下颌、眼型与眼白/瞳孔大小比例、眼袋阴影、眉形、鼻部画法或省略鼻、嘴型神态及面部印记）必须严格还原${image('reskin-style-anchor')}原始皮肤特写与${image('reskin-design-sheet')}设定，严禁擅自拉长下巴或套用大众模板脸。`
-      : '面部五官与脸型长短比例必须严格还原设定图中目标角色固有特征（眼型、眼白与瞳孔比例、眉形、鼻部画法与嘴型神态），严禁拉长下巴或套用大众模板脸。';
+      ? `面部五官细节与固有脸型比例（短圆或折角下颌、眼型与眼白/瞳孔大小比例、眼袋阴影、眉形、鼻部画法或省略鼻、嘴型神态及面部印记）必须严格还原${image('reskin-style-anchor')}原始皮肤特写与${designSrc}设定，严禁擅自拉长下巴或套用大众模板脸。`
+      : `面部五官与脸型长短比例必须严格还原${designLabel}中目标角色固有特征（眼型、眼白与瞳孔比例、眉形、鼻部画法与嘴型神态），严禁拉长下巴或套用大众模板脸。`;
+    if (isMultiViewComposite) {
+      if (has('reskin-pose-image')) {
+        const baseImg = image('reskin-pose-image');
+        return `以待局部修改的当前多视角同姿势拼板基线图（${baseImg}）为底本进行受控局部修补：仅针对【补充说明与槽位约束】中指出的问题格子或部位，参照${designLabel}（${designSrc}）进行精准修正，并严格对齐${image('reskin-assembly-guide')}对应格子的动作姿态、左右朝向（每一格的头部鼻尖、眼睛、胸口与双脚朝向均以${image('reskin-assembly-guide')}对应格为准；若${designSrc}中的侧面图朝向与${image('reskin-assembly-guide')}相反，必须水平转绘至与${image('reskin-assembly-guide')}完全一致的方向）与身高落位；其余已画对的格子与部位原样保留。全部人物双手空手、互不重叠，严禁把假人头球体、十字线或灰阶底色画进成图，不添加文字或标签。`;
+      }
+      return `按照${image('reskin-assembly-guide')}横排多格姿态底图，在对应每一格的完全相同位置、相同人物身高比例、相同动态姿势与相同左右朝向上，一次绘出${designLabel}（${designSrc}）中同一名目标角色的多视角同姿势拼板图。每一格的动作、前倾角度与左右朝向均以${image('reskin-assembly-guide')}对应格为准（绝不直接照抄${designSrc}三视图里呆板的静止站姿或相反朝向的侧面图：若${designSrc}中侧面图朝向与${image('reskin-assembly-guide')}对应格的假人头鼻尖相反，必须自然水平镜像转绘为与${image('reskin-assembly-guide')}完全一致的朝向与动作，且严禁把假人头球体、十字线、灰阶底色或旧模板服饰/狐尾/兽耳画进成图）。所有格子保持完全一致的画风、脸型五官比例、发型发色、服装剪裁、材质与配色。${faceAnchor}${extra}各格人物之间留出清晰纯色间距、互不重叠、全部双手空手（不画武器、不画悬浮灯笼/伴生法器），不添加文字、标签或特效。`;
+    }
+    if (singleSecondaryView === 'back') {
+      return `将${designLabel}（${designSrc}）中的目标角色，严格按照${image('reskin-assembly-guide')}纯背面底图的完全相同背影姿势、头身比例与落位绘制为一张全身纯背面纯色背景图：完整呈现后脑勺发型、发饰背面、后背衣领、背部衣褶、后裙摆与双腿鞋靴背面，严禁画出正面五官、正脸或前胸纹样，严禁把灰阶底色或旧模板服饰/狐尾/兽耳画进成图。${extra}双手保持空手（不画武器或悬浮法器），画面中只绘制唯一一个完整连贯的目标角色背面，不添加文字、标签或特效。`;
+    }
+    if (singleSecondaryView === 'side_right' || singleSecondaryView === 'side_left') {
+      const dir = singleSecondaryView === 'side_left' ? '画面左侧（←）' : '画面右侧（→）';
+      const backDir = singleSecondaryView === 'side_left' ? '画面右侧' : '画面左侧';
+      const oppDir = singleSecondaryView === 'side_left' ? '画面右侧' : '画面左侧';
+      return `将${designLabel}（${designSrc}）中的目标角色，严格按照${image('reskin-assembly-guide')}侧面姿态底图的完全相同动态姿势、前倾角度、头身比例与落位绘制为一张纯色背景全身侧面图：侧脸轮廓、鼻尖、眼睛、胸口、前伸手臂与双脚鞋尖必须全部明确朝向${dir}，后脑勺与披散长发位于${backDir}；即使${designLabel}中的侧面图朝向${oppDir}或为呆板静止站姿，也必须自然水平镜像转绘为严格对齐${image('reskin-assembly-guide')}的朝向${dir}动态侧面，严禁照抄相反方向侧面或画成正脸，严禁把假人头球体、十字线、灰阶底色或旧模板服饰/狐尾/兽耳画进成图。${faceAnchor}${extra}双手保持空手（不画武器或悬浮法器），画面中只绘制唯一一个完整连贯的目标角色，不添加文字、标签或特效。`;
+    }
     if (has('reskin-pose-image')) {
       const baseImg = image('reskin-pose-image');
       const anchorClause = has('reskin-style-anchor') ? `与${image('reskin-style-anchor')}原始皮肤特写` : '';
-      return `以待局部修改的当前同姿势基线图（${baseImg}）为底本进行受控局部修补：仅针对【补充说明与槽位约束】中指出的问题部位，参照设定图（${image('reskin-design-sheet')}）${anchorClause}进行精准修正，并对齐${image('reskin-assembly-guide')}的完全相同姿势与位置、关节连接、头部、视线、躯干与双脚鞋尖的左右朝向（须严格保持与${image('reskin-assembly-guide')}完全一致的左右朝向，默认朝向画面右侧，严禁左右翻转）以及画面相同的大小与落位（严禁把假人头球体、十字线或石膏体块画出）。除本次明确要求修改的部位外，${baseImg}中其余已画对的面部五官、脸型比例、表情、发型连接、服装结构、配色与手型均须原样保留，严禁推倒重画或引起未修改部位变形。${extra}双手保持空手：不画任何武器、手持物、佩剑或刀鞘/剑鞘（除非补充要求中明确指定）。绝不保留模板角色的任何长相、表情或手型，不添加文字、标签或特效。`;
+      return `以待局部修改的当前同姿势基线图（${baseImg}）为底本进行受控局部修补：仅针对【补充说明与槽位约束】中指出的问题部位，参照${designLabel}（${designSrc}）${anchorClause}进行精准修正，并对齐${image('reskin-assembly-guide')}的完全相同姿势与位置、关节连接、头部、视线、躯干与双脚鞋尖的左右朝向（须严格保持与${image('reskin-assembly-guide')}完全一致的左右朝向，默认朝向画面右侧，严禁左右翻转）以及画面相同的大小与落位（严禁把假人头球体、十字线或石膏体块画出）。除本次明确要求修改的部位外，${baseImg}中其余已画对的面部五官、脸型比例、表情、发型连接、服装结构、配色与手型均须原样保留，严禁推倒重画或引起未修改部位变形。${extra}双手保持空手：不画任何武器、手持物、佩剑或刀鞘/剑鞘（除非补充要求中明确指定）。绝不保留模板角色的任何长相、表情或手型，不添加文字、标签或特效。`;
     }
-    return `将设定图（${image('reskin-design-sheet')}）中的目标角色，严格按照${image('reskin-assembly-guide')}中底图的完全相同姿势与位置绘制为一张全身纯色背景图：保持相同的站姿或动作、身体与四肢摆放、头部倾斜角度、全身朝向（默认 3/4 朝向画面右侧：头部与面部视线、躯干胸骨中线及双脚鞋尖全部严格对齐${image('reskin-assembly-guide')}朝向与鼻楔十字线，严禁画成朝向画面左侧或套用设定图相反朝向的侧面图，且严禁把假人头球体、十字线或石膏灰色画出）、取景视角，以及在画面中相同的大小与落位。若设定图或皮肤原图中的角色脸部朝向与${image('reskin-assembly-guide')}相反，须将其五官神态、原有短圆或折角脸颊比例及不对称发饰自然转绘至${image('reskin-assembly-guide')}朝向，严禁左右拧巴或拉长下巴。完整保留设定图目标角色自己的脸型、眼睛、眉形、嘴巴、面部表情神态（还原设定图角色神情，绝不照搬${image('reskin-assembly-guide')}的任何长相或表情）、发型发色、配色、手型与手指样式（如纤细手指、利爪、手套或袖口）、鞋靴以及服装的真实宽窄长短。${faceAnchor}飘带、绶带或下摆布片保持干净连贯：从腰部或背部绘制 1–2 条完整连续的主飘带，避免在手臂与双腿之间穿插杂乱零碎的断开布条。${extra}每只可见的手均放在${image('reskin-assembly-guide')}对应的手腕与手臂位置上，画成${image('reskin-design-sheet')}目标角色自己的手型且保持空手：不画任何武器、手持物、佩剑或刀鞘/剑鞘（除非补充要求中明确指定）。绝不保留模板角色的任何长相、表情、服装、盔甲、肩甲、身体像素或手型，画面中只绘制唯一一个完整连贯的目标角色（严禁双层肩膀、多余手臂或旧模板身体覆盖残留），不添加文字、标签或特效。`;
+    return `将${designLabel}（${designSrc}）中的目标角色，严格按照${image('reskin-assembly-guide')}中底图的完全相同姿势与位置绘制为一张全身纯色背景图：保持相同的站姿或动作、身体与四肢摆放、头部倾斜角度、全身朝向（默认 3/4 朝向画面右侧：头部与面部视线、躯干胸骨中线及双脚鞋尖全部严格对齐${image('reskin-assembly-guide')}朝向与鼻楔十字线，严禁画成朝向画面左侧或套用${designLabel}相反朝向的侧面图，且严禁把假人头球体、十字线或石膏灰色画出）、取景视角，以及在画面中相同的大小与落位。若${designLabel}或皮肤原图中的角色脸部朝向与${image('reskin-assembly-guide')}相反，须将其五官神态、原有短圆或折角脸颊比例及不对称发饰自然转绘至${image('reskin-assembly-guide')}朝向，严禁左右拧巴或拉长下巴。完整保留${designLabel}目标角色自己的脸型、眼睛、眉形、嘴巴、面部表情神态（还原${designLabel}角色神情，绝不照搬${image('reskin-assembly-guide')}的任何长相或表情）、发型发色、配色、手型与手指样式（如纤细手指、利爪、手套或袖口）、鞋靴以及服装的真实宽窄长短。${faceAnchor}飘带、绶带或下摆布片保持干净连贯：从腰部或背部绘制 1–2 条完整连续的主飘带，避免在手臂与双腿之间穿插杂乱零碎的断开布条。${extra}每只可见的手均放在${image('reskin-assembly-guide')}对应的手腕与手臂位置上，画成${designSrc}目标角色自己的手型且保持空手：不画任何武器、手持物、佩剑或刀鞘/剑鞘（除非补充要求中明确指定）。绝不保留模板角色的任何长相、表情、服装、盔甲、肩甲、身体像素或手型，画面中只绘制唯一一个完整连贯的目标角色（严禁双层肩膀、多余手臂或旧模板身体覆盖残留），不添加文字、标签或特效。`;
   }
   if (outputKind === 'reskin-pose-master') {
     const src = has('reskin-design-sheet') ? image('reskin-design-sheet') : image('reskin-target-character');
@@ -303,28 +341,37 @@ export function reskinOperationPrompt(
       if (repaintCtx.hasRepaintEdit) {
         return `仅针对图1画布上现有的槽位部件执行本次局部修改：严格落实【补充说明与槽位约束】${has('reskin-part-reference') ? `与${image('reskin-part-reference')}` : ''}的修改、删减或换色要求；若要求去掉或改短某段下摆、垂袖或配件，必须直接清除为均匀纯色背景并把新边缘干净收口，严禁为了填满原轮廓而补回被删部分。未要求改动的部分保持配色、勾线与材质一致，四周保留纯色边距不触碰槽位边界，严禁画出上方标签字母或红框标注线。${headHint}${handFootHint}`;
       }
-      const baseImg = has('reskin-pose-image')
-        ? `已确认的同姿势角色图（${image('reskin-pose-image')}）`
-        : has('reskin-target-companion')
-          ? `坐骑/魂体参考图（${image('reskin-target-companion')}）`
-          : has('reskin-design-sheet')
-            ? `三视图设定图（${image('reskin-design-sheet')}）`
-            : `目标角色图（${image('reskin-target-character')}）`;
-      const supportHint = has('reskin-pose-image')
-        ? `并用${has('reskin-target-companion') ? image('reskin-target-companion') : has('reskin-design-sheet') ? image('reskin-design-sheet') : image('reskin-target-character')}补全遮挡处`
-        : '';
+      const designLeads = isDesignLeadingWithPose(outputKind, roles);
+      const baseImg = designLeads
+        ? (has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）` : `三视图设定图（${image('reskin-design-sheet')}）`)
+        : has('reskin-pose-image')
+          ? `已确认的同姿势角色图（${image('reskin-pose-image')}）`
+          : has('reskin-target-companion')
+            ? `坐骑/魂体参考图（${image('reskin-target-companion')}）`
+            : has('reskin-design-sheet')
+              ? `三视图设定图（${image('reskin-design-sheet')}）`
+              : `目标角色图（${image('reskin-target-character')}）`;
+      const supportHint = designLeads
+        ? `并用正面同姿势图（${image('reskin-pose-image')}）对齐画风、线稿与配色（严禁把正面五官或前胸画到背面/侧面槽位）`
+        : has('reskin-pose-image')
+          ? `并用${has('reskin-target-companion') ? image('reskin-target-companion') : has('reskin-design-sheet') ? image('reskin-design-sheet') : image('reskin-target-character')}补全遮挡处`
+          : '';
       const clothHint = repaintCtx.hasSleeveOrClothSlot ? '飘带、衣摆、衣袖与头发槽位从连接根部到末端完整绘出且不裁切。' : '';
       return `在图1均匀纯色背景的带标签槽位内，对照${baseImg}${supportHint}仅重画本次选中的部件：各绘制 1 个完整闭合轮廓单件，四周保留纯色边距不触碰槽位边界，补全被遮挡区域与圆润关节衔接端头。${headHint}${torsoHint}${handFootHint}${clothHint}严禁画出上方标签字母或更改纯色背景，保持完全一致的画布尺寸与槽位排版。`;
     }
     const asked = has('reskin-part-reference') ? `仅按${image('reskin-part-reference')}应用用户指定的修改。` : '';
     const clothRule = '在 SASH/RIBBON/HEM/SKIRT/CAPE/SLEEVE/BELT/HAIR 等飘带、衣摆、衣袖与头发槽位中，从圆润连接根部到自然末端完整绘出整片部件，严禁边缘被裁切。';
     if (has('reskin-pose-image')) {
+      const designLeads = isDesignLeadingWithPose(outputKind, roles);
       const pose = `已确认的同姿势角色图（${image('reskin-pose-image')}）`;
       const support = has('reskin-target-companion')
         ? `坐骑/魂体参考图（${image('reskin-target-companion')}）`
         : has('reskin-design-sheet')
           ? `三视图设定图（${image('reskin-design-sheet')}）`
           : `目标角色图（${image('reskin-target-character')}）`;
+      if (designLeads) {
+        return `在图1均匀纯色背景的每个带标签背面/侧面槽位内，严格以${support}中对应的背面或侧面视图为最高造型权威，并参照正面同姿势图（${image('reskin-pose-image')}）统一画风、线稿粗细、色块明暗与配色，各绘制 1 个 100% 完整、不断裂的闭合轮廓独立部件（严禁把上方大写标签字母或浅色引导底色画出来）。每个部件四周保留清晰纯色边距，严禁任何边缘触碰槽位边界被平切；补全隐藏重叠区域与圆润半圆弧关节端头，不得在相邻槽位间重复绘制相邻部位。严禁把${image('reskin-pose-image')}的正面五官、正脸或前胸纹样复制到图1的背面/侧面槽位中：BK HEAD 只画后脑勺发型与头饰背面（无五官），SIDE HEAD 只画侧脸/侧面头轮廓，BK/SIDE 躯干与裙摆严格按${support}的背面/侧面剪裁绘制。TORSO（躯干）顶部颈部与领口衔接区须完整画实（画出角色颈部或贴颈高领内衬，严禁在 V 领或圆领内部留出纯色背景空洞）。HAND（手）与 FOOT（脚/鞋）槽位按引导比例对齐手腕或脚踝锚点。${clothRule}带有浅色手指线稿引导的握持手槽位（HAND/FINGERS）沿用图1握姿与前后分层，按目标角色自身设定重绘（勿画武器本体）；其余未留白的实心槽位保持原轮廓。${asked}保持完全一致的画布尺寸、纯色背景与槽位排版，不加网格线。`;
+      }
       return `在图1均匀纯色背景的每个带标签槽位内，严格对齐${pose}并仅用${support}补全遮挡处及 BK/ALT 背面切换帧细节，各绘制 1 个 100% 完整、不断裂的闭合轮廓独立部件（严禁把上方大写标签字母或浅色引导底色画出来）。每个部件四周保留清晰纯色边距，严禁任何边缘触碰槽位边界被平切；补全隐藏重叠区域与圆润半圆弧关节端头，不得在相邻槽位间重复绘制相邻部位。HEAD（主头部）槽位必须严格保持${pose}的左右朝向、视线、面部特征朝向与发型（参照${pose}头部造型干净重绘，不带脖子与肩膀，严禁翻转成${support}的朝向）；ALT/BK HEAD 备用头槽位参照${support}绘制。TORSO（躯干）顶部颈部与领口衔接区须完整画实（画出角色颈部肤色或贴颈高领内衬，向上留出圆润衔接端供头部下巴叠压），严禁在 V 领或圆领内部留出纯色背景空洞。HAND（手）与 FOOT（脚/鞋）槽位按引导比例对齐手腕或脚踝锚点。${clothRule}带有浅色手指线稿引导的握持手槽位（HAND/FINGERS）严格沿用图1引导的握持姿势、前后分层与中心握点，但手部粗细、指型与手套/护甲形态按目标角色自身设定重绘（不锁死模板手型轮廓，勿画武器本体）；其余未留白的实心槽位保持原轮廓。${asked}保持完全一致的画布尺寸、纯色背景与槽位排版，不加网格线。`;
     }
     const source = has('reskin-target-companion')
@@ -334,15 +381,22 @@ export function reskinOperationPrompt(
         : `目标角色图（${image('reskin-target-character')}）`;
     return `在图1均匀纯色背景的每个带标签槽位内，参照${source}各绘制 1 个 100% 完整、不断裂的闭合轮廓独立部件（严禁把上方大写标签字母或浅色引导底色画出来）。每个部件四周保留清晰纯色边距，严禁任何边缘触碰槽位边界被平切。补全被遮挡的重叠区域与旋转关节处的圆润半圆弧衔接端头，不得在相邻槽位间重复绘制相邻部位。HEAD / ALT HEAD 槽位只画完整独立头部（不带脖子和肩膀）。TORSO（躯干）顶部颈部与领口衔接区须完整画实（画出角色颈部肤色或贴颈高领内衬，向上留出圆润衔接端供头部下巴叠压），严禁在 V 领或圆领内部留出纯色背景空洞。HAND（手）与 FOOT（脚/鞋）槽位按${source}角色自己的手型手指与鞋靴样式，按引导的精确比例绘制并对齐手腕或脚踝位置。${clothRule}带有浅色手指线稿引导的握持手槽位（HAND/FINGERS）沿用图1握姿与前后分层，手部粗细、指型与手套/护甲形态按${source}自身设定重绘（不锁死模板手型轮廓，勿画武器本体）；其余未留白的实心槽位保持原外轮廓。${asked}保持图1完全一致的画布尺寸、纯色背景与槽位排版，不加网格线。`;
   }
-  const source = has('reskin-pose-image') ? `同姿势角色图（${image('reskin-pose-image')}）中的目标角色`
-    : has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）中的目标坐骑/魂体/副主体`
-      : has('reskin-design-sheet') ? `三视图设定图（${image('reskin-design-sheet')}）中的目标角色` : `目标角色参考图（${image('reskin-target-character')}）中的目标角色`;
-  const match = has('reskin-pose-image')
-    ? `对每一块部件，按同姿势图（${image('reskin-pose-image')}）对应覆盖区域的外观绘制，并用${has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）` : `设定图（${image('reskin-design-sheet')}）`}补全同姿势图未露出的部分。`
-    : '';
-  const head = has('reskin-pose-image')
-    ? `在头部部件上，严格按照同姿势图（${image('reskin-pose-image')}）绘制目标角色的头（相同的脸型、眼睛、眉毛、鼻子、嘴巴、表情、发型与发饰）；若图1该位置已预置新角色头部则干净重绘精修，若仍是旧模板人脸则彻底替换，绝不保留旧脸。`
-    : '在头部部件上，完整绘制目标角色自己的头（包含脸型、眼睛、眉毛、鼻子、嘴巴、表情、发型与发饰），绝不保留图1原有的旧人脸或旧发型。';
+  const sheetDesignLeads = isDesignLeadingWithPose(outputKind, roles);
+  const source = sheetDesignLeads
+    ? (has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）中的目标角色背面/侧面视角` : `三视图设定图（${image('reskin-design-sheet')}）中的目标角色背面/侧面视角`)
+    : has('reskin-pose-image') ? `同姿势角色图（${image('reskin-pose-image')}）中的目标角色`
+      : has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）中的目标坐骑/魂体/副主体`
+        : has('reskin-design-sheet') ? `三视图设定图（${image('reskin-design-sheet')}）中的目标角色` : `目标角色参考图（${image('reskin-target-character')}）中的目标角色`;
+  const match = sheetDesignLeads
+    ? `对每一块背面/侧面部件，严格按${has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）` : `三视图设定图（${image('reskin-design-sheet')}）`}对应的背面/侧面视图造型绘制，仅用正面同姿势图（${image('reskin-pose-image')}）保持配色、勾线与质感统一（严禁把正脸五官或前胸细节复制到背面/侧面部件）。`
+    : has('reskin-pose-image')
+      ? `对每一块部件，按同姿势图（${image('reskin-pose-image')}）对应覆盖区域的外观绘制，并用${has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}）` : `设定图（${image('reskin-design-sheet')}）`}补全同姿势图未露出的部分。`
+      : '';
+  const head = sheetDesignLeads
+    ? `在背面/侧面头部部件上，严格按照${has('reskin-target-companion') ? image('reskin-target-companion') : image('reskin-design-sheet')}的背面或侧面视图绘制后脑勺发型/侧面头轮廓（背面头绝不画正脸五官，绝不把${image('reskin-pose-image')}的正脸画到背面头槽位）。`
+    : has('reskin-pose-image')
+      ? `在头部部件上，严格按照同姿势图（${image('reskin-pose-image')}）绘制目标角色的头（相同的脸型、眼睛、眉毛、鼻子、嘴巴、表情、发型与发饰）；若图1该位置已预置新角色头部则干净重绘精修，若仍是旧模板人脸则彻底替换，绝不保留旧脸。`
+      : '在头部部件上，完整绘制目标角色自己的头（包含脸型、眼睛、眉毛、鼻子、嘴巴、表情、发型与发饰），绝不保留图1原有的旧人脸或旧发型。';
   const cloth = has('reskin-pose-image') ? '若某块部件边缘已带有部分新衣料，请将其自然衔接补齐为完整干净的衣片，不留接缝或残缺断边；任何一块部件都不得保留旧模板服装（即使在同姿势图中几乎被遮挡的大臂或内衬，也须换上周围匹配的新衣料）。' : '';
   const asked = has('reskin-part-reference') ? `用户上传的补充参考图（${image('reskin-part-reference')}）展示了本次需要修改的局部特征：仅针对修改项参照该图，其余部分仍保持目标角色一致。` : '';
   const styleRule = hasStyleLock
@@ -458,8 +512,9 @@ function referencePrompt(
       ? focusedRepaintRolePrompt(outputKind, key, repaintCtx)
       : undefined;
     const withPicture = outputKind === 'reskin-weapon' && roles.includes('reskin-target-weapon') ? RESKIN_WEAPON_PICTURE_ROLE_PROMPTS[key]
-      : outputKind === 'reskin-sheet' && roles.includes('reskin-pose-image') ? RESKIN_WITH_POSE_ROLE_PROMPTS[key]
-        : outputKind === 'reskin-sheet-free' && roles.includes('reskin-pose-image') ? RESKIN_FREE_WITH_POSE_ROLE_PROMPTS[key] : undefined;
+      : isDesignLeadingWithPose(outputKind, roles) ? RESKIN_DESIGN_LEADING_WITH_POSE_ROLE_PROMPTS[key]
+        : outputKind === 'reskin-sheet' && roles.includes('reskin-pose-image') ? RESKIN_WITH_POSE_ROLE_PROMPTS[key]
+          : outputKind === 'reskin-sheet-free' && roles.includes('reskin-pose-image') ? RESKIN_FREE_WITH_POSE_ROLE_PROMPTS[key] : undefined;
     clauses.push(repaintOverride ?? withPicture ?? (outputKind ? RESKIN_KIND_ROLE_PROMPTS[outputKind]?.[key] : undefined) ?? RESKIN_ROLE_PROMPTS[key]);
   }
   if (isReskin || (outputKind && isReskinOutputKind(outputKind))) {
@@ -491,10 +546,13 @@ function reskinPriority(
       }
       return `参考优先级：${image('reskin-assembly-guide')}仅对动作姿态、朝向、画面大小与落位具有最高权威（不提供任何旧模板外貌或原色）；坐骑/魂体参考图（${compImg}）对坐骑/魂体/副主体的物种身份、神态、甲具/灵体造型、材质与配色具有最高权威${has('reskin-part-reference') ? `；补充参考图（${image('reskin-part-reference')}）对用户指定的调整项具有权威` : ''}；每张图仅提供其指定用途。`;
     }
+    const designRefLabel = has('reskin-design-sheet')
+      ? `三视图设定图（${image('reskin-design-sheet')}）`
+      : `目标角色参考图（${image('reskin-target-character')}）`;
     if (has('reskin-pose-image')) {
-      return `参考优先级：待局部修改的当前同姿势基线图（${image('reskin-pose-image')}）对所有未被点名修改区域的脸型五官、发型、服装与构图保持具有最高权威（仅修改本次要求指出的问题部位）；${image('reskin-assembly-guide')}仅用于校验站姿动作、关节位置、头部偏转朝向与画面落位（不提供任何五官长相或旧服饰）；三视图设定图（${image('reskin-design-sheet')}）${has('reskin-style-anchor') ? `与原始皮肤特写锚点图（${image('reskin-style-anchor')}）` : ''}为被修补部位提供角色身份、五官特征与全身外观真值${has('reskin-part-reference') ? `；补充参考图（${image('reskin-part-reference')}）对用户指定的调整项具有权威` : ''}；每张图仅提供其指定用途。`;
+      return `参考优先级：待局部修改的当前同姿势基线图（${image('reskin-pose-image')}）对所有未被点名修改区域的脸型五官、发型、服装与构图保持具有最高权威（仅修改本次要求指出的问题部位）；${image('reskin-assembly-guide')}仅用于校验站姿动作、关节位置、头部偏转朝向与画面落位（不提供任何五官长相或旧服饰）；${designRefLabel}${has('reskin-style-anchor') ? `与原始皮肤特写锚点图（${image('reskin-style-anchor')}）` : ''}为被修补部位提供角色身份、五官特征与全身外观真值${has('reskin-part-reference') ? `；补充参考图（${image('reskin-part-reference')}）对用户指定的调整项具有权威` : ''}；每张图仅提供其指定用途。`;
     }
-    return `参考优先级：${image('reskin-assembly-guide')}仅对站姿动作、头部偏转朝向、画面大小与落位具有最高权威（不提供任何五官长相或旧服饰花纹）；三视图设定图（${image('reskin-design-sheet')}）对角色身份、表情与全身外观具有最高权威${has('reskin-style-anchor') ? `；原始皮肤特写锚点图（${image('reskin-style-anchor')}）对角色面部五官细节（固有脸型比例、眼白瞳孔比例、眼袋、眉形、鼻部有无、嘴型与脸部印记）以及手绘勾线笔触与色块质感具有最高权威` : ''}${has('reskin-part-reference') ? `；补充参考图（${image('reskin-part-reference')}）对用户指定的调整项具有权威` : ''}；每张图仅提供其指定用途。`;
+    return `参考优先级：${image('reskin-assembly-guide')}仅对站姿动作、头部偏转朝向、画面大小与落位具有最高权威（不提供任何五官长相或旧服饰花纹）；${designRefLabel}对角色身份、表情与全身外观具有最高权威${has('reskin-style-anchor') ? `；原始皮肤特写锚点图（${image('reskin-style-anchor')}）对角色面部五官细节（固有脸型比例、眼白瞳孔比例、眼袋、眉形、鼻部有无、嘴型与脸部印记）以及手绘勾线笔触与色块质感具有最高权威` : ''}${has('reskin-part-reference') ? `；补充参考图（${image('reskin-part-reference')}）对用户指定的调整项具有权威` : ''}；每张图仅提供其指定用途。`;
   }
   if (outputKind === 'reskin-pose-master') {
     const src = has('reskin-design-sheet') ? `${image('reskin-design-sheet')}（三视图设定图）` : `${image('reskin-target-character')}（目标角色图）`;
@@ -528,6 +586,9 @@ function reskinPriority(
           ? `${image('reskin-design-sheet')}（三视图设定图）`
           : `${image('reskin-target-character')}（目标角色图）`;
       const anchor = has('reskin-style-anchor') ? `${image('reskin-style-anchor')}（画风锚点图）对粗黑勾线、折角笔触与硬边色块明暗质感具有最高权威；` : '';
+      if (isDesignLeadingWithPose(outputKind, roles)) {
+        return `参考优先级：${support}对本页所有背面/侧面部件的视角朝向、后脑勺发型、背部/侧面服装结构与剪裁具有最高权威；${image('reskin-pose-image')}（正面同姿势图）仅用于对齐画风、线稿粗细、明暗质感与配色一致性（严禁将其正脸五官或前胸图案复制到图1背面/侧面槽位）；${anchor}图1固定各槽位排版、留白范围、手腕/脚踝锚点以及实心不留白槽位的外轮廓；${asked}每张图仅提供其指定用途。`;
+      }
       return `参考优先级：${image('reskin-pose-image')}（已确认同姿势图）对所有可见外轮廓、头部与身体朝向、左右不对称细节、配色及剪裁具有最高权威；${support}仅用于补全遮挡处与未见细节；${anchor}图1固定各槽位排版、留白范围、手腕/脚踝锚点以及实心不留白槽位的外轮廓；${asked}每张图仅提供其指定用途。`;
     }
     const source = has('reskin-target-companion')
@@ -538,13 +599,16 @@ function reskinPriority(
     const anchor = has('reskin-style-anchor') ? `${image('reskin-style-anchor')}（画风锚点图）对粗黑勾线、折角笔触与硬边色块明暗质感具有最高权威；` : '';
     return `参考优先级：${source}对新部件的外轮廓、设计剪裁、配色、勾线与明暗具有最高权威；${anchor}图1仅固定槽位排版、留白边界、手腕/脚踝锚点及实心不留白槽位的外轮廓；${asked}每张图仅提供其指定用途。`;
   }
-  const character = has('reskin-pose-image')
-    ? `同姿势角色图（${image('reskin-pose-image')}）`
-    : has('reskin-target-companion')
-      ? `坐骑/魂体参考图（${image('reskin-target-companion')}）`
-      : has('reskin-design-sheet')
-        ? `三视图设定图（${image('reskin-design-sheet')}）`
-        : `目标角色参考图（${image('reskin-target-character')}）`;
+  const sheetDesignLeads = isDesignLeadingWithPose(outputKind, roles);
+  const character = sheetDesignLeads
+    ? (has('reskin-target-companion') ? `坐骑/魂体参考图（${image('reskin-target-companion')}，背面/侧面视角最高权威）与正面同姿势图（${image('reskin-pose-image')}，仅对齐画风与配色，严禁复制正脸）` : `三视图设定图（${image('reskin-design-sheet')}，背面/侧面视角最高权威）与正面同姿势图（${image('reskin-pose-image')}，仅对齐画风与配色，严禁复制正脸）`)
+    : has('reskin-pose-image')
+      ? `同姿势角色图（${image('reskin-pose-image')}）`
+      : has('reskin-target-companion')
+        ? `坐骑/魂体参考图（${image('reskin-target-companion')}）`
+        : has('reskin-design-sheet')
+          ? `三视图设定图（${image('reskin-design-sheet')}）`
+          : `目标角色参考图（${image('reskin-target-character')}）`;
   const asked = has('reskin-part-reference') ? `补充参考图（${image('reskin-part-reference')}）仅对用户指定的修改项有效；` : '';
   const anchor = has('reskin-style-anchor') ? `${image('reskin-style-anchor')}（画风锚点图）对勾线粗细、折角笔触与硬边色块明暗质感具有权威；` : '';
   if (hasStyleLock) {
@@ -585,7 +649,17 @@ const LEGACY_ROLE_PROMPTS = {
   'reskin-part-reference': RESKIN_ROLE_PROMPTS['reskin-part-reference'],
 } as const;
 function operationPrompt(input: WorkflowPromptInput, repaintCtx?: FocusedRepaintContext): string {
-  if (isReskinOutputKind(input.outputKind)) return reskinOperationPrompt(input.outputKind, input.references.map(ref => ref.roles[0]), Boolean(input.reskinStylePrompt?.trim()), repaintCtx);
+  const userText = input.userPrompt ?? '';
+  const isMultiViewComposite = input.outputKind === 'reskin-pose' && /【多视角同姿势拼板/u.test(userText);
+  const singleSecondaryView: 'back' | 'side_right' | 'side_left' | null =
+    input.outputKind === 'reskin-pose' && !isMultiViewComposite
+      ? (/【独立背面同姿势图】/u.test(userText)
+        ? 'back'
+        : /【独立侧面同姿势图/u.test(userText)
+          ? (/朝向画面左侧（←）/u.test(userText) ? 'side_left' : 'side_right')
+          : null)
+      : null;
+  if (isReskinOutputKind(input.outputKind)) return reskinOperationPrompt(input.outputKind, input.references.map(ref => ref.roles[0]), Boolean(input.reskinStylePrompt?.trim()), repaintCtx, isMultiViewComposite, singleSecondaryView);
   return input.outputKind === 'character-slice' ? splitPrompt(input.richness, input.handheldScope) : input.outputKind === 'export-components' ? PROMPT_SOURCES.export : input.outputKind === 'weapon' ? 'Create one complete independent weapon image using the selected weapon basis, coordinated with the generated character. Do not draw the character holding it.' : 'Create one complete full-body character image. Preserve the selected core character design when one is attached; use pose references only for pose and viewpoint.';
 }
 function compileLegacyWorkflowPrompt(input: WorkflowPromptInput): string {

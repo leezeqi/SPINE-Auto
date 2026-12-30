@@ -1,6 +1,6 @@
 import type { ImageDetail } from '../../../domain/api-settings/imageDetail.ts';
 import type { HostGenerationModelChoice } from '../../component-editor/generationModelChoices';
-import type { StaticTemplate } from '../../template-index/staticTemplateContracts';
+import type { StaticTemplate, TemplatePartView } from '../../template-index/staticTemplateContracts';
 import type { RuntimeOverride } from '../../template-index/staticTemplateRepository';
 import {
   cancelWorkflowGeneration, getWorkflowGeneration, getWorkflowGenerationBatch, prepareWorkflowGeneration,
@@ -134,6 +134,23 @@ export type ReskinPartView = {
 export type ActiveRibbonStrategy = 'cloth-chain' | 'ribbon-rig' | 'off';
 export type ReskinExplodedView = { index: number; raw: Blob; transparent: Blob | null; note: string; uploaded?: boolean };
 
+export type ReskinMultiViewPosePanelView = {
+  viewGroupId: string;
+  view: TemplatePartView;
+  label: string;
+  guideBlob: Blob | null;
+  poseBlob: Blob | null;
+  requestIndex: number | null;
+  isStandalone: boolean;
+};
+
+export type ReskinTemplateViewGroupSummary = {
+  id: string;
+  view: TemplatePartView;
+  label: string;
+  partCount: number;
+};
+
 export type ReskinRunView = {
   record: ReskinRunRecord; template: StaticTemplate; legacy: boolean;
   /** Cannot be edited any more (legacy record, or its template was updated since): open and download only. */
@@ -151,6 +168,8 @@ export type ReskinRunView = {
     trackRole?: ReskinRequest['trackRole'];
     trackEntityId?: string;
     uvDirectCount?: number;
+    viewGroupId?: string;
+    viewKind?: TemplatePartView;
   }>;
   parts: ReskinPartView[];
   /** What the preview plays: the new page(s), plus a rewritten skeleton and atlas while a new-shape weapon or a widened part is picked. */
@@ -169,6 +188,10 @@ export type ReskinRunView = {
   poseAiGuide?: Blob | null;
   /** Multi-entity pose tracks (Protagonist track + each `'redesign'` companion/phantom track with isolated guides & poses). */
   poseTracks?: ReskinPoseTrackView[];
+  /** Template major view groups (`front`, `side_right`, `side_left`, `back`) discovered deterministically from `.skel` animations. */
+  majorViewGroups?: ReskinTemplateViewGroupSummary[];
+  /** Per-view sliced/standalone pose panels for multi-view templates on Step 2 (`PoseStepView`). */
+  multiViewPosePanels?: ReskinMultiViewPosePanelView[];
   /** Active weapon-carrying slots in the template skeleton, for per-slot weapon visibility controls. */
   weaponSlots: WeaponSlotInfo[];
   /** True when a template-external back accessory (long ribbons/banners/capes) was extracted from the approved pose image. */

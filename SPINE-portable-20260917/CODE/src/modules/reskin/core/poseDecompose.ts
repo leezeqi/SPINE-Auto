@@ -98,6 +98,7 @@ function findAnchorPoseSnap(
   uses: readonly PoseMap[],
   alignment: Alignment,
   drawn: Mask,
+  maxRadius = 20,
 ): [number, number] {
   const { width: guideW, height: guideH } = drawn;
   const samples: Array<[number, number]> = [];
@@ -124,8 +125,8 @@ function findAnchorPoseSnap(
   let bestScore = baseScore;
   let bestDx = 0, bestDy = 0;
   let bestDist = Infinity;
-  for (let dy = -20; dy <= 20; dy += 4) {
-    for (let dx = -20; dx <= 20; dx += 4) {
+  for (let dy = -maxRadius; dy <= maxRadius; dy += 4) {
+    for (let dx = -maxRadius; dx <= maxRadius; dx += 4) {
       if (dx === 0 && dy === 0) continue;
       const s = scoreAt(dx, dy);
       const d = dx * dx + dy * dy;
@@ -771,8 +772,12 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
     if (solidBox && poseBox) {
       const solidH = Math.max(1, solidBox.maxY - solidBox.minY + 1);
       const poseH = poseBox.maxY - poseBox.minY + 1;
-      if (poseH / solidH > 1.12 && poseBox.minY < solidBox.minY - 0.08 * solidH) {
-        const neckPoseY = Math.round(poseBox.maxY - (solidBox.maxY - bodyMinY) * 1.05);
+      // Only trigger legacy body-only fallback when the existing `lineUp` alignment left the top of the pose character
+      // substantially uncovered (never clobber a landmark/core-aligned `lineUp` result!).
+      const mappedTopY = alignment.toPose(0, solidBox.minY)[1];
+      const topUncoveredShare = Math.max(0, mappedTopY - poseBox.minY) / poseH;
+      if (poseH / solidH > 1.12 && poseBox.minY < solidBox.minY - 0.08 * solidH && topUncoveredShare > 0.18) {
+        const neckPoseY = Math.round(poseBox.maxY - (solidBox.maxY - bodyMinY) * (poseH / solidH) * 1.02);
         const drawnBody = maskOf(guideW, guideH, (at) => drawn.bits[at] === 1 && Math.floor(at / guideW) >= neckPoseY);
         const bAlign = alignPose(bodyGuide, drawnBody);
         const cx = (solidBox.minX + solidBox.maxX + 1) / 2;
@@ -903,14 +908,19 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
   const protectedCoreBoneSet = new Set<number>(
     Object.values(rigProfile.coreBones).filter((idx): idx is number => typeof idx === 'number' && idx >= 0),
   );
+  const hasSkirtSlots = maps.some((m) => rigProfile.partRoles[m.regionName]?.anatomyRole === 'skirt');
   const skippedOutsideSlots = new Set(
     maps
-      .filter((map) => (
-        isHead(template, map.regionName)
-        || (isOrnament(template, map.regionName) && !absorbedSet.has(map.regionName))
-        || gripSet.has(map.regionName)
-        || (hasSeparateArms && rigProfile.partRoles[map.regionName]?.anatomyRole === 'torso' && !absorbedSet.has(map.regionName))
-      ))
+      .filter((map) => {
+        const role = rigProfile.partRoles[map.regionName]?.anatomyRole;
+        return (
+          isHead(template, map.regionName)
+          || (isOrnament(template, map.regionName) && !absorbedSet.has(map.regionName))
+          || gripSet.has(map.regionName)
+          || (hasSeparateArms && role === 'torso' && !absorbedSet.has(map.regionName))
+          || (hasSkirtSlots && (role === 'l_shin' || role === 'r_shin' || role === 'l_thigh' || role === 'r_thigh') && !absorbedSet.has(map.regionName))
+        );
+      })
       .map((map) => map.slot + 1),
   );
   const owner = input.clothChains && input.clothChains.size > 0 && charBox
@@ -971,7 +981,12 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
     const isClothSlot = Boolean(input.clothChains?.has(regionName));
     const isAbsorbed = absorbedSet.has(regionName);
     const isCompactLimbOrCore = isCore || isAnchor || (partRole ? COMPACT_SANITY_ROLES.has(partRole) : false);
-    const [snapDx, snapDy] = isAnchor ? findAnchorPoseSnap(orig, uses, alignment, drawn) : [0, 0];
+    const isExtremityOrShin = PROTECTED_EXTREMITY_ROLES.has(partRole ?? '')
+      || partRole === 'l_shin'
+      || partRole === 'r_shin';
+    const [snapDx, snapDy] = (isAnchor || isExtremityOrShin)
+      ? findAnchorPoseSnap(orig, uses, alignment, drawn, isExtremityOrShin ? 36 : 20)
+      : [0, 0];
 
     const w = placement.width * DECOMPOSE_DETAIL;
     const h = placement.height * DECOMPOSE_DETAIL;
@@ -1143,9 +1158,18 @@ export function decomposePoseToTemplateParts(input: DecomposePoseInput): Decompo
       }
     }
 
-    // Coverage & cohesion guard: ensure hands, feet, and core limbs never vanish or shatter into floating crumbs.
+    // Coverage & cohesion guard: ensure hands, feet, shins, and core limbs never lose their toes/fingers or shatter into stubs!
     let activeCount = 0;
     for (let at = 0; at < total; at += 1) if (state[at] > 0) activeCount += 1;
+    // Extremities (`l_hand`/`r_hand`/`l_foot`/`r_foot`) and shins (`l_shin`/`r_shin`, which frequently include the shoe/boot)
+    // must NEVER have their toes or fingertips chopped off by slight stance offsets (`drawn === 0`) when untrimmed.
+    if (isExtremityOrShin && !trimKeepBounds && origSolidCount > 0) {
+      for (let at = 0; at < total; at += 1) {
+        if (inOrigBits[at] && state[at] === 0) state[at] = 2;
+      }
+      activeCount = 0;
+      for (let at = 0; at < total; at += 1) if (state[at] > 0) activeCount += 1;
+    }
     const minKeepShare = isGripHand ? 0.65 : (isCore || isAnchor) ? 0.32 : 0.14;
     if (origSolidCount > 0 && activeCount < origSolidCount * minKeepShare) {
       for (let at = 0; at < total; at += 1) {

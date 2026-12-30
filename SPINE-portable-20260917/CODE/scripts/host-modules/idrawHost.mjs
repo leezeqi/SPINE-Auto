@@ -13,6 +13,7 @@ function projectCatalogModels(idrawClient) {
     payloadKey: model.payloadKey,
     action: model.action,
     maxReferenceCount: model.maxReferenceCount,
+    ...(model.maxPromptChars ? { maxPromptChars: model.maxPromptChars } : {}),
     resolutions: [...model.resolutions],
     qualities: [...model.qualities],
     supportsAlpha: model.supportsAlpha ?? null,

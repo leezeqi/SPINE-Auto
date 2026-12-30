@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { classifyParts } from '../src/modules/reskin/core/classify.ts';
 import { resizeRgba } from '../src/modules/reskin/core/resample.ts';
 import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, pickBackgroundColor, planSheets, renderSheet, SHEET_MIN_SCALE } from '../src/modules/reskin/core/sheet.ts';
+import { freeSheetMaxCount } from '../src/modules/reskin/core/freePart.ts';
 import { LABEL_BAND_PX } from '../src/modules/reskin/core/slotLabels.ts';
 import { listDistTemplateIds, loadDistTemplate, makeImage, pixelAt, runTests } from './reskin-test-lib.mjs';
 
@@ -203,5 +204,35 @@ await runTests({
     const twentyTwo = planSheets(makeParts(22), '#00ff00', 5, { maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET, minScale: FREE_MIN_SCALE, minShortSide: FREE_MIN_SHORT_SIDE });
     assert.equal(twentyTwo.length, 2);
     assert.deepEqual(twentyTwo.map((p) => p.slots.length).sort((a, b) => a - b), [11, 11]);
+
+    // Dynamic freeSheetMaxCount scales cleanly beyond 5 sheets for dense 100-182 part rigs while staying <= 16 slots/sheet.
+    assert.equal(freeSheetMaxCount(40), 5);
+    assert.equal(freeSheetMaxCount(80), 5);
+    assert.equal(freeSheetMaxCount(107), 7);
+    assert.equal(freeSheetMaxCount(182), 12);
+    const dense107 = planSheets(makeParts(107), '#2121d9', freeSheetMaxCount(107), {
+      maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
+      minScale: FREE_MIN_SCALE,
+      minShortSide: FREE_MIN_SHORT_SIDE,
+      labelBand: LABEL_BAND_PX,
+      labels: new Map(makeParts(107).map((p) => [p.regionName, 'PART'])),
+    });
+    assert.equal(dense107.length, 7);
+    assert.ok(dense107.every((p) => p.slots.length <= FREE_MAX_SLOTS_PER_SHEET), `every dense sheet stays <= ${FREE_MAX_SLOTS_PER_SHEET} slots`);
+
+    // Inter-row slack distribution widens vertical label separation without shrinking scale when labelBand > 0.
+    const twoRows = planSheets(makeParts(8), '#2121d9', 5, {
+      maxSlotsPerSheet: FREE_MAX_SLOTS_PER_SHEET,
+      minScale: FREE_MIN_SCALE,
+      minShortSide: FREE_MIN_SHORT_SIDE,
+      labelBand: LABEL_BAND_PX,
+      labels: new Map(makeParts(8).map((p) => [p.regionName, 'PART'])),
+    });
+    assert.equal(twoRows.length, 1);
+    const ys = [...new Set(twoRows[0].slots.map((s) => s.y))].sort((a, b) => a - b);
+    if (ys.length >= 2) {
+      const row0Bottom = Math.max(...twoRows[0].slots.filter((s) => s.y === ys[0]).map((s) => s.y + s.height));
+      assert.ok(ys[1] - row0Bottom > 24 + LABEL_BAND_PX, 'unused vertical slack widens inter-row gap above next row label');
+    }
   },
 });

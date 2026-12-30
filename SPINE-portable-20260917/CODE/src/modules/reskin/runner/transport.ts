@@ -35,7 +35,7 @@ import {
 import {
   bytesOf, cancelRequested, cancelledOperations, decodeResult, errorCode, imageCache, isDeleted,
   isRateLimitedCode, notReady, outcomeKnown, persistBlob, persistRun, pngBlob, poseBlob,
-  poseMasterMattedBlobKey, projectIdOf, sleep, spineFilesOf,
+  poseMasterMattedBlobKey, projectIdOf, protagonistPrimaryPoseBlob, sleep, spineFilesOf, viewPoseBlob,
 } from './state.ts';
 import {
   defaultBatchPoller, defaultReskinDeps, MAX_BACKOFF_MS, MAX_TRANSIENT_FAILURES,
@@ -154,6 +154,10 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
     : await characterInput(record, reference);
 
   let pose: WorkflowReferenceInput | null = null;
+  let designLeadsPose = false;
+  const isSecondaryViewSheet = !isCompanionTrack && Boolean(
+    req?.viewKind && req.viewKind !== 'front' && req.viewKind !== 'local_variant',
+  );
   if (isCompanionTrack) {
     // Companion & phantom completion sheets MUST reference that companion's own approved `companion-pose` image, NEVER the protagonist's pose!
     const storedCompPoseIdx = req?.trackEntityId ? record.companionPoses?.[req.trackEntityId] : undefined;
@@ -168,8 +172,20 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
     const validCompPose = validStored ?? fallbackCompPoseIdx;
     const compPoseFile = validCompPose !== undefined ? await poseBlob(record, validCompPose) : undefined;
     pose = compPoseFile ? await referenceInput('pose', compPoseFile, 'reskin-pose-image', 'generated') : null;
+  } else if (isSecondaryViewSheet) {
+    // Back/side view sheets: prefer that exact view's pose panel (from Mode A composite or Mode B per-view pose);
+    // otherwise promote the 3-view design sheet to Image 2 (primary authority) and demote front pose to Image 3 (style/color only)!
+    const ownViewPoseFile = req?.viewGroupId ? await viewPoseBlob(record, req.viewGroupId) : undefined;
+    if (ownViewPoseFile) {
+      pose = await referenceInput(`pose-${req!.viewGroupId}`, ownViewPoseFile, 'reskin-pose-image', 'generated');
+    } else if (record.pose != null) {
+      const frontPoseFile = await protagonistPrimaryPoseBlob(record, record.pose);
+      pose = frontPoseFile ? await referenceInput('pose', frontPoseFile, 'reskin-pose-image', 'generated') : null;
+      if (pose) designLeadsPose = true;
+    }
   } else {
-    pose = record.pose == null ? null : await referenceInput('pose', (await poseBlob(record, record.pose))!, 'reskin-pose-image', 'generated');
+    const primaryPoseFile = record.pose == null ? undefined : await protagonistPrimaryPoseBlob(record, record.pose);
+    pose = primaryPoseFile ? await referenceInput('pose', primaryPoseFile, 'reskin-pose-image', 'generated') : null;
   }
 
   // The same picture twice (a pose image that is the character picture) would be refused: then it goes as without one.
@@ -177,8 +193,13 @@ export async function sheetReferences(record: ReskinRunRecord, index: number, sh
     const design = companionRefBlob || character.roles[0] === 'reskin-design-sheet'
       ? character
       : { ...character, imageId: 'design', roles: ['reskin-design-sheet'] as WorkflowReferenceInput['roles'], sourceKind: 'generated' as const };
-    // Both template and free-shape modes put the approved pose image BEFORE the design sheet / companion reference so the pose image is authoritative for visible details.
-    start.push(pose, design);
+    // When a back/side sheet has no dedicated back/side pose, promote the 3-view design sheet to Image 2 so it leads
+    // and the front pose stays Image 3 (style/color reference only). Otherwise pose leads before design!
+    if (designLeadsPose) {
+      start.push(design, pose);
+    } else {
+      start.push(pose, design);
+    }
   } else {
     const doc = readSkel((await spineFilesOf(template)).skeletonBytes);
     const dna = resolveTemplateDnaForPlan(template, { doc });

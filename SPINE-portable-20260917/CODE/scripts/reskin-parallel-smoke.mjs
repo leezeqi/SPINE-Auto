@@ -16,7 +16,7 @@ import { strToU8, unzipSync, zipSync } from '../.toolchain/npm-workspace/node_mo
 import { encodeStrictRgbaPng } from '../src/modules/image-processing/pngCodec.ts';
 import { executeAutoAdvancePipeline } from '../src/modules/reskin/core/autoAdvance.ts';
 import { combineBatchZipFiles, sanitizeFileSegment } from '../src/modules/reskin/core/batchFiles.ts';
-import { describeGenerationModel } from '../src/modules/reskin/messages.ts';
+import { describeGenerationModel, earlyFailure, inferPendingRunTaskSummary } from '../src/modules/reskin/messages.ts';
 import {
   BatchStatusPoller, DEFAULT_CONCURRENCY, LocalComputeMutex, MAX_CONCURRENCY, MIN_CONCURRENCY, QueueCancelledError, RequestConcurrencyPool,
 } from '../src/modules/reskin/scheduler.ts';
@@ -489,5 +489,40 @@ await runTests({
     assert.equal(aliased.modelName, '香蕉3高速 (gemini-nano-banana-3-ssvip)');
     assert.equal(aliased.modelDetail, '4K · 精细度高');
     assert.equal(aliased.modelTitle, '当前调用模型：香蕉3高速 (gemini-nano-banana-3-ssvip) · 接口：中转站A · 画质：4K · 精细度：高');
+  },
+
+  earlyFailureIgnoresInFlightAndPendingTaskInferenceRestoresPoseState() {
+    const generatingPoseRec = fakeRecord({
+      status: 'generating',
+      checkpoint: 'pose',
+      fake: false,
+      design: 0,
+      remoteModelId: 'idraw-gpt-image-2.5-sunburst',
+      requests: [
+        { kind: 'design', group: 0, plan: { sheetIndex: 0, width: 1536, height: 1024, scale: 1, backgroundColor: '#22cc44', slots: [], detailLossWarning: false }, note: '', operationId: 'op-d', finalPrompt: null, status: 'received', errorCode: null, suspects: [], aspectMismatch: false },
+        { kind: 'pose', design: 0, group: 0, plan: { sheetIndex: 0, width: 1024, height: 1024, scale: 1, backgroundColor: '#22cc44', slots: [], detailLossWarning: false }, note: '', operationId: 'op-p1', finalPrompt: null, status: 'sent', modelName: 'GPT 2.5', remoteModelId: 'idraw-gpt-image-2.5-sunburst', errorCode: null, suspects: [], aspectMismatch: false },
+        { kind: 'pose', design: 0, group: 0, trackRole: 'companion-pose', trackEntityId: 'mount-1', plan: { sheetIndex: 0, width: 1024, height: 1024, scale: 1, backgroundColor: '#22cc44', slots: [], detailLossWarning: false }, note: '', operationId: null, finalPrompt: null, status: 'pending', errorCode: null, suspects: [], aspectMismatch: false },
+      ],
+    });
+    assert.equal(earlyFailure(generatingPoseRec, 'pose'), '', 'in-flight sent/pending pose must NOT report failure');
+
+    const inferred = inferPendingRunTaskSummary(generatingPoseRec);
+    assert.equal(inferred.kind, 'pose');
+    assert.equal(inferred.runningAt, 'pose');
+    assert.equal(inferred.subject, '同姿势图');
+    assert.equal(inferred.stage, 'generating');
+    assert.equal(inferred.redraw, false);
+    assert.equal(inferred.modelName, 'GPT 2.5 (idraw-gpt-image-2.5-sunburst)');
+
+    const failedPoseNoDesign = fakeRecord({
+      status: 'waiting',
+      checkpoint: 'pose',
+      design: null,
+      errorCode: 'PROVIDER_IDRAW_ADD_REJECTED',
+      requests: [
+        { kind: 'pose', group: 0, plan: { sheetIndex: 0, width: 1024, height: 1024, scale: 1, backgroundColor: '#22cc44', slots: [], detailLossWarning: false }, note: '', operationId: 'op-p2', finalPrompt: null, status: 'failed', errorCode: 'PROVIDER_IDRAW_ADD_REJECTED', suspects: [], aspectMismatch: false },
+      ],
+    });
+    assert.ok(earlyFailure(failedPoseNoDesign, 'pose').includes('小绘拒绝'), 'failed pose with design=null and request.design=undefined must still report failure');
   },
 });

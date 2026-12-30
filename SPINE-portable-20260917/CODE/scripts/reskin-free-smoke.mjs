@@ -1128,4 +1128,60 @@ await runTests({
     assert.ok(pocketAlpha < 128, `enclosed chroma pocket removed (alpha=${pocketAlpha})`);
     assert.equal(jewelAlpha, 255, 'enclosed jewel at dist=45 preserved at alpha=255');
   },
+
+  leakedLabelStripAndBrokenFreeSheetGuardProtectAgainstModelDrift() {
+    // 1. Leaked dark-pill + white-ink text label (e.g. `BK SKIRT A1` / `ALT R SHIN`) drifting into bottom rim band
+    //    is cleanly stripped by `cutFreePart` while main artwork in center stays 100% solid.
+    const bgHex = '#2121d9';
+    const bg = parseHexColor(bgHex);
+    const sheet = createImage(320, 320, [...bg, 255]);
+    // Main crimson garment artwork in upper/mid slot (y=28..185)
+    for (let y = 28; y < 185; y += 1) {
+      for (let x = 50; x < 240; x += 1) {
+        sheet.rgba.set([185, 58, 44, 255], (y * 320 + x) * 4);
+      }
+    }
+    // Simulated drifted printed label pill (`ALT R SHIN`) inside bottom rim band (y=248..274, tinted dark pill + white bitmap glyphs)
+    for (let y = 248; y < 274; y += 1) {
+      for (let x = 40; x < 220; x += 1) {
+        const isLetter = y >= 253 && y <= 268 && ((x - 46) % 14 < 8) && ((x + y) % 3 !== 0);
+        sheet.rgba.set(isLetter ? [242, 244, 248, 255] : [36, 42, 74, 255], (y * 320 + x) * 4);
+      }
+    }
+    const expected = createImage(100, 100);
+    for (let y = 10; y < 60; y += 1) for (let x = 15; x < 75; x += 1) expected.rgba.set([185, 58, 44, 255], (y * 100 + x) * 4);
+    const cut = cutFreePart({ regionName: 'z_youxiabai1', x: 10, y: 10, width: 300, height: 300 }, sheet, bg, expected);
+    assert.equal(cut.detail.rgba[(100 * 300 + 130) * 4 + 3], 255, 'main crimson artwork preserved');
+    let leakedLabelOpaque = 0;
+    for (let y = 232; y < 290; y += 1) {
+      for (let x = 0; x < 300; x += 1) {
+        if (cut.detail.rgba[(y * 300 + x) * 4 + 3] > 128) leakedLabelOpaque += 1;
+      }
+    }
+    assert.equal(leakedLabelOpaque, 0, 'leaked printed label banner in bottom rim band stripped to 0 alpha');
+
+    // 2. Majority-clipped/blank free-shape sheet (e.g. model ignored layout and rearranged rows) flags ALL slots suspect.
+    const plan = {
+      sheetIndex: 0,
+      width: 512,
+      height: 512,
+      scale: 1,
+      backgroundColor: bgHex,
+      labelBand: LABEL_BAND_PX,
+      detailLossWarning: false,
+      slots: [
+        { regionName: 'a', x: 24, y: 50, width: 100, height: 100 },
+        { regionName: 'b', x: 148, y: 50, width: 100, height: 100 },
+        { regionName: 'c', x: 24, y: 200, width: 100, height: 100 },
+        { regionName: 'd', x: 148, y: 200, width: 100, height: 100 },
+      ],
+    };
+    const scrambled = createImage(512, 512, [...bg, 255]);
+    // Only slot `a` has a valid centered box; `b`, `c`, `d` are empty/clipped (>50% suspect).
+    for (let y = 70; y < 130; y += 1) for (let x = 44; x < 104; x += 1) scrambled.rgba.set([190, 90, 60, 255], (y * 512 + x) * 4);
+    const origMap = new Map(plan.slots.map((s) => [s.regionName, paintedBox(100, 100, [190, 90, 60, 255])]));
+    const freeMap = new Map(plan.slots.map((s) => [s.regionName, { width: 100, height: 100, offsetX: 0, offsetY: 0 }]));
+    const cutRes = cutRequest(plan, scrambled, origMap, new Map(), new Map(), freeMap);
+    assert.equal(cutRes.parts.every((p) => p.suspect), true, 'majority-broken free-mode sheet flags all slots suspect');
+  },
 });

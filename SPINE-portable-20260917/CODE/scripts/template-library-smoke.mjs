@@ -353,5 +353,32 @@ await runTests({
     assert.equal(library.serve(`/template-library/current/${first.templateId}.json`).status, 404);
     assert.equal(library.serve(`/template-library/versions/${first.templateId}/${first.version}.json`).status, 200);
   },
+  async hiddenTemplatesStayOutOfIndexAndCatalogWhileServingExistingRuns() {
+    const library = libraryAt('hidden-flag');
+    const visible = await addTemplate(library, { name: '常驻甲', code: '901' });
+    clock += 1000;
+    const hidden = await addTemplate(library, { name: '暂藏乙', code: '902' });
+
+    const beforeIdx = library.serve('/template-library/index.json');
+    assert.equal(beforeIdx.json.templates.length, 2);
+
+    const hiddenMetaFile = path.join(library.root, hidden.templateId, 'template.json');
+    const meta = JSON.parse(fs.readFileSync(hiddenMetaFile, 'utf8'));
+    fs.writeFileSync(hiddenMetaFile, `${JSON.stringify({ ...meta, hidden: true }, null, 1)}\n`);
+
+    const afterIdx = library.serve('/template-library/index.json');
+    assert.notEqual(afterIdx.etag, beforeIdx.etag);
+    assert.deepEqual(afterIdx.json.templates.map((t) => t.templateId), [visible.templateId]);
+    assert.deepEqual(afterIdx.json.deleted, []);
+    assert.deepEqual(catalogOf(library).templates.map((t) => t.templateId), [visible.templateId]);
+
+    // Existing runs on the hidden template can still read its pinned version and assets.
+    assert.equal(library.serve(`/template-library/versions/${hidden.templateId}/${hidden.version}.json`).status, 200);
+    for (const file of hidden.files) assert.equal(library.serve(file.url).status, 200);
+
+    // Unhiding restores it immediately without touching versions.
+    fs.writeFileSync(hiddenMetaFile, `${JSON.stringify(meta, null, 1)}\n`);
+    assert.equal(library.serve('/template-library/index.json').json.templates.length, 2);
+  },
 });
 fs.rmSync(workRoot, { recursive: true, force: true });

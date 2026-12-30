@@ -60,11 +60,50 @@ export type VlmPoseResultAuditResponse =
 
 const VLM_THUMB_MAX_SIDE = 640;
 const MAX_REVIEW_CACHE_ENTRIES = 120;
+const MAX_SESSION_REVIEW_CACHE_ENTRIES = 60;
+const VLM_PROMPT_REVIEW_SESSION_CACHE_KEY = 'spine.reskin.vlmPromptReviewCache.v1';
 const blobThumbCache = new WeakMap<Blob, Promise<EncodedVlmThumbnail | null>>();
 let blobSeq = 0;
 const blobFallbackIds = new WeakMap<Blob, string>();
 const promptReviewCache = new Map<string, { verdict: VlmPromptReviewVerdict; modelId: string; modelLabel: string }>();
+let promptReviewCacheHydrated = false;
 const poseResultAuditCache = new Map<string, { audit: PoseVisualAudit; modelId: string; modelLabel: string }>();
+
+function hydratePromptReviewCacheFromSession(): void {
+  if (promptReviewCacheHydrated) return;
+  promptReviewCacheHydrated = true;
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    const raw = window.sessionStorage.getItem(VLM_PROMPT_REVIEW_SESSION_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return;
+    for (const pair of parsed) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [key, val] = pair;
+      if (typeof key !== 'string' || !val || typeof val !== 'object') continue;
+      const entry = val as { verdict?: VlmPromptReviewVerdict; modelId?: unknown; modelLabel?: unknown };
+      if (!entry.verdict || (entry.verdict.status !== 'pass' && entry.verdict.status !== 'optimized')) continue;
+      promptReviewCache.set(key, {
+        verdict: entry.verdict,
+        modelId: typeof entry.modelId === 'string' ? entry.modelId : '',
+        modelLabel: typeof entry.modelLabel === 'string' ? entry.modelLabel : '',
+      });
+    }
+  } catch {
+    // Ignore corrupt or unavailable sessionStorage
+  }
+}
+
+function persistPromptReviewCacheToSession(): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    const entries = [...promptReviewCache.entries()].slice(-MAX_SESSION_REVIEW_CACHE_ENTRIES);
+    window.sessionStorage.setItem(VLM_PROMPT_REVIEW_SESSION_CACHE_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const VLM_AUTO_REVIEW_STORAGE_KEY = 'spine.reskin.vlmPromptAutoReview';
 const VLM_SELECTED_MODEL_STORAGE_KEY = 'spine.reskin.vlmPromptModelId';
@@ -225,15 +264,21 @@ export async function listVlmModelChoices(options?: { forceSync?: boolean }): Pr
 export async function requestVlmTemplateCalibration(input: {
   modelId?: string;
   poseGuideImage: RgbaImage;
+  viewStripImage?: RgbaImage | null;
+  viewGroupsSummary?: Array<{ tag: string; viewGroupId: string; view: string; animation: string; timeSeconds: number; partCount: number }>;
   contactSheetImages?: RgbaImage[];
   partsSummary: Array<CalibrationContactPartItem | { regionName: string; kind: string; anatomyRole: string; label: string }>;
   validRegionNames?: Iterable<string>;
 }): Promise<{ ok: true; patch: VlmRigCalibrationPatch; modelLabel: string } | { ok: false; code: string }> {
   try {
     await syncApiSettingsToHost();
-    const contactSheets = (input.contactSheetImages ?? []).slice(0, 5);
+    const maxContact = input.viewStripImage ? 4 : 5;
+    const contactSheets = (input.contactSheetImages ?? []).slice(0, maxContact);
     const images: Array<{ label: string; pngBase64: string }> = [
       { label: 'idle-pose', pngBase64: encodeImageBase64(input.poseGuideImage) },
+      ...(input.viewStripImage
+        ? [{ label: 'template-view-groups-strip（模板多视角关键帧 V1..VN）', pngBase64: encodeImageBase64(input.viewStripImage) }]
+        : []),
       ...contactSheets.map((sheet, idx) => ({
         label: `parts-contact-sheet-${idx + 1}`,
         pngBase64: encodeImageBase64(sheet),
@@ -250,6 +295,8 @@ export async function requestVlmTemplateCalibration(input: {
         context: {
           hasContactSheets: contactSheets.length > 0,
           contactSheetCount: contactSheets.length,
+          hasViewStrip: Boolean(input.viewStripImage),
+          viewGroups: input.viewGroupsSummary ?? [],
           parts: input.partsSummary,
         },
       }),
@@ -261,7 +308,12 @@ export async function requestVlmTemplateCalibration(input: {
     const taggedItems = input.partsSummary.filter(
       (item): item is CalibrationContactPartItem => typeof (item as { tag?: unknown }).tag === 'string',
     );
-    const patch = normalizeVlmCalibrationPatch(body.data, taggedItems, input.validRegionNames);
+    const patch = normalizeVlmCalibrationPatch(
+      body.data,
+      taggedItems,
+      input.validRegionNames,
+      (input.viewGroupsSummary ?? []).map((v) => ({ tag: v.tag, viewGroupId: v.viewGroupId })),
+    );
     return { ok: true, patch, modelLabel: body.modelLabel ?? '' };
   } catch {
     return { ok: false, code: 'VLM_OFFLINE' };
@@ -273,6 +325,7 @@ export async function requestVlmSlotAlignment(input: {
   targetPoseImage: RgbaImage;
   designImage?: RgbaImage | null;
   templateGuideImage?: RgbaImage | null;
+  templateViewStripImage?: RgbaImage | null;
   slots: readonly TemplateAlignmentSlotDescriptor[];
   userPrompt?: string;
   hasWeaponReference?: boolean;
@@ -291,6 +344,9 @@ export async function requestVlmSlotAlignment(input: {
     if (input.templateGuideImage) {
       images.push({ label: 'template-idle-guide（原模板组装待机图）', pngBase64: encodeImageBase64(input.templateGuideImage) });
     }
+    if (input.templateViewStripImage) {
+      images.push({ label: 'template-view-groups-strip（原模板多视角关键帧 V1..VN，用于核查背面与侧面部件变化）', pngBase64: encodeImageBase64(input.templateViewStripImage) });
+    }
 
     const compactSlots = input.slots.map((s) => ({
       regionName: s.regionName,
@@ -301,6 +357,9 @@ export async function requestVlmSlotAlignment(input: {
       boneName: s.boneName,
       idleActive: s.idleActive,
       canOmit: s.canOmit,
+      ...(s.view ? { view: s.view } : {}),
+      ...(s.viewGroupId ? { viewGroupId: s.viewGroupId } : {}),
+      ...(s.structureFamily ? { structureFamily: s.structureFamily } : {}),
       ...(s.screenSide ? { screenSide: s.screenSide } : {}),
       ...(s.handGripRole ? { handGripRole: s.handGripRole } : {}),
       ...(s.handPartnerRegions?.length ? { handPartnerRegions: s.handPartnerRegions } : {}),
@@ -420,6 +479,8 @@ export async function requestVlmPromptReview(input: {
     imageFingerprints: encoded.map((e) => e.fingerprint),
   });
 
+  hydratePromptReviewCacheFromSession();
+
   if (!input.bypassCache) {
     const hit = promptReviewCache.get(cacheKey);
     if (hit) {
@@ -480,6 +541,7 @@ export async function requestVlmPromptReview(input: {
       if (oldestKey !== undefined) promptReviewCache.delete(oldestKey);
     }
     promptReviewCache.set(cacheKey, entry);
+    persistPromptReviewCacheToSession();
     return { ok: true, ...entry };
   } catch (error) {
     if ((error as { name?: string } | null)?.name === 'AbortError' || input.signal?.aborted) {

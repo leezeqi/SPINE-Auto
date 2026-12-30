@@ -16,13 +16,13 @@ import type { ReskinStylePresetId } from './core/stylePresets.ts';
 import { executeAutoAdvancePipeline, type AutoAdvanceDeps } from './core/autoAdvance.ts';
 export { executeAutoAdvancePipeline, type AutoAdvanceDeps };
 import {
-  atOf, describeGenerationModel, earlyFailure, ERROR_TEXT, formatDurationCompact, problemFor, runDisplayLabel, weaponNoticeOf,
+  atOf, describeGenerationModel, earlyFailure, ERROR_TEXT, formatDurationCompact, inferPendingRunTaskSummary, problemFor, RESUME_NOTICE, runDisplayLabel, weaponNoticeOf,
   type ReskinAt, type ReskinProblem,
 } from './messages';
 import {
   acceptDesign, acceptPose, cancelReskinRun, deleteReskinRun, drawPose, generateDesign, generateExplodedSheet,
-  generateReskinRun, prepareReskinRun, redrawDesign, repaintReskinParts, savePoseVisualAudit, setReskinCheckpoint,
-  setReskinMeta, type ReskinModelChoice, type ReskinStage,
+  generateReskinRun, prepareReskinRun, redrawDesign, repaintReskinParts, resumePendingRuns, savePoseVisualAudit, setReskinCheckpoint,
+  setReskinMeta, type ReskinModelChoice, type ReskinServiceDeps, type ReskinStage,
 } from './runner';
 import { switchRunCompanionsToHarmonize } from './runner/generation.ts';
 export { switchRunCompanionsToHarmonize };
@@ -164,6 +164,7 @@ const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
       ]);
       const targetBlob = compRefBlob ?? fallbackTargetBlob;
       if (!templateGuideBlob || !targetBlob || !generatedPoseBlob) return null;
+      const multiPanels = req.multiViewPanels;
       const auditUserPrompt = comp
         ? [
             record.userPrompt,
@@ -171,7 +172,12 @@ const defaultAutoDeps: AutoAdvanceDeps<ReskinModelChoice> = {
               ? `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/坐骑/守护法相，请对照用户上传的独立坐骑/魂体参考图核查物种造型、材质与配色一致性，不含前方人类主角】`
               : `【副主体独立姿态轨：${comp.label}（${comp.kind}），画面仅含该独立副主体/守护法相，不含前方人类主角，配色与主题元素跟随目标角色设定】`,
           ].filter(Boolean).join('\n')
-        : record.userPrompt;
+        : (multiPanels && multiPanels.length >= 2
+          ? [
+              `【多视角同姿势拼板验收（共 ${multiPanels.length} 格横排：${multiPanels.map((p, i) => `第${i + 1}格=${p.label}(${p.view})`).join('、')}）】请逐格核验每格的左右朝向与动作（尤其核查侧面格是否被反方向照抄），绝不要求重抽为单人！`,
+              record.userPrompt,
+            ].filter(Boolean).join('\n')
+          : record.userPrompt);
       const res = await requestVlmPoseResultAudit({
         modelId: chosen.id,
         templateGuideBlob,
@@ -200,6 +206,28 @@ function labelOfRecord(record: ReskinRunRecord, fallbackTemplateName?: string): 
   return runDisplayLabel(tpl, record.skinName);
 }
 
+/** Synthesizes a `LiveTask` view from a persisted pending/generating run (after reload or while another tab owns it). */
+export function describePendingRunTask(record: ReskinRunRecord, startedAt = Date.now()): LiveTask {
+  const displayLabel = labelOfRecord(record);
+  const info = inferPendingRunTaskSummary(record);
+  return {
+    runId: record.runId,
+    kind: info.kind,
+    runningAt: info.runningAt,
+    startedAt,
+    title: `${displayLabel} · ${info.subject}`,
+    subject: info.subject,
+    redraw: info.redraw,
+    expectedRequests: info.expectedRequests,
+    fake: record.fake,
+    ...(info.modelName ? { modelName: info.modelName } : {}),
+    ...(info.modelDetail ? { modelDetail: info.modelDetail } : {}),
+    ...(info.modelTitle ? { modelTitle: info.modelTitle } : {}),
+    progress: { stage: info.stage },
+    autoAdvance: false,
+  };
+}
+
 export class ReskinTaskManager {
   #tasks: Record<string, LiveTask> = {};
   #outcomes: Record<string, RunOutcome> = {};
@@ -214,6 +242,7 @@ export class ReskinTaskManager {
   #seq = 0;
   #autoPaused = new Set<string>();
   #deleted = new Set<string>();
+  #resumePromise: Promise<ReskinRunRecord[]> | null = null;
   #snapshot: TaskManagerSnapshot;
 
   constructor() {
@@ -1081,6 +1110,69 @@ export class ReskinTaskManager {
       return res.value;
     }
     return null;
+  }
+
+  /** Resumes interrupted runs from IndexedDB inside TaskManager so UI keeps live generating status & refreshes when recovered. */
+  resumePendingRuns(deps?: ReskinServiceDeps): Promise<ReskinRunRecord[]> {
+    if (this.#resumePromise) return this.#resumePromise;
+    const work = resumePendingRuns(deps, {
+      onStart: (record) => {
+        if (this.#deleted.has(record.runId) || this.#tasks[record.runId]) return;
+        this.#setTask(record.runId, describePendingRunTask(record));
+        this.setNotice(record.runId, RESUME_NOTICE);
+      },
+      onProgress: (record, stage, detail) => {
+        if (this.#deleted.has(record.runId)) return;
+        this.#patchTask(record.runId, {
+          ...(detail?.of ? { expectedRequests: detail.of } : {}),
+          progress: { stage, detail },
+        });
+      },
+      onFinish: (record, meta) => {
+        if (this.#deleted.has(record.runId)) return;
+        const prevTask = this.#tasks[record.runId];
+        const fallback = describePendingRunTask(record);
+        const subject = prevTask?.subject || fallback.subject;
+        const kind: Exclude<LiveTaskKind, 'edit'> = prevTask && prevTask.kind !== 'edit'
+          ? prevTask.kind
+          : (fallback.kind !== 'edit' ? fallback.kind : 'generate');
+        const displayLabel = labelOfRecord(record);
+        if (record.runId in this.#tasks) {
+          const next = { ...this.#tasks };
+          delete next[record.runId];
+          this.#tasks = next;
+        }
+        if (this.#notices[record.runId] === RESUME_NOTICE) {
+          const nextNotices = { ...this.#notices };
+          delete nextNotices[record.runId];
+          this.#notices = nextNotices;
+        }
+        if (record.errorCode === 'RESKIN_RECEIVE_PAUSED') {
+          this.setNotice(record.runId, ERROR_TEXT.RESKIN_RECEIVE_PAUSED);
+        } else if (meta.recoveredCount > 0) {
+          const unsentSuffix = meta.interruptedUnsentCount > 0
+            ? `；另有 ${meta.interruptedUnsentCount} 项切换页面前尚未发出，可直接继续补发`
+            : '';
+          this.setOutcome(record.runId, {
+            tone: meta.interruptedUnsentCount > 0 ? 'warn' : 'done',
+            kind,
+            title: `已自动接回后台生成的${subject}`,
+            detail: `未重复发送或扣费${unsentSuffix}`,
+          });
+          this.#pushBackgroundAlert(record.runId, displayLabel, 'done', `已接回${subject}`, '后台任务已完成，未重复扣费');
+        } else if (meta.interruptedUnsentCount > 0 && (record.checkpoint === 'design' || record.checkpoint === 'pose')) {
+          this.setNotice(record.runId, '上次切换页面时请求尚未发出（未扣额度），可直接点击按钮重新生成。');
+        }
+        this.#bumpRuns(record.runId);
+        this.#emit();
+      },
+    }).finally(() => {
+      this.#resumePromise = null;
+      this.#bumpRuns();
+      this.#emit();
+    });
+    this.#resumePromise = work;
+    return work;
   }
 
   async cancelRun(runId: string): Promise<void> {

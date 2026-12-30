@@ -66,7 +66,7 @@ export function summaryOfTemplate(template: StaticTemplate): TemplateSummary {
 }
 
 function parseIndexEntry(value: unknown): TemplateSummary | null {
-  if (!isRecord(value)) return null;
+  if (!isRecord(value) || value.hidden === true) return null;
   const templateId = typeof value.templateId === 'string' ? value.templateId : '';
   const templateKey = typeof value.templateKey === 'string' ? value.templateKey : '';
   const version = typeof value.version === 'string' ? value.version : '';
@@ -92,8 +92,13 @@ async function readLibrary(): Promise<{ templates: StaticTemplate[]; deleted: De
     if (!response.headers.get('content-type')?.includes('application/json')) return 'none';
     const value = await response.json() as { templates?: unknown; deleted?: unknown };
     if (!Array.isArray(value.templates) || !Array.isArray(value.deleted)) return 'unreachable';
-    // One that cannot be read is left out; the others are there.
-    const templates = value.templates.flatMap((entry) => { try { return [uploadedTemplate(entry)]; } catch { return []; } });
+    // One that cannot be read or is marked hidden is left out; the others are there.
+    const templates = value.templates.flatMap((entry) => {
+      try {
+        const parsed = uploadedTemplate(entry);
+        return parsed.custom?.hidden ? [] : [parsed];
+      } catch { return []; }
+    });
     return { templates, deleted: value.deleted as DeletedTemplate[] };
   } catch { return 'unreachable'; }
 }

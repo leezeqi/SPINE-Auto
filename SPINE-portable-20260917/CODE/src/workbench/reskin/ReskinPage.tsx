@@ -59,15 +59,15 @@ import { subscribeRunsChanged } from '../../modules/reskin/runLocks';
 import {
   acceptDesign, acceptPose, backToDesign, backToPose, chooseReskinPartVersion, discardPreparedRun,
   exportReskinBatchZip, exportReskinRunZip, headPlacesOf, hideReskinPart, isReskinModel, loadReskinRunView, normalizeReferenceImage,
-  repeatFromDesign, rerunReskinVlmSlotAlignment, resetReskinSheetPartOverride, reskinPartPicture, reskinZipFilename, resumePendingRuns, savePoseVisualAudit, saveReskinSheetPartOverride, setReskinCheckpoint, setReskinHead,
-  setReskinHiddenWeaponSlots, setReskinMeta, setReskinPartMode, setReskinPartWiden, setReskinPoseOptions,
+  repeatFromDesign, rerunReskinVlmSlotAlignment, resetReskinSheetPartOverride, reskinPartPicture, reskinZipFilename, savePoseVisualAudit, saveReskinSheetPartOverride, setReskinCheckpoint, setReskinHead,
+  setReskinHiddenWeaponSlots, setReskinMeta, setReskinMultiViewPoseMode, setReskinPartMode, setReskinPartWiden, setReskinPoseOptions,
   setReskinSharp, setReskinSlotLabel, setReskinWeapon, setReskinWiden, turnPoseHead, undoReskinRepaint, updateReskinSlotAlignment, upgradeReskinRunOutput,
   uploadDesignSheet, uploadPoseImage, uploadReskinPart, uploadReskinSheet, weaponPlacesOf,
   widenChoiceOf, type ReskinRunView,
 } from '../../modules/reskin/runner';
 import { requestConcurrencyPool } from '../../modules/reskin/scheduler';
 import { blobKey, getBlob, getRun, getRunThumbnails, listRuns, type ReskinRunRecord } from '../../modules/reskin/storage';
-import { reskinTaskManager, switchRunCompanionsToHarmonize, type LocalWorkingHint, type SubmitReskinInput } from '../../modules/reskin/taskManager';
+import { describePendingRunTask, reskinTaskManager, switchRunCompanionsToHarmonize, type LocalWorkingHint, type SubmitReskinInput } from '../../modules/reskin/taskManager';
 import { decodePng, loadTemplateSpineFiles } from '../../modules/reskin/templateFiles';
 import {
   findCurrentTemplate,
@@ -112,6 +112,7 @@ import { RunSteps, type RevisitStep, type StepTarget } from './RunSteps';
 import { SheetsStepView } from './SheetsStepView';
 import { SheetTrioComparison, type HoveredSheetSlot } from './SheetTrioComparison';
 import { SingleComposerPanel } from './SingleComposerPanel';
+import { StepModelBox, type StepModelScope } from './StepModelBox';
 import { StylePresetBox } from './StylePresetBox';
 import { TaskSidebarList } from './TaskSidebarList';
 import { TemplateDialog } from './TemplateDialog';
@@ -339,7 +340,29 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     reskinTaskManager.setViewedRunId(selectedRunId);
   }, [selectedRunId]);
 
-  const currentTask = selectedRunId ? (tm.tasks[selectedRunId] ?? null) : null;
+  const externalPendingStartedAtRef = useRef<Record<string, number>>({});
+  const selectedRunFromList = selectedRunId ? (runs.find((entry) => entry.runId === selectedRunId) ?? null) : null;
+  const externalPendingRecord = selectedRunId && !tm.tasks[selectedRunId]
+    ? (view && view.record.runId === selectedRunId && isPendingStatus(view.record.status)
+      ? view.record
+      : selectedRunFromList && isPendingStatus(selectedRunFromList.status)
+        ? selectedRunFromList
+        : null)
+    : null;
+  const externalPendingTask = useMemo(() => {
+    if (!externalPendingRecord) return null;
+    const rid = externalPendingRecord.runId;
+    if (!externalPendingStartedAtRef.current[rid]) {
+      externalPendingStartedAtRef.current[rid] = Date.now();
+    }
+    return describePendingRunTask(externalPendingRecord, externalPendingStartedAtRef.current[rid]);
+  }, [externalPendingRecord]);
+  useEffect(() => {
+    if (selectedRunId && !externalPendingRecord) {
+      delete externalPendingStartedAtRef.current[selectedRunId];
+    }
+  }, [selectedRunId, externalPendingRecord]);
+  const currentTask = selectedRunId ? (tm.tasks[selectedRunId] ?? externalPendingTask) : null;
   const isCurrentGenBusy = Boolean(currentTask && currentTask.kind !== 'edit');
   const isCurrentEditBusy = Boolean(currentTask && currentTask.kind === 'edit');
   const panelBusy = isCurrentGenBusy || isCurrentEditBusy;
@@ -650,8 +673,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       }
     }
     const last = readLastTemplate();
-    if (ready.some((entry) => entry.templateId === last)) setTemplateId((current) => current || last);
-    else if (ready.length > 0) setTemplateId((current) => current || ready[0].templateId);
+    setTemplateId((current) => {
+      if (current && ready.some((entry) => entry.templateId === current)) return current;
+      if (last && ready.some((entry) => entry.templateId === last)) return last;
+      return ready[0]?.templateId ?? '';
+    });
   }, []);
 
   useEffect(() => {
@@ -666,10 +692,9 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     void listRuns().then((existing) => {
       setRuns(existing);
       if (existing.some((run) => isPendingStatus(run.status))) setPageNotice(RESUME_NOTICE);
-      return resumePendingRuns();
+      return reskinTaskManager.resumePendingRuns();
     }).catch(() => []).finally(() => {
       refreshRuns();
-      reskinTaskManager.notifyExternalChange();
     });
   }, [loadModels, refreshRuns, refreshTemplates]);
 
@@ -732,9 +757,22 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       poseTemplate: url(view.poseTemplate),
       designs: Object.fromEntries(view.designs.map((entry) => [entry.index, url(entry.image)])),
       poses: Object.fromEntries(view.poses.map((entry) => [entry.index, url(entry.image)])),
+      ...(view.multiViewPosePanels?.length
+        ? {
+            multiViewPanels: view.multiViewPosePanels.map((panel) => ({
+              viewGroupId: panel.viewGroupId,
+              view: panel.view,
+              label: panel.label,
+              guideUrl: url(panel.guideBlob),
+              poseUrl: url(panel.poseBlob),
+              requestIndex: panel.requestIndex,
+              isStandalone: panel.isStandalone,
+            })),
+          }
+        : {}),
     });
     return () => { for (const value of made) URL.revokeObjectURL(value); };
-  }, [view?.record.runId, view?.sheets, view?.parts, view?.designSheet, view?.poseImage, view?.poseTemplate, view?.designs, view?.poses]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view?.record.runId, view?.sheets, view?.parts, view?.designSheet, view?.poseImage, view?.poseTemplate, view?.designs, view?.poses, view?.multiViewPosePanels]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const viewPoseTracksRef = view?.poseTracks;
   useEffect(() => {
@@ -771,7 +809,16 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
 
   const viewMatchesSelection = Boolean(view && view.record.runId === selectedRunId);
   const activeView = viewMatchesSelection ? view : null;
-  const viewAt = activeView ? atOf(activeView.record) : null;
+  const viewAt: ReskinAt | null = activeView
+    ? (
+      atOf(activeView.record)
+      ?? (
+        isCurrentGenBusy && currentTask && activeView.record.checkpoint === currentTask.runningAt
+          ? currentTask.runningAt
+          : null
+      )
+    )
+    : null;
   const isFinalStage = viewAt === 'generated' || viewAt === 'preview' || viewAt === 'done';
   const at: ReskinAt | null = isCurrentGenBusy && currentTask ? currentTask.runningAt : viewAt;
   const showView = Boolean(activeView && urls && viewAt && !(isCurrentGenBusy && currentTask && currentTask.runningAt !== viewAt));
@@ -1026,7 +1073,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       }
       const liveTask = reskinTaskManager.getTask(runId);
       if (!atOf(fresh)) {
-        if (liveTask && liveTask.kind !== 'edit') {
+        if ((liveTask && liveTask.kind !== 'edit') || isPendingStatus(fresh.status)) {
           try { await openRun(runId, seq); } catch { clearRunView(); }
           scrollToRun(true);
           return;
@@ -1078,7 +1125,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     void getRun(selectedRunId).then((fresh) => {
       if (openSeq.current !== seq || deletingRef.current.has(selectedRunId) || viewId.current !== selectedRunId) return;
       if (!fresh) { setSelectedRunId(''); clearRunView(); return; }
-      if (atOf(fresh)) {
+      if (atOf(fresh) || isPendingStatus(fresh.status)) {
         return openRun(selectedRunId, seq);
       }
       if (!reskinTaskManager.getTask(selectedRunId)) {
@@ -2308,6 +2355,32 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     ) : null
   );
 
+  const renderActiveRunModelBox = (
+    scope: StepModelScope,
+    layout: 'stack' | 'inline' = 'stack',
+    embedded = false,
+  ) => (
+    activeView && !activeView.readOnly ? (
+      <StepModelBox
+        scope={scope}
+        layout={layout}
+        embedded={embedded}
+        models={models}
+        model={model}
+        modelId={modelId}
+        modelsLoaded={modelsLoaded}
+        fake={runFake}
+        detailOptions={detailOptions}
+        detail={detail}
+        disabled={panelBusy}
+        pixelShape={scope === 'pose' ? '1024x1024' : '1536x1024'}
+        onPickModel={pickModel}
+        onPickDetail={pickDetail}
+        onOpenSettings={openSettingsDrawer}
+      />
+    ) : null
+  );
+
   const clarity = activeView && (
     <ClarityCard
       activeView={activeView}
@@ -2322,6 +2395,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       <RepaintPanel
         key={`${activeView.record.runId}:${section}`}
         section={section}
+        modelBox={section === 'parts' ? renderActiveRunModelBox('repaint', 'stack', true) : undefined}
         parts={activeView.parts}
         thumbs={urls.thumbs}
         busy={panelBusy}
@@ -2708,6 +2782,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
       backgroundColor: exactStepBg,
       isRedraw: Boolean(posePicture),
       basePoseIndex: effectiveBasePoseIndex,
+      ...(!isCompanionTrack && activeView.multiViewPosePanels?.length
+        ? {
+            multiViewPanels: activeView.multiViewPosePanels.map((p) => ({
+              viewGroupId: p.viewGroupId,
+              view: p.view,
+              label: p.label,
+            })),
+          }
+        : {}),
       ...(isCompanionTrack && selectedPoseRawTrack?.entityId
         ? {
             trackEntityId: selectedPoseRawTrack.entityId,
@@ -2755,6 +2838,15 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         backgroundColor: exactStepBg,
         isRedraw: false,
         basePoseIndex: null,
+        ...(!isComp && activeView.multiViewPosePanels?.length
+          ? {
+              multiViewPanels: activeView.multiViewPosePanels.map((p) => ({
+                viewGroupId: p.viewGroupId,
+                view: p.view,
+                label: p.label,
+              })),
+            }
+          : {}),
         ...(isComp && trk.entityId
           ? {
               trackEntityId: trk.entityId,
@@ -2848,17 +2940,23 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     return dna.companions.some((c) => (policies[c.assetId] ?? c.defaultPolicy) === 'redesign');
   }, [activeView, viewAt, step3BudgetBreakdown]);
 
-  const designReviewImages = useMemo(() => ({
-    byRole: {
-      'reskin-target-character': currentRunRefBlob,
-      'reskin-target-weapon': currentRunWeaponBlob,
-      'reskin-part-reference': earlyRefs.design,
-    },
-    previousOutputBySlot: activeEarlyBlob ? { design: activeEarlyBlob } : undefined,
-    autoTriggerMode: urls?.design ? ('on-note-or-manual' as const) : ('immediate' as const),
-    hasRedrawIntent: Boolean(earlyNotes.design.trim() || earlyRefs.design),
-    onOpenSettings: openSettingsDrawer,
-  }), [currentRunRefBlob, currentRunWeaponBlob, earlyRefs.design, activeEarlyBlob, urls?.design, earlyNotes.design, openSettingsDrawer]);
+  const designReviewImages = useMemo(() => {
+    const hasAttemptedDesign = Boolean(
+      urls?.design
+      || activeView?.record.requests.some((req) => req.kind === 'design' && req.status !== 'pending'),
+    );
+    return {
+      byRole: {
+        'reskin-target-character': currentRunRefBlob,
+        'reskin-target-weapon': currentRunWeaponBlob,
+        'reskin-part-reference': earlyRefs.design,
+      },
+      previousOutputBySlot: activeEarlyBlob ? { design: activeEarlyBlob } : undefined,
+      autoTriggerMode: hasAttemptedDesign ? ('on-note-or-manual' as const) : ('immediate' as const),
+      hasRedrawIntent: Boolean(earlyNotes.design.trim() || earlyRefs.design),
+      onOpenSettings: openSettingsDrawer,
+    };
+  }, [activeView, currentRunRefBlob, currentRunWeaponBlob, earlyRefs.design, activeEarlyBlob, urls?.design, earlyNotes.design, openSettingsDrawer]);
 
   const selectedTrackGuideBlob = selectedPoseRawTrack
     ? (selectedPoseRawTrack.poseAiGuide ?? selectedPoseRawTrack.poseTemplate ?? activeView?.poseAiGuide ?? activeView?.poseTemplate ?? null)
@@ -2904,6 +3002,18 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
     const anyTrackHasPose = isMultiTrackPose && rawPoseTracks
       ? rawPoseTracks.some((t) => t.poses.length > 0 || Boolean(t.poseImage))
       : Boolean(posePicture);
+    const hasAttemptedPose = Boolean(
+      (anyTrackHasPose ? Boolean(posePicture) : false)
+      || activeView?.record.requests.some((req) => {
+        if (req.kind !== 'pose' || req.status === 'pending') return false;
+        if ((req.design ?? null) !== (activeView.record.design ?? null)) return false;
+        if (!anyTrackHasPose) return true;
+        if (isMultiTrackPose && selectedPoseRawTrack && selectedPoseRawTrack.kind !== 'protagonist') {
+          return req.trackRole === 'companion-pose' && req.trackEntityId === selectedPoseRawTrack.entityId;
+        }
+        return req.trackRole !== 'companion-pose';
+      }),
+    );
     return {
       ...buildPoseReviewImages({
         poseTracks: rawPoseTracks,
@@ -2917,12 +3027,12 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         companionReferences: currentRunCompanionBlobs,
         extraReference: earlyRefs.pose,
       }),
-      autoTriggerMode: (anyTrackHasPose ? Boolean(posePicture) : false) ? ('on-note-or-manual' as const) : ('immediate' as const),
+      autoTriggerMode: hasAttemptedPose ? ('on-note-or-manual' as const) : ('immediate' as const),
       hasRedrawIntent: Boolean(activePoseNote.trim() || earlyRefs.pose),
       onOpenSettings: openSettingsDrawer,
     };
   }, [
-    rawPoseTracks, activeView, posePickByTrack, isMultiTrackPose, earlyIndex,
+    rawPoseTracks, activeView, posePickByTrack, isMultiTrackPose, selectedPoseRawTrack, earlyIndex,
     selectedRunId, poseModeByTrack, poseRedrawMode, selectedTrackGuideBlob,
     activeEarlyBlob, effectiveBasePoseIndex, currentRunRefBlob, currentRunCompanionBlobs, earlyRefs.pose,
     posePicture, activePoseNote, openSettingsDrawer,
@@ -2958,11 +3068,14 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   const hasPoseQaBlobs = Boolean(poseQaTemplateBlob && poseQaTargetBlob && poseQaGeneratedBlob);
   const poseQaFake = Boolean(activeView?.record.fake);
   const rawPoseQaUserPrompt = activeView?.record.userPrompt ?? '';
+  const activePosePanels = earlyIndex !== undefined ? activeView?.record.requests[earlyIndex]?.multiViewPanels : undefined;
   const poseQaUserPrompt = isMultiTrackPose && selectedPoseRawTrack && selectedPoseRawTrack.kind !== 'protagonist'
     ? (activeTrackCompRefBlob
       ? `【当前验收副主体独立轨道：${selectedPoseRawTrack.label}（已隔离隐藏本体人物，请对照用户上传的坐骑/魂体参考图核查物种造型、材质与配色一致性）】${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`
       : `【当前验收副主体独立轨道：${selectedPoseRawTrack.label}（已隔离隐藏本体人物，画面仅含该副主体）】${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`)
-    : rawPoseQaUserPrompt;
+    : (activePosePanels && activePosePanels.length >= 2
+      ? `【多视角同姿势拼板验收（共 ${activePosePanels.length} 格横排：${activePosePanels.map((p, i) => `第${i + 1}格=${p.label}(${p.view})`).join('、')}）】请逐格对照图1核验每格的朝向、动作与外观，绝不误判为拼贴三视图！${rawPoseQaUserPrompt ? ` ${rawPoseQaUserPrompt}` : ''}`
+      : rawPoseQaUserPrompt);
   const poseQaHasWeaponRef = Boolean(activeView?.record.hasWeaponReference);
 
   useEffect(() => {
@@ -3085,10 +3198,11 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
   ]);
 
   const sheetsReviewImages = useMemo<PromptReviewImageMap>(() => {
+    const sheetsAutoMode = (sheetsNeedRegenerate || activeWaveHasSent) ? ('on-note-or-manual' as const) : ('immediate' as const);
     if (!activeView) {
       return {
         byRole: sharedRunReviewBlobs,
-        autoTriggerMode: sheetsNeedRegenerate ? ('on-note-or-manual' as const) : ('immediate' as const),
+        autoTriggerMode: sheetsAutoMode,
         onOpenSettings: openSettingsDrawer,
       };
     }
@@ -3106,10 +3220,10 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
         companionReferences: currentRunCompanionBlobs,
         includePreviousOutputs: sheetsNeedRegenerate,
       }),
-      autoTriggerMode: sheetsNeedRegenerate ? ('on-note-or-manual' as const) : ('immediate' as const),
+      autoTriggerMode: sheetsAutoMode,
       onOpenSettings: openSettingsDrawer,
     };
-  }, [activeView, sharedRunReviewBlobs, currentRunRefBlob, currentRunWeaponBlob, currentRunCompanionBlobs, sheetsNeedRegenerate, openSettingsDrawer]);
+  }, [activeView, sharedRunReviewBlobs, currentRunRefBlob, currentRunWeaponBlob, currentRunCompanionBlobs, sheetsNeedRegenerate, activeWaveHasSent, openSettingsDrawer]);
 
   const runHistoryPromptsBox = allRunSentPrompts.length > 0 && (
     <PromptPreviewBox
@@ -3521,6 +3635,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   activeView={activeView}
                   urls={urls}
                   runFullTitle={runFullTitle}
+                  modelBox={renderActiveRunModelBox('design', 'stack')}
                   styleBox={renderActiveRunStyleBox('run-design')}
                   designGenerating={designGenerating}
                   currentActiveGen={currentActiveGen}
@@ -3579,6 +3694,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                     setSelectedPoseTrackByRun((prev) => (prev[targetRunId] === nextKey ? prev : { ...prev, [targetRunId]: nextKey }));
                   }}
                   runFullTitle={runFullTitle}
+                  modelBox={renderActiveRunModelBox('pose', 'stack')}
                   styleBox={renderActiveRunStyleBox('run-pose')}
                   posePicture={posePicture}
                   poseHead={poseHead}
@@ -3651,6 +3767,37 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   onJumpToStep={jumpToStep}
                   onDrawEarly={() => void drawEarly('pose')}
                   onReplaceEarly={(file) => replaceEarly('pose', file)}
+                  onSetMultiViewPoseMode={(nextMode) => {
+                    const targetRunId = activeView.record.runId;
+                    reskinTaskManager.setDraftPrompt(targetRunId, 'pose', null);
+                    void edit(
+                      () => setReskinMultiViewPoseMode(targetRunId, nextMode),
+                      false,
+                      { where: 'pose', text: nextMode === 'composite' ? '正在切换为多视角拼板底图…' : '正在切换为正面单图底图…' },
+                    );
+                  }}
+                  onRedrawViewPanel={(viewGroupId) => {
+                    if (panelBusy || stepVlmProgress) return;
+                    if (needsSetup && !activeView.record.fake) { setSettingsOpen(true); return; }
+                    const targetRunId = activeView.record.runId;
+                    const label = runDisplayLabel(templateLabel(activeView.template).name, activeView.record.skinName);
+                    void reskinTaskManager.runEarlyStep({
+                      runId: targetRunId,
+                      step: 'pose',
+                      note: activePoseNote,
+                      choice,
+                      fake: activeView.record.fake,
+                      displayLabel: label,
+                      hadPicture: true,
+                      extraRef: earlyRefs.pose,
+                      basePoseIndex: null,
+                      targetTrackEntityId: `view:${viewGroupId}`,
+                    }).then((res) => {
+                      if (res.ok) {
+                        clearEarlyRef('pose');
+                      }
+                    });
+                  }}
                   onAutoContinue={startAutoContinue}
                   onAcceptPose={(idx) => {
                     if (isMultiTrackPose && rawPoseTracks) {
@@ -3719,6 +3866,7 @@ export function ReskinPage({ sessionBootstrap }: { sessionBootstrap: SessionBoot
                   urls={urls}
                   runFullTitle={runFullTitle}
                   runPartMode={runPartMode}
+                  modelBox={renderActiveRunModelBox('sheets', 'inline')}
                   styleBox={renderActiveRunStyleBox('run-sheets')}
                   panelBusy={panelBusy}
                   currentWorking={currentWorking}

@@ -12,10 +12,12 @@ import type {
   TemplateOriginalPart,
   TemplatePartKind,
   TemplatePartRoleEntry,
+  TemplatePartView,
   TemplateRigAnchors,
   TemplateRigArchetype,
   TemplateRigProfile,
   TemplateSoftChain,
+  TemplateViewGroup,
   TemplateWeaponGroup,
 } from '../../template-index/staticTemplateContracts.ts';
 import type { SkelAttachment, SkelDoc, SkelMesh } from '../skel/codec.ts';
@@ -42,6 +44,17 @@ export type VlmRigCalibrationPatch = {
     kind?: TemplatePartKind;
     anatomyRole?: TemplateAnatomyRole;
     label?: string;
+    view?: TemplatePartView;
+    viewGroupId?: string;
+    structureFamily?: string;
+  }>;
+  viewGroups?: Array<{
+    id: string;
+    view: TemplatePartView;
+    facing?: TemplateFacing | 'back';
+    label?: string;
+    role?: 'primary' | 'secondary_view' | 'local_variant';
+    dropAsCompanion?: boolean;
   }>;
   weaponRegions?: string[];
   disabledSoftChainRegions?: string[];
@@ -76,10 +89,13 @@ const SKULL_OR_BONE_RE = /kulou|skull|gujia|baigu|skeleton|ghost|guihuo|guizhao/
 const MOUNT_WORD_RE = /(?:^|[_/\d-])(?:ma|zuoqi|horse|mount|ctm|jitou|jizui|weilin|dianbu|maan|坐骑|战马|马)(?:$|[_/\d-])|^j_z_/iu;
 const PURE_CREATURE_NAME_RE = /^(?:\d+)?(?:[一二三四五六七八九十\d]+级马|战马|坐骑|白马|赤兔|乌骓|绝影|的卢|肥鸡|公鸡|野猪|巨狼|猛虎|白虎|灵兽|神兽|青龙|朱雀|玄武)$/u;
 const MULTIPLY_SHADOW_RE = /(?:^|[_/\d-])(?:yingzi|yinying|shadow|diying|foot[_-]?shadow|ground[_-]?shadow)(?:$|[_/\d-])/iu;
-const EFFECT_WORD_RE = /(?:^|[_/\d-])(?:texiao|tx\d*|eff\d*|fx\d*|guang\d*|fire\d*|huoyan\d*|huo|light\d*|glow\d*|smoke\d*|yanwu\d*|dilie\d*|di\d*|fulu\d*|bagua\d*|shandian\d*|baozha\d*|剑气|特效|光效|火焰|刀光)(?:$|[_/\d-])/iu;
+const EFFECT_WORD_RE = /(?:^|[_/\d-])(?:tx\d*|eff\d*|fx\d*|guang\d*|fire\d*|huoyan\d*|huo|light\d*|glow\d*|smoke\d*|yanwu\d*|dilie\d*|di\d*|fulu\d*|bagua\d*|shandian\d*|baozha\d*|剑气|特效|光效|火焰|刀光)(?:$|[_/\d-])|texiao/iu;
 
 const HEAD_BONE_RE = /(?:^|[_/\d-]|zheng|zm|bm)(?:head|tou|toutou|toubu|fatou|lian|face|cemian|頭|头)(?:$|[_/\d-])|^[zbcas](?:tou|lian|face)\d*$|^xqlian/iu;
-const HEAD_EXCLUDE_COMPOUND_RE = /tou_long|long_?tou|jitou|futou|matou|shantou|quantou|shoutou|toufa|houfa|fahou|toukui|toushi|tuoshi|touguan|touding|toujing|touerhuan|toulh/iu;
+const HEAD_EXCLUDE_COMPOUND_RE = /tou_long|long_?tou|jitou|futou|matou|shantou|quantou|shoutou|toufa|houfa|fahou|toukui|toushi|tuoshi|touguan|touding|toujing|touerhuan|toulh|fagu|zanzi|fazan|maoshi|mawei|erduo|liuhai|rongmao|toudaizi|wuguan|biaoqing|liantiao/iu;
+const EXPLICIT_FACE_FEATURE_RE = /^biao\d*$|biaoqing|wuguan[g]?|yanjing|eye|mouth|(?<![a-z])zui(?:\d*|_|$)|shangzui|xiazui|meimao|face_swap/iu;
+const UNAMBIGUOUS_EXPRESSION_RE = /(?:^|[_/\d-]|zm\d*|zj\d*|cm\d*|bm\d*|bq_?|xbq_?)(?:kaixing?|gaoxing|shouji|siwang|fenn[uv]|xuanyun|nanshou(?:hl)?|banbiyan|biyan|banzhengyan|zhengyan)\d*[a-z]?$/iu;
+const EXPRESSION_SWAP_RE = /(?:^|[_/\d-]|zm\d*|zj\d*|cm\d*|bm\d*|bq_?|xbq_?)(?:kaixing?|gaoxing|shouji|siwang|fenn[uv]|xuanyun|nanshou(?:hl)?|banbiyan|biyan|banzhengyan|zhengyan|moren|angry|dead|happy|hit|close|halfclose|dizzy|sad)\d*[a-z]?$/iu;
 const NECK_BONE_RE = /(?:^|[_/\d-])(?:neck|bozi|jing|颈|脖子)(?:$|[_/\d-])/iu;
 const CHEST_BONE_RE = /(?:^|[_/\d-])(?:chest|xiong|upper[_-]?body|spine2|spine_02|spine_2|shangshen|shangsheng|胸)(?:$|[_/\d-])/iu;
 const TORSO_BONE_RE = /(?:^|[_/\d-])(?:torso|spine1?|spine_01|spine_1|shenti|shengti|shenzi|shangyi|st\d*$|body|qugan|shen|腰胸|躯干|身体)(?:$|[_/\d-])|^xqshenti/iu;
@@ -2208,7 +2224,18 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesOwn(/^biao\d*$|biaoqing|yanjing|eye|mouth|(?<![a-z])zui(?:\d*|_|$)|face_swap/iu)) {
+  const hasHeadSlotName = slotNames.some((s) => HEAD_BONE_RE.test(s) && !HEAD_EXCLUDE_COMPOUND_RE.test(s));
+  const isExplicitFaceFeature = matchesOwn(EXPLICIT_FACE_FEATURE_RE);
+  const isBqNonIdle = /^(?:bq|xbq)_/iu.test(base) && !/idle/iu.test(base);
+  const isExpressionOverlay = (
+    (matchesOwn(UNAMBIGUOUS_EXPRESSION_RE) || isBqNonIdle)
+    && (!hasHeadSlotName || isBqNonIdle)
+  ) || (
+    matchesOwn(EXPRESSION_SWAP_RE)
+    && (onHeadSubtree || ny < 0.52)
+    && !hasHeadSlotName
+  );
+  if (isExplicitFaceFeature || isExpressionOverlay) {
     return {
       kind: 'limb',
       anatomyRole: 'face_swap',
@@ -2246,13 +2273,24 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
+  if (matchesOwn(/erduo|fagu|zanzi|fazan/iu) && (onHeadSubtree || ny < 0.52)) {
+    return {
+      kind: 'body',
+      anatomyRole: 'front_hair',
+      label: withSwitch('HAIR'),
+      isCoreAnatomy: false,
+      ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
+      ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
+    };
+  }
   const isHeadBoneToushi = primaryBone === coreBones.head && /^toushi\d*$/iu.test(lower);
   if (
     (
       (HEAD_BONE_RE.test(lower) && !HEAD_EXCLUDE_COMPOUND_RE.test(lower))
       || (HEAD_BONE_RE.test(stripRigPrefix(lower)) && !HEAD_EXCLUDE_COMPOUND_RE.test(stripRigPrefix(lower)))
-      || slotNames.some((s) => HEAD_BONE_RE.test(s) && !HEAD_EXCLUDE_COMPOUND_RE.test(s) && !/huzi|beard|erhuan|erdai|erzhui|fa\d|toufa|binfa|fahou|toukui|tou_long|touguan|touding/iu.test(lower))
-      || (primaryBone === coreBones.head && /^(?:daiji\d*|a_daiji\d*|banbiyan\d*|f_banbiyan\d*|00bu_0\d*|bu_0\d*|toushi\d*)$/iu.test(lower))
+      || slotNames.some((s) => HEAD_BONE_RE.test(s) && !HEAD_EXCLUDE_COMPOUND_RE.test(s) && !/huzi|beard|erhuan|erdai|erzhui|fa\d|toufa|binfa|fahou|toukui|tou_long|touguan|touding|fagu|zanzi|fazan|maoshi|mawei|erduo|liuhai|rongmao|toudaizi|wuguan|biaoqing|liantiao/iu.test(lower))
+      || (primaryBone === coreBones.head && /^(?:daiji\d*|a_daiji\d*|bq_(?:z|ce|bk|b)?idle\d*|banbiyan\d*|f_banbiyan\d*|00bu_0\d*|bu_0\d*|toushi\d*)$/iu.test(lower))
+      || /^bq_(?:z|ce|bk|b)?idle\d*$/iu.test(lower)
     )
     && (!HEAD_EXCLUDE_COMPOUND_RE.test(lower) || isHeadBoneToushi)
     && ny < 0.62
@@ -2292,9 +2330,25 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  // Any non-head child chain mounted strictly under `coreBones.head` (even if its hanging tip drops ny > 0.28)
-  // is hair or a head ornament — never an arm, torso, or leg!
-  if (onHeadSubtree && primaryBone !== coreBones.head) {
+  // Any non-head child chain mounted strictly under `coreBones.head` (or directly on `coreBones.head`
+  // without an explicit torso/limb token) is hair/head ornament — never an arm, torso, or leg!
+  if (
+    onHeadSubtree
+    && (
+      primaryBone !== coreBones.head
+      || (
+        ny < 0.50
+        && !matchesOwn(TORSO_BONE_RE)
+        && !matchesOwn(CHEST_BONE_RE)
+        && !matchesOwn(HAND_RE)
+        && !matchesOwn(UPPER_ARM_RE)
+        && !matchesOwn(FOREARM_RE)
+        && !matchesOwn(THIGH_RE)
+        && !matchesOwn(SHIN_RE)
+        && !matchesOwn(FOOT_RE)
+      )
+    )
+  ) {
     const isRearSlot = slotIndices[0] <= Math.floor(doc.slots.length * 0.25);
     return {
       kind: 'body',
@@ -2556,11 +2610,31 @@ function classifySinglePart(
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
     };
   }
-  if (matchesOwn(/yaozhui|yaoshi|zhuizi|qianshi|kuabao|lingdang/iu)) {
+  if (matchesOwn(/yaozhui|yaoshi|zhuizi|qianshi|kuabao|lingdang|hudiejie|hudeijie|liantiao/iu)) {
     return {
       kind: 'ornament',
       anatomyRole: 'ornament',
       label: withSwitch('ORNAMENT'),
+      isCoreAnatomy: false,
+      ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
+      ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
+    };
+  }
+  if (matchesOwn(/lingjian/iu)) {
+    if (ny < 0.56) {
+      return {
+        kind: 'body',
+        anatomyRole: 'collar',
+        label: withSwitch('COLLAR'),
+        isCoreAnatomy: false,
+        ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
+        ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
+      };
+    }
+    return {
+      kind: 'body',
+      anatomyRole: 'skirt',
+      label: withSwitch(`${sidePrefix}SKIRT`),
       isCoreAnatomy: false,
       ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
       ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
@@ -2601,7 +2675,7 @@ function classifySinglePart(
     };
   }
   if (
-    matchesAny(/xiabai|xiaba|yibai|daba|qunbai|qunzi|qunhou|qunzhi|qun\d*$|skirt|hem|dangbu|dang\d*$|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|tunbu|^tun\d*$|^kua\d*$|houyi|youbu|zuobu|^bu\d*$/iu)
+    matchesAny(/xiabai|xiaba|houbai|yibai|daba|qunbai|qunzi|qunhou|qunzhi|(?:^|[_/\d-]|zheng|bei|qian|hou|zuo|you)qun[a-z\d_]*|skirt|hem|dangbu|dang\d*$|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|tunbu|^tun\d*$|^kua\d*$|houyi|youbu|zuobu|^bu\d*$/iu)
     && ny >= 0.42
   ) {
     const isFrontCenter = matchesOwn(/^(?:dang|dangbu|qiandang|qdang|qiandanag|zhongdangbu|dudoubu|xiabai_zhong)\d*$/iu);
@@ -2703,6 +2777,18 @@ function classifySinglePart(
     };
   }
   if (ny < 0.84) {
+    return {
+      kind: 'body',
+      anatomyRole: 'skirt',
+      label: withSwitch(`${sidePrefix}SKIRT`),
+      isCoreAnatomy: false,
+      ...(sharedAdditiveGlow ? { sharedAdditiveGlow } : {}),
+      ...(sharedAtlasAliasOf ? { sharedAtlasAliasOf } : {}),
+    };
+  }
+  const isOversizedForFoot = bounds !== undefined && (bounds.width > spanX * 0.24 || bounds.height > spanY * 0.22);
+  const hasExplicitFeet = coreBones.lFoot !== undefined && coreBones.rFoot !== undefined;
+  if (isOversizedForFoot || Math.abs(nx) > 0.38 || hasExplicitFeet) {
     return {
       kind: 'body',
       anatomyRole: 'skirt',
@@ -3400,18 +3486,159 @@ export function buildTemplateRigProfile(input: {
     input.vlmPatch?.partRoles,
   );
 
+  // Canonical Primary-HEAD Post-Pass: when a multi-layer rig (`25003 水镜管家`, `571 玉藻前灵眠`, `511 何进`, `209 祝融`, `415 贾诩`, `540 文鸯`)
+  // exposes >= 2 active idle `head` slots (numbered `z_tou_0..18` hair/accessory layers, hairpins on `tou2`/`tou3`, or a separate active `lian`/`bq_daiji` face overlay),
+  // elect ONE canonical active protagonist `HEAD` slot and cleanly demote secondary active slots (plus tiny numbered `*_tou_\d+` sub-slices) to `face_swap` / `front_hair` / `back_hair`.
+  if (archetype !== 'quadruped_creature') {
+    const activeHeadEntries = Object.entries(partRoles).filter(([rn, r]) => (
+      !r.isUnused
+      && !r.multiplyShadow
+      && !r.sharedAtlasAliasOf
+      && !input.vlmPatch?.partRoles?.[rn]?.kind
+      && r.kind === 'head'
+      && r.idleHint?.active
+    ));
+    const slotOfRegion = (rn: string): number => liveIndex.primaryUseOf(rn)?.slotIndex ?? -1;
+    const distinctActiveHeadSlots = new Set(activeHeadEntries.map(([rn]) => slotOfRegion(rn)).filter((s) => s >= 0));
+    if (distinctActiveHeadSlots.size >= 2) {
+      const hasExplicitTouActive = activeHeadEntries.some(([rn]) => {
+        const b = stripRigPrefix((rn.split('/').at(-1) ?? rn).toLowerCase());
+        return /^(?:tou|head|toutou|fatou|00bu_0|bu_0|daiji)$/iu.test(b);
+      });
+      const scoreActiveHead = (rn: string): number => {
+        const p = runtime?.parts.find((x) => x.regionName === rn);
+        const pb = partBoundsByRegion.get(rn);
+        const w = pb?.width ?? p?.region.originalWidth ?? 40;
+        const h = pb?.height ?? p?.region.originalHeight ?? 40;
+        const area = Math.max(1, w * h);
+        const aspect = Math.min(w, h) / Math.max(1, Math.max(w, h));
+        const raw = (rn.split('/').at(-1) ?? rn).toLowerCase();
+        const stripped = stripRigPrefix(raw);
+        const absNx = Math.abs(partRoles[rn]?.idleHint?.nx ?? 0);
+        const effBone = dominantMeshBoneByRegion.get(rn) ?? liveIndex.primaryUseOf(rn)?.boneIndex ?? -1;
+        let sc = area * (1 - Math.min(0.6, absNx));
+        if (aspect >= 0.65) sc *= 1.45;
+        else if (aspect < 0.52) sc *= 0.30;
+        if (effBone === coreBones.head) sc *= 1.5;
+        if (/^(?:tou|head|toutou|fatou|00bu_0|bu_0|daiji|cemian)$/iu.test(stripped)) sc *= 3.5;
+        else if (/^(?:lian|z_lian)$/iu.test(stripped)) sc *= hasExplicitTouActive ? 0.25 : 2.8;
+        if (/(?:toushi|fagu|zanzi|fazan|maoshi|mawei|toufa|liuhai|erduo)/iu.test(raw)) sc *= 0.12;
+        if (/^(?:bq|xbq)_|wuguan|biaoqing/iu.test(raw)) sc *= 0.10;
+        if (/^(?:00z|nn_z|z)_\d+$/iu.test(raw)) sc *= 0.25;
+        return sc;
+      };
+      let primaryHeadRn = activeHeadEntries[0][0];
+      let bestHeadScore = -1;
+      for (const [rn] of activeHeadEntries) {
+        const sc = scoreActiveHead(rn);
+        if (sc > bestHeadScore) {
+          bestHeadScore = sc;
+          primaryHeadRn = rn;
+        }
+      }
+      const primaryHeadSlot = slotOfRegion(primaryHeadRn);
+      const primaryHeadPart = runtime?.parts.find((x) => x.regionName === primaryHeadRn);
+      const primaryHeadBounds = partBoundsByRegion.get(primaryHeadRn);
+      const primaryHeadArea = Math.max(
+        1,
+        (primaryHeadBounds?.width ?? primaryHeadPart?.region.originalWidth ?? 60)
+        * (primaryHeadBounds?.height ?? primaryHeadPart?.region.originalHeight ?? 60),
+      );
+      const demotedSlots = new Map<number, { kind: TemplatePartKind; anatomyRole: TemplateAnatomyRole; baseLabel: string; isCore: boolean }>();
+      for (const [rn] of activeHeadEntries) {
+        const sIdx = slotOfRegion(rn);
+        if (sIdx === primaryHeadSlot) continue;
+        const p = runtime?.parts.find((x) => x.regionName === rn);
+        const pb = partBoundsByRegion.get(rn);
+        const w = pb?.width ?? p?.region.originalWidth ?? 40;
+        const h = pb?.height ?? p?.region.originalHeight ?? 40;
+        const raw = (rn.split('/').at(-1) ?? rn).toLowerCase();
+        const stripped = stripRigPrefix(raw);
+        const isFaceOverlay = (
+          EXPLICIT_FACE_FEATURE_RE.test(raw)
+          || EXPRESSION_SWAP_RE.test(raw)
+          || /^(?:bq|xbq)_/iu.test(raw)
+          || (hasExplicitTouActive && /^lian(?:$|_)/iu.test(stripped))
+          || (sIdx > primaryHeadSlot && w > h * 1.45 && w * h < primaryHeadArea * 0.72 && !/fagu|zanzi|toushi|mao|kui/iu.test(raw))
+        );
+        if (isFaceOverlay) {
+          demotedSlots.set(sIdx, { kind: 'limb', anatomyRole: 'face_swap', baseLabel: 'FACE', isCore: true });
+        } else {
+          const isRear = sIdx >= 0 && primaryHeadSlot >= 0 && sIdx < primaryHeadSlot;
+          const isHelmet = /toushi|mao|kui|guan/iu.test(raw);
+          demotedSlots.set(sIdx, {
+            kind: 'body',
+            anatomyRole: isRear ? 'back_hair' : 'front_hair',
+            baseLabel: isHelmet ? 'HELMET' : (isRear ? 'BACK HAIR' : 'HAIR'),
+            isCore: false,
+          });
+        }
+      }
+      // Demote every part in demoted active slots (including inactive same-slot switch-group siblings!).
+      for (const [rn, r] of Object.entries(partRoles)) {
+        if (r.isUnused || r.multiplyShadow || input.vlmPatch?.partRoles?.[rn]?.kind) continue;
+        const sIdx = slotOfRegion(rn);
+        const demotion = demotedSlots.get(sIdx);
+        if (demotion) {
+          const prefix = r.label.startsWith('BK ') ? 'BK' : r.label.startsWith('ALT ') ? 'ALT' : (!r.idleHint?.active ? 'ALT' : '');
+          r.kind = demotion.kind;
+          r.anatomyRole = demotion.anatomyRole;
+          r.isCoreAnatomy = demotion.isCore;
+          r.label = sanitizeSlotLabel(prefix ? labelWithPrefix(demotion.baseLabel, prefix) : demotion.baseLabel) || demotion.baseLabel;
+          continue;
+        }
+        // Also demote tiny/elongated numbered `*_tou_\d+` sub-slices on non-primary inactive slots (`25003`/`571` `b_tou_4..12`, `c_tou_2..9`).
+        if (r.kind === 'head' && !r.idleHint?.active && sIdx !== primaryHeadSlot && /_tou_\d+$/iu.test(rn)) {
+          const p = runtime?.parts.find((x) => x.regionName === rn);
+          const pb = partBoundsByRegion.get(rn);
+          const w = pb?.width ?? p?.region.originalWidth ?? 40;
+          const h = pb?.height ?? p?.region.originalHeight ?? 40;
+          const area = w * h;
+          const aspect = Math.min(w, h) / Math.max(1, Math.max(w, h));
+          if (area < primaryHeadArea * 0.55 || aspect < 0.55) {
+            const prefix = /^(?:b|bk|back|bei)_/iu.test(rn) ? 'BK' : 'ALT';
+            r.kind = 'body';
+            r.anatomyRole = 'front_hair';
+            r.isCoreAnatomy = false;
+            r.label = sanitizeSlotLabel(labelWithPrefix('HAIR', prefix)) || 'ALT HAIR';
+          }
+        }
+      }
+    }
+  }
+
   // Structural post-passes (after idleHint & activeIdleRegions are known, unless VLM explicitly overrode):
-  // A) Integral wide sleeves (`l_sleeve`/`r_sleeve` with no separate forearm on that side) promote to `isCoreAnatomy: true`.
+  // A) Integral wide sleeves (`l_sleeve`/`r_sleeve` with no separate forearm on that side) promote ONLY the single
+  //    largest primary outer sleeve (never dark inner linings `*anbu`/`*neichen` or duplicate overlapping sleeve layers!)
+  //    to `isCoreAnatomy: true` so redundant sleeve linings stay omittable on complex 80+ part rigs like `570 玉藻前天狩`.
+  const SLEEVE_INNER_LINING_RE = /(?:anbu|neichen|lining|shadow|dark)/iu;
   for (const sideKey of ['l', 'r'] as const) {
     const forearmRole = sideKey === 'l' ? 'l_forearm' : 'r_forearm';
     const sleeveRole = sideKey === 'l' ? 'l_sleeve' : 'r_sleeve';
     const hasForearm = Object.values(partRoles).some((r) => !r.isUnused && r.anatomyRole === forearmRole);
     const sleeves = Object.entries(partRoles).filter(([, r]) => !r.isUnused && r.anatomyRole === sleeveRole);
     if (!sleeves.length) continue;
+    let primarySleeveRn: string | null = null;
+    if (!hasForearm) {
+      const candidates = sleeves.filter(([rn]) => !SLEEVE_INNER_LINING_RE.test(rn));
+      const pool = candidates.length > 0 ? candidates : sleeves;
+      const activePool = pool.filter(([, r]) => r.idleHint?.active);
+      const pickPool = activePool.length > 0 ? activePool : pool;
+      let bestArea = -1;
+      for (const [rn] of pickPool) {
+        const b = partBoundsByRegion.get(rn);
+        const p = runtime?.parts.find((x) => x.regionName === rn);
+        const area = (b?.width ?? p?.region.originalWidth ?? 1) * (b?.height ?? p?.region.originalHeight ?? 1);
+        if (area > bestArea) {
+          bestArea = area;
+          primarySleeveRn = rn;
+        }
+      }
+    }
     for (const [rn, r] of sleeves) {
       if (input.vlmPatch?.partRoles?.[rn]?.anatomyRole) continue;
       if (!hasForearm) {
-        r.isCoreAnatomy = Boolean(r.idleHint?.active) || sleeves.every(([, s]) => !s.idleHint?.active);
+        r.isCoreAnatomy = rn === primarySleeveRn;
       } else {
         r.isCoreAnatomy = false;
       }
@@ -3706,6 +3933,56 @@ export function buildTemplateRigProfile(input: {
     }
   }
 
+  // Preserve & refine `viewGroups` and per-part view / structureFamily fields from existing profile or VLM patch.
+  const existingViewGroups = template.custom?.rigProfile?.viewGroups;
+  const existingRoles = template.custom?.rigProfile?.partRoles;
+  if (existingRoles) {
+    for (const [rn, role] of Object.entries(partRoles)) {
+      const prev = existingRoles[rn];
+      if (!prev) continue;
+      if (!role.view && prev.view) role.view = prev.view;
+      if (!role.viewGroupId && prev.viewGroupId) role.viewGroupId = prev.viewGroupId;
+      if (!role.structureFamily && prev.structureFamily) role.structureFamily = prev.structureFamily;
+    }
+  }
+  if (input.vlmPatch?.partRoles) {
+    for (const [rn, vlmRole] of Object.entries(input.vlmPatch.partRoles)) {
+      const role = partRoles[rn];
+      if (!role) continue;
+      if (vlmRole.view) role.view = vlmRole.view;
+      if (vlmRole.viewGroupId) role.viewGroupId = vlmRole.viewGroupId;
+      if (vlmRole.structureFamily) role.structureFamily = vlmRole.structureFamily;
+    }
+  }
+  let mergedViewGroups: TemplateViewGroup[] | undefined = existingViewGroups
+    ? existingViewGroups.map((g) => ({ ...g, coveredRegions: [...g.coveredRegions] }))
+    : undefined;
+  if (mergedViewGroups && input.vlmPatch?.viewGroups?.length) {
+    const patchById = new Map(input.vlmPatch.viewGroups.map((vg) => [vg.id, vg]));
+    mergedViewGroups = mergedViewGroups
+      .filter((g) => !(g.role !== 'primary' && patchById.get(g.id)?.dropAsCompanion))
+      .map((g) => {
+        const vp = patchById.get(g.id);
+        if (!vp) return g;
+        return {
+          ...g,
+          view: vp.view,
+          ...(vp.facing ? { facing: vp.facing } : {}),
+          ...(vp.label ? { label: vp.label } : {}),
+          ...(vp.role && g.role !== 'primary' ? { role: vp.role } : {}),
+          source: 'vlm-assisted' as const,
+        };
+      });
+    for (const g of mergedViewGroups) {
+      for (const rn of g.coveredRegions) {
+        const role = partRoles[rn];
+        if (!role) continue;
+        if (!input.vlmPatch.partRoles?.[rn]?.viewGroupId) role.viewGroupId = g.id;
+        if (!input.vlmPatch.partRoles?.[rn]?.view) role.view = g.view;
+      }
+    }
+  }
+
   // Keep meshSetupPointsInBone referenced for rigid weapon mesh verification if needed in future.
   void meshSetupPointsInBone;
 
@@ -3719,6 +3996,7 @@ export function buildTemplateRigProfile(input: {
     anchors,
     softChains,
     partRoles,
+    ...(mergedViewGroups?.length ? { viewGroups: mergedViewGroups } : {}),
     calibratedBy: input.vlmPatch ? 'vlm-assisted' : 'auto-topology',
   };
 }

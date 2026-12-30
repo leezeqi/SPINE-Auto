@@ -218,7 +218,7 @@ export function createIdrawClient(options = {}) {
   }
 
   async function submitTask(modelSpec, built, { signal, markProviderIssued } = {}) {
-    const body = built.flatBody
+    const makeBody = (skipPromptCheck) => (built.flatBody
       ? {
           image_group_id: 0,
           space_id: 0,
@@ -227,17 +227,34 @@ export function createIdrawClient(options = {}) {
       : {
           image_group_id: 0,
           space_id: 0,
-          skip_prompt_check: false,
+          skip_prompt_check: skipPromptCheck,
           action: built.action,
           Payload: { [modelSpec.payloadKey]: built.fields },
-        };
+        });
     markProviderIssued?.();
-    const { payload } = await callWithAuthRetry(
-      (token) => apiJson(modelSpec.endpointPath, { method: 'POST', body, token, timeoutMs: 60_000, signal }),
+    let { payload } = await callWithAuthRetry(
+      (token) => apiJson(modelSpec.endpointPath, { method: 'POST', body: makeBody(false), token, timeoutMs: 60_000, signal }),
       { signal },
     );
+    // Xiaohui code 1713 is an interactive prompt-check confirmation ("是否要继续生成图片？").
+    // Auto-confirm once with skip_prompt_check=true just like clicking "继续生成" in the web UI.
+    if (payload?.code === 1713 && !built.flatBody) {
+      log({ event: 'idraw-submit-retry-skip-prompt-check', remoteModelId: modelSpec.remoteModelId });
+      ({ payload } = await callWithAuthRetry(
+        (token) => apiJson(modelSpec.endpointPath, { method: 'POST', body: makeBody(true), token, timeoutMs: 60_000, signal }),
+        { signal },
+      ));
+    }
     if (payload?.code !== 0) {
       const reason = typeof payload?.message === 'string' && payload.message.trim() ? payload.message.trim() : '未知原因';
+      log({
+        event: 'idraw-submit-rejected',
+        remoteModelId: modelSpec.remoteModelId,
+        family: modelSpec.family,
+        action: built.action,
+        code: payload?.code ?? null,
+        reason: reason.slice(0, 240),
+      });
       throw new IdrawClientError('PROVIDER_IDRAW_ADD_REJECTED', `小绘拒绝了这个生成任务：${reason}`, { statusCode: 502, outcomeKnown: true });
     }
     const taskId = payload?.data?.task_id;
@@ -388,8 +405,18 @@ export function createIdrawClient(options = {}) {
         if (signal?.aborted) {
           throw new IdrawClientError('PROVIDER_IDRAW_CANCELLED', '小绘生成任务已取消。', { statusCode: 499, outcomeKnown: true });
         }
+        const fittedPrompt = fitPromptToIdrawLimit(request.prompt, modelSpec.maxPromptChars);
+        if (fittedPrompt.length !== String(request.prompt ?? '').length) {
+          log({
+            event: 'idraw-prompt-compacted',
+            remoteModelId: modelSpec.remoteModelId,
+            originalLen: String(request.prompt ?? '').length,
+            compactedLen: fittedPrompt.length,
+            maxPromptChars: modelSpec.maxPromptChars,
+          });
+        }
         const built = buildIdrawTaskPayload(modelSpec, {
-          prompt: request.prompt,
+          prompt: fittedPrompt,
           refUrls,
           size: request.size,
           resolution: detail?.resolution,
@@ -463,6 +490,7 @@ export function isTokenExpired(cfg, nowMs) {
 }
 
 export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolution, quality, background }) {
+  const safePrompt = fitPromptToIdrawLimit(prompt, modelSpec.maxPromptChars);
   const ratio = ratioOfSize(size);
   const hints = modelSpec.schemaFieldHints ?? {};
   const modelDefault = hints.modelDefault || modelSpec.upstreamModelId || '';
@@ -473,9 +501,10 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
     const isNiji = /^niji/iu.test(key);
     const verNum = isNiji ? key.replace(/^niji/iu, '') : key.replace(/^v/iu, '');
     const flatBody = {
-      prompt,
+      prompt: safePrompt,
       ratio_w: rw,
       ratio_h: rh,
+      with_trans: true,
       ...(isNiji ? { niji: verNum } : { version: verNum }),
       ...(refUrls.length > 0 ? { init_images: refUrls, image_weight: '1' } : {}),
       ...(modelSpec.supportsEditMode && refUrls.length > 0 ? { edit_mode: true } : {}),
@@ -486,7 +515,7 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
 
   if (modelSpec.family === 'gpt') {
     const fields = {
-      prompt,
+      prompt: safePrompt,
       images: refUrls,
       adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
       quality: pickQualityWire(quality, modelSpec.qualityWireValues),
@@ -505,7 +534,7 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
     return {
       action,
       fields: {
-        prompt,
+        prompt: safePrompt,
         images: refUrls,
         resolution: pickResolutionUpper(resolution, modelSpec.resolutions),
         aspect_ratio: ratio,
@@ -515,7 +544,7 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
 
   if (modelSpec.family === 'jimeng') {
     const fields = {
-      prompt,
+      prompt: safePrompt,
       images: refUrls,
       adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
       ratio,
@@ -529,7 +558,7 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
 
   if (modelSpec.family === 'qwen') {
     const fields = {
-      prompt,
+      prompt: safePrompt,
       images: refUrls,
       adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
       ratio,
@@ -543,13 +572,117 @@ export function buildIdrawTaskPayload(modelSpec, { prompt, refUrls, size, resolu
   return {
     action: modelSpec.action,
     fields: {
-      prompt,
+      prompt: safePrompt,
       images: refUrls,
       adaptive: pickAdaptiveWire(resolution, size, modelSpec.resolutionWireValues),
       ratio,
       ...(hints.hasModelField && modelDefault ? { model: modelDefault } : {}),
     },
   };
+}
+
+/**
+ * Compacts long SPINE reskin prompts cleanly to fit a Xiaohui model's backend `prompt.max_len`
+ * (e.g. 1000 chars for Jimeng 5.5/5.0/4.0, 2000 for Gemini/Qwen, 1024 for Youchuan V8).
+ * Preserves critical sections in priority order:
+ *   1) 【背景要求】 (always kept intact for clean matting)
+ *   2) 【补充说明与槽位约束】 (user prompt, slot exclusions, and VLM visual review guidance)
+ *   3) 【参考图说明】 (what each reference image represents)
+ *   4) 【绘制要求】 (trimmed first since it overlaps with 【参考图说明】)
+ *   5) 【参考优先级】 (dropped first as it duplicates 【参考图说明】)
+ */
+export function fitPromptToIdrawLimit(prompt, maxChars) {
+  const raw = String(prompt ?? '').trim();
+  const limit = Number(maxChars);
+  if (!Number.isFinite(limit) || limit <= 0 || raw.length <= limit) return raw;
+
+  // Step 1: Compact whitespace and blank lines.
+  const compactWs = (text) => text.replace(/\r\n?/gu, '\n').replace(/[ \t]+/gu, ' ').replace(/\n{2,}/gu, '\n').trim();
+  const normalized = compactWs(raw);
+  if (normalized.length <= limit) return normalized;
+
+  // Parse SPINE's 【Section】 blocks if present.
+  const sectionRe = /(【[^】\n]+】)/gu;
+  const parts = normalized.split(sectionRe);
+  if (parts.length <= 2) {
+    return truncateCleanly(normalized, limit);
+  }
+
+  const sections = [];
+  if (parts[0].trim()) sections.push({ heading: '', body: parts[0].trim() });
+  for (let i = 1; i < parts.length; i += 2) {
+    sections.push({ heading: parts[i], body: (parts[i + 1] ?? '').trim() });
+  }
+
+  const render = (list) => list
+    .filter((s) => s.heading || s.body)
+    .map((s) => (s.heading ? `${s.heading}\n${s.body}`.trim() : s.body))
+    .join('\n');
+
+  // Step 2: Drop redundant 【参考优先级】 (duplicates 【参考图说明】).
+  let working = sections.filter((s) => s.heading !== '【参考优先级】');
+  let candidate = render(working);
+  if (candidate.length <= limit) return candidate;
+
+  // Step 3: Strip verbose parenthetical notes inside boilerplate sections (【参考图说明】 and 【绘制要求】).
+  const stripParens = (text) => text
+    .replace(/（[^（）]{18,}）/gu, '')
+    .replace(/\([^()]{24,}\)/gu, '')
+    .replace(/[，、；：]\s*(?=[。；\n]|$)/gu, '')
+    .replace(/[。]{2,}/gu, '。')
+    .trim();
+
+  working = working.map((s) => (
+    s.heading === '【绘制要求】' || s.heading === '【参考图说明】'
+      ? { ...s, body: stripParens(s.body) }
+      : s
+  ));
+  candidate = render(working);
+  if (candidate.length <= limit) return candidate;
+
+  // Step 4: Budget remaining characters across sections by priority.
+  // Priority: 【背景要求】 > 【补充说明与槽位约束】 > 【参考图说明】 > 【绘制要求】 > other
+  const isBg = (s) => s.heading === '【背景要求】';
+  const isNote = (s) => s.heading === '【补充说明与槽位约束】';
+  const isRef = (s) => s.heading === '【参考图说明】';
+  const isDraw = (s) => s.heading === '【绘制要求】';
+
+  const shrinkSection = (list, predicate, targetTotal) => {
+    const current = render(list);
+    if (current.length <= targetTotal) return list;
+    const excess = current.length - targetTotal;
+    return list.map((s) => {
+      if (!predicate(s)) return s;
+      const keep = Math.max(0, s.body.length - excess);
+      if (keep < 30 && isDraw(s)) return { heading: '', body: '' };
+      return { ...s, body: truncateCleanly(s.body, keep) };
+    }).filter((s) => s.heading || s.body);
+  };
+
+  working = shrinkSection(working, isDraw, limit);
+  if (render(working).length <= limit) return render(working);
+
+  working = shrinkSection(working, isRef, limit);
+  if (render(working).length <= limit) return render(working);
+
+  working = shrinkSection(working, (s) => !isBg(s) && !isNote(s), limit);
+  if (render(working).length <= limit) return render(working);
+
+  working = shrinkSection(working, isNote, limit);
+  const finalText = render(working);
+  return finalText.length <= limit ? finalText : truncateCleanly(finalText, limit);
+}
+
+function truncateCleanly(text, maxLen) {
+  const s = String(text ?? '').trim();
+  if (maxLen <= 0) return '';
+  if (s.length <= maxLen) return s;
+  const slice = s.slice(0, maxLen);
+  const cut = Math.max(slice.lastIndexOf('。'), slice.lastIndexOf('；'), slice.lastIndexOf('\n'));
+  if (cut >= Math.floor(maxLen * 0.65)) {
+    return slice.slice(0, cut + 1).trim();
+  }
+  return slice.trim();
 }
 
 function mapBackgroundWire(modelSpec, background) {

@@ -1,17 +1,17 @@
 // The two pure halves of one reskin run: prepare the parts sheets, then turn the generated
 // sheets into a new premultiplied atlas page. The model call happens between them.
-import type { StaticTemplate } from '../../template-index/staticTemplateContracts.ts';
+import type { StaticTemplate, TemplatePartView } from '../../template-index/staticTemplateContracts.ts';
 import type { PartPlacement, RecoveredPart, ReskinPart, ReskinPartMode, RgbaImage, SheetPlan, WidenedPart } from './contracts.ts';
 import { extractOriginalPart, writePartIntoPage } from './atlasPage.ts';
 import { classifyParts } from './classify.ts';
 import { isHead } from './bodyParts.ts';
 import type { Mask } from './distance.ts';
-import { cutFreePart, FREE_SHEET_MAX_COUNT, renderFreePlaceholder, renderFreePoseSlot } from './freePart.ts';
+import { cutFreePart, freeSheetMaxCount, renderFreePlaceholder, renderFreePoseSlot } from './freePart.ts';
 import { cutHead, headPlacement, layInto } from './headPicture.ts';
 import { cloneImage } from './image.ts';
 import { assessSheet, recoverParts } from './recover.ts';
 import { resizeRgba } from './resample.ts';
-import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, matchResult, MAX_ASPECT_ERROR, pickBackgroundColor, planSheets, SHEET_MAX_COUNT, renderSheet, type SheetPartSize } from './sheet.ts';
+import { FREE_MAX_SLOTS_PER_SHEET, FREE_MIN_SCALE, FREE_MIN_SHORT_SIDE, matchResult, MAX_ASPECT_ERROR, pickBackgroundColor, planSheetsByViewGroup, SHEET_MAX_COUNT, renderSheet, type SheetPartSize } from './sheet.ts';
 import { LABEL_BAND_PX } from './slotLabels.ts';
 
 export type ReskinWarning = 'aspect-mismatch' | 'detail-loss' | 'many-suspect' | 'weapon-cropped';
@@ -35,6 +35,8 @@ export type PreparedReskin = {
   pictures: Map<string, RgbaImage>;
   pagePma: RgbaImage;
   sheets: SheetPlan[];
+  /** Optional per-sheet view metadata aligned 1:1 with `sheets` when view-isolated packing was active. */
+  sheetViewMeta?: Array<{ viewGroupId?: string; viewKind?: TemplatePartView }>;
   sheetImages: RgbaImage[];
 };
 
@@ -67,6 +69,7 @@ export function prepareReskin(input: {
   maxSlotsPerSheet?: number;
   labels?: ReadonlyMap<string, string>;
   backgroundColor?: string;
+  regionViewMeta?: ReadonlyMap<string, { viewGroupId: string; view: TemplatePartView }>;
 }): PreparedReskin {
   const parts = classifyParts(input.template);
   const partMode: ReskinPartMode = input.partMode ?? 'template';
@@ -117,11 +120,39 @@ export function prepareReskin(input: {
         }
       : undefined;
   const sheetParts = parts.filter((part) => isRedrawn(part) && !input.skipRegions?.has(part.regionName));
-  const sheets = planSheets(sheetParts.map((part) => ({
-    regionName: part.regionName, width: originals.get(part.regionName)!.width, height: originals.get(part.regionName)!.height, weapon: part.lane === 'weapon',
-  })), background, partMode === 'free' ? FREE_SHEET_MAX_COUNT : SHEET_MAX_COUNT, sheetOptions);
+  const maxFreeSheets = freeSheetMaxCount(sheetParts.length, input.maxSlotsPerSheet ?? FREE_MAX_SLOTS_PER_SHEET);
+  const packed = planSheetsByViewGroup(
+    sheetParts.map((part) => ({
+      regionName: part.regionName, width: originals.get(part.regionName)!.width, height: originals.get(part.regionName)!.height, weapon: part.lane === 'weapon',
+    })),
+    background,
+    partMode === 'free' ? maxFreeSheets : SHEET_MAX_COUNT,
+    sheetOptions,
+    input.regionViewMeta,
+  );
+  const sheets = packed.map((entry) => entry.plan);
+  const sheetViewMeta = packed.some((entry) => entry.viewGroupId || entry.viewKind)
+    ? packed.map((entry) => ({
+        ...(entry.viewGroupId ? { viewGroupId: entry.viewGroupId } : {}),
+        ...(entry.viewKind ? { viewKind: entry.viewKind } : {}),
+      }))
+    : undefined;
   const shown = new Map([...originals, ...pictures]);
-  return { parts, originals, templateOriginals, widened, heads, freeParts, placeholders, partMode, pictures, pagePma: input.pagePma, sheets, sheetImages: sheets.map((sheet) => renderSheet(sheet, shown, placeholders)) };
+  return {
+    parts,
+    originals,
+    templateOriginals,
+    widened,
+    heads,
+    freeParts,
+    placeholders,
+    partMode,
+    pictures,
+    pagePma: input.pagePma,
+    sheets,
+    ...(sheetViewMeta ? { sheetViewMeta } : {}),
+    sheetImages: sheets.map((sheet) => renderSheet(sheet, shown, placeholders)),
+  };
 }
 
 /** What a parts sheet of this run shows for every part. */
@@ -176,15 +207,24 @@ export function cutRequest(sent: SheetPlan, received: RgbaImage, originals: Map<
   const locked = new Map(recoverParts(plan, sized, originals, freeSet).map((part) => [part.regionName, part]));
   const { background, layoutOk } = assessSheet(plan, sized);
   // A sheet that did not follow the layout is as unreliable for free/head pieces as for every other piece.
-  const broken = !layoutOk || (locked.size > 0 && [...locked.values()].every((part) => part.suspect));
-  return { parts: plan.slots.map((slot) => {
+  const lockedBroken = !layoutOk || (locked.size > 0 && [...locked.values()].every((part) => part.suspect));
+  const rawParts = plan.slots.map((slot) => {
     const part = locked.get(slot.regionName);
     if (part) return part;
     const cutout = freeParts.has(slot.regionName)
       ? cutFreePart(slot, sized, background, shownAt(slot.regionName, originals, pictures))
       : cutHead(slot, sized, background, shownAt(slot.regionName, originals, pictures));
-    return broken ? { ...cutout, suspect: true } : cutout;
-  }), aspectMismatch };
+    return lockedBroken ? { ...cutout, suspect: true } : cutout;
+  });
+  // When >= half of a multi-slot free-shape sheet is clipped or missing (e.g. model rearranged rows),
+  // flag the entire sheet so unclipped neighbor fragments are not silently trusted.
+  const freeMajorityBroken = !lockedBroken
+    && plan.slots.length >= 4
+    && rawParts.filter((part) => part.suspect).length * 2 >= plan.slots.length;
+  return {
+    parts: freeMajorityBroken ? rawParts.map((part) => ({ ...part, suspect: true })) : rawParts,
+    aspectMismatch,
+  };
 }
 
 export function finishReskin(prepared: PreparedReskin, results: RgbaImage[]): { pagePma: RgbaImage; parts: RecoveredPart[]; warnings: ReskinWarning[] } {

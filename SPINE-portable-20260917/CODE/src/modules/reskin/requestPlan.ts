@@ -11,7 +11,7 @@ import {
   type PreExecutionPlan,
   type ReskinExecutionPlan,
 } from './core/executionPlan.ts';
-import { FREE_SHEET_MAX_COUNT, freePlacement } from './core/freePart.ts';
+import { freePlacement, freeSheetMaxCount } from './core/freePart.ts';
 import type {
   PartPlacement,
   ReskinCompanionPolicy,
@@ -124,7 +124,8 @@ export function estimateFirstGenerationSheets(
 ) {
   if (partMode !== 'free') return planSheets(sheetSizes(template, undefined, skipRegions), '#000000');
   const labels = buildSlotLabels(template, classifyParts(template));
-  return planSheets(sheetSizes(template, freePartsPreviewMap(template), skipRegions), '#000000', FREE_SHEET_MAX_COUNT, {
+  const sizes = sheetSizes(template, freePartsPreviewMap(template), skipRegions);
+  return planSheets(sizes, '#000000', freeSheetMaxCount(sizes.length, FREE_MAX_SLOTS_PER_SHEET), {
     labels,
     labelBand: LABEL_BAND_PX,
     minShortSide: FREE_MIN_SHORT_SIDE,

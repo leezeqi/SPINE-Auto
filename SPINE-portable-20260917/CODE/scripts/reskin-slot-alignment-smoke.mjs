@@ -676,4 +676,34 @@ await runTests({
       }
     }
   },
+
+  activeIdleFaceOverlayAbsorbsIntoFullHeadWhileNonIdleExpressionSwapsStayLocked() {
+    // `主角1` non-idle hurt/skill expression swaps (`biao1..3`) have no active-in-idle face overlay, so they stay locked (`canOmit=false`).
+    const hero1 = loadDistTemplate('主角1');
+    const hero1Doc = readSkel(hero1.readBytes(hero1.runtime.skeletonPath));
+    const hero1Slots = describeTemplateAlignmentSlots({ template: hero1.template, doc: hero1Doc });
+    for (const r of ['biao1', 'biao2', 'biao3']) {
+      assert.equal(hero1Slots.find((s) => s.regionName === r)?.canOmit, false, `主角1 non-idle ${r} stays locked`);
+    }
+
+    // `570玉藻前天狩` active-in-idle face overlay `z_wuguang` (separate from active `z_tou` HEAD) is omittable & cascades to `kaixing/shouji/siwang`.
+    const customDir = path.resolve(codeRoot, '..', 'assets', 'templates', 'custom-4df4948facb0');
+    const metaPath = path.join(customDir, 'template.json');
+    if (fs.existsSync(metaPath)) {
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      const tpl = JSON.parse(fs.readFileSync(path.join(customDir, 'versions', `${meta.version}.json`), 'utf8'));
+      const doc = readSkel(new Uint8Array(fs.readFileSync(path.join(customDir, 'files', ...tpl.runtimeSets[0].skeletonPath.split('/')))));
+      const freshProf = buildTemplateRigProfile({ template: { ...tpl, custom: { ...tpl.custom, rigProfile: undefined } }, doc });
+      const withFresh = { ...tpl, custom: { ...tpl.custom, rigProfile: freshProf, kinds: Object.fromEntries(Object.entries(freshProf.partRoles).map(([k, v]) => [k, v.kind])) } };
+      const slots = describeTemplateAlignmentSlots({ template: withFresh, doc, rigProfile: freshProf });
+      assert.equal(slots.find((s) => s.regionName === 'z_wuguang')?.anatomyRole, 'face_swap');
+      assert.equal(slots.find((s) => s.regionName === 'z_wuguang')?.canOmit, true, 'active-in-idle face overlay z_wuguang is omittable in free mode');
+      const plan = sanitizeAndEnforceSlotAlignment(null, slots, { poseIndex: 0, baselineOmitted: new Set(['z_wuguang']) });
+      for (const expr of ['z_wuguang', 'kaixing', 'shouji', 'siwang']) {
+        assert.ok(plan.omittedRegions.includes(expr), `570 face overlay switch-group cascades omission to ${expr}`);
+      }
+      assert.ok(!plan.omittedRegions.includes('z_shenti'), '570 true torso z_shenti stays locked');
+      assert.ok(!plan.omittedRegions.includes('z_tou'), '570 primary head z_tou stays locked');
+    }
+  },
 });

@@ -373,7 +373,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
 
   function readEntry(place) {
     const entry = readJson(path.join(place, 'template.json'));
-    if (entry.schemaVersion !== 1 || !ID.test(entry.templateId) || entry.templateId !== path.basename(place) || !VERSION.test(entry.version) || typeof entry.name !== 'string' || typeof entry.code !== 'string') throw new Error('TEMPLATE_ENTRY_INVALID');
+    if (entry.schemaVersion !== 1 || !ID.test(entry.templateId) || entry.templateId !== path.basename(place) || !VERSION.test(entry.version) || typeof entry.name !== 'string' || typeof entry.code !== 'string' || (entry.hidden !== undefined && typeof entry.hidden !== 'boolean')) throw new Error('TEMPLATE_ENTRY_INVALID');
     return entry;
   }
   const entryCache = new Map();
@@ -422,7 +422,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     const versionFile = path.join(place, 'versions', `${version}.json`);
     const verStat = fs.lstatSync(versionFile);
     if (!verStat.isFile()) throw new Error('TEMPLATE_VERSION_MISSING');
-    const vKey = `${entry.templateId}:${version}:${entry.name}:${entry.code}:${entry.createdAt}:${entry.updatedAt}:${verStat.mtimeMs}:${verStat.size}`;
+    const vKey = `${entry.templateId}:${version}:${entry.name}:${entry.code}:${entry.createdAt}:${entry.updatedAt}:${entry.hidden ? '1' : '0'}:${verStat.mtimeMs}:${verStat.size}`;
     const cached = versionCache.get(vKey);
     if (cached) {
       versionCache.delete(vKey);
@@ -507,6 +507,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
         code: entry.code,
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
+        ...(entry.hidden ? { hidden: true } : {}),
       },
     };
     const etag = `"tlv-${crypto.createHash('sha256').update(vKey).digest('hex').slice(0, 16)}"`;
@@ -540,6 +541,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
     const active = [];
     const fpParts = ['A'];
     for (const item of activeRaw) {
+      if (item.entry.hidden === true) continue;
       const verFile = path.join(item.place, 'versions', `${item.entry.version}.json`);
       const verStat = fs.lstatSync(verFile, { throwIfNoEntry: false });
       if (!verStat?.isFile()) {
@@ -612,7 +614,7 @@ export function createTemplateLibraryHost({ root, builtinCatalogFile, nodePath =
   }
   function checkUnique(label, exceptId = null) {
     const shipped = readJson(builtinCatalogFile).templates.map((template) => splitKey(template.templateKey));
-    const uploaded = entriesIn(base).filter(({ entry }) => entry.templateId !== exceptId).map(({ entry }) => entry);
+    const uploaded = entriesIn(base).filter(({ entry }) => entry.hidden !== true && entry.templateId !== exceptId).map(({ entry }) => entry);
     if ([...shipped, ...uploaded].some((other) => sameLabel(other, label))) fail(409, 'TEMPLATE_LABEL_TAKEN');
   }
   /** What the uploader says about the parts, checked against the parts there are. */

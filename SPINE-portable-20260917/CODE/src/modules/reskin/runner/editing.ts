@@ -61,7 +61,7 @@ import {
   runExclusiveMutation, spineFilesOf, templateCanBeSharp, templateOf,
 } from './state.ts';
 import { cancelOperation, waitForRequest } from './transport.ts';
-import { defaultReskinDeps, type ReskinPasteTargetInfo, type ReskinServiceDeps } from './types.ts';
+import { defaultReskinDeps, type ReskinPasteTargetInfo, type ReskinServiceDeps, type ReskinStage } from './types.ts';
 
 /** Shows another version of one part (-1 = the template original). Local only. */
 export async function chooseReskinPartVersion(runId: string, regionName: string, requestIndex: number): Promise<ReskinRunRecord> {
@@ -1218,8 +1218,17 @@ export async function cancelReskinRun(runId: string, deps: ReskinServiceDeps = d
   return fresh;
 }
 
+export type ResumePendingRunHooks = {
+  onStart?: (record: ReskinRunRecord) => void;
+  onProgress?: (record: ReskinRunRecord, stage: ReskinStage, detail?: { sheet: number; of: number }) => void;
+  onFinish?: (record: ReskinRunRecord, meta: { recoveredCount: number; interruptedUnsentCount: number }) => void;
+};
+
 /** Picks up runs interrupted by a reload: receives what was already sent concurrently, skipping runs actively owned by sibling tabs. Never sends anything new. */
-export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinDeps): Promise<ReskinRunRecord[]> {
+export async function resumePendingRuns(
+  deps: ReskinServiceDeps = defaultReskinDeps,
+  hooks?: ResumePendingRunHooks,
+): Promise<ReskinRunRecord[]> {
   const pending = (await listRuns()).filter((run) => ['preparing', 'generating', 'processing'].includes(run.status) && !active.has(run.runId));
   const updated: ReskinRunRecord[] = [];
   await Promise.all(pending.map(async (initial) => {
@@ -1229,8 +1238,17 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
       const record = await getRun(initial.runId);
       if (!record || isDeleted(record.runId) || active.has(record.runId) || !['preparing', 'generating', 'processing'].includes(record.status)) return;
       active.add(record.runId);
+      let recoveredCount = 0;
+      let interruptedUnsentCount = 0;
+      hooks?.onStart?.(structuredClone(record));
       try {
-        if (record.status === 'preparing') { record.status = 'failed'; record.errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; await persistRun(record); return; }
+        if (record.status === 'preparing') {
+          interruptedUnsentCount += 1;
+          record.status = 'failed';
+          record.errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND';
+          await persistRun(record);
+          return;
+        }
         let loaded;
         try { loaded = await preparedForRecord(record); }
         catch (error) {
@@ -1239,13 +1257,20 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
         }
         const { prepared } = loaded;
         if (isLegacyRun(record)) { record.requests = migrateLegacyRequests(record, prepared.sheets); record.checkpoint = 'generated'; await persistRun(record); }
-        if (!record.requests.length) { record.status = 'failed'; record.errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; await persistRun(record); return; }
+        if (!record.requests.length) {
+          interruptedUnsentCount += 1;
+          record.status = 'failed';
+          record.errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND';
+          await persistRun(record);
+          return;
+        }
         const stored = new Set<number>();
         for (let index = 0; index < record.requests.length; index += 1) if (await getBlob(blobKey.result(record.runId, index))) stored.add(index);
         const plan = resumePlan(record.requests, (index) => stored.has(index));
         const applyOne = async (index: number) => {
           await applyResult(record, index, prepared);
           const request = record.requests[index];
+          if (request.status === 'received') recoveredCount += 1;
           // Sheet-wave results are picked when the wave finishes; a repaint's take effect at once.
           if (request.kind === 'repaint' || (request.kind === 'weapon' && !isSheetWaveGroup(record.requests, request.group) && request.weapon)) { record.picks = pickRequest(record.picks, index, regionsOf(request)); await rebuildPage(record, prepared); }
           await persistRun(record);
@@ -1261,11 +1286,18 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
           }
         };
         for (const index of plan.apply) if (!stopped) stopped = await unreadable(index);
-        for (const index of stopped ? [] : plan.receive) {
+        const receiveList = stopped ? [] : plan.receive;
+        for (const [pos, index] of receiveList.entries()) {
           if (isDeleted(record.runId)) { stopped = true; break; }
+          const receiveStage: ReskinStage = record.requests[index]?.kind === 'repaint' ? 'repainting' : 'generating';
+          hooks?.onProgress?.(record, receiveStage, { sheet: pos + 1, of: receiveList.length });
           const outcome = await waitForRequest(record, index, deps);
           if (isDeleted(record.runId)) { stopped = true; break; }
-          if (outcome.outcome === 'received') { if (await unreadable(index)) { stopped = true; break; } continue; }
+          if (outcome.outcome === 'received') {
+            hooks?.onProgress?.(record, 'processing', { sheet: pos + 1, of: receiveList.length });
+            if (await unreadable(index)) { stopped = true; break; }
+            continue;
+          }
           if (outcome.outcome === 'paused') { record.errorCode = 'RESKIN_RECEIVE_PAUSED'; await persistRun(record); stopped = true; break; }
           const request = record.requests[index];
           if (request.kind === 'sheet') { await stopFirstGeneration(record, index, outcome.outcome, outcome.errorCode); stopped = true; break; }
@@ -1276,8 +1308,8 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
           repaintStopped = true; await persistRun(record);
         }
         if (stopped || isDeleted(record.runId)) return;
-        for (const index of plan.unsentRepaints) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; repaintStopped = true; }
-        for (const index of plan.unsentExploded) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; }
+        for (const index of plan.unsentRepaints) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; repaintStopped = true; interruptedUnsentCount += 1; }
+        for (const index of plan.unsentExploded) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; interruptedUnsentCount += 1; }
         for (const index of plan.unsentWeapons) {
           const request = record.requests[index];
           // Never sent: a repaint's weapon fails like the rest of that repaint; a sheet wave's falls back
@@ -1285,9 +1317,10 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
           const isWaveWeapon = isSheetWaveGroup(record.requests, request.group);
           if (isWaveWeapon && plan.unsentSheets.length) continue;
           request.status = 'failed'; request.errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND';
+          interruptedUnsentCount += 1;
           if (!isWaveWeapon) repaintStopped = true;
         }
-        for (const index of [...plan.unsentDesigns, ...plan.unsentPoses]) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; }
+        for (const index of [...plan.unsentDesigns, ...plan.unsentPoses]) { record.requests[index].status = 'failed'; record.requests[index].errorCode = 'RESKIN_INTERRUPTED_BEFORE_SEND'; interruptedUnsentCount += 1; }
         // At the design or pose step (either before sheets exist or during a secondary edit): wait there with its reason.
         if (record.checkpoint === 'design' || record.checkpoint === 'pose' || !record.requests.some((request) => request.kind === 'sheet')) {
           const step = record.checkpoint === 'design' || record.checkpoint === 'pose' ? record.checkpoint : (record.design != null ? 'pose' : 'design');
@@ -1297,6 +1330,7 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
           await persistRun(record); return;
         }
         if (plan.unsentSheets.length) {
+          interruptedUnsentCount += plan.unsentSheets.length;
           record.status = 'waiting'; record.checkpoint = 'sheets'; record.errorCode = 'RESKIN_GENERATION_INTERRUPTED'; await persistRun(record); return;
         }
         const activeWave = latestSheetGroup(record.requests);
@@ -1314,7 +1348,10 @@ export async function resumePendingRuns(deps: ReskinServiceDeps = defaultReskinD
       } finally {
         const wasDeleted = isDeleted(record.runId);
         releaseRun(record.runId);
-        if (!wasDeleted) updated.push(record);
+        if (!wasDeleted) {
+          updated.push(record);
+          hooks?.onFinish?.(structuredClone(record), { recoveredCount, interruptedUnsentCount });
+        }
       }
     });
   }));

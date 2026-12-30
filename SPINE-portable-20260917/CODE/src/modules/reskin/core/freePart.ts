@@ -26,8 +26,20 @@ export const FREE_GROWN_MAX_ROOM = 0.55;
 export const FREE_CLOTH_MAX_ROOM = 1.15;
 /** Small safety margin added around actual extracted outside-growth bounds. */
 export const FREE_GROWN_MARGIN_PX = 8;
-/** Up to 5 spacious sheets allowed when free-shape parts carry padding, keeping every slot large and sharp. */
+/** Baseline cap on spacious sheets for standard templates (`<= 80` parts); high-part-count rigs expand via `freeSheetMaxCount`. */
 export const FREE_SHEET_MAX_COUNT = 5;
+/** Hard upper cap on free-shape parts sheets for ultra-dense multi-directional rigs (up to ~250 parts at <= 16 slots/sheet). */
+export const FREE_SHEET_HARD_MAX_COUNT = 16;
+
+/**
+ * Dynamic free-shape sheet cap: keeps the 5-sheet baseline for standard rigs (`<= 80` parts) while expanding
+ * cleanly for large templates (80–200+ parts) so sheets stay strictly within `maxSlotsPerSheet` instead of
+ * cramming 20–37 tiny slots onto 5 sheets.
+ */
+export function freeSheetMaxCount(partCount: number, maxSlotsPerSheet = 16): number {
+  if (partCount <= 0 || maxSlotsPerSheet <= 0) return FREE_SHEET_MAX_COUNT;
+  return Math.min(FREE_SHEET_HARD_MAX_COUNT, Math.max(FREE_SHEET_MAX_COUNT, Math.ceil(partCount / maxSlotsPerSheet)));
+}
 /** Solid silhouette shift from the chroma sheet background across every RGB channel (clearly visible to humans & vision models, yet below KEY_NEAR=48 so untouched guides never survive as edge burrs). */
 export const FREE_GUIDE_DISTANCE = 44;
 /** Free-shape parts must keep at least this share of the template part's opaque pixel count (after scaling) to avoid flagging as missing. */
@@ -279,8 +291,176 @@ export function renderFreePlaceholder(
 }
 
 /**
+ * Strips detached printed slot-label artifacts (e.g. `BK SKIRT A1`, `THIGH`, `ALT R SHIN`) that leaked into the
+ * top or bottom rim band of a cut slot when a drift-prone image model copies bitmap labels and shifts rows vertically.
+ * Never removes the largest/main component or any component overlapping `expected`'s solid core.
+ */
+export function stripLeakedLabelArtifacts(
+  keyed: RgbaImage,
+  rawWindow: RgbaImage,
+  expected: RgbaImage,
+): number {
+  const { width, height, rgba } = keyed;
+  if (width < 24 || height < 24) return 0;
+  const total = width * height;
+  const compId = new Int32Array(total).fill(-1);
+  type Comp = {
+    id: number;
+    pixels: number[];
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+    expectedHits: number;
+    achromaticCount: number;
+    brightCount: number;
+    darkCount: number;
+  };
+  const comps: Comp[] = [];
+  const scaleExX = expected.width / width;
+  const scaleExY = expected.height / height;
+
+  for (let start = 0; start < total; start += 1) {
+    if (compId[start] !== -1 || rgba[start * 4 + 3] <= 128) continue;
+    const id = comps.length;
+    const pixels: number[] = [];
+    const stack = [start];
+    compId[start] = id;
+    let minX = width, maxX = 0, minY = height, maxY = 0;
+    let expectedHits = 0, achromaticCount = 0, brightCount = 0, darkCount = 0;
+    while (stack.length) {
+      const idx = stack.pop()!;
+      pixels.push(idx);
+      const x = idx % width;
+      const y = (idx - x) / width;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      const ex = Math.min(expected.width - 1, Math.floor((x + 0.5) * scaleExX));
+      const ey = Math.min(expected.height - 1, Math.floor((y + 0.5) * scaleExY));
+      if (expected.rgba[(ey * expected.width + ex) * 4 + 3] > 128) expectedHits += 1;
+      const r = rawWindow.rgba[idx * 4], g = rawWindow.rgba[idx * 4 + 1], b = rawWindow.rgba[idx * 4 + 2];
+      const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (maxC - minC <= 64) achromaticCount += 1;
+      if (luma >= 180 && maxC - minC <= 72) brightCount += 1;
+      if (luma <= 108 && maxC - minC <= 96) darkCount += 1;
+      if (x > 0 && compId[idx - 1] === -1 && rgba[(idx - 1) * 4 + 3] > 128) { compId[idx - 1] = id; stack.push(idx - 1); }
+      if (x + 1 < width && compId[idx + 1] === -1 && rgba[(idx + 1) * 4 + 3] > 128) { compId[idx + 1] = id; stack.push(idx + 1); }
+      if (y > 0 && compId[idx - width] === -1 && rgba[(idx - width) * 4 + 3] > 128) { compId[idx - width] = id; stack.push(idx - width); }
+      if (y + 1 < height && compId[idx + width] === -1 && rgba[(idx + width) * 4 + 3] > 128) { compId[idx + width] = id; stack.push(idx + width); }
+    }
+    comps.push({ id, pixels, minX, maxX, minY, maxY, expectedHits, achromaticCount, brightCount, darkCount });
+  }
+  if (comps.length <= 1) return 0;
+
+  let mainId = 0;
+  for (let i = 1; i < comps.length; i += 1) {
+    if (comps[i].pixels.length > comps[mainId].pixels.length) mainId = i;
+  }
+  const mainSize = comps[mainId].pixels.length;
+  const topBandMaxY = Math.max(16, Math.round(height * 0.25));
+  const botBandMinY = Math.min(height - 16, Math.round(height * 0.70));
+  const maxBarH = Math.max(40, Math.round(height * 0.16));
+  const maxGlyphH = Math.max(24, Math.round(height * 0.13));
+  const maxGlyphW = Math.max(32, Math.round(height * 0.16));
+
+  const isRimCandidate = (c: Comp): boolean => (
+    c.id !== mainId
+    && c.pixels.length < mainSize * 0.35
+    && c.expectedHits < c.pixels.length * 0.08
+    && (c.maxY <= topBandMaxY || c.minY >= botBandMinY)
+  );
+
+  const dropIds = new Set<number>();
+  const tinyGlyphCands: Comp[] = [];
+  for (const c of comps) {
+    if (!isRimCandidate(c)) continue;
+    const bw = c.maxX - c.minX + 1;
+    const bh = c.maxY - c.minY + 1;
+    const n = c.pixels.length;
+    const achromaticShare = c.achromaticCount / n;
+    const brightShare = c.brightCount / n;
+    const darkShare = c.darkCount / n;
+    // Signature A: horizontal dark-pill + white-ink banner (tolerating chroma-background tint inside the semi-transparent pill)
+    // or pure bright/dark monochrome text strip.
+    const isLabelBar = (
+      bh <= maxBarH
+      && bw >= Math.max(18, Math.round(bh * 1.6))
+      && (
+        (brightShare >= 0.10 && darkShare >= 0.30 && (brightShare + darkShare) >= 0.65)
+        || (achromaticShare >= 0.72 && brightShare >= 0.75)
+        || (achromaticShare >= 0.72 && darkShare >= 0.75 && bw >= bh * 2.4)
+      )
+    );
+    if (isLabelBar) {
+      dropIds.add(c.id);
+      continue;
+    }
+    // Collect tiny monochrome rim glyphs for Signature B (aligned floating letters like `T H I G H`).
+    if (bh <= maxGlyphH && bw <= maxGlyphW && achromaticShare >= 0.75 && (brightShare >= 0.50 || darkShare >= 0.50)) {
+      tinyGlyphCands.push(c);
+    }
+  }
+
+  // Signature B: >= 3 detached monochrome glyphs aligned on the same horizontal text baseline in top/bottom rim band.
+  const yTol = Math.max(8, Math.round(height * 0.045));
+  for (const c of tinyGlyphCands) {
+    const cy = (c.minY + c.maxY) * 0.5;
+    let peers = 0;
+    for (const other of tinyGlyphCands) {
+      const ocy = (other.minY + other.maxY) * 0.5;
+      if (Math.abs(ocy - cy) <= yTol) peers += 1;
+    }
+    if (peers >= 3) dropIds.add(c.id);
+  }
+  if (!dropIds.size) return 0;
+
+  let removed = 0;
+  for (const c of comps) {
+    if (!dropIds.has(c.id)) continue;
+    for (const idx of c.pixels) {
+      rgba[idx * 4] = 0;
+      rgba[idx * 4 + 1] = 0;
+      rgba[idx * 4 + 2] = 0;
+      rgba[idx * 4 + 3] = 0;
+      compId[idx] = -2;
+      removed += 1;
+    }
+  }
+  // Strip 2px soft-alpha fringe belonging solely to dropped label components.
+  for (let i = 0; i < total; i += 1) {
+    const a = rgba[i * 4 + 3];
+    if (a === 0 || a > 128) continue;
+    const x = i % width;
+    const y = (i - x) / width;
+    let nearDropped = false;
+    let nearKept = false;
+    for (let oy = -2; oy <= 2; oy += 1) {
+      const ny = y + oy;
+      if (ny < 0 || ny >= height) continue;
+      for (let ox = -2; ox <= 2; ox += 1) {
+        const nx = x + ox;
+        if (nx < 0 || nx >= width) continue;
+        const cid = compId[ny * width + nx];
+        if (cid === -2) nearDropped = true;
+        else if (cid >= 0 && !dropIds.has(cid)) nearKept = true;
+      }
+    }
+    if (nearDropped && !nearKept) {
+      rgba[i * 4] = 0;
+      rgba[i * 4 + 1] = 0;
+      rgba[i * 4 + 2] = 0;
+      rgba[i * 4 + 3] = 0;
+    }
+  }
+  return removed;
+}
+
+/**
  * Cuts a freely redesigned part out of its padded slot by background color, without locking to the template alpha.
- * Stray pieces touching the slot rim (bleeding from neighbors) are removed; enclosed painted details survive.
+ * Stray pieces touching the slot rim (bleeding from neighbors) and leaked printed label bars are removed; enclosed painted details survive.
  */
 export function cutFreePart(slot: SheetSlot, result: RgbaImage, background: [number, number, number], expected: RgbaImage): RecoveredPart & { detail: RgbaImage } {
   const window = readRect(result, slot.x, slot.y, slot.width, slot.height);
@@ -290,6 +470,7 @@ export function cutFreePart(slot: SheetSlot, result: RgbaImage, background: [num
   despillOutline(keyed, background);
   bleedEdges(keyed, background);
   keepEnclosed(keyed, window, background, null, true);
+  stripLeakedLabelArtifacts(keyed, window, expected);
   despillOutline(keyed, background, 3);
   polishCutoutEdges(keyed, window, background);
   const image = resizeRgba(keyed, expected.width, expected.height);
@@ -368,10 +549,29 @@ export function freeSheetSlotNote(plan: SheetPlan): string {
   if (labels.some((label) => /\b(?:WING|TAIL)\b/u.test(label))) {
     notes.push('WING/TAIL（羽翼/尾部）槽位请绘出完整连续的羽翼或尾部轮廓，严禁重复画在躯干或腿部槽位上。');
   }
-  if (labels.some((label) => label.startsWith('BK ') || label.startsWith('ALT '))) {
-    notes.push('带有 BK 或 ALT 前缀的槽位是同一部位的背面或动作切换帧——请按该槽位引导朝向绘制目标角色对应的背面或备用视角完整单件。');
+  if (labels.some((label) => label.startsWith('BK ') || label.startsWith('ALT ') || label.startsWith('SIDE ') || label.startsWith('C '))) {
+    notes.push('带有 BK 前缀的槽位为纯背面视角部件（严格参考背面视图，严禁画正脸或前胸）；带有 SIDE、ALT 或 C 前缀的槽位为侧面或动作切换帧，请按该槽位引导朝向绘制对应的侧面/备用视角完整单件。');
   }
   return notes.join('');
+}
+
+/** Explicit Chinese view-isolation instruction appended to dedicated back/side parts sheets. */
+export function viewSheetPromptNote(
+  viewKind: 'front' | 'side_right' | 'side_left' | 'back' | 'local_variant' | undefined,
+  hasOwnViewPose: boolean,
+): string {
+  if (viewKind === 'back') {
+    return hasOwnViewPose
+      ? '【纯背面视角专用部件版】本张画布的全部槽位均属于角色背影视角：请严格对齐图2（已确认的背面同姿势图）的后脑勺、背部衣领、后背裙摆、披风与四肢背面细节，严禁画出正面五官、正脸或前胸纹样。'
+      : '【纯背面视角专用部件版】本张画布的全部槽位均属于角色背影视角：请以图2（三视图设定图最右侧的背面视图）为最高外观权威，完整绘制后脑勺、背部衣领、后背服装/披风与四肢背面；图3（正面同姿势图）仅用于保持画风、勾线粗细与配色一致，严禁把图3的正脸五官或前胸花纹照搬到本版任何槽位！';
+  }
+  if (viewKind === 'side_right' || viewKind === 'side_left') {
+    const dir = viewKind === 'side_left' ? '朝向画面左侧' : '朝向画面右侧';
+    return hasOwnViewPose
+      ? `【侧面视角专用部件版（${dir}）】本张画布的全部槽位均属于角色${dir}的侧面视角：请严格对齐图2（已确认的侧面同姿势图）的侧脸轮廓、侧发层次与侧面服装剪裁，严禁画成正脸。`
+      : `【侧面视角专用部件版（${dir}）】本张画布的全部槽位均属于角色${dir}的侧面视角：请以图2（三视图设定图中的侧面视图）为最高外观权威并按槽位引导自然转绘为${dir}侧面；图3（正面同姿势图）仅用于保持画风、勾线粗细与配色一致，严禁把正面五官或正面对称前胸照搬到侧面槽位！`;
+  }
+  return '';
 }
 
 /** Plan for a standalone exploded free-parts sheet (no fixed template slots). */

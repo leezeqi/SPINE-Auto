@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Download, FlipHorizontal2, ImagePlus, LoaderCircle, RefreshCw, RotateCcw, ShieldAlert, Sparkles, Undo2, Upload, X, Zap } from 'lucide-react';
 import type { PoseHead, PoseVisualAudit, PoseVisualDefectKind } from '../../modules/reskin/core/contracts.ts';
+import { viewLabelChinese } from '../../modules/reskin/core/viewGroups.ts';
 import { earlyFailure } from '../../modules/reskin/messages';
 import type { ReskinPromptPreviewItem } from '../../modules/reskin/promptPreview';
 import type { ReskinRunView } from '../../modules/reskin/runner';
@@ -162,6 +163,7 @@ export function PoseStepView({
   selectedTrackKey,
   onSelectTrack,
   runFullTitle,
+  modelBox,
   styleBox,
   posePicture,
   poseHead,
@@ -221,6 +223,8 @@ export function PoseStepView({
   onReplaceEarly,
   onAutoContinue,
   onAcceptPose,
+  onSetMultiViewPoseMode,
+  onRedrawViewPanel,
 }: {
   activeView: ReskinRunView;
   urls: ViewUrls;
@@ -230,6 +234,7 @@ export function PoseStepView({
   runName?: string;
   runFullTitle: string;
   skinBadge?: ReactNode;
+  modelBox?: ReactNode;
   styleBox: ReactNode;
   posePicture: string | undefined;
   poseHead: PoseHead | null | undefined;
@@ -289,6 +294,8 @@ export function PoseStepView({
   onReplaceEarly: (file: File) => void;
   onAutoContinue: () => void;
   onAcceptPose: (index: number | undefined) => void;
+  onSetMultiViewPoseMode?: (mode: 'composite' | 'single_front') => void;
+  onRedrawViewPanel?: (viewGroupId: string) => void;
 }) {
   const isMultiTrack = Boolean(poseTracks && poseTracks.length > 1);
   const activeTrack = isMultiTrack && poseTracks
@@ -302,6 +309,13 @@ export function PoseStepView({
   const pendingTrackCount = isMultiTrack && poseTracks ? poseTracks.filter((entry) => !entry.hasPose).length : 0;
   const expectedPoseReqCount = !anyTrackHasPose && isMultiTrack && poseTracks ? poseTracks.length : 1;
   const needsPromptGen = Boolean(stepPromptGate && !poseGenerating && !stepVlmProgress);
+  const majorViewGroups = activeView.majorViewGroups ?? [];
+  const isMultiViewTemplate = isProtagonistTrack && majorViewGroups.length >= 2 && activeView.record.pipelineVersion !== 2;
+  const currentMultiViewMode: 'composite' | 'single_front' = activeView.record.multiViewPoseMode === 'composite' ? 'composite' : 'single_front';
+  const activePoseReq = earlyIndex !== undefined ? activeView.record.requests[earlyIndex] : undefined;
+  const isCompositePoseResult = Boolean(activePoseReq?.multiViewPanels?.length);
+  const multiViewPanels = isMultiViewTemplate ? (urls.multiViewPanels ?? []) : [];
+  const hasAnySlicedPanelPose = multiViewPanels.some((p) => Boolean(p.poseUrl));
 
   return (
     <section className="rs-split" data-reskin-step="pose" aria-label="同姿势图">
@@ -322,7 +336,7 @@ export function PoseStepView({
             </small>
           </div>
           <div className="rs-stage-head-actions">
-            {isProtagonistTrack && hasCurrentTrackPose && earlyIndex !== undefined && (
+            {isProtagonistTrack && hasCurrentTrackPose && !isCompositePoseResult && earlyIndex !== undefined && (
               <button
                 type="button"
                 className="rs-quiet"
@@ -401,11 +415,44 @@ export function PoseStepView({
           </div>
         )}
 
+        {isMultiViewTemplate && onSetMultiViewPoseMode && (
+          <div className="rs-pose-mv-bar" data-reskin-multiview-pose-bar>
+            <div className="rs-pose-mv-bar-info">
+              <strong>多视角模板（{majorViewGroups.length} 个主视角）</strong>
+              <small>
+                {currentMultiViewMode === 'composite'
+                  ? '方案 A：1 次拼板生成正/侧/背同姿势图并自动切片，后续背面/侧面部件按真实姿态 1:1 拆解'
+                  : '仅生成正面同姿势图；背面/侧面部件版将自动以三视图设定图为主参考'}
+              </small>
+            </div>
+            <div className="rs-segment" role="group" aria-label="多视角同姿势方案">
+              <button
+                type="button"
+                data-reskin-mv-mode="composite"
+                aria-pressed={currentMultiViewMode === 'composite'}
+                disabled={panelBusy || poseGenerating}
+                onClick={() => { if (currentMultiViewMode !== 'composite') onSetMultiViewPoseMode('composite'); }}
+              >
+                多视角拼板（推荐）
+              </button>
+              <button
+                type="button"
+                data-reskin-mv-mode="single_front"
+                aria-pressed={currentMultiViewMode === 'single_front'}
+                disabled={panelBusy || poseGenerating}
+                onClick={() => { if (currentMultiViewMode !== 'single_front') onSetMultiViewPoseMode('single_front'); }}
+              >
+                仅正面单图
+              </button>
+            </div>
+          </div>
+        )}
+
         <PosePairPreview
           urls={urls}
           poseTemplateUrl={effectivePoseTemplateUrl}
           posePicture={posePicture}
-          trackLabel={isMultiTrack ? activeTrackLabel : undefined}
+          trackLabel={isMultiTrack ? activeTrackLabel : (isMultiViewTemplate && currentMultiViewMode === 'composite' ? `多视角拼板（${Math.min(3, majorViewGroups.length)} 视角）` : undefined)}
           liveStep
           poseGenerating={poseGenerating}
           currentActiveGen={currentActiveGen}
@@ -417,6 +464,53 @@ export function PoseStepView({
           onPauseAuto={onPauseAuto}
           onOpenLightbox={onOpenLightbox}
         />
+
+        {isMultiViewTemplate && multiViewPanels.length >= 2 && (hasAnySlicedPanelPose || currentMultiViewMode === 'composite') && (
+          <div className="rs-pose-mv-panels" data-reskin-multiview-panels>
+            <div className="rs-pose-mv-panels-head">
+              <strong>{hasAnySlicedPanelPose ? '自动切分的各视角同姿势图（将分别用于正/侧/背 1:1 拆解）' : '本模板将一次生成以下视角'}</strong>
+              <small>{hasAnySlicedPanelPose ? '如某个视角不满意，可点击该卡「单独重画」' : '1 次 1536×1024 请求同时出图，保持画风与配色一致'}</small>
+            </div>
+            <div className="rs-pose-mv-grid">
+              {multiViewPanels.map((panel) => {
+                const viewName = viewLabelChinese(panel.view);
+                const imgUrl = panel.poseUrl || panel.guideUrl;
+                const hasPose = Boolean(panel.poseUrl);
+                return (
+                  <div key={panel.viewGroupId} className="rs-pose-mv-card" data-view={panel.view} data-ready={hasPose ? 'true' : 'false'}>
+                    <div className="rs-pose-mv-card-head">
+                      <span className="rs-sheet-view-badge" data-view={panel.view}>{viewName}</span>
+                      <small>{hasPose ? (panel.isStandalone ? '已单独重画' : '已自动切片') : '待生成'}</small>
+                    </div>
+                    {imgUrl ? (
+                      <img
+                        src={imgUrl}
+                        alt={`${viewName}同姿势图`}
+                        className="rs-zoomable rs-pose-mv-img"
+                        title={`点击放大查看${viewName}`}
+                        onClick={() => onOpenLightbox(imgUrl, `${viewName}${hasPose ? '同姿势图' : '姿态底图'}`)}
+                      />
+                    ) : (
+                      <div className="rs-pose-mv-empty">待生成</div>
+                    )}
+                    {hasAnySlicedPanelPose && panel.view !== 'front' && onRedrawViewPanel && (
+                      <button
+                        type="button"
+                        className="rs-quiet rs-pose-mv-redraw"
+                        disabled={panelBusy || poseGenerating}
+                        data-reskin-redraw-view={panel.viewGroupId}
+                        title={`仅重画「${viewName}」单张 1024×1024 同姿势图，不影响其他视角`}
+                        onClick={() => onRedrawViewPanel(panel.viewGroupId)}
+                      >
+                        <RotateCcw size={12} aria-hidden="true" />单独重画此视角
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {hasCurrentTrackPose && !poseGenerating && !activeView.record.fake && (
           <div
@@ -515,6 +609,8 @@ export function PoseStepView({
           onChooseEarlyRef(file);
         }}
       >
+        {modelBox}
+
         <div className="rs-side-card">
           <div className="rs-section-head">
             <strong>{isMultiTrack && activeTrackLabel ? `核对与重画 · ${activeTrackLabel}` : '核对与重画'}</strong>
@@ -662,16 +758,13 @@ export function PoseStepView({
               ? allTracksUpcomingPrompts
               : (poseUpcomingPrompt ? [poseUpcomingPrompt] : []);
             if (promptItems.length === 0) return null;
-            const previewOwner = !anyTrackHasPose && promptItems.length > 1
-              ? `${activeView.record.runId}:multi-pose-initial`
-              : `${activeView.record.runId}:${activeTrack?.trackKey ?? 'protagonist'}`;
             const previewHeading = !anyTrackHasPose && promptItems.length > 1
               ? `同姿势图提示词（主副共 ${promptItems.length} 轨）`
               : (isMultiTrack && activeTrackLabel ? `${activeTrackLabel}提示词` : '同姿势图提示词');
             return (
               <PromptPreviewBox
-                key={`step-pose:${previewOwner}`}
-                ownerKey={previewOwner}
+                key={`step-pose:${activeView.record.runId}`}
+                ownerKey={activeView.record.runId}
                 scope="step-pose"
                 compact
                 items={promptItems}

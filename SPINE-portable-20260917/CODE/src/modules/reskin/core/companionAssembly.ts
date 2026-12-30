@@ -26,7 +26,7 @@ import {
 import { parseAtlasText, repackAtlas, writeAtlasText, type AtlasDoc } from './atlasWrite.ts';
 import { classifyParts, idleAnimationOf, idleReferenceTimeOf } from './classify.ts';
 import type { PartPlacement, RgbaImage, SheetPlan } from './contracts.ts';
-import { freePlacement } from './freePart.ts';
+import { freePlacement, freeSheetMaxCount } from './freePart.ts';
 import { createImage, premultiply, writeRect } from './image.ts';
 import { resizeRgba } from './resample.ts';
 import { extractRegionFromAtlasDoc } from './sharedLrSplit.ts';
@@ -922,7 +922,7 @@ export function planCompanionPartsSheets(input: {
     ? planSheets(
         boxes,
         input.backgroundColor,
-        input.maxSheets ?? (partMode === 'free' ? 5 : SHEET_MAX_COUNT),
+        input.maxSheets ?? (partMode === 'free' ? freeSheetMaxCount(boxes.length, FREE_MAX_SLOTS_PER_SHEET) : SHEET_MAX_COUNT),
         partMode === 'free'
           ? {
               labels,

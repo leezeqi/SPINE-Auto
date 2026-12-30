@@ -7,6 +7,7 @@ import { anatomicalHintsFromFrame } from '../../modules/reskin/core/growth.ts';
 import { PART_KINDS } from '../../modules/reskin/core/partKinds.ts';
 import type { PoseFrame } from '../../modules/reskin/core/poseGeometry.ts';
 import { buildTemplateRigProfile, projectRulesFromRigProfile, type VlmRigCalibrationPatch } from '../../modules/reskin/core/rigProfiler.ts';
+import { analyzeTemplateViewGroups, attachViewGroupsToRigProfile, renderViewGroupContactStrip } from '../../modules/reskin/core/viewGroups.ts';
 import { auditTemplateParts, buildSlotLabels, sanitizeSlotLabel, slotLabelOf, type AnatomicalHint, type PartAuditIssue } from '../../modules/reskin/core/slotLabels.ts';
 import { applyTemplateDnaOverrides, buildTemplateDna, type BuildTemplateDnaOptions, type TemplateDnaUserOverrides } from '../../modules/reskin/core/templateDna.ts';
 import { weaponSlots } from '../../modules/reskin/core/weaponSkeleton.ts';
@@ -453,19 +454,39 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
     if (auditIssues.length === 0 && onlyIssues) setOnlyIssues(false);
   }, [auditIssues.length, onlyIssues]);
 
-  function runAutoCalibrate(vlmPatch?: VlmRigCalibrationPatch | null) {
+  function runAutoCalibrate(
+    vlmPatch?: VlmRigCalibrationPatch | null,
+    precomputedViewGroups?: ReturnType<typeof analyzeTemplateViewGroups> | null,
+  ) {
     if (!poseData) return;
     const baseTemplate: StaticTemplate = {
       ...draft,
       custom: { ...custom, faces: 'other', rigProfile: undefined },
     };
-    const nextProfile = buildTemplateRigProfile({
+    let nextProfile = buildTemplateRigProfile({
       template: baseTemplate,
       doc: poseData.doc,
       idleAnimation: rules.idleAnimation,
       idleReferenceTime: rules.idleReferenceTime ?? 0,
       vlmPatch: vlmPatch ?? null,
     });
+    const vgAnalysis = precomputedViewGroups ?? analyzeTemplateViewGroups({
+      template: { ...baseTemplate, custom: { ...baseTemplate.custom!, rigProfile: nextProfile } },
+      doc: poseData.doc,
+      originals: pictures ?? undefined,
+      rigProfile: nextProfile,
+      sampleHz: 10,
+    });
+    nextProfile = attachViewGroupsToRigProfile(nextProfile, vgAnalysis, { overwriteCalibrated: true });
+    if (vlmPatch?.viewGroups?.length || vlmPatch?.partRoles) {
+      nextProfile = buildTemplateRigProfile({
+        template: { ...baseTemplate, custom: { ...baseTemplate.custom!, rigProfile: nextProfile } },
+        doc: poseData.doc,
+        idleAnimation: rules.idleAnimation,
+        idleReferenceTime: rules.idleReferenceTime ?? 0,
+        vlmPatch,
+      });
+    }
     nextProfile.calibratedBy = vlmPatch ? 'vlm-assisted' : 'user-calibrated';
     const projected = projectRulesFromRigProfile(draft, nextProfile);
     change({
@@ -488,6 +509,34 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
         doc: poseData.doc,
         idleAnimation: rules.idleAnimation,
         idleReferenceTime: rules.idleReferenceTime ?? 0,
+      });
+      const vgAnalysis = analyzeTemplateViewGroups({
+        template: effectiveTemplate,
+        doc: poseData.doc,
+        originals: pictures ?? undefined,
+        rigProfile: currentProfile,
+        sampleHz: 10,
+      });
+      const viewStrip = pictures && vgAnalysis.majorViewGroups.length > 0
+        ? renderViewGroupContactStrip({
+          doc: poseData.doc,
+          rigProfile: currentProfile,
+          viewGroups: vgAnalysis.viewGroups,
+          protagonistSlotIndices: vgAnalysis.protagonistSlotIndices,
+          originals: pictures,
+          cellSize: 320,
+        })
+        : null;
+      const viewGroupsSummary = viewStrip?.tags.map((t) => {
+        const g = vgAnalysis.viewGroups.find((item) => item.id === t.viewGroupId);
+        return {
+          tag: t.tag,
+          viewGroupId: t.viewGroupId,
+          view: t.view,
+          animation: t.animation,
+          timeSeconds: t.timeSeconds,
+          partCount: g?.coveredRegions.length ?? 0,
+        };
       });
       const contact = pictures
         ? buildCalibrationContactSheets({
@@ -513,6 +562,8 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
       const res = await requestVlmTemplateCalibration({
         modelId: selectedVlmId || undefined,
         poseGuideImage: poseData.frame.guide,
+        viewStripImage: viewStrip?.image ?? null,
+        viewGroupsSummary,
         contactSheetImages: contact?.sheets,
         partsSummary: contact?.items.length ? contact.items : fallbackSummary,
         validRegionNames: draft.runtimeSets[0].parts.map((p) => p.regionName),
@@ -520,16 +571,19 @@ function TemplateReview({ draft, isNew, onSaved, onClose }: { draft: StaticTempl
       if (!res.ok) {
         setVlmNotice(
           res.code === 'VLM_NOT_CONFIGURED'
-            ? '尚未在「API 与模型」中启用视觉分析模型（VLM），已使用本地骨骼拓扑+空间几何完成标定。'
-            : `VLM 请求未返回结果（${res.code}），已保留本地拓扑标定。`,
+            ? `尚未在「API 与模型」中启用视觉分析模型（VLM），已使用本地骨骼拓扑+关键帧共现聚类完成标定（识别出 ${vgAnalysis.majorViewGroups.length} 个主视角）。`
+            : `VLM 请求未返回结果（${res.code}），已保留本地拓扑与多视角聚类标定（识别出 ${vgAnalysis.majorViewGroups.length} 个主视角）。`,
         );
-        runAutoCalibrate(null);
+        runAutoCalibrate(null, vgAnalysis);
         return;
       }
-      runAutoCalibrate(res.patch);
+      runAutoCalibrate(res.patch, vgAnalysis);
       const patchedCount = Object.keys(res.patch.partRoles ?? {}).length;
-      const sheetNote = contact?.sheets.length ? `（已对照待机全貌 + ${contact.sheets.length} 张编号部件拼图，核验修正 ${patchedCount} 个部件）` : '';
-      setVlmNotice(`已结合 ${res.modelLabel || 'VLM'} 完成视觉识件与骨架标定${sheetNote}。`);
+      const viewCount = vgAnalysis.majorViewGroups.length;
+      const sheetNote = contact?.sheets.length
+        ? `（已对照 ${viewCount} 个主视角关键帧 + ${contact.sheets.length} 张编号部件拼图，核验修正 ${patchedCount} 个部件）`
+        : '';
+      setVlmNotice(`已结合 ${res.modelLabel || 'VLM'} 完成视觉识件与多视角骨架标定${sheetNote}。`);
     } finally {
       setVlmBusy(false);
     }
