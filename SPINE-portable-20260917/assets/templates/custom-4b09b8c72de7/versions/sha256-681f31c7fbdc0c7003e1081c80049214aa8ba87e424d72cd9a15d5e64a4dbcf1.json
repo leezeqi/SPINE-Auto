@@ -1,0 +1,2542 @@
+{
+ "templateId": "custom-4b09b8c72de7",
+ "templateKey": "300009铁匠",
+ "version": "sha256-681f31c7fbdc0c7003e1081c80049214aa8ba87e424d72cd9a15d5e64a4dbcf1",
+ "originalDirectory": "images",
+ "files": [
+  {
+   "relativePath": "export/300009.atlas",
+   "url": "/template-assets/custom-4b09b8c72de7/sha256-681f31c7fbdc0c7003e1081c80049214aa8ba87e424d72cd9a15d5e64a4dbcf1/export/300009.atlas",
+   "sha256": "sha256-8bf2008619ea08006f78c993cb3d4ee66589e5d620d8683f28757b2010e06d73",
+   "byteLength": 3323,
+   "kind": "atlas",
+   "width": null,
+   "height": null
+  },
+  {
+   "relativePath": "export/300009.png",
+   "url": "/template-assets/custom-4b09b8c72de7/sha256-681f31c7fbdc0c7003e1081c80049214aa8ba87e424d72cd9a15d5e64a4dbcf1/export/300009.png",
+   "sha256": "sha256-d7a37554e98b7a7465f5e39ff5a6cc3ae43c656722ddef941f76f8d832ac9760",
+   "byteLength": 189169,
+   "kind": "texture",
+   "width": 660,
+   "height": 264
+  },
+  {
+   "relativePath": "export/300009.skel",
+   "url": "/template-assets/custom-4b09b8c72de7/sha256-681f31c7fbdc0c7003e1081c80049214aa8ba87e424d72cd9a15d5e64a4dbcf1/export/300009.skel",
+   "sha256": "sha256-df399358459841ebcf93993a63d6b5e0c194851468e95caec25135e5634a7518",
+   "byteLength": 109817,
+   "kind": "skeleton",
+   "width": null,
+   "height": null
+  }
+ ],
+ "runtimeSets": [
+  {
+   "runtimeSetId": "runtime-set-8fd311dc79b14e86a4d67723",
+   "skeletonPath": "export/300009.skel",
+   "atlasPath": "export/300009.atlas",
+   "pages": [
+    {
+     "pageName": "300009.png",
+     "relativePath": "export/300009.png"
+    }
+   ],
+   "parts": [
+    {
+     "originalPartId": "original-part-6940cf830740dce193ae7de4",
+     "regionName": "tj_0",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_0",
+      "pageName": "300009.png",
+      "x": 506,
+      "y": 102,
+      "packedWidth": 101,
+      "packedHeight": 57,
+      "width": 57,
+      "height": 101,
+      "originalWidth": 57,
+      "originalHeight": 101,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-b0299889d65ee92779b7c672",
+       "skinName": "default",
+       "slotIndex": 29,
+       "slotName": "tj_0",
+       "attachmentName": "tj_0",
+       "attachmentPath": "tj_0",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 29
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e67e5c19bc6ad4781e871f72",
+     "regionName": "tj_1",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_1",
+      "pageName": "300009.png",
+      "x": 526,
+      "y": 163,
+      "packedWidth": 57,
+      "packedHeight": 99,
+      "width": 57,
+      "height": 99,
+      "originalWidth": 57,
+      "originalHeight": 99,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-ac97fd13cd0f2101a17ae6d5",
+       "skinName": "default",
+       "slotIndex": 28,
+       "slotName": "tj_1",
+       "attachmentName": "tj_1",
+       "attachmentPath": "tj_1",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 28
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-db93f60410058bb2cfe6dd0b",
+     "regionName": "tj_10",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_10",
+      "pageName": "300009.png",
+      "x": 2,
+      "y": 71,
+      "packedWidth": 163,
+      "packedHeight": 191,
+      "width": 191,
+      "height": 163,
+      "originalWidth": 191,
+      "originalHeight": 163,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-132768772a2e343e6e086dba",
+       "skinName": "default",
+       "slotIndex": 25,
+       "slotName": "tj_10",
+       "attachmentName": "tj_10",
+       "attachmentPath": "tj_10",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 25
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-7b025028b0f006b994542bf3",
+     "regionName": "tj_11",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_11",
+      "pageName": "300009.png",
+      "x": 622,
+      "y": 89,
+      "packedWidth": 32,
+      "packedHeight": 34,
+      "width": 32,
+      "height": 34,
+      "originalWidth": 32,
+      "originalHeight": 34,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-cfe9ce217448c16068dabdc8",
+       "skinName": "default",
+       "slotIndex": 24,
+       "slotName": "tj_11",
+       "attachmentName": "tj_11",
+       "attachmentPath": "tj_11",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 24
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-c6b82c41b9989a90e71e4c7d",
+     "regionName": "tj_12",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_12",
+      "pageName": "300009.png",
+      "x": 578,
+      "y": 51,
+      "packedWidth": 42,
+      "packedHeight": 49,
+      "width": 42,
+      "height": 49,
+      "originalWidth": 42,
+      "originalHeight": 49,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0b1bbd02f79ce71188b9a907",
+       "skinName": "default",
+       "slotIndex": 23,
+       "slotName": "tj_12",
+       "attachmentName": "tj_12",
+       "attachmentPath": "tj_12",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 23
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-258a99e77549450b79857129",
+     "regionName": "tj_13",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_13",
+      "pageName": "300009.png",
+      "x": 167,
+      "y": 157,
+      "packedWidth": 69,
+      "packedHeight": 105,
+      "width": 69,
+      "height": 105,
+      "originalWidth": 69,
+      "originalHeight": 105,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-252814295b1d7572b0646ff8",
+       "skinName": "default",
+       "slotIndex": 21,
+       "slotName": "tj_13",
+       "attachmentName": "tj_13",
+       "attachmentPath": "tj_13",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 21
+      },
+      {
+       "attachmentUseId": "attachment-use-d7352651aa1a1f06e0726fa1",
+       "skinName": "default",
+       "slotIndex": 22,
+       "slotName": "tj_42",
+       "attachmentName": "tj_13",
+       "attachmentPath": "tj_13",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 22
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-8a487d9add05ae367da2cd58",
+     "regionName": "tj_14",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_14",
+      "pageName": "300009.png",
+      "x": 358,
+      "y": 78,
+      "packedWidth": 28,
+      "packedHeight": 17,
+      "width": 17,
+      "height": 28,
+      "originalWidth": 17,
+      "originalHeight": 28,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-1e047370f4703ea3c7536f77",
+       "skinName": "default",
+       "slotIndex": 20,
+       "slotName": "tj_14",
+       "attachmentName": "tj_14",
+       "attachmentPath": "tj_14",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 20
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e5de84e3acdecf8e47bcd5b7",
+     "regionName": "tj_15",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_15",
+      "pageName": "300009.png",
+      "x": 154,
+      "y": 8,
+      "packedWidth": 55,
+      "packedHeight": 61,
+      "width": 61,
+      "height": 55,
+      "originalWidth": 61,
+      "originalHeight": 55,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-e836d9f226442bafd74a7072",
+       "skinName": "default",
+       "slotIndex": 19,
+       "slotName": "tj_15",
+       "attachmentName": "tj_15",
+       "attachmentPath": "tj_15",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 19
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f9dc238ad9fe9d6cca758eda",
+     "regionName": "tj_16",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_16",
+      "pageName": "300009.png",
+      "x": 301,
+      "y": 5,
+      "packedWidth": 56,
+      "packedHeight": 71,
+      "width": 56,
+      "height": 71,
+      "originalWidth": 56,
+      "originalHeight": 71,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-4506e3fcc4d56c1ed2f12744",
+       "skinName": "default",
+       "slotIndex": 18,
+       "slotName": "tj_16",
+       "attachmentName": "tj_16",
+       "attachmentPath": "tj_16",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 18
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-2b0f3ea17ede364c5dea75fa",
+     "regionName": "tj_17",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_17",
+      "pageName": "300009.png",
+      "x": 61,
+      "y": 3,
+      "packedWidth": 43,
+      "packedHeight": 66,
+      "width": 43,
+      "height": 66,
+      "originalWidth": 43,
+      "originalHeight": 66,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-fab24aaa5cddc2fabcec40f5",
+       "skinName": "default",
+       "slotIndex": 17,
+       "slotName": "tj_17",
+       "attachmentName": "tj_17",
+       "attachmentPath": "tj_17",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 17
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-1aa05ddcfc0261a322650d63",
+     "regionName": "tj_18",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_18",
+      "pageName": "300009.png",
+      "x": 305,
+      "y": 78,
+      "packedWidth": 30,
+      "packedHeight": 78,
+      "width": 78,
+      "height": 30,
+      "originalWidth": 78,
+      "originalHeight": 30,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0cb86c4b1dae99a9976c6bd9",
+       "skinName": "default",
+       "slotIndex": 16,
+       "slotName": "tj_18",
+       "attachmentName": "tj_18",
+       "attachmentPath": "tj_18",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 16
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-2ca0444c76b044f277fc4b82",
+     "regionName": "tj_19",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_19",
+      "pageName": "300009.png",
+      "x": 425,
+      "y": 161,
+      "packedWidth": 99,
+      "packedHeight": 101,
+      "width": 101,
+      "height": 99,
+      "originalWidth": 101,
+      "originalHeight": 99,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-9a612aeeb8ff36e75f8d653f",
+       "skinName": "default",
+       "slotIndex": 15,
+       "slotName": "tj_19",
+       "attachmentName": "tj_19",
+       "attachmentPath": "tj_19",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 15
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-08087b50316fa69a6c3d24d4",
+     "regionName": "tj_2",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_2",
+      "pageName": "300009.png",
+      "x": 403,
+      "y": 100,
+      "packedWidth": 101,
+      "packedHeight": 58,
+      "width": 101,
+      "height": 58,
+      "originalWidth": 101,
+      "originalHeight": 58,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0c32ba4c7f2d2224402707b5",
+       "skinName": "default",
+       "slotIndex": 27,
+       "slotName": "tj_2",
+       "attachmentName": "tj_2",
+       "attachmentPath": "tj_2",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 27
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-9364b4119b20707da82b57e4",
+     "regionName": "tj_20",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_20",
+      "pageName": "300009.png",
+      "x": 337,
+      "y": 87,
+      "packedWidth": 19,
+      "packedHeight": 70,
+      "width": 19,
+      "height": 70,
+      "originalWidth": 19,
+      "originalHeight": 70,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-0402b607291f524ad05584b4",
+       "skinName": "default",
+       "slotIndex": 14,
+       "slotName": "tj_20",
+       "attachmentName": "tj_20",
+       "attachmentPath": "tj_20",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 14
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-5edf7a256c160337c705c5c9",
+     "regionName": "tj_21",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_21",
+      "pageName": "300009.png",
+      "x": 490,
+      "y": 8,
+      "packedWidth": 86,
+      "packedHeight": 90,
+      "width": 86,
+      "height": 90,
+      "originalWidth": 86,
+      "originalHeight": 90,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-947d09bb8d84b5100f9aad89",
+       "skinName": "default",
+       "slotIndex": 13,
+       "slotName": "tj_21",
+       "attachmentName": "tj_21",
+       "attachmentPath": "tj_21",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 13
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-5e0ce982f9797533af3ea0b5",
+     "regionName": "tj_22",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_22",
+      "pageName": "300009.png",
+      "x": 430,
+      "y": 4,
+      "packedWidth": 58,
+      "packedHeight": 94,
+      "width": 94,
+      "height": 58,
+      "originalWidth": 94,
+      "originalHeight": 58,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-85e1ad501c5312751e127c7e",
+       "skinName": "default",
+       "slotIndex": 12,
+       "slotName": "tj_22",
+       "attachmentName": "tj_22",
+       "attachmentPath": "tj_22",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 12
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-d2cd800a544b3ce7ac8a9a8d",
+     "regionName": "tj_23",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_23",
+      "pageName": "300009.png",
+      "x": 388,
+      "y": 3,
+      "packedWidth": 40,
+      "packedHeight": 92,
+      "width": 40,
+      "height": 92,
+      "originalWidth": 40,
+      "originalHeight": 92,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-d2497c3a8641b3b5048095ea",
+       "skinName": "default",
+       "slotIndex": 11,
+       "slotName": "tj_23",
+       "attachmentName": "tj_23",
+       "attachmentPath": "tj_23",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 11
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-610b8e44b096f327bd045b39",
+     "regionName": "tj_24",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_24",
+      "pageName": "300009.png",
+      "x": 585,
+      "y": 214,
+      "packedWidth": 39,
+      "packedHeight": 48,
+      "width": 39,
+      "height": 48,
+      "originalWidth": 39,
+      "originalHeight": 48,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-be7484eb216d99636a2f1378",
+       "skinName": "default",
+       "slotIndex": 10,
+       "slotName": "tj_24",
+       "attachmentName": "tj_24",
+       "attachmentPath": "tj_24",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 10
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6cc159605a519fb49b5115be",
+     "regionName": "tj_25",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_25",
+      "pageName": "300009.png",
+      "x": 260,
+      "y": 78,
+      "packedWidth": 43,
+      "packedHeight": 78,
+      "width": 78,
+      "height": 43,
+      "originalWidth": 78,
+      "originalHeight": 43,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-f1976200ccde01104029e952",
+       "skinName": "default",
+       "slotIndex": 9,
+       "slotName": "tj_25",
+       "attachmentName": "tj_25",
+       "attachmentPath": "tj_25",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 9
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-4264fc4af1ff5452b93c47ff",
+     "regionName": "tj_26",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_26",
+      "pageName": "300009.png",
+      "x": 617,
+      "y": 3,
+      "packedWidth": 39,
+      "packedHeight": 46,
+      "width": 39,
+      "height": 46,
+      "originalWidth": 39,
+      "originalHeight": 46,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-dc9447e8a807963cbc0ee943",
+       "skinName": "default",
+       "slotIndex": 8,
+       "slotName": "tj_26",
+       "attachmentName": "tj_26",
+       "attachmentPath": "tj_26",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 8
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-9bc75da84ee53cd139ab79ac",
+     "regionName": "tj_27",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_27",
+      "pageName": "300009.png",
+      "x": 258,
+      "y": 2,
+      "packedWidth": 41,
+      "packedHeight": 73,
+      "width": 41,
+      "height": 73,
+      "originalWidth": 41,
+      "originalHeight": 73,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-114f3d048d9845936fc4c3f5",
+       "skinName": "default",
+       "slotIndex": 7,
+       "slotName": "tj_27",
+       "attachmentName": "tj_27",
+       "attachmentPath": "tj_27",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 7
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-ee8453b8e3f503d87b60ca3e",
+     "regionName": "tj_28",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_28",
+      "pageName": "300009.png",
+      "x": 167,
+      "y": 77,
+      "packedWidth": 91,
+      "packedHeight": 78,
+      "width": 91,
+      "height": 78,
+      "originalWidth": 91,
+      "originalHeight": 78,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-d51d801fa768794b5a925fd1",
+       "skinName": "default",
+       "slotIndex": 6,
+       "slotName": "tj_28",
+       "attachmentName": "tj_28",
+       "attachmentPath": "tj_28",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 6
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-6582b1ddf4c81927d8a1dc27",
+     "regionName": "tj_29",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_29",
+      "pageName": "300009.png",
+      "x": 626,
+      "y": 227,
+      "packedWidth": 32,
+      "packedHeight": 35,
+      "width": 35,
+      "height": 32,
+      "originalWidth": 35,
+      "originalHeight": 32,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-29cc67527a9a58c281da8077",
+       "skinName": "default",
+       "slotIndex": 5,
+       "slotName": "tj_29",
+       "attachmentName": "tj_29",
+       "attachmentPath": "tj_29",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 5
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-f6c1f6d86cc51c7ac3a2de75",
+     "regionName": "tj_3",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_3",
+      "pageName": "300009.png",
+      "x": 311,
+      "y": 159,
+      "packedWidth": 53,
+      "packedHeight": 103,
+      "width": 103,
+      "height": 53,
+      "originalWidth": 103,
+      "originalHeight": 53,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-72350333bdead1a7a5457123",
+       "skinName": "default",
+       "slotIndex": 26,
+       "slotName": "tj_3",
+       "attachmentName": "tj_3",
+       "attachmentPath": "tj_3",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 26
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-3f74a3f94a7dd9d6cced1777",
+     "regionName": "tj_30",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_30",
+      "pageName": "300009.png",
+      "x": 578,
+      "y": 2,
+      "packedWidth": 37,
+      "packedHeight": 47,
+      "width": 37,
+      "height": 47,
+      "originalWidth": 37,
+      "originalHeight": 47,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-a3626a7cd92972a276fe2c49",
+       "skinName": "default",
+       "slotIndex": 4,
+       "slotName": "tj_30",
+       "attachmentName": "tj_30",
+       "attachmentPath": "tj_30",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 4
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-b2774ee84e7369f50a85068e",
+     "regionName": "tj_31",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_31",
+      "pageName": "300009.png",
+      "x": 106,
+      "y": 5,
+      "packedWidth": 46,
+      "packedHeight": 64,
+      "width": 46,
+      "height": 64,
+      "originalWidth": 46,
+      "originalHeight": 64,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-4e3dcb10b3fc2d21ff4b097b",
+       "skinName": "default",
+       "slotIndex": 3,
+       "slotName": "tj_31",
+       "attachmentName": "tj_31",
+       "attachmentPath": "tj_31",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 3
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-713b8bce8f52ff6cfe43fca4",
+     "regionName": "tj_32",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_32",
+      "pageName": "300009.png",
+      "x": 609,
+      "y": 125,
+      "packedWidth": 36,
+      "packedHeight": 37,
+      "width": 37,
+      "height": 36,
+      "originalWidth": 37,
+      "originalHeight": 36,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-672cfc8ef5e5d2bcc8e77afc",
+       "skinName": "default",
+       "slotIndex": 2,
+       "slotName": "tj_32",
+       "attachmentName": "tj_32",
+       "attachmentPath": "tj_32",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 2
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-feadd661667b6194e1262ede",
+     "regionName": "tj_33",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_33",
+      "pageName": "300009.png",
+      "x": 585,
+      "y": 164,
+      "packedWidth": 35,
+      "packedHeight": 48,
+      "width": 35,
+      "height": 48,
+      "originalWidth": 35,
+      "originalHeight": 48,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-17ab2dac77d795c1606ba320",
+       "skinName": "default",
+       "slotIndex": 1,
+       "slotName": "tj_33",
+       "attachmentName": "tj_33",
+       "attachmentPath": "tj_33",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 1
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-0a84d23e8f7627e99cadfff5",
+     "regionName": "tj_34",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_34",
+      "pageName": "300009.png",
+      "x": 211,
+      "y": 2,
+      "packedWidth": 45,
+      "packedHeight": 73,
+      "width": 73,
+      "height": 45,
+      "originalWidth": 73,
+      "originalHeight": 45,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-31d913dbf5dcb2eeccbe2ad7",
+       "skinName": "default",
+       "slotIndex": 0,
+       "slotName": "tj_34",
+       "attachmentName": "tj_34",
+       "attachmentPath": "tj_34",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 0
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-35d380642b593d698bc76c6b",
+     "regionName": "tj_4",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_4",
+      "pageName": "300009.png",
+      "x": 622,
+      "y": 177,
+      "packedWidth": 34,
+      "packedHeight": 35,
+      "width": 34,
+      "height": 35,
+      "originalWidth": 34,
+      "originalHeight": 35,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-5d589b2f28209f24eb419025",
+       "skinName": "default",
+       "slotIndex": 36,
+       "slotName": "tj_4",
+       "attachmentName": "tj_4",
+       "attachmentPath": "tj_4",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 36
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-665ac680ba63f41410acbc85",
+     "regionName": "tj_5",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_5",
+      "pageName": "300009.png",
+      "x": 358,
+      "y": 97,
+      "packedWidth": 43,
+      "packedHeight": 60,
+      "width": 43,
+      "height": 60,
+      "originalWidth": 43,
+      "originalHeight": 60,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-f57a498f680160dceaf4a367",
+       "skinName": "default",
+       "slotIndex": 35,
+       "slotName": "tj_5",
+       "attachmentName": "tj_5",
+       "attachmentPath": "tj_5",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 35
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-9962d0d6a8663767a7b77f48",
+     "regionName": "tj_6",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_6",
+      "pageName": "300009.png",
+      "x": 238,
+      "y": 158,
+      "packedWidth": 71,
+      "packedHeight": 104,
+      "width": 71,
+      "height": 104,
+      "originalWidth": 71,
+      "originalHeight": 104,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-d400627ad2734fcfe7ea955d",
+       "skinName": "default",
+       "slotIndex": 34,
+       "slotName": "tj_43",
+       "attachmentName": "tj_6",
+       "attachmentPath": "tj_6",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 34
+      },
+      {
+       "attachmentUseId": "attachment-use-d9badf074842eac072606371",
+       "skinName": "default",
+       "slotIndex": 33,
+       "slotName": "tj_6",
+       "attachmentName": "tj_6",
+       "attachmentPath": "tj_6",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 33
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-e42de897dc77ef318f7e44d5",
+     "regionName": "tj_7",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_7",
+      "pageName": "300009.png",
+      "x": 2,
+      "y": 2,
+      "packedWidth": 57,
+      "packedHeight": 67,
+      "width": 67,
+      "height": 57,
+      "originalWidth": 67,
+      "originalHeight": 57,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-2440bf234582101513a16572",
+       "skinName": "default",
+       "slotIndex": 32,
+       "slotName": "tj_7",
+       "attachmentName": "tj_7",
+       "attachmentPath": "tj_7",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 32
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-bad1f8ef1d21ab74ebf59ead",
+     "regionName": "tj_8",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_8",
+      "pageName": "300009.png",
+      "x": 359,
+      "y": 21,
+      "packedWidth": 11,
+      "packedHeight": 55,
+      "width": 55,
+      "height": 11,
+      "originalWidth": 55,
+      "originalHeight": 11,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 6
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-bff58eec560d406e4cf2a723",
+       "skinName": "default",
+       "slotIndex": 31,
+       "slotName": "tj_8",
+       "attachmentName": "tj_8",
+       "attachmentPath": "tj_8",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 31
+      }
+     ]
+    },
+    {
+     "originalPartId": "original-part-8824cfb3ca43e022695328d1",
+     "regionName": "tj_9",
+     "originalRelativePath": null,
+     "region": {
+      "name": "tj_9",
+      "pageName": "300009.png",
+      "x": 366,
+      "y": 160,
+      "packedWidth": 57,
+      "packedHeight": 102,
+      "width": 57,
+      "height": 102,
+      "originalWidth": 57,
+      "originalHeight": 102,
+      "offsetX": 0,
+      "offsetY": 0,
+      "textureRotate": 0
+     },
+     "attachmentUses": [
+      {
+       "attachmentUseId": "attachment-use-b282b6d27e25041e29cc68de",
+       "skinName": "default",
+       "slotIndex": 30,
+       "slotName": "tj_9",
+       "attachmentName": "tj_9",
+       "attachmentPath": "tj_9",
+       "kind": "MeshAttachment",
+       "blendMode": "normal",
+       "drawOrder": 30
+      }
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "durationMicros": 1333333
+    },
+    {
+     "name": "run",
+     "durationMicros": 600000
+    },
+    {
+     "name": "style",
+     "durationMicros": 4366667
+    },
+    {
+     "name": "win",
+     "durationMicros": 1600000
+    }
+   ],
+   "skins": [
+    "default"
+   ],
+   "status": "ready",
+   "issues": []
+  }
+ ],
+ "status": "ready",
+ "issues": [],
+ "custom": {
+  "name": "",
+  "code": "",
+  "createdAt": "",
+  "updatedAt": "",
+  "kinds": {
+   "tj_0": "body",
+   "tj_1": "body",
+   "tj_10": "head",
+   "tj_11": "body",
+   "tj_12": "body",
+   "tj_13": "body",
+   "tj_14": "body",
+   "tj_15": "body",
+   "tj_16": "body",
+   "tj_17": "body",
+   "tj_18": "body",
+   "tj_19": "body",
+   "tj_2": "body",
+   "tj_20": "body",
+   "tj_21": "body",
+   "tj_22": "body",
+   "tj_23": "body",
+   "tj_24": "limb",
+   "tj_25": "body",
+   "tj_26": "limb",
+   "tj_27": "body",
+   "tj_28": "body",
+   "tj_29": "body",
+   "tj_3": "body",
+   "tj_30": "body",
+   "tj_31": "body",
+   "tj_32": "body",
+   "tj_33": "body",
+   "tj_34": "body",
+   "tj_4": "body",
+   "tj_5": "body",
+   "tj_6": "body",
+   "tj_7": "body",
+   "tj_8": "body",
+   "tj_9": "body"
+  },
+  "idleAnimation": "idle",
+  "faces": "right",
+  "rigProfile": {
+   "schemaVersion": 1,
+   "archetype": "humanoid",
+   "facing": "right",
+   "idleAnimation": "idle",
+   "idleReferenceTime": 0,
+   "coreBones": {
+    "root": 0,
+    "torso": 3,
+    "head": 4,
+    "rUpperArm": 6,
+    "lUpperArm": 17,
+    "pelvis": 2,
+    "chest": 3,
+    "rFoot": 23,
+    "lFoot": 25,
+    "lShin": 24,
+    "rShin": 22
+   },
+   "anchors": {
+    "groundWorldY": 0.93,
+    "weaponGroups": [],
+    "neckChinWorld": [
+     2.46,
+     175.98
+    ],
+    "headRadiusWorld": 67.36
+   },
+   "softChains": [
+    {
+     "id": "chain_6_tj_28",
+     "kind": "cape",
+     "side": "left",
+     "bones": [
+      10,
+      11,
+      12
+     ],
+     "slotIndex": 6,
+     "regions": [
+      "tj_28"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_11_tj_23",
+     "kind": "cape",
+     "side": "right",
+     "bones": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "slotIndex": 11,
+     "regions": [
+      "tj_23"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_12_tj_22",
+     "kind": "cape",
+     "side": "left",
+     "bones": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "slotIndex": 12,
+     "regions": [
+      "tj_22"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_13_tj_21",
+     "kind": "cape",
+     "side": "right",
+     "bones": [
+      27,
+      28,
+      29
+     ],
+     "slotIndex": 13,
+     "regions": [
+      "tj_21"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_16_tj_18",
+     "kind": "cape",
+     "side": "left",
+     "bones": [
+      34,
+      35,
+      36
+     ],
+     "slotIndex": 16,
+     "regions": [
+      "tj_18"
+     ],
+     "enabled": true
+    },
+    {
+     "id": "chain_18_tj_16",
+     "kind": "cape",
+     "side": "right",
+     "bones": [
+      40,
+      41,
+      42
+     ],
+     "slotIndex": 18,
+     "regions": [
+      "tj_16"
+     ],
+     "enabled": true
+    }
+   ],
+   "partRoles": {
+    "tj_0": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.124,
+      "ny": 0.407,
+      "active": false
+     }
+    },
+    "tj_1": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.125,
+      "ny": 0.408,
+      "active": false
+     }
+    },
+    "tj_10": {
+     "kind": "head",
+     "anatomyRole": "head",
+     "label": "HEAD",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.035,
+      "ny": 0.273,
+      "active": true
+     }
+    },
+    "tj_11": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.262,
+      "ny": 0.764,
+      "active": true
+     }
+    },
+    "tj_12": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.261,
+      "ny": 0.693,
+      "active": true
+     }
+    },
+    "tj_13": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.155,
+      "ny": 0.81,
+      "active": true
+     }
+    },
+    "tj_14": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.206,
+      "ny": 0.763,
+      "active": true
+     }
+    },
+    "tj_15": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.269,
+      "ny": 0.603,
+      "active": true
+     }
+    },
+    "tj_16": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "R SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.213,
+      "ny": 0.767,
+      "active": true
+     }
+    },
+    "tj_17": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.071,
+      "ny": 0.712,
+      "active": true
+     }
+    },
+    "tj_18": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "L SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.208,
+      "ny": 0.811,
+      "active": true
+     }
+    },
+    "tj_19": {
+     "kind": "body",
+     "anatomyRole": "torso",
+     "label": "TORSO",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.022,
+      "ny": 0.615,
+      "active": true
+     }
+    },
+    "tj_2": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.127,
+      "ny": 0.412,
+      "active": false
+     }
+    },
+    "tj_20": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.015,
+      "ny": 0.805,
+      "active": true
+     }
+    },
+    "tj_21": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.104,
+      "ny": 0.808,
+      "active": true
+     }
+    },
+    "tj_22": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": -0.117,
+      "ny": 0.832,
+      "active": true
+     }
+    },
+    "tj_23": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "R SKIRT",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.293,
+      "ny": 0.83,
+      "active": true
+     }
+    },
+    "tj_24": {
+     "kind": "limb",
+     "anatomyRole": "r_foot",
+     "label": "R FOOT",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.105,
+      "ny": 0.934,
+      "active": true
+     }
+    },
+    "tj_25": {
+     "kind": "body",
+     "anatomyRole": "r_shin",
+     "label": "R SHIN",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.05,
+      "ny": 0.808,
+      "active": true
+     }
+    },
+    "tj_26": {
+     "kind": "limb",
+     "anatomyRole": "l_foot",
+     "label": "L FOOT",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.214,
+      "ny": 0.934,
+      "active": true
+     }
+    },
+    "tj_27": {
+     "kind": "body",
+     "anatomyRole": "l_shin",
+     "label": "L SHIN",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.197,
+      "ny": 0.809,
+      "active": true
+     }
+    },
+    "tj_28": {
+     "kind": "body",
+     "anatomyRole": "skirt",
+     "label": "INNER HEM",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.065,
+      "ny": 0.845,
+      "active": true
+     }
+    },
+    "tj_29": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.38,
+      "ny": 0.774,
+      "active": true
+     }
+    },
+    "tj_3": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.137,
+      "ny": 0.42,
+      "active": false
+     }
+    },
+    "tj_30": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.354,
+      "ny": 0.703,
+      "active": true
+     }
+    },
+    "tj_31": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.305,
+      "ny": 0.605,
+      "active": true
+     }
+    },
+    "tj_32": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.367,
+      "ny": 0.776,
+      "active": false
+     }
+    },
+    "tj_33": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.349,
+      "ny": 0.708,
+      "active": false
+     }
+    },
+    "tj_34": {
+     "kind": "body",
+     "anatomyRole": "l_upper_arm",
+     "label": "L UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": 0.312,
+      "ny": 0.616,
+      "active": false
+     }
+    },
+    "tj_4": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.258,
+      "ny": 0.766,
+      "active": false
+     }
+    },
+    "tj_5": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.262,
+      "ny": 0.701,
+      "active": false
+     }
+    },
+    "tj_6": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.125,
+      "ny": 0.783,
+      "active": false
+     }
+    },
+    "tj_7": {
+     "kind": "body",
+     "anatomyRole": "r_upper_arm",
+     "label": "R UP-ARM",
+     "isCoreAnatomy": true,
+     "idleHint": {
+      "nx": -0.191,
+      "ny": 0.621,
+      "active": false
+     }
+    },
+    "tj_8": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.144,
+      "ny": 0.477,
+      "active": true
+     }
+    },
+    "tj_9": {
+     "kind": "body",
+     "anatomyRole": "front_hair",
+     "label": "HAIR",
+     "isCoreAnatomy": false,
+     "idleHint": {
+      "nx": 0.122,
+      "ny": 0.408,
+      "active": true
+     }
+    }
+   },
+   "calibratedBy": "auto-topology"
+  },
+  "selfCheck": {
+   "ok": true,
+   "maxAlphaDelta": 0,
+   "maxRgbDelta": 0,
+   "failedRegions": []
+  },
+  "weapon": {
+   "ok": false,
+   "reason": "no-weapon"
+  },
+  "templateDna": {
+   "schemaVersion": "2.3",
+   "algorithmRevision": 1,
+   "templateId": "custom-4b09b8c72de7",
+   "templateKey": "300009铁匠",
+   "templateVersion": "sha256-681f31c7fbdc0c7003e1081c80049214aa8ba87e424d72cd9a15d5e64a4dbcf1",
+   "archetype": "humanoid",
+   "primaryEntity": {
+    "entityKind": "humanoid_protagonist",
+    "posture": "grounded_normal",
+    "facing": "right",
+    "rootBone": 1,
+    "rootBoneName": "zx",
+    "regions": [
+     "tj_0",
+     "tj_1",
+     "tj_10",
+     "tj_11",
+     "tj_12",
+     "tj_13",
+     "tj_14",
+     "tj_15",
+     "tj_16",
+     "tj_17",
+     "tj_18",
+     "tj_19",
+     "tj_2",
+     "tj_20",
+     "tj_21",
+     "tj_22",
+     "tj_23",
+     "tj_24",
+     "tj_25",
+     "tj_26",
+     "tj_27",
+     "tj_28",
+     "tj_29",
+     "tj_30",
+     "tj_31",
+     "tj_32",
+     "tj_34",
+     "tj_4",
+     "tj_5",
+     "tj_6",
+     "tj_7",
+     "tj_8",
+     "tj_9"
+    ],
+    "slotIndices": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36
+    ],
+    "activation": {
+     "presenceMode": "resident",
+     "activeAnimations": [
+      "idle",
+      "run",
+      "style",
+      "win"
+     ],
+     "referenceFrame": {
+      "sampleTime": {
+       "animation": "idle",
+       "sourceTimeSeconds": 0,
+       "samplingMode": "continuous",
+       "effectiveMode": "continuous",
+       "applyAnimation": true,
+       "effectiveTimeSeconds": 0,
+       "effectiveTimeMicros": 0,
+       "durationSeconds": 1.3333333730697632,
+       "boundaryState": "ok",
+       "cacheKeyToken": "idle:continuous:0"
+      },
+      "foregroundVisibility": 0.398,
+      "mountedRegionCount": 24
+     },
+     "supplementaryRevealFrames": [
+      {
+       "sampleTime": {
+        "animation": "win",
+        "sourceTimeSeconds": 0.22857143197740828,
+        "samplingMode": "continuous",
+        "effectiveMode": "continuous",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.22857143197740828,
+        "effectiveTimeMicros": 228571,
+        "durationSeconds": 1.600000023841858,
+        "boundaryState": "ok",
+        "cacheKeyToken": "win:continuous:0.22857143197740828"
+       },
+       "foregroundVisibility": 0.365,
+       "mountedRegionCount": 24
+      },
+      {
+       "sampleTime": {
+        "animation": "win",
+        "sourceTimeSeconds": 0.23333333432674408,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.233334,
+        "effectiveTimeMicros": 233334,
+        "durationSeconds": 1.600000023841858,
+        "boundaryState": "ok",
+        "cacheKeyToken": "win:at_key:0.233334"
+       },
+       "foregroundVisibility": 0.361,
+       "mountedRegionCount": 24
+      },
+      {
+       "sampleTime": {
+        "animation": "win",
+        "sourceTimeSeconds": 0.30000001192092896,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 0.300001,
+        "effectiveTimeMicros": 300001,
+        "durationSeconds": 1.600000023841858,
+        "boundaryState": "ok",
+        "cacheKeyToken": "win:at_key:0.300001"
+       },
+       "foregroundVisibility": 0.358,
+       "mountedRegionCount": 24
+      },
+      {
+       "sampleTime": {
+        "animation": "style",
+        "sourceTimeSeconds": 2.299999952316284,
+        "samplingMode": "at_key",
+        "effectiveMode": "at_key",
+        "applyAnimation": true,
+        "effectiveTimeSeconds": 2.3,
+        "effectiveTimeMicros": 2300000,
+        "durationSeconds": 4.366666793823242,
+        "boundaryState": "ok",
+        "cacheKeyToken": "style:at_key:2.3"
+       },
+       "foregroundVisibility": 0.569,
+       "mountedRegionCount": 23
+      }
+     ]
+    }
+   },
+   "companions": [],
+   "weaponGroups": [],
+   "sharedLrPairs": [],
+   "effectRegions": [],
+   "visibility": {
+    "totalRegions": 35,
+    "staticUnreferencedRegions": [],
+    "staticUnmountedRegions": [
+     "tj_3",
+     "tj_33"
+    ],
+    "sampledTransparentRegions": [],
+    "sampledOccludedRegions": [],
+    "visibleIntermittentRegions": [
+     "tj_0",
+     "tj_1",
+     "tj_2",
+     "tj_25",
+     "tj_27",
+     "tj_28",
+     "tj_32",
+     "tj_34",
+     "tj_4",
+     "tj_5",
+     "tj_6",
+     "tj_7"
+    ],
+    "visibleResidentRegions": [
+     "tj_10",
+     "tj_11",
+     "tj_12",
+     "tj_13",
+     "tj_14",
+     "tj_15",
+     "tj_16",
+     "tj_17",
+     "tj_18",
+     "tj_19",
+     "tj_20",
+     "tj_21",
+     "tj_22",
+     "tj_23",
+     "tj_24",
+     "tj_26",
+     "tj_29",
+     "tj_30",
+     "tj_31",
+     "tj_8",
+     "tj_9"
+    ],
+    "byRegion": {
+     "tj_0": {
+      "regionName": "tj_0",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.911,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.228571,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_1": {
+      "regionName": "tj_1",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.909,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_10": {
+      "regionName": "tj_10",
+      "tier": "visible_resident",
+      "idleVisibility": 0.811,
+      "maxVisibility": 0.84,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_11": {
+      "regionName": "tj_11",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_12": {
+      "regionName": "tj_12",
+      "tier": "visible_resident",
+      "idleVisibility": 0.77,
+      "maxVisibility": 0.827,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 1.466667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_13": {
+      "regionName": "tj_13",
+      "tier": "visible_resident",
+      "idleVisibility": 0.85,
+      "maxVisibility": 1,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.914286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_14": {
+      "regionName": "tj_14",
+      "tier": "visible_resident",
+      "idleVisibility": 0.043,
+      "maxVisibility": 0.122,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.914286,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_15": {
+      "regionName": "tj_15",
+      "tier": "visible_resident",
+      "idleVisibility": 0.629,
+      "maxVisibility": 0.74,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_16": {
+      "regionName": "tj_16",
+      "tier": "visible_resident",
+      "idleVisibility": 0.68,
+      "maxVisibility": 1,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.62381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_17": {
+      "regionName": "tj_17",
+      "tier": "visible_resident",
+      "idleVisibility": 0.323,
+      "maxVisibility": 0.791,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_18": {
+      "regionName": "tj_18",
+      "tier": "visible_resident",
+      "idleVisibility": 0.124,
+      "maxVisibility": 0.856,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.300001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_19": {
+      "regionName": "tj_19",
+      "tier": "visible_resident",
+      "idleVisibility": 0.306,
+      "maxVisibility": 0.354,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_2": {
+      "regionName": "tj_2",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.899,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_20": {
+      "regionName": "tj_20",
+      "tier": "visible_resident",
+      "idleVisibility": 0.099,
+      "maxVisibility": 0.424,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_21": {
+      "regionName": "tj_21",
+      "tier": "visible_resident",
+      "idleVisibility": 0.171,
+      "maxVisibility": 0.355,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_22": {
+      "regionName": "tj_22",
+      "tier": "visible_resident",
+      "idleVisibility": 0.122,
+      "maxVisibility": 0.294,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 1.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_23": {
+      "regionName": "tj_23",
+      "tier": "visible_resident",
+      "idleVisibility": 0.351,
+      "maxVisibility": 0.43,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.333334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_24": {
+      "regionName": "tj_24",
+      "tier": "visible_resident",
+      "idleVisibility": 0.25,
+      "maxVisibility": 0.48,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_25": {
+      "regionName": "tj_25",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.003,
+      "maxVisibility": 0.044,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_26": {
+      "regionName": "tj_26",
+      "tier": "visible_resident",
+      "idleVisibility": 0.281,
+      "maxVisibility": 0.612,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.233334,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_27": {
+      "regionName": "tj_27",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.005,
+      "maxVisibility": 0.088,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_28": {
+      "regionName": "tj_28",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0.01,
+      "maxVisibility": 0.077,
+      "bestAnimation": "run",
+      "bestTimeSeconds": 0.085714,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_29": {
+      "regionName": "tj_29",
+      "tier": "visible_resident",
+      "idleVisibility": 0.199,
+      "maxVisibility": 1,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.100001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_3": {
+      "regionName": "tj_3",
+      "tier": "static_unmounted",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_30": {
+      "regionName": "tj_30",
+      "tier": "visible_resident",
+      "idleVisibility": 0.306,
+      "maxVisibility": 1,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_31": {
+      "regionName": "tj_31",
+      "tier": "visible_resident",
+      "idleVisibility": 0.297,
+      "maxVisibility": 0.38,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_32": {
+      "regionName": "tj_32",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.247619,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_33": {
+      "regionName": "tj_33",
+      "tier": "static_unmounted",
+      "idleVisibility": 0,
+      "maxVisibility": 0,
+      "bestAnimation": null,
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_34": {
+      "regionName": "tj_34",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.376,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.366667,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_4": {
+      "regionName": "tj_4",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 0.62381,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_5": {
+      "regionName": "tj_5",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.809,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 1.200001,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_6": {
+      "regionName": "tj_6",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 1,
+      "bestAnimation": "win",
+      "bestTimeSeconds": 0.457143,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_7": {
+      "regionName": "tj_7",
+      "tier": "visible_intermittent",
+      "idleVisibility": 0,
+      "maxVisibility": 0.664,
+      "bestAnimation": "style",
+      "bestTimeSeconds": 2.3,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_8": {
+      "regionName": "tj_8",
+      "tier": "visible_resident",
+      "idleVisibility": 1,
+      "maxVisibility": 1,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 0,
+      "isAdditiveOrMultiplyOnly": false
+     },
+     "tj_9": {
+      "regionName": "tj_9",
+      "tier": "visible_resident",
+      "idleVisibility": 0.913,
+      "maxVisibility": 0.915,
+      "bestAnimation": "idle",
+      "bestTimeSeconds": 1.142857,
+      "isAdditiveOrMultiplyOnly": false
+     }
+    }
+   },
+   "contactConstraints": [
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（tj_26）",
+     "primaryBone": 24,
+     "secondaryBone": 25,
+     "primaryRegions": [
+      "tj_27"
+     ],
+     "secondaryRegions": [
+      "tj_26"
+     ],
+     "slots": [
+      8
+     ],
+     "baselineMaxOpaqueGap": 4.117,
+     "baselineMaxAnchorGap": 62.791
+    },
+    {
+     "type": "ankle",
+     "animation": "idle",
+     "startTime": 0,
+     "endTime": 1.333333,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（tj_24）",
+     "primaryBone": 22,
+     "secondaryBone": 23,
+     "primaryRegions": [
+      "tj_25"
+     ],
+     "secondaryRegions": [
+      "tj_24"
+     ],
+     "slots": [
+      10
+     ],
+     "baselineMaxOpaqueGap": 4.824,
+     "baselineMaxAnchorGap": 65.212
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（tj_26）",
+     "primaryBone": 24,
+     "secondaryBone": 25,
+     "primaryRegions": [
+      "tj_27"
+     ],
+     "secondaryRegions": [
+      "tj_26"
+     ],
+     "slots": [
+      8
+     ],
+     "baselineMaxOpaqueGap": 4.186,
+     "baselineMaxAnchorGap": 65.29
+    },
+    {
+     "type": "ankle",
+     "animation": "run",
+     "startTime": 0,
+     "endTime": 0.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（tj_24）",
+     "primaryBone": 22,
+     "secondaryBone": 23,
+     "primaryRegions": [
+      "tj_25"
+     ],
+     "secondaryRegions": [
+      "tj_24"
+     ],
+     "slots": [
+      10
+     ],
+     "baselineMaxOpaqueGap": 4.396,
+     "baselineMaxAnchorGap": 59.601
+    },
+    {
+     "type": "ankle",
+     "animation": "style",
+     "startTime": 0,
+     "endTime": 4.366667,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（tj_26）",
+     "primaryBone": 24,
+     "secondaryBone": 25,
+     "primaryRegions": [
+      "tj_27"
+     ],
+     "secondaryRegions": [
+      "tj_26"
+     ],
+     "slots": [
+      8
+     ],
+     "baselineMaxOpaqueGap": 4.613,
+     "baselineMaxAnchorGap": 63.335
+    },
+    {
+     "type": "ankle",
+     "animation": "style",
+     "startTime": 0,
+     "endTime": 4.366667,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（tj_24）",
+     "primaryBone": 22,
+     "secondaryBone": 23,
+     "primaryRegions": [
+      "tj_25"
+     ],
+     "secondaryRegions": [
+      "tj_24"
+     ],
+     "slots": [
+      10
+     ],
+     "baselineMaxOpaqueGap": 5.081,
+     "baselineMaxAnchorGap": 66.045
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:left",
+     "label": "左脚踝靴口接缝（tj_26）",
+     "primaryBone": 24,
+     "secondaryBone": 25,
+     "primaryRegions": [
+      "tj_27"
+     ],
+     "secondaryRegions": [
+      "tj_26"
+     ],
+     "slots": [
+      8
+     ],
+     "baselineMaxOpaqueGap": 3.863,
+     "baselineMaxAnchorGap": 62.037
+    },
+    {
+     "type": "ankle",
+     "animation": "win",
+     "startTime": 0,
+     "endTime": 1.6,
+     "expectedState": "attached",
+     "anchorId": "ankle:right",
+     "label": "右脚踝靴口接缝（tj_24）",
+     "primaryBone": 22,
+     "secondaryBone": 23,
+     "primaryRegions": [
+      "tj_25"
+     ],
+     "secondaryRegions": [
+      "tj_24"
+     ],
+     "slots": [
+      10
+     ],
+     "baselineMaxOpaqueGap": 4.824,
+     "baselineMaxAnchorGap": 64.093
+    }
+   ]
+  }
+ }
+}
